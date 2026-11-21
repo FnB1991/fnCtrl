@@ -1,0 +1,38 @@
+<?php
+declare(strict_types=1);
+$root=dirname(__DIR__);
+$css=file_get_contents($root.'/public/assets/app.css');
+$render=file_get_contents($root.'/app/core/render.php');
+$ship=file_get_contents($root.'/app/views/shipments.php');
+$dashboard=file_get_contents($root.'/app/views/dashboard.php');
+$new=file_get_contents($root.'/app/views/new.php');
+$formJs=file_get_contents($root.'/public/assets/shipment-form.js');
+$customers=file_get_contents($root.'/app/views/customers.php');
+$carriers=file_get_contents($root.'/app/views/carriers.php');
+$login=file_get_contents($root.'/public/login.php');
+$js=file_get_contents($root.'/public/assets/app.js');
+$checks=[];
+$check=static function(string $name,bool $ok)use(&$checks):void{$checks[$name]=$ok;echo ($ok?'PASS ':'FAIL ').$name."\n";};
+
+$check('self-hosted Inter variable WOFF2 is declared locally',str_contains($css,'url(fonts/Inter-Variable.woff2)')&&!str_contains($css,'fonts.googleapis.com')&&!str_contains($css,'fonts.gstatic.com'));
+$check('Inter variable font file and OFL license are packaged',is_file($root.'/public/assets/fonts/Inter-Variable.woff2')&&is_file($root.'/public/assets/fonts/OFL.txt'));
+$check('Space Grotesk and JetBrains Mono removed from app CSS',!str_contains($css,'Space Grotesk')&&!str_contains($css,'JetBrains Mono'));
+$check('design tokens and tabular number styling exist',str_contains($css,'--control-h:44px')&&str_contains($css,'--control-h-sm:36px')&&str_contains($css,'--fs-2xl:24px')&&str_contains($css,'font-variant-numeric:tabular-nums'));
+$check('three button styles exist',str_contains($css,'.btn-primary')&&str_contains($css,'.btn-secondary')&&str_contains($css,'.btn-danger')&&str_contains($css,'.btn-danger-solid'));
+$check('global links use the accent color',preg_match('/(?:^|\n)a\{color:var\(--accent\);text-decoration:none\}/',$css)===1);
+$check('shipment filters expose all four labels and specified placeholder',str_contains($ship,'id="shipments-filterbar"')&&str_contains($ship,"t('search')")&&str_contains($ship,"t('status')")&&str_contains($ship,"t('date_from')")&&str_contains($ship,"t('date_to')")&&str_contains($ship,"t('shipment_search_placeholder')"));
+$check('shipment table has seven compact columns and one-line actions',str_contains($ship,'class="grid shipments-table"')&&preg_match_all('/<th\\b/',$ship)>=7&&str_contains($ship,'shipment-more-menu')&&str_contains($ship,"t('pallets_qty_short')")&&str_contains($css,'.shipment-more:not([open])>.shipment-more-menu,.mobile-more:not([open])>.mobile-more-sheet{display:none!important}')&&!str_contains($ship,"t('planned_carrier'))?>"));
+$check('dashboard plural pallet labels and 7-day mobile chart exist',str_contains($dashboard,"pallet_unit_one")&&str_contains($dashboard,"pallet_unit_many")&&str_contains($dashboard,'array_slice($chart,-7,null,true)')&&str_contains($dashboard,'dashboard-chart-mobile'));
+$check('single ranking card fills the row',str_contains($css,'.dashboard-rankings>.card:only-child{grid-column:1/-1}'));
+$check('label preview SH no longer repeats SH and technical note is removed',str_contains($formJs,"sh.textContent=shValue||cfg.shManualRequired||'SH manual required'")&&str_contains($formJs,'const typedSh=')&&!str_contains($new,'CMR positions loaded from cmr_fields')&&str_contains($new,'preview-panel-wrap'));
+$check('customer and carrier edit/toggle actions use shared button classes',str_contains($customers,'btn-secondary btn-sm')&&str_contains($customers,'btn-danger')&&str_contains($carriers,'btn-secondary btn-sm')&&str_contains($carriers,'btn-danger'));
+$check('Ctrl K badge removed from shared topbar and all keycap-only CSS rules removed',!str_contains($render,'<kbd')&&!str_contains($css,'kbd'));
+$check('mobile nav has four primary destinations plus More, SVG and no main-bar logout',str_contains($render,'nav_icon($icon)')&&str_contains($render,'nav_icon(\'more\')')&&str_contains($render,'mobile-more-sheet')&&!str_contains($render,'implode(\'\',$mobile).$moreHtml.\'<form method="post" action="logout.php"'));
+$check('mobile More sheet includes language, password and final logout',str_contains($render,"t('language')")&&str_contains($render,"t('change_password')")&&str_contains($render,"class=\"mobile-logout\""));
+$check('mobile touch targets and equal five-column grid exist',str_contains($css,'grid-template-columns:repeat(5,minmax(0,1fr))')&&str_contains($css,'a.btn,button,summary,.table-link{min-height:44px}'));
+$check('login centered with full-width primary and password visibility control',str_contains($login,'body class="login"')&&str_contains($login,'toggle-password')&&str_contains($js,'password.type=visible?\'text\':\'password\'')&&str_contains($css,'body.login .loginbox form>button{width:100%'));
+$check('login language links use a vertical separator and 44px targets',str_contains($css,"body.login .login-langs a+a:before{content:'|'")&&str_contains($css,'body.login .login-langs a{display:inline-flex'));
+$check('no new database migrations or business endpoints',!is_dir($root.'/sql/migrations/013_visual_finish')&&!str_contains($ship,'ALTER TABLE')&&!str_contains($dashboard,'UPDATE shipments'));
+$failed=array_keys($checks,false);
+echo "\n".count($checks)." visual static checks, ".count($failed)." failures.\n";
+exit($failed?1:0);

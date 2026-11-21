@@ -1,0 +1,137 @@
+# fnControl — registro de decisões de engenharia
+Documento de contexto. **Não** é instrução operacional; para regras de
+código, consultar `CLAUDE.md`.
+> A aprovação deste documento não descongela o atualizador, não autoriza
+> alterações no banco e não inicia nenhuma implementação. É a aprovação
+> das regras de engenharia e governança do FNCTRL.
+## Governança
+- **Claude Code** — desenvolve, investiga, apresenta evidências.
+- **ChatGPT** — revisão técnica independente. Não implementa.
+- **Felipe** — proprietário. Decide, aprova, autoriza.
+## Fatos confirmados por inspeção (leitura estática)
+> Os fatos técnicos deste documento refletem o código e o ambiente
+> disponíveis na inspeção registrada. Não devem ser interpretados
+> automaticamente como confirmação do estado atual de produção. Uma nova
+> verificação é necessária quando a decisão depender desse estado —
+> especialmente para versões, migrações, configurações e arquivos que
+> podem ter mudado desde a inspeção.
+- Sem autoload. `bootstrap.php` carrega 14 arquivos; `product.php` e
+  `license*.php` entram por `require_once` de outros arquivos;
+  `install.php` só pelo instalador; `migration_journal.php` só por teste.
+- `public/install/` não existe; instalador é CLI em
+  `bin/fncontrol-install.php`.
+- `system_updates.php` (underscore, não hyphen).
+- `phpstan.neon`: level 4, paths `app/core|views|data`, `public`, `bin`;
+  `tests/` fora. Sem baseline, sem `ignoreErrors`. `phpVersion: 80300`.
+- PHPStan não instalado no ambiente de inspeção; runner imprime "skipped".
+- `tests/v130pl8_phpstan_level_test.php` exige `level >= 4`.
+- CSRF em todos os POST identificados; login e logout também.
+- Não há webhooks nem endpoints de entrada autenticados por assinatura.
+- Migração: sem transação por arquivo; registro após conclusão integral;
+  reexecução integral após falha parcial; checksum gravado e **nunca
+  comparado**.
+- `update_safe_path` bloqueia `storage`, `install.lock`, `config.php`;
+  **não** bloqueia `public/install/`.
+- `VERSION` só escrito por `update_write_version()`.
+- `requires == VERSION` (igual). `version > VERSION`. Downgrade bloqueado.
+- `app/data/changelog.php` editado à mão; última entrada 1.3.0 com
+  VERSION 1.6.0.
+- `VERSION.chk` contém 1.0.14; nenhum código o lê (segundo
+  `PATCH_v1.2.7-pl19.md:27`).
+- Dois `009`: `009_cmr_carton_unit.sql`, `009_label_templates.sql`.
+- Dois CSVs: `data/cmr_field_positions_mm.csv` (SHA `abd80df7…`) e
+  `app/data/cmr_field_positions_mm.csv` (SHA `3cb0f704…`).
+- `docs/SPEC.md` diverge: `app/Core/` vs `app/core/`. Escape: o SPEC
+  indica `e(string): string`; o código define `h(mixed): string` em
+  `app/core/helpers.php:6`, única implementação direta de escape HTML
+  identificada nos diretórios analisados (`app/core/`, `app/views/` e
+  `public/`), e `e(string): string` em `app/core/helpers.php:360`,
+  wrapper que só chama `h()`, sem chamadas em `app/` e `public/`.
+  Diferença de convenção, não de função ausente.
+- Diretório **não é repositório Git** no ambiente de inspeção.
+## Decisões pendentes (14)
+Status: **recomendação técnica**, aguardando aprovação de Felipe.
+Aprovar qualquer uma delas não descongela o atualizador nem autoriza
+alterações no banco.
+| # | Item | Estado atual | Recomendação |
+|---|---|---|---|
+| 1 | PHPStan nível 6 | Level 4 global; sem mecanismo por código novo | Manter nível 4 global temporariamente; definir estratégia específica depois |
+| 2 | Onde executar PHPStan | Não instalado; runner pula | Desenvolvimento e CI; não requisito em produção |
+| 3 | Migração manual | Código não distingue ambiente | Em produção, migração exige **implantação formalmente aprovada**, com escopo, backup, plano de execução e validação. Não basta existir página administrativa que execute migrações. Em desenvolvimento, execução manual pode ser autorizada. A infraestrutura do atualizador **permanece congelada**. |
+| 4 | SemVer + `plN` | `requires == VERSION`; `plN` manual | SemVer como **política futura** de versionamento oficial; `plN` como identificador histórico/interno. **Não presumir** que o atualizador atual já implementa a especificação SemVer completa. |
+| 5 | `customers.review`/`merge` | Fora do catálogo; só admin passa | Investigar intenção funcional antes de adicionar |
+| 6 | `image.php` pública | Serve uploads sem login | Pendência de segurança e finalidade funcional |
+| 7 | Ordem CSRF/permissão | Varia por arquivo | Avaliar padronização com CSRF primeiro |
+| 8 | PHPStan em `tests/` | Fora | Não incluir agora; reavaliar depois |
+| 9 | PHP 8.3 ou 8.5 | Composer >=8.3; PHPStan 8.3 | Manter mínimo 8.3 até decisão de elevar |
+| 10 | Changelog | Parado em 1.3.0 | `app/data/changelog.php` como fonte oficial, com sincronização em releases |
+| 11 | Idioma dos documentos | Mistura PT/EN | Código em inglês; docs técnicos preferencialmente em inglês; instruções pessoais podem ser em PT |
+| 12 | `docs/SPEC.md` | Diverge do código | Referência funcional, subordinada ao `CLAUDE.md` |
+| 13 | Arquivos legados na raiz | `VERSION.chk`, `CHECKSUMS.sha256`, `CHANGELOG.md` | Não excluir nem reorganizar sem auditoria e aprovação |
+| 14 | CSV duplicado e dois `009` | Ambos existem | Manter pendente; não corrigir durante outra tarefa |
+## Notas técnicas que não são decisões
+- **Checksum de migração gravado, nunca comparado** (`migrations.php:39-45`).
+  Numa auditoria anterior, produção mostrava diferença em `016`.
+  Corrigir toca o executor — só com aprovação específica.
+- **`public/install/` não bloqueado por `update_safe_path`.** A regra
+  de empacotamento é política; se virar garantia técnica, é linha na
+  lista de segmentos proibidos — também toca o atualizador.
+- **Ordem `csrf_check`/`require_perm`** varia por arquivo. Padronizar é
+  decisão 7; mudar não altera a proteção, só o código de erro em
+  requisição sem token (419 vs 403).
+## Áreas congeladas
+- Atualizador (`system_updates.php`, página Atualizações, JS,
+  validação de `manifest.json`, sha256, instalação de patch, rollback):
+  **infraestrutura congelada.** Leitura permitida; alteração só com
+  aprovação explícita de Felipe em tarefa específica.
+## Current Project Status
+State as of 2026-11-21. These are not approvals; they record what is
+**not** authorized.
+| Item | Status |
+|---|---|
+| DM-3 | Not authorized |
+| DM-4 | Not authorized |
+| Packaging / release / deployment | Not authorized |
+| Update Engine (updater) | Frozen (see "Áreas congeladas") |
+| Production | Out of scope; no access and no change authorized |
+None of the 14 pending decisions above has been formally approved.
+They remain technical recommendations.
+## Approved Decision History
+Chronological order. Each entry records the date, the decision and who
+approved it. A favourable review by ChatGPT is a condition, not an
+authorization.
+### 2026-11-21 — Governance v2.0
+- `CLAUDE.md` v2.0 and this document applied to the repository.
+- Approved by: Felipe.
+### 2026-11-21 — DM-1 (colour tokens) — APPROVED
+- `public/assets/app.css`: 155 tokens + 17 base variables (172 colour
+  variables); expansion byte-identical to the frozen reference.
+- Approved `app.css` SHA-256:
+  `96fcea93fd9da756d9961b6bee87b94c405a12dc61b4923cb11b8eca1472ca12`.
+- Approved by: Felipe.
+### 2026-11-21 — DM-2 (dark palette) — design decisions
+- Decisions 1–5 approved.
+- Decision 6 (PDF regression) deferred to DM-4 as an acceptance item.
+  It is not reported as done in DM-2.
+- Option A approved for the placeholder colour when printing in the dark
+  theme.
+- Approved by: Felipe.
+### 2026-11-21 — DM-2 — implementation authorized
+- Against Technical Plan Revision 6, SHA-256
+  `a882489b782838c4ef402b7624854badae71d2d6783af3fa5d53062d24e2aacf`.
+- Adjustments approved during implementation:
+  1. removal of the END marker from the DM-2 block (compatibility with
+     test `v127pl2`, which requires the file to end with `}`);
+  2. narrow-screen print rule `@media print and (max-width:760px)` for
+     the global search placeholder, protected by 760/761 px boundary
+     tests.
+- Approved by: Felipe.
+### 2026-11-21 — DM-2 — CLOSED AND APPROVED
+- After a favourable independent technical review.
+- Final `app.css` SHA-256:
+  `79df6222a92da415d747d3ae7dfcda8500c112318bcc22177c9cdf8a73ea26d4`.
+- Delivery: `dm2_impl_r2.zip`; 8 files as listed in the diff.
+- Recorded caveats: PHPStan and Pest were not run; do not consider them
+  passed.
+- This approval closes DM-2 only.
+- Approved by: Felipe.

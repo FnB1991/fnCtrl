@@ -1,0 +1,3 @@
+<?php
+declare(strict_types=1);
+$root=dirname(__DIR__);$name=basename((string)($_GET['name']??''));if($name===''||!preg_match('/^[A-Za-z0-9._-]+$/',$name)){http_response_code(404);exit;}$path=$root.'/storage/uploads/'.$name;if(!is_file($path)){http_response_code(404);exit;}$mime=(new finfo(FILEINFO_MIME_TYPE))->file($path);if(!in_array($mime,['image/png','image/jpeg','image/svg+xml'],true)){http_response_code(404);exit;}header('Content-Type: '.$mime);if($mime==='image/svg+xml'){header("Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; sandbox");header('Content-Disposition: inline');}header('Cache-Control: public, max-age=3600');readfile($path);

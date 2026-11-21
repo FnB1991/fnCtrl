@@ -1,0 +1,205 @@
+<?php
+declare(strict_types=1);
+
+/**
+ * Render smoke test for the views touched by fnControl 1.1.0-pl2.
+ * Uses a deterministic PDO-compatible in-memory fixture; no production DB is opened.
+ */
+class Pl2FakeStatement extends PDOStatement {
+    private array $params = [];
+    public function __construct(private string $sql) {}
+    public function execute(?array $params = null): bool { $this->params = $params ?? []; return true; }
+    public function fetchAll(int $mode = PDO::FETCH_DEFAULT, mixed ...$args): array {
+        if ($mode === PDO::FETCH_COLUMN && str_contains($this->sql, 'FROM carriers')) return ['DHL'];
+        if (str_contains($this->sql, 'SELECT s.*,GROUP_CONCAT')) {
+            return [[
+                'sh'=>'NL2611700016','rev'=>0,'company'=>'Example Customer BV','country_iso'=>'NL',
+                'crns'=>'CRN-123456','cmr_status'=>'Cancelled','loading_status'=>'Pending',
+                'pallets'=>2,'ctn'=>13,'cmr_date'=>'2026-11-17','printed_at'=>'2026-11-17 12:15:00',
+                'planned_carrier'=>'DHL','loaded_carrier'=>'','gross_kg'=>'120.00'
+            ]];
+        }
+        if (str_contains($this->sql, 'SELECT printed_at,loaded_at FROM shipments')) {
+            return [['printed_at'=>gmdate('Y-m-d H:i:s'),'loaded_at'=>null]];
+        }
+        if (str_contains($this->sql, 'SELECT sh,company,cmr_status,loading_status,pallets,ctn FROM shipments')) {
+            return [[
+                'sh'=>'NL2611700016','company'=>'Example Customer BV','cmr_status'=>'Cancelled',
+                'loading_status'=>'Pending','pallets'=>2,'ctn'=>13
+            ]];
+        }
+        if (str_contains($this->sql, 'FROM cmr_fields')) {
+            $fields = [];
+            foreach ([
+                ['g_l3',21.1,130.6,36.1,4.0,'Arial 9pt',9,'left'],
+                ['g_desc',21.1,177.4,88.3,4.2,'Arial bold 10pt',10,'left'],
+                ['g_v3',57.2,130.6,14.1,4.0,'Arial 9pt',9,'center'],
+                ['g_u3',72.3,130.6,20.1,4.0,'Arial 9pt',9,'left'],
+                ['g_u1',72.3,122.6,20.1,4.0,'Arial 9pt',9,'left'],
+                ['e_city',44.3,253.3,18.0,3.8,'Arial 9pt, right aligned',9,'right'],
+                ['e_date',69.3,253.3,30.0,3.8,'Arial 9pt',9,'left'],
+                ['y_name',83.0,264.9,29.7,4.0,'Arial 9pt',9,'left'],
+                ['y_truck',83.0,272.8,29.7,4.0,'Arial 9pt',9,'left'],
+                ['y_date',83.0,280.7,29.7,4.0,'Arial 9pt',9,'left'],
+            ] as [$key,$x,$y,$w,$h,$font,$size,$align]) {
+                $fields[] = ['field_key'=>$key,'x_mm'=>$x,'y_mm'=>$y,'w_mm'=>$w,'h_mm'=>$h,'font'=>$font,'size_pt'=>$size,'align'=>$align];
+            }
+            return $fields;
+        }
+        if (str_contains($this->sql, 'TIMESTAMPDIFF(DAY,printed_at')) return [];
+        if (str_contains($this->sql, 'SELECT company,COUNT(*) shipments')) {
+            return [['company'=>'Example Customer BV','shipments'=>4,'pallets'=>8]];
+        }
+        if (str_contains($this->sql, 'SELECT carrier,COUNT(*) shipments')) {
+            return [['carrier'=>'DHL','shipments'=>3,'pallets'=>6]];
+        }
+        if (str_contains($this->sql, 'FROM customers')) {
+            return [['id'=>1,'company'=>'Example Customer BV','street'=>'Street 1','postcode_city'=>'Eindhoven','country'=>'Netherlands','country_iso'=>'NL','active'=>1]];
+        }
+        if (str_contains($this->sql, 'FROM carriers')) {
+            return [['id'=>1,'name'=>'DHL','contact'=>'Ops','phone'=>'123','email'=>'ops@example.test','notes'=>'','active'=>1]];
+        }
+        if (str_contains($this->sql, 'FROM users WHERE deleted_at IS NULL ORDER BY') || str_contains($this->sql, 'FROM users ORDER BY')) {
+            return [['id'=>2,'login'=>'warehouse-op','display_name'=>'Warehouse Operator','role'=>'operator','active'=>1,'last_login_at'=>null]];
+        }
+        if (str_contains($this->sql, 'FROM history')) return [];
+        if (str_contains($this->sql, 'FROM pallets')) return [];
+        return [];
+    }
+    public function fetch(int $mode = PDO::FETCH_DEFAULT, int $cursorOrientation = PDO::FETCH_ORI_NEXT, int $cursorOffset = 0): mixed { return false; }
+    public function fetchColumn(int $column = 0): mixed {
+        if (str_contains($this->sql, "loading_status='Pending'")) return 3;
+        if (str_contains($this->sql, "loading_status='Partial'")) return 1;
+        if (str_contains($this->sql, "loading_status='Loaded'")) return 2;
+        return 2;
+    }
+}
+class Pl2FakePDO extends PDO {
+    public function __construct() {}
+    public function prepare(string $query, array $options = []): PDOStatement|false { return new Pl2FakeStatement($query); }
+    public function query(string $query, ?int $fetchMode = null, mixed ...$fetchModeArgs): PDOStatement|false { return new Pl2FakeStatement($query); }
+}
+$GLOBALS['pl2_db'] = new Pl2FakePDO();
+function db(): PDO { return $GLOBALS['pl2_db']; }
+function require_perm(string $permission): array { return ['id'=>1,'login'=>'pl2-test','display_name'=>'PL2 Test','role'=>'admin']; }
+function require_login(): array { return ['id'=>1,'login'=>'pl2-test','display_name'=>'PL2 Test','role'=>'admin']; }
+function country_iso(string $country): string { return strtoupper($country)==='NETHERLANDS'?'NL':''; }
+function can(string $permission): bool { return true; }
+function current_user(): array { return ['id'=>1,'login'=>'pl2-test','display_name'=>'PL2 Test','role'=>'admin']; }
+function current_lang(): string { return 'en'; }
+function format_weight(mixed $value,bool $unit=true): string { $v=number_format((float)$value,2,'.','');return $unit?$v.' kg':$v; }
+function display_user_identity(string $login): array { return ['name'=>$login,'login'=>$login]; }
+function setting(string $key,string $default=''): string { return $default; }
+// v1.4.0-pl4: new.php shows the installation's reference format (references.php is loaded by bootstrap in the app)
+if(!function_exists('normalize_crn')){function normalize_crn(string $c):string{return strtoupper((string)preg_replace('/[\s\-_\.\/]+/u','',trim($c)));}}
+require_once dirname(__DIR__).'/app/core/references.php';
+require_once dirname(__DIR__).'/app/core/license.php'; // v1.4.0-pl6
+function is_protected_user_login(string $login): bool { return false; }
+function t(string $key,array $vars=[]): string {
+    $map=['status_cancelled'=>'Cancelled','status_pending'=>'Pending','status_printed'=>'Printed',
+        'status_loaded'=>'Loaded','status_partial'=>'Partial','welcome'=>'Dashboard',
+        'dashboard_activity_14_days'=>'Activity','dashboard_created'=>'Created',
+        'dashboard_loaded'=>'Loaded','recent_shipments'=>'Recent shipments',
+        'dashboard_top_customers'=>'Top customers','dashboard_top_carriers'=>'Top carriers',
+        'dashboard_last_3_months'=>'Last 3 months','dashboard_shipments'=>'Shipments',
+        'th_pallets'=>'Pallets','th_customer'=>'Customer','planned_carrier'=>'Carrier',
+        'th_sh_rev'=>'SH / Rev','th_reference'=>'References','status'=>'Status',
+        'th_qty'=>'Quantity','th_date'=>'Date','actions'=>'Actions','search'=>'Search',
+        'all_statuses'=>'All statuses','date_from'=>'From','date_to'=>'To',
+        'shipment_search_placeholder'=>'SH, customer, CRN or PO','export_csv'=>'Export CSV',
+        'no_records'=>'No records','correct'=>'Correct','reprint'=>'Reprint',
+        'more_actions'=>'More actions','history_link'=>'History','cancel'=>'Cancel',
+        'cancel_reason'=>'Reason','confirm_cancel'=>'Confirm cancellation',
+        'close'=>'Close','select_shipment'=>'Select shipment','loading'=>'Loading',
+        'request_failed'=>'Request failed','reprint_document'=>'Document',
+        'print_labels'=>'Labels','both'=>'Both','reprint_reason'=>'Reason',
+        'continue'=>'Continue','cancel_reason'=>'Reason','cmr_status'=>'CMR status',
+        'loading_status'=>'Loading status','pallets'=>'Pallets','gross_kg'=>'Gross weight (kg)',
+        'shipment'=>'Shipment','shipment_details'=>'Shipment details','customer'=>'Customer',
+        'street'=>'Street','postcode_city'=>'Postcode / City','country'=>'Country','iso'=>'ISO',
+        'cmr_date'=>'CMR date','qty'=>'Quantity','goods'=>'Goods','instructions'=>'Instructions',
+        'created_by'=>'Created by','created_at'=>'Created at','loaded_by'=>'Loaded by',
+        'loaded_at'=>'Loaded at','actual_carrier'=>'Actual carrier','truck_plate'=>'Truck plate',
+        'load_notes'=>'Load notes','cancel_reason'=>'Cancel reason','active_references'=>'References',
+        'th_position'=>'Position','th_crn'=>'CRN','th_po'=>'PO','pallet_number'=>'Pallet',
+        'pallet_code'=>'Code','pallet_status'=>'Status','scanned_at_by'=>'Scanned at / by',
+        'history'=>'History','th_user'=>'User','th_event'=>'Event','th_details'=>'Details'];
+    $v=$map[$key]??$key;
+    foreach($vars as $k=>$value)$v=str_replace('{'.$k.'}',(string)$value,$v);
+    return $v;
+}
+function h(mixed $v): string { return htmlspecialchars((string)$v,ENT_QUOTES|ENT_SUBSTITUTE,'UTF-8'); }
+function csp_nonce(): string { return 'pl2-render-test-nonce'; }
+function app_relative_path_text(string $value): string { return str_replace(dirname(__DIR__),'.',$value); }
+function asset_url(string $path):string{return $path.'?v=fixture';}
+function qty_label(int $n): string { return $n.' cartons'; }
+function fmt_local(?string $v): string { return $v??'—'; }
+function parse_csv_rows(string $file): array {
+    $rows=[];$fh=fopen($file,'rb');if(!$fh)return $rows;$headers=fgetcsv($fh);if(!$headers){fclose($fh);return $rows;}
+    while(($row=fgetcsv($fh))!==false){if(count($row)===count($headers))$rows[]=array_combine($headers,$row);}fclose($fh);return $rows;
+}
+
+function app_url(string $page='dashboard',array $params=[]): string { return 'index.php?'.http_build_query(['p'=>$page]+$params); }
+function csrf_field(): string { return '<input type="hidden" name="_csrf" value="test">'; }
+function page_header(string $title): void { echo '<!doctype html><html><body><h1>'.h($title).'</h1>'; }
+function page_footer(): void { echo '</body></html>'; }
+function get_shipment(string $sh): array|false {
+    return ['sh'=>$sh,'rev'=>0,'company'=>'Example Customer BV','country_iso'=>'NL','crns'=>'CRN-123456',
+        'cmr_status'=>'Cancelled','loading_status'=>'Pending','pallets'=>2,'ctn'=>13,
+        'cmr_date'=>'2026-11-17','printed_at'=>'2026-11-17 12:15:00','planned_carrier'=>'DHL',
+        'loaded_carrier'=>'','gross_kg'=>'120.00','street'=>'Street 1','postcode_city'=>'Eindhoven',
+        'country'=>'Netherlands','goods'=>'Goods','instructions'=>'','printed_by'=>'pl2-test',
+        'loaded_by'=>'','loaded_at'=>null,'truck_plate'=>'','load_notes'=>'','cancel_reason'=>'Test cancellation',
+        'net_kg_manual'=>null,'refs'=>[]];
+}
+function flash(string $type,string $message): void {}
+function redirect(string $url): never { throw new RuntimeException('Unexpected redirect in GET render: '.$url); }
+function require_post(): void {}
+function permission_catalog(): array { return ['dashboard.view','shipments.view','shipments.create','shipments.print','shipments.correct','shipments.cancel','shipments.export','loading.view','loading.confirm','customers.view','customers.edit','customers.export','carriers.view','carriers.edit','carriers.export','history.view','admin.users','admin.settings','admin.updates','admin.database','admin.integrity','admin.page_setup']; }
+function permission_default(string $role,string $permission): bool { if($role==='admin')return true;if(str_starts_with($permission,'admin.')||str_ends_with($permission,'.export'))return false;return $role==='operator'||($role==='viewer'&&$permission==='dashboard.view'); }
+function roles_all():array{return [['key'=>'admin','name_en'=>'Admin','name_pt'=>'Administrador','name_nl'=>'Beheerder','is_system'=>1],['key'=>'operator','name_en'=>'Operator','name_pt'=>'Operador','name_nl'=>'Operator','is_system'=>1],['key'=>'viewer','name_en'=>'Viewer','name_pt'=>'Visualizador','name_nl'=>'Kijker','is_system'=>1]];}
+function role_name(array $role):string{return $role['name_en'];}
+function role_permission_default(string $role,string $permission):bool{return permission_default($role,$permission);}
+
+$view=$argv[1]??'';
+if ($view==='dashboard') {
+    $_GET=[]; $_SERVER['REQUEST_METHOD']='GET';
+    require dirname(__DIR__).'/app/views/dashboard.php';
+} elseif ($view==='shipments') {
+    $_GET=[]; $_SERVER['REQUEST_METHOD']='GET';
+    require dirname(__DIR__).'/app/views/shipments.php';
+} elseif ($view==='detail') {
+    $_GET=['sh'=>'NL2611700016']; $_SERVER['REQUEST_METHOD']='GET';
+    require dirname(__DIR__).'/app/views/detail.php';
+} elseif (in_array($view,['customers','carriers','users','new','password'],true)) {
+    $_GET=[]; $_SERVER['REQUEST_METHOD']='GET';
+    require dirname(__DIR__).'/app/views/'.$view.'.php';
+} else {
+    $views=['dashboard','shipments','detail','customers','carriers','users','new','password']; $failed=[];
+    foreach($views as $name){
+        $cmd=escapeshellarg(PHP_BINARY).' '.escapeshellarg(__FILE__).' '.escapeshellarg($name);
+        exec($cmd.' 2>&1',$lines,$code);
+        $html=implode("\n",$lines); $lines=[];
+        $ok=$code===0 && str_contains($html,'<!doctype html>');
+        if($name==='shipments') $ok=$ok && str_contains($html,'class="pill cancelled">Cancelled</span>') && !preg_match('/class="pill pending">Pending<\/span>/',$html);
+        if($name==='detail') $ok=$ok && str_contains($html,'<strong>Cancelled</strong>') && !str_contains($html,'<strong>Pending</strong>');
+        if($name==='dashboard') $ok=$ok && str_contains($html,'class="pill cancelled">Cancelled</span>') && !preg_match('/class="pill pending">Pending<\/span>/',$html);
+        if($name==='customers') $ok=$ok && str_contains($html,'Example Customer BV');
+        if($name==='carriers') $ok=$ok && str_contains($html,'DHL');
+        if($name==='users') $ok=$ok && str_contains($html,'Warehouse Operator');
+        if($name==='new') $ok=$ok && str_contains($html,'shipment-form')
+            && str_contains($html,'data-cmr-bind="g_l3"')
+            && str_contains($html,'data-cmr-bind="g_desc"')
+            && !str_contains($html,'data-cmr-bind="g_v3"')
+            && !str_contains($html,'data-cmr-bind="g_u3"')
+            && str_contains($html,'font-weight:700');
+        if($name==='customers') $ok=$ok && str_contains($html,'assets/customers.js?v=fixture');
+        if($name==='shipments') $ok=$ok && str_contains($html,'assets/shipments.js?v=fixture');
+        if($name==='new') $ok=$ok && str_contains($html,'assets/shipment-form.js?v=fixture');
+        if($name==='password') $ok=$ok && str_contains($html,'autocomplete="current-password"') && str_contains($html,'autocomplete="new-password"');
+        echo ($ok?'PASS ':'FAIL ').$name.' view executed with simulated PDO; rendered fixture data checked'."\n";
+        if(!$ok){$failed[]=$name;echo substr($html,0,1600)."\n";}
+    }
+    echo count($views)-count($failed).'/'.count($views).' view renders passed'."\n";
+    exit($failed?1:0);
+}

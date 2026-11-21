@@ -1,0 +1,42 @@
+# fnControl / FNCTRL — files that must never be committed
+
+# Local configuration and secrets
+/config.php
+/.env
+/.env.*
+*.pem
+*.key
+*.p12
+*.sql
+!/sql/**/*.sql
+*.sql.gz
+*.dump
+
+# Composer / tooling (no Composer runtime in this project; dev tools only)
+/vendor/
+/.phpstan-cache/
+/.phpunit.cache/
+/.phpunit.result.cache
+
+# Runtime storage: keep the folders, never the data
+/storage/secrets/*
+!/storage/secrets/.gitkeep
+/storage/updates/*
+!/storage/updates/.gitkeep
+!/storage/updates/.htaccess
+/storage/backups/
+/storage/migrations/*
+!/storage/migrations/.gitkeep
+/storage/verification/*
+!/storage/verification/.gitkeep
+/storage/uploads/*
+!/storage/uploads/.gitkeep
+!/storage/uploads/label-logo.png
+
+# Logs, OS and editor files
+*.log
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.swp

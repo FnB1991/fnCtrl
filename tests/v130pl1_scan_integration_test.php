@@ -1,0 +1,75 @@
+<?php
+declare(strict_types=1);
+// v1.3.0-pl1: pallet scanning against a real database (SQLite in memory) through the real scanning.php + pallet_token().
+$root=dirname(__DIR__);$fail=0;
+function check(string $name,bool $ok):void{global $fail;echo ($ok?'PASS':'FAIL')." $name\n";if(!$ok)$fail++;}
+final class FnSqlitePdo extends PDO{
+  public static function tr(string $sql):string{$sql=str_replace(['UTC_TIMESTAMP()'],["datetime('now')"],$sql);return preg_replace('/\s+FOR UPDATE/i','',$sql);}
+  public function prepare(string $q,array $o=[]):PDOStatement|false{return parent::prepare(self::tr($q),$o);}
+  public function query(string $q,?int $m=null,mixed ...$a):PDOStatement|false{return parent::query(self::tr($q));}
+}
+$pdo=new FnSqlitePdo('sqlite::memory:');$pdo->setAttribute(PDO::ATTR_ERRMODE,PDO::ERRMODE_EXCEPTION);
+$pdo->exec("CREATE TABLE shipments(sh TEXT PRIMARY KEY,cmr_status TEXT,loading_status TEXT)");
+$pdo->exec("CREATE TABLE pallets(id INTEGER PRIMARY KEY,sh TEXT,pallet_no INTEGER,code TEXT UNIQUE,status TEXT,scanned_at TEXT,scanned_by TEXT,scan_seq INTEGER,scan_source TEXT)");
+$pdo->exec("CREATE TABLE scan_events(id INTEGER PRIMARY KEY,client_event_id TEXT UNIQUE,ts TEXT,user_login TEXT,device_id TEXT,raw_code TEXT,result TEXT,sh_expected TEXT,sh_found TEXT,pallet_code TEXT)");
+$GLOBALS['CONFIG']=['app'=>['app_secret'=>str_repeat('k',40)]];
+$T=[];
+require "$root/app/core/helpers.php";require "$root/app/core/scanning.php";
+foreach([['NL2611M0001','Printed','Pending',3],['NL2611M0002','Printed','Pending',2],['NL2611M0003','Printed','Loaded',1]] as [$sh,$c,$l,$n]){
+  $pdo->prepare('INSERT INTO shipments VALUES(?,?,?)')->execute([$sh,$c,$l]);
+  for($i=1;$i<=$n;$i++)$pdo->prepare("INSERT INTO pallets(sh,pallet_no,code,status) VALUES(?,?,?,'active')")->execute([$sh,$i,$sh.'-P0'.$i]);
+}
+$pdo->exec("INSERT INTO pallets(sh,pallet_no,code,status) VALUES('NL2611M0001',4,'NL2611M0001-P04','void')");
+$qr=fn(string $code)=>$code.'.'.pallet_token($code);
+$id=fn()=>sprintf('%08x-%04x-4%03x-8%03x-%012x',random_int(0,0xffffffff),random_int(0,0xffff),random_int(0,0xfff),random_int(0,0xfff),random_int(0,0xffffffffffff));
+$scan=fn(string $raw,string $src='camera',?string $eid=null,string $sh='NL2611M0001')=>pallet_scan_record($pdo,$sh,$raw,$src,$eid??$id(),'joao');
+
+check('parse: QR payload',pallet_scan_parse('nl2611m0001-p01.abcdef')===['code'=>'NL2611M0001-P01','token'=>'ABCDEF']);
+check('parse: rubbish rejected',pallet_scan_parse('https://evil.example/x')===null&&pallet_scan_parse('')===null);
+$r=$scan($qr('NL2611M0001-P01'));check('valid label: ok, 1 of 3',$r['result']==='ok'&&$r['scanned']===1&&$r['total']===3&&$r['pallet_no']===1);
+$r=$scan($qr('NL2611M0001-P01'));check('same pallet again: duplicate, count unchanged',$r['result']==='duplicate'&&$r['scanned']===1);
+$r=$scan($qr('NL2611M0002-P01'));check('pallet of another shipment: wrong_shipment with its SH',$r['result']==='wrong_shipment'&&$r['sh_found']==='NL2611M0002'&&$r['scanned']===1);
+$r=$scan('NL2611M0001-P02.AAAAAA');check('forged token: invalid_token',$r['result']==='invalid_token');
+$r=$scan('NL2611M0001-P02');check('camera scan without token: invalid_token',$r['result']==='invalid_token');
+$r=$scan('hello world');check('foreign QR: invalid',$r['result']==='invalid');
+$r=$scan($qr('NL2611M0001-P04'));check('voided pallet: void',$r['result']==='void');
+$eid=$id();$a=$scan($qr('NL2611M0001-P02'),'camera',$eid);$b=$scan($qr('NL2611M0001-P02'),'camera',$eid);
+check('network retry with same id is idempotent (no double count)',$a['result']==='ok'&&$b['result']==='ok'&&$b['replayed']===true&&$b['scanned']===2);
+$reuse=function(callable $f){try{$f();return 'accepted';}catch(ScanRequestException $e){return 'rejected';}};
+check('same id reused for another shipment is rejected (no false "ok")',$reuse(fn()=>pallet_scan_record($pdo,'NL2611M0002',$qr('NL2611M0002-P01'),'camera',$eid,'joao'))==='rejected');
+check('same id reused with another code is rejected',$reuse(fn()=>pallet_scan_record($pdo,'NL2611M0001',$qr('NL2611M0001-P03'),'camera',$eid,'joao'))==='rejected');
+check('same id reused by another user is rejected',$reuse(fn()=>pallet_scan_record($pdo,'NL2611M0001',$qr('NL2611M0001-P02'),'camera',$eid,'maria'))==='rejected');
+$r=$scan('3','manual');check('typed pallet number: ok, marked manual, 3 of 3',$r['result']==='ok'&&$r['scanned']===3&&$pdo->query("SELECT scan_source FROM pallets WHERE code='NL2611M0001-P03'")->fetchColumn()==='manual');
+$r=$scan('9','manual');check('typed number that does not exist: unknown',$r['result']==='unknown');
+$seq=$pdo->query("SELECT group_concat(scan_seq) FROM (SELECT scan_seq FROM pallets WHERE sh='NL2611M0001' AND status='active' ORDER BY pallet_no)")->fetchColumn();
+check('scan order recorded 1,2,3',$seq==='1,2,3');
+check('scanned_by recorded',$pdo->query("SELECT COUNT(*) FROM pallets WHERE scanned_by='joao'")->fetchColumn()==3);
+$r=$scan($qr('NL2611M0003-P01'),'camera',null,'NL2611M0003');check('already-loaded shipment: not_pending',$r['result']==='not_pending');
+check('every attempt is logged once (11 attempts, the network retry not doubled)',(int)$pdo->query('SELECT COUNT(*) FROM scan_events')->fetchColumn()===11);
+$bad=false;try{$scan($qr('NL2611M0001-P01'),'camera','not-a-uuid');}catch(ScanRequestException $e){$bad=true;}check('invalid client id rejected',$bad);
+
+$idx=file_get_contents("$root/public/index.php");$boot=file_get_contents("$root/app/core/bootstrap.php");$view=file_get_contents("$root/app/views/loading-scan.php");$js=file_get_contents("$root/public/assets/loading-scan.js");
+check('scan API needs POST, loading.confirm and CSRF',preg_match("/p==='loading-scan-api'\) \{\s*\/\/[^\n]*\n\s*require_post\(\); \\\$scanUser=require_perm\('loading.confirm'\); csrf_check\(\);/",$idx)===1);
+check('API: 422 only for bad requests, 503 (retry) for any other failure',str_contains($idx,"catch(ScanRequestException \$e) {")&&str_contains($idx,"http_response_code(503); header('Retry-After: 3');"));
+check('JS keeps the scan queued on 5xx and retries',str_contains($js,'const final=res.status>=400&&res.status<500;if(!final)setTimeout(pump,3000);return final;'));
+// a transient DB error must surface as an exception that is NOT a ScanRequestException
+$broken=new FnSqlitePdo('sqlite::memory:');$broken->setAttribute(PDO::ATTR_ERRMODE,PDO::ERRMODE_EXCEPTION);
+$kind='none';try{pallet_scan_record($broken,'NL2611M0001',$qr('NL2611M0001-P01'),'camera',$id(),'joao');}catch(ScanRequestException $e){$kind='request';}catch(Throwable $e){$kind='transient';}
+check('database failure is transient (retried), not a bad request',$kind==='transient');
+check('expired CSRF: token renewed and the same item resent (not dropped)',str_contains($js,"if(res.status===419){if(await renewToken()){setTimeout(pump,200);}")&&str_contains($idx,"if (\$p==='csrf-token') {")&&str_contains($idx,"echo json_encode(['ok'=>true,'token'=>csrf_token(),'login'=>"));
+check('ended session (sign-in page instead of JSON): queue kept and retried',str_contains($js,"if(!r){say(d.msgSession,'error');beep(false);setTimeout(async()=>{await renewToken();pump();},5000);return false;}"));
+check('queue survives a page reload (sessionStorage) and is resent',str_contains($js,"sessionStorage.setItem(qKey,JSON.stringify(foreign.concat(queue)))")&&str_contains($js,'if(queue.length)pump();'));
+check('queue is stored per user and every item carries its user',str_contains($js,"const qKey='fnc-scan-queue-'+encodeURIComponent(JSON.stringify([d.sh,d.user]));")&&str_contains($js,'foreign.concat(queue)')&&!str_contains($js,'item.user!==d.user)return true')&&str_contains($js,'queue.push({code,source,id:uuid(),user:d.user})')&&str_contains($js,'expected_user:d.user'));
+check('API refuses (409, nothing recorded) when the signed-in user is not the one who scanned',str_contains($idx,"if((string)(\$_POST['expected_user']??'')!==(string)(\$scanUser['login']??'')){http_response_code(409);"));
+check('409 keeps the item queued; token renewal checks the login',str_contains($js,"if(res.status===409){say(d.msgOtherUser,'error');")&&str_contains($js,"if(j.login!==d.user){say(d.msgOtherUser,'error');return false;}"));
+check('scan page route requires loading.confirm',str_contains($idx,"'loading-scan'=>'loading.confirm'"));
+check('camera blocked by default, allowed only on the scan page',str_contains($boot,'Permissions-Policy: camera=(), microphone=()')&&preg_match("/if \(\\\$p==='loading-scan'\) \{[^}]*header\('Permissions-Policy: camera=\(self\), microphone=\(\), geolocation=\(\), payment=\(\), usb=\(\)',true\);/s",$idx)===1);
+check('JS: queued sends (typed value never dropped while busy)',str_contains($js,'queue.push({code,source,id:uuid(),user:d.user})')&&!str_contains($js,'if(busy)return'));
+check('JS: camera stops when complete, whatever the last result',str_contains($js,'if(r.total>0&&r.scanned>=r.total&&!complete){complete=true;stop();'));
+check('JS: no double start; stream discarded if hidden/complete after the permission prompt',str_contains($js,'if(starting||stream||complete)return;')&&str_contains($js,'if(document.hidden||complete){s.getTracks().forEach(t=>t.stop());return;}'));
+check('scripts are external (CSP script-src self)',str_contains($view,"asset_url('assets/vendor/jsQR.js')")&&!preg_match('/<script>(?!<)/',$view));
+check('jsQR vendored unchanged (v1.4.0 build)',hash_file('sha256',"$root/public/assets/vendor/jsQR.js")==='bc40c8a15196236b2314db0856f72ca0b49980cd5413b8c852a7349f5fee0859');
+check('camera stops when the page is hidden',str_contains($js,"visibilitychange")&&str_contains($js,'getTracks().forEach(t=>t.stop())'));
+check('confirmation reuses loading-save (same rules as the dialog)',str_contains($view,"app_url('loading-save')"));
+foreach(['en','pt','nl'] as $l){$L=require "$root/lang/$l.php";$miss=array_filter(['scan_pallets','scan_title','scan_start_camera','scan_stop_camera','scan_ready','scan_manual_label','scan_manual_add','scan_ok','scan_duplicate','scan_wrong_shipment','scan_invalid','scan_invalid_token','scan_unknown','scan_void','scan_not_pending','scan_network_error','scan_camera_denied','scan_camera_unavailable','scan_complete','scan_state_done','scan_state_missing','scan_back_to_list','pallet_n'],fn($k)=>empty($L[$k]));check("$l has the scan texts",!$miss);}
+exit($fail===0?0:1);

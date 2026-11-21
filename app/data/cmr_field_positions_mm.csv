@@ -1,0 +1,67 @@
+field,x_mm,y_mm,width_mm,height_mm,font,content
+s_name,21.1,14.9,62.0,4.2,Arial bold 10pt,Box 1 sender company
+s_str,21.1,19.1,62.0,3.8,Arial 9pt,Box 1 sender street
+s_city,21.1,22.8,62.0,3.8,Arial 9pt,Box 1 sender postcode + city
+s_cty,21.1,26.5,62.0,3.8,Arial 9pt,Box 1 sender country
+sh,161.0,16.3,36.0,5.4,"Arial bold 12pt, left","SH digits only (e.g. 2610370010), printed right of the pre-printed ""NL"""
+c_name,21.1,40.8,88.0,4.0,Arial bold 10pt,Box 2 consignee company
+c_str,21.1,44.8,88.0,3.8,Arial 9pt,Box 2 consignee street
+c_city,21.1,48.6,88.0,3.8,Arial 9pt,Box 2 consignee postcode - city
+c_cty,21.1,52.4,88.0,3.8,Arial 9pt,Box 2 consignee country
+c_cont,21.1,56.1,88.0,3.8,Arial 9pt,Box 2 consignee contact (optional)
+d_city,21.1,67.6,88.0,3.8,Arial 9pt,Box 3 place of delivery: postcode - city
+d_cty,21.1,71.5,88.0,3.8,Arial 9pt,Box 3 place of delivery: country
+t_city,21.1,85.4,50.0,3.8,Arial 9pt,Box 4 place of taking over: sender postcode + city
+t_cty,21.1,89.8,36.0,3.8,Arial 9pt,"Box 4 country: fixed text ""The Netherlands"""
+t_date,59.1,89.8,30.0,3.8,"Arial 9pt, date dd-mm-yyyy",Box 4 date (dd-mm-yyyy)
+docs,21.1,102.8,88.0,4.2,Arial bold 10pt,"Box 5 fixed text ""See details in attached Packing List"""
+carrier,113.6,41.8,76.6,4.2,Arial bold 10pt,Box 16 carrier name
+carrier_str,113.6,46.0,76.6,3.8,Arial 9pt,Box 16 carrier street
+carrier_city,113.6,49.8,76.6,3.8,Arial 9pt,Box 16 carrier postcode + city
+carrier_cty,113.6,53.6,76.6,3.8,Arial 9pt,Box 16 carrier country
+g_l1,21.1,122.6,36.1,4.0,Arial 9pt,"Fixed text ""This Order Contains:"""
+g_v1,57.2,122.6,14.1,4.0,"Arial 9pt, centred integer",Number of pallets
+g_u1,72.3,122.6,20.1,4.0,Arial 9pt,"Dynamic text ""Pallet"" / ""Pallets"" based on quantity"
+g_l2,21.1,126.6,36.1,4.0,Arial 9pt,"Fixed text ""Quantity:"""
+g_v2,57.2,126.6,14.1,4.0,"Arial 9pt, centred integer",Number of cartons
+g_u2,72.3,126.6,20.1,4.0,Arial 9pt,"Fixed text ""Carton(s)"""
+g_l3,21.1,130.6,36.1,4.0,Arial 9pt,"Fixed text ""Goods:"""
+g_l4,21.1,134.5,36.1,4.0,Arial 9pt,"Fixed text ""Net Weight"""
+g_v4,57.2,134.5,14.1,4.0,"Arial 9pt, centred 2 decimals",Net weight (2 decimals)
+g_u4,72.3,134.5,20.1,4.0,Arial 9pt,"Fixed text ""Kgs"""
+r_lbl,21.1,141.5,19.1,4.0,Arial 9pt,"Fixed text ""Reference :"""
+box11,159.5,122.6,21.0,4.0,Arial 9pt,"Box 11 gross weight + "" kg"""
+g_desc,57.2,130.6,88.0,4.0,Arial bold 9pt,Box 9 goods description (e.g. Computer Parts)
+keepdry,21.1,197.4,87.9,4.2,Arial bold 10pt,"Box 13 fixed text ""Keep dry!"""
+i13_1,21.1,201.9,87.9,3.8,Arial 9pt,Box 13 extra instruction line 1
+i13_2,21.1,205.7,87.9,3.8,Arial 9pt,Box 13 extra instruction line 2
+i13_3,21.1,209.5,87.9,3.8,Arial 9pt,Box 13 extra instruction line 3
+e_city,46.0,245.5,13.8,3.8,"Arial 8pt, left aligned",Box 21 established in (place_city)
+e_date,69.3,245.5,30.0,3.8,"Arial 9pt, left aligned",Box 21 date (dd-mm-yyyy)
+x_name,21.1,264.9,57.9,4.0,Arial bold 9pt,Box 22 sender company
+x_str,21.1,268.9,57.9,3.8,Arial 9pt,Box 22 sender street
+x_city,21.1,272.6,57.9,3.8,Arial 9pt,Box 22 sender postcode + city
+x_cty,21.1,276.4,57.9,3.8,Arial 9pt,Box 22 sender country
+y_name,83.0,263.0,29.7,4.0,Arial 9pt,"Box 23 fixed text ""Name:"""
+y_truck,83.0,270.0,29.7,4.0,Arial 9pt,"Box 23 fixed text ""TruckNr.:"""
+y_date,83.0,277.0,29.7,4.0,Arial 9pt,"Box 23 fixed text ""Date:"""
+ref0,41.2,141.5,30.1,4.0,Arial bold 9pt,"CRN 1 (as typed)"
+po0,72.3,141.5,25.1,4.0,Arial 9pt,"PO 1 - only for Amazon orders, empty otherwise"
+ref1,41.2,145.5,30.1,4.0,Arial bold 9pt,"CRN 2 (as typed)"
+po1,72.3,145.5,25.1,4.0,Arial 9pt,"PO 2 - only for Amazon orders, empty otherwise"
+ref2,41.2,149.5,30.1,4.0,Arial bold 9pt,"CRN 3 (as typed)"
+po2,72.3,149.5,25.1,4.0,Arial 9pt,"PO 3 - only for Amazon orders, empty otherwise"
+ref3,41.2,153.5,30.1,4.0,Arial bold 9pt,"CRN 4 (as typed)"
+po3,72.3,153.5,25.1,4.0,Arial 9pt,"PO 4 - only for Amazon orders, empty otherwise"
+ref4,41.2,157.5,30.1,4.0,Arial bold 9pt,"CRN 5 (as typed)"
+po4,72.3,157.5,25.1,4.0,Arial 9pt,"PO 5 - only for Amazon orders, empty otherwise"
+ref5,99.4,141.5,30.1,4.0,Arial bold 9pt,"CRN 6 (as typed)"
+po5,130.5,141.5,25.1,4.0,Arial 9pt,"PO 6 - only for Amazon orders, empty otherwise"
+ref6,99.4,145.5,30.1,4.0,Arial bold 9pt,"CRN 7 (as typed)"
+po6,130.5,145.5,25.1,4.0,Arial 9pt,"PO 7 - only for Amazon orders, empty otherwise"
+ref7,99.4,149.5,30.1,4.0,Arial bold 9pt,"CRN 8 (as typed)"
+po7,130.5,149.5,25.1,4.0,Arial 9pt,"PO 8 - only for Amazon orders, empty otherwise"
+ref8,99.4,153.5,30.1,4.0,Arial bold 9pt,"CRN 9 (as typed)"
+po8,130.5,153.5,25.1,4.0,Arial 9pt,"PO 9 - only for Amazon orders, empty otherwise"
+ref9,99.4,157.5,30.1,4.0,Arial bold 9pt,"CRN 10 (as typed)"
+po9,130.5,157.5,25.1,4.0,Arial 9pt,"PO 10 - only for Amazon orders, empty otherwise"

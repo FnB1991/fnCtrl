@@ -1,0 +1,27 @@
+<?php
+declare(strict_types=1);
+/*
+ * Copy this file to config.php in the project root only after installation.
+ * The web installer writes config.php automatically outside public/.
+ */
+return [
+    // false = só relatório (Report-Only), usar apenas para diagnóstico
+    'csp_enforce' => true,
+    'db' => [
+        'host' => '127.0.0.1',
+        'port' => 3306,
+        'name' => 'cmr_web',
+        'user' => 'cmr_user',
+        'pass' => 'CHANGE_ME',
+        'charset' => 'utf8mb4',
+    ],
+    'app' => [
+        'timezone' => 'Europe/Amsterdam',
+        'base_url' => '',
+        'installed' => true,
+        'app_secret' => 'GENERATE_A_RANDOM_64_CHARACTER_SECRET',
+    ],
+    // Optional (v1.2.7-pl22): require signed update packages. Create the key pair on your own computer with
+    // php bin/fncontrol-update-sign.php keygen <secret-key-file>, then paste the printed public key here.
+    // 'updates' => ['public_key' => 'BASE64_ED25519_PUBLIC_KEY'],
+];

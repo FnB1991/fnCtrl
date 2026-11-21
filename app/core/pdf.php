@@ -1,0 +1,66 @@
+<?php
+declare(strict_types=1);
+
+/**
+ * Small dependency-free PDF writer for Helvetica text and simple vector lines.
+ * Coordinates passed to text() use millimetres from the top-left corner.
+ */
+final class MiniPDF {
+    private array $pages=[]; private string $content=''; private float $w; private float $h; private array $images=[];
+    public function __construct(float $w=210,float $h=297) { $this->w=$w; $this->h=$h; $this->addPage(); }
+    private function n(float $v): string { return rtrim(rtrim(number_format($v,3,'.',''),'0'),'.'); }
+    private function esc(string $s): string { $s=str_replace('≈','__APPROX__',$s); $s=iconv('UTF-8','Windows-1252//TRANSLIT//IGNORE',$s) ?: $s; $s=str_replace('__APPROX__',chr(0x88),$s); return str_replace(['\\','(',')',"\r","\n"],['\\\\','\\(','\\)',' ',' '],$s); }
+    public function addPage(): void { if ($this->content!=='') $this->pages[]=$this->content; $this->content=''; }
+    public function repeatCurrentPage(int $copies): void {
+        if ($copies < 2 || $this->content === '') return;
+        $page=$this->content;
+        for($i=1;$i<$copies;$i++) $this->pages[]=$page;
+    }
+    public function text(float $x,float $y,string $text,float $size=9,bool $bold=false,string $align='left',float $maxWidth=0): void {
+        if ($text==='') return;
+        $font=$bold?'F2':'F1'; $width=strlen($this->esc($text))*$size*0.50;
+        while ($maxWidth>0 && $width>$maxWidth*72/25.4 && $size>5) { $size-=0.3; $width=strlen($this->esc($text))*$size*0.50; }
+        $px=$x*72/25.4; if ($align==='center') $px-=$width/2; elseif ($align==='right') $px-=$width;
+        $py=($this->h-$y)*72/25.4;
+        $this->content.="BT /$font ".$this->n($size)." Tf 1 0 0 1 ".$this->n($px)." ".$this->n($py)." Tm (".$this->esc($text).") Tj ET\n";
+    }
+    public function imageJpeg(string $path,float $x,float $y,float $w,float $h): void {
+        if (!isset($this->images[$path])) {
+            $info=@getimagesize($path); $bytes=@file_get_contents($path);
+            if (!$info || !$bytes || $info['mime']!=='image/jpeg') return;
+            $this->images[$path]=['name'=>'Im'.count($this->images),'width'=>$info[0],'height'=>$info[1],'bytes'=>$bytes];
+        }
+        $im=$this->images[$path]; $this->content.="q ".$this->n($w*72/25.4)." 0 0 ".$this->n($h*72/25.4)." ".$this->n($x*72/25.4)." ".$this->n(($this->h-$y-$h)*72/25.4)." cm /".$im['name']." Do Q\n";
+    }
+    public function line(float $x1,float $y1,float $x2,float $y2,float $width=0.2): void {
+        $this->content.=$this->n($width)." w ".$this->n($x1*72/25.4)." ".$this->n(($this->h-$y1)*72/25.4)." m ".$this->n($x2*72/25.4)." ".$this->n(($this->h-$y2)*72/25.4)." l S\n";
+    }
+    public function rect(float $x,float $y,float $w,float $h,float $line=0.2): void {
+        $this->content.=$this->n($line)." w ".$this->n($x*72/25.4)." ".$this->n(($this->h-$y-$h)*72/25.4)." ".$this->n($w*72/25.4)." ".$this->n($h*72/25.4)." re S\n";
+    }
+    public function output(string $filename='document.pdf'): never {
+        if ($this->content!=='') $this->pages[]=$this->content;
+        $objs=[]; $add=function(string $s)use(&$objs):int{$objs[]=$s;return count($objs);};
+        $catalog=$add(''); $pagesObj=$add(''); $font1=$add('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>'); $font2=$add('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>');
+        $imageRefs=[];
+        foreach($this->images as $im) {
+            $obj=$add('<< /Type /XObject /Subtype /Image /Width '.$im['width'].' /Height '.$im['height'].' /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length '.strlen($im['bytes'])." >>\nstream\n".$im['bytes']."\nendstream");
+            $imageRefs[]='/'.$im['name'].' '.$obj.' 0 R';
+        }
+        $xobjects=$imageRefs ? '/XObject << '.implode(' ',$imageRefs).' >>' : '';
+        $kids=[];
+        foreach($this->pages as $p) {
+            $stream=$add('<< /Length '.strlen($p)." >>\nstream\n".$p."endstream");
+            $page=$add('<< /Type /Page /Parent '.$pagesObj.' 0 R /MediaBox [0 0 '.($this->w*72/25.4).' '.($this->h*72/25.4).'] /Resources << /Font << /F1 '.$font1.' 0 R /F2 '.$font2.' 0 R >> '.$xobjects.' >> /Contents '.$stream.' 0 R >>');
+            $kids[]=$page.' 0 R';
+        }
+        $objs[$pagesObj-1]='<< /Type /Pages /Kids ['.implode(' ',$kids).'] /Count '.count($kids).' >>';
+        $objs[$catalog-1]='<< /Type /Catalog /Pages '.$pagesObj.' 0 R >>';
+        $pdf="%PDF-1.4\n%\xE2\xE3\xCF\xD3\n"; $offsets=[0];
+        foreach($objs as $i=>$o){$offsets[]=strlen($pdf);$pdf.=($i+1)." 0 obj\n".$o."\nendobj\n";}
+        $xref=strlen($pdf); $pdf.="xref\n0 ".(count($objs)+1)."\n0000000000 65535 f \n";
+        for($i=1;$i<=count($objs);$i++)$pdf.=sprintf("%010d 00000 n \n",$offsets[$i]);
+        $pdf.="trailer\n<< /Size ".(count($objs)+1)." /Root ".$catalog." 0 R >>\nstartxref\n".$xref."\n%%EOF";
+        header('Content-Type: application/pdf'); header('Content-Disposition: inline; filename="'.basename($filename).'"'); header('Content-Length: '.strlen($pdf)); echo $pdf; exit;
+    }
+}

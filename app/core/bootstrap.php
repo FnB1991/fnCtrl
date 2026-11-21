@@ -1,0 +1,74 @@
+<?php
+declare(strict_types=1);
+
+$GLOBALS['CSP_NONCE'] = base64_encode(random_bytes(16));
+if (!function_exists('csp_nonce')) {
+    function csp_nonce(): string { return (string)($GLOBALS['CSP_NONCE'] ?? ''); }
+}
+$cspPolicy = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; frame-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'";
+$sendSecurityHeaders = static function (bool $enforce) use ($cspPolicy): void {
+    if ($enforce) {
+        header('Content-Security-Policy: ' . $cspPolicy);
+    } else {
+        header("Content-Security-Policy: frame-ancestors 'self'");
+        header('Content-Security-Policy-Report-Only: ' . $cspPolicy);
+    }
+    header('Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=()');
+    header('Cross-Origin-Opener-Policy: same-origin');
+    header('X-Robots-Tag: noindex, nofollow');
+    header('X-XSS-Protection: 0');
+};
+$ROOT = dirname(__DIR__, 2);
+$configFile = $ROOT . '/config.php';
+if (!is_file($configFile)) {
+    // An unconfigured installation must still receive the strict policy.
+    $sendSecurityHeaders(true);
+    http_response_code(503);
+    header('Content-Type: text/plain; charset=utf-8');
+    exit('fnControl is not configured. Contact the system administrator.');
+}
+$GLOBALS['CONFIG'] = require $configFile;
+$enforce = (bool)($GLOBALS['CONFIG']['csp_enforce'] ?? true);
+$sendSecurityHeaders($enforce);
+/* v1.4.0-pl1: the installation's own time zone (config app.timezone), Amsterdam when missing or invalid */
+$tz=(string)($GLOBALS['CONFIG']['app']['timezone']??'Europe/Amsterdam');
+date_default_timezone_set(in_array($tz,timezone_identifiers_list(),true)?$tz:'Europe/Amsterdam');
+ini_set('session.use_strict_mode','1');
+session_name('__Host-fnc');
+// Keep PHP's garbage collector from deleting sessions before the app's own limits.
+require_once __DIR__.'/db.php';
+$idleMinutes = 60;
+try { require_once __DIR__.'/db.php'; $st = db()->prepare('SELECT setting_value FROM settings WHERE setting_key=?'); $st->execute(['session_idle_minutes']); $v=$st->fetchColumn(); if($v!==false) $idleMinutes=max(5,min(480,(int)$v)); } catch(Throwable $e) {}
+$absoluteHours = 12;
+try { $st = db()->prepare('SELECT setting_value FROM settings WHERE setting_key=?'); $st->execute(['session_max_hours']); $v=$st->fetchColumn(); if($v!==false) $absoluteHours=max(1,min(24,(int)$v)); } catch(Throwable $e) {}
+$absoluteSeconds = $absoluteHours * 3600;
+ini_set('session.gc_maxlifetime',(string)max($idleMinutes*60,$absoluteSeconds));
+ini_set('session.cookie_httponly','1');
+ini_set('session.cookie_samesite','Lax');
+session_set_cookie_params(['lifetime'=>0,'path'=>'/','secure'=>true,'httponly'=>true,'samesite'=>'Lax']);
+if (session_status()!==PHP_SESSION_ACTIVE) session_start();
+require_once __DIR__.'/db.php';
+require_once __DIR__.'/helpers.php';
+require_once __DIR__.'/references.php';
+require_once __DIR__.'/customer_verification.php';
+require_once __DIR__.'/customer_quality.php';
+require_once __DIR__.'/license.php';
+require_once __DIR__.'/auth.php';
+require_once __DIR__.'/totp.php';
+require_once __DIR__.'/pdf.php';
+require_once __DIR__.'/shipments.php';
+require_once __DIR__.'/render.php';
+require_once __DIR__.'/documents.php';
+require_once __DIR__.'/scanning.php';
+require_once __DIR__.'/migrations.php';
+require_once __DIR__.'/system_updates.php';
+
+$T = require dirname(__DIR__, 2) . '/lang/' . current_lang() . '.php';
+if (session_status()===PHP_SESSION_ACTIVE && !empty($_SESSION['uid'])) { enforce_session_lifetime(); }
+enforce_maintenance_access();
+
+
+// Create a stable QR signing secret once; never rotate an existing value.
+try { $secret=setting('app_secret',''); if(strlen($secret)<32){ $configured=(string)($GLOBALS['CONFIG']['app']['app_secret']??''); $secret=strlen($configured)>=32?$configured:bin2hex(random_bytes(32)); save_setting('app_secret',$secret); } $GLOBALS['CONFIG']['app']['app_secret']=$secret; } catch(Throwable $e) { /* Database setup/update screen reports connection or migration errors. */ }
+
+// Session lifetime and revocation are enforced before route dispatch above.

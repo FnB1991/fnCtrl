@@ -1,0 +1,21 @@
+<?php
+declare(strict_types=1);
+require_login();$versions=require dirname(__DIR__).'/data/changelog.php';
+// pl21: each entry groups a version with its patch levels (1.2.7 = 1.2.7, 1.2.7-pl1 … 1.2.7-plN).
+$currentVersion=trim((string)@file_get_contents(dirname(__DIR__,2).'/VERSION'));
+$belongsTo=static function(string $installed,string $family):bool{
+    if($family==='1.0.x')return str_starts_with($installed,'1.0.');
+    return $installed===$family||str_starts_with($installed,$family.'-');
+};
+$versionDates=[];
+if(function_exists('update_history_file')){
+    $updateLog=json_decode((string)@file_get_contents(update_history_file()),true)?:[];
+    foreach($updateLog as $entry){
+        if(($entry['status']??'')!=='applied')continue;
+        $to=trim((string)($entry['to']??''));$at=trim((string)($entry['at']??''));
+        if($to===''||$at===''||strtotime($at)===false)continue;
+        foreach($versions as $v){if($belongsTo($to,(string)$v['version'])){$d=date('Y-m-d',strtotime($at));if(!isset($versionDates[$v['version']])||$d>$versionDates[$v['version']])$versionDates[$v['version']]=$d;break;}} // latest patch level of the version
+    }
+}
+$lang=current_lang();$typeLabels=['new'=>t('changelog_new'),'improved'=>t('changelog_improved'),'fixed'=>t('changelog_fixed')];page_header(t('whats_new'));
+?><div class="changelog-list"><?php foreach($versions as $v):$installed=$belongsTo($currentVersion,(string)$v['version']);?><section class="card changelog-version"><div class="changelog-version-head"><h2><?=h($v['version'])?></h2><?php if($installed):?><span class="pill success"><?=h(t('installed'))?></span><?php endif;?><time><?=h(isset($versionDates[$v['version']])?date('d-m-Y',strtotime($versionDates[$v['version']])):t('date_not_recorded'))?></time></div><ul><?php foreach($v['items'] as $item):?><li><span class="pill changelog-<?=h($item['type'])?>"><?=h($typeLabels[$item['type']]??$item['type'])?></span><span><?=h($item[$lang]??$item['en'])?></span></li><?php endforeach;?></ul></section><?php endforeach;?></div><?php page_footer();?>

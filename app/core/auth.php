@@ -1,0 +1,260 @@
+<?php
+declare(strict_types=1);
+require_once __DIR__ . '/license.php'; // v1.4.0-pl6
+
+function current_user(): ?array {
+    static $loaded = false, $user = null;
+    if ($loaded) return $user;
+    $loaded = true;
+    if (!empty($_SESSION['uid'])) {
+        $st=db()->prepare('SELECT id,login,display_name,role,active,must_change_pw,language FROM users WHERE id=?');
+        $st->execute([(int)$_SESSION['uid']]); $u=$st->fetch();
+        if ($u && (int)$u['active']===1) $user=$u; else { $_SESSION=[]; }
+    }
+    return $user;
+}
+function session_limits(): array {
+    $idle=max(5,min(480,(int)setting('session_idle_minutes','60')))*60;
+    $absolute=max(1,min(24,(int)setting('session_max_hours','12')))*3600;
+    return [$idle,$absolute];
+}
+function destroy_user_session(bool $expired=false): void {
+    $u=current_user();
+    if ($u) { try { add_history(null,$expired?'Session expired':'Logout',null,$expired?'Inactivity/absolute timeout':'User logged out'); } catch(Throwable $e) {} }
+    if(!empty($_SESSION['uid']) && session_status()===PHP_SESSION_ACTIVE){try{db()->prepare('DELETE FROM user_sessions WHERE session_hash=?')->execute([hash('sha256',session_id())]);}catch(Throwable $e){}}
+    $_SESSION=[];
+    if(ini_get('session.use_cookies')) { $p=session_get_cookie_params(); setcookie(session_name(),'',time()-42000,$p['path'],$p['domain'],$p['secure'],$p['httponly']); }
+    if(session_status()===PHP_SESSION_ACTIVE) session_destroy();
+}
+function enforce_session_lifetime(): void {
+    if (empty($_SESSION['uid'])) return;
+    [$idle,$absolute]=session_limits(); $now=time();
+    $last=(int)($_SESSION['last_activity']??$now); $login=(int)($_SESSION['login_at']??$now);
+    if (($now-$last)>=$idle || ($now-$login)>=$absolute) {
+        $lang=(string)($_SESSION['lang']??'en'); destroy_user_session(true);
+        if ((($_GET['auto']??'')==='1') || (($_GET['p']??'')==='session-status') || ((($_SERVER['REQUEST_METHOD']??'GET')==='POST') && str_contains((string)($_SERVER['HTTP_ACCEPT']??''),'application/json'))) { http_response_code(401); header('Content-Type: application/json'); echo json_encode(['ok'=>false,'expired'=>true,'remaining_seconds'=>0]); exit; }
+        redirect('login.php?expired=1&lang='.rawurlencode(in_array($lang,['en','pt','nl'],true)?$lang:'en'));
+    }
+    $automatic = (($_GET['auto'] ?? '') === '1');
+    if (!$automatic) $_SESSION['last_activity']=$now;
+    enforce_session_registration();
+}
+function session_global_version(): int { return max(1,(int)setting('maintenance_session_version','1')); }
+function enforce_session_registration(): void {
+    if (empty($_SESSION['uid']) || empty($_SESSION['login_at'])) return;
+    $u=current_user(); if(!$u) return;
+    try {
+    $hash=hash('sha256',session_id()); $version=session_global_version();
+    if (empty($_SESSION['session_registered'])) {
+        $legacyVersion=(int)($_SESSION['session_version']??0);
+        db()->prepare('INSERT INTO user_sessions(session_hash,user_id,session_version,created_at,last_seen_at) VALUES(?,?,?,?,UTC_TIMESTAMP()) ON DUPLICATE KEY UPDATE user_id=VALUES(user_id),session_version=VALUES(session_version),last_seen_at=UTC_TIMESTAMP()')->execute([$hash,(int)$u['id'],$legacyVersion,gmdate('Y-m-d H:i:s')]);
+        $_SESSION['session_registered']=1; $_SESSION['session_version']=$legacyVersion;
+        if($u['role']!=='admin' && $legacyVersion!==$version){$lang=(string)($_SESSION['lang']??'en');destroy_user_session(false);redirect('login.php?session_revoked=1&lang='.rawurlencode($lang));}
+        return;
+    }
+    $st=db()->prepare('SELECT user_id,session_version FROM user_sessions WHERE session_hash=?');$st->execute([$hash]);$row=$st->fetch(PDO::FETCH_ASSOC);
+    $stale=!$row || (int)$row['user_id']!==(int)$u['id'] || ($u['role']!=='admin' && (int)$row['session_version']!==$version);
+    if($stale){$lang=(string)($_SESSION['lang']??'en');destroy_user_session(false);$jsonRequest=str_contains((string)($_SERVER['HTTP_ACCEPT']??''),'application/json')||!empty($_SERVER['HTTP_X_REQUESTED_WITH']);if(maintenance_active()&&$jsonRequest){http_response_code(503);header('Retry-After: 60');header('Content-Type: application/json; charset=utf-8');echo json_encode(['ok'=>false,'error'=>t('maintenance_unavailable')]);exit;}if($jsonRequest){http_response_code(401);header('Content-Type: application/json');echo json_encode(['ok'=>false,'session_revoked'=>true]);exit;}redirect('login.php?session_revoked=1&lang='.rawurlencode($lang));}
+    db()->prepare('UPDATE user_sessions SET last_seen_at=UTC_TIMESTAMP() WHERE session_hash=?')->execute([$hash]);
+    } catch(PDOException $e) { /* the 1.1.1 session migration may still be pending */ }
+}
+function require_login(): array {
+    enforce_session_lifetime();
+    $u=current_user();
+    if (!$u) redirect('login.php');
+    if ((int)$u['must_change_pw']===1 && ($_GET['p']??'')!=='password') { flash('warn',t('temporary_password_change')); redirect(app_url('password')); }
+    if (!in_array((string)($_GET['p']??''),['password','keepalive','session-status','update-database'],true) && admin_2fa_enrollment_required($u)) { flash('warn',t('admin_2fa_required_message')); redirect(app_url('password')); }
+    if (($u['role']??'')==='admin' && setting('admin_2fa_required','1')==='1' && empty($_SESSION['admin_2fa_unavailable_warned']) && !totp_storage_available()) { $_SESSION['admin_2fa_unavailable_warned']=1; flash('warn',t('admin_2fa_unavailable')); }
+    // v1.4.0-pl1: a new installation opens the first-access wizard for admins until it is completed or skipped
+    if (($u['role']??'')==='admin' && setting('setup_wizard_pending','0')==='1' && !in_array((string)($_GET['p']??''),['setup','password','keepalive','session-status','update-database','page-setup'],true)) redirect(app_url('setup'));
+    if (function_exists('privacy_housekeeping_daily')) privacy_housekeeping_daily();
+    // v1.5.0: online licence check (every ~30 s while in use) and full block of a revoked/suspended/offline installation
+    license_online_maybe_check();
+    license_block_gate($u);
+    return $u;
+}
+
+/**
+ * v1.2.7-pl22: admins must use two-step verification (setting admin_2fa_required, default on).
+ * Only enforced when this server can actually store TOTP secrets, so an admin is never locked out.
+ */
+function admin_2fa_policy_active(): bool {
+    return setting('admin_2fa_required','1')==='1' && totp_storage_available();
+}
+/** True when this server can create/read the TOTP encryption key (sodium + storage/secrets usable). Cached per request. */
+function totp_storage_available(): bool {
+    if (array_key_exists('FN_TOTP_STORAGE_AVAILABLE',$GLOBALS)) return (bool)$GLOBALS['FN_TOTP_STORAGE_AVAILABLE'];
+    $ok=false;
+    if (extension_loaded('sodium') && function_exists('sodium_crypto_secretbox') && function_exists('totp_encryption_key')) {
+        try { $ok=strlen(totp_encryption_key())===SODIUM_CRYPTO_SECRETBOX_KEYBYTES; } catch (Throwable $e) { $ok=false; }
+    }
+    return $GLOBALS['FN_TOTP_STORAGE_AVAILABLE']=$ok;
+}
+function admin_2fa_enrollment_required(array $u): bool {
+    if (($u['role']??'')!=='admin' || !admin_2fa_policy_active()) return false;
+    if (!array_key_exists('totp_enabled_at',$u)) {
+        try { $q=db()->prepare('SELECT totp_enabled_at FROM users WHERE id=?'); $q->execute([(int)($u['id']??0)]); $u['totp_enabled_at']=$q->fetchColumn(); }
+        catch (Throwable $e) { return true; /* fail closed: the 2FA state cannot be read; the admin can still reach the database update */ }
+    }
+    return empty($u['totp_enabled_at']);
+}
+
+function login_attempt_cleanup(): void {
+    db()->exec("DELETE FROM login_attempts WHERE created_at < UTC_TIMESTAMP() - INTERVAL 30 DAY");
+    try { db()->exec("DELETE FROM trusted_devices WHERE expires_at < UTC_TIMESTAMP()"); } catch (Throwable $e) { /* migration 015 may not have run yet */ }
+    if (function_exists('privacy_housekeeping_daily')) privacy_housekeeping_daily(); // history clean-up at most once a day
+}
+function login_attempt_count(string $where, array $args): int {
+    $st=db()->prepare("SELECT COUNT(*) FROM login_attempts WHERE success=0 AND created_at >= UTC_TIMESTAMP() - INTERVAL 15 MINUTE AND $where");
+    $st->execute($args); return (int)$st->fetchColumn();
+}
+function login_block_remaining(string $where, array $args): int {
+    $st=db()->prepare("SELECT MAX(UNIX_TIMESTAMP(created_at)) FROM login_attempts WHERE success=0 AND created_at >= UTC_TIMESTAMP() - INTERVAL 15 MINUTE AND $where");
+    $st->execute($args); $first=$st->fetchColumn();
+    return $first===false||$first===null?0:max(1,900-(time()-(int)$first));
+}
+function login_attempt_record(string $ip, string $login, bool $success): void {
+    db()->prepare('INSERT INTO login_attempts(ip,login,success,created_at) VALUES(?,?,?,UTC_TIMESTAMP())')->execute([$ip,$login,$success?1:0]);
+}
+function login_security_history(string $login, string $event, string $details, string $ip): void {
+    db()->prepare("INSERT INTO history(event_id,ts,user_login,sh,event_type,source,details,ip_address) VALUES(?,UTC_TIMESTAMP(),?,NULL,?,'web',?,?)")
+        ->execute([uuidv4(),$login,$event,$details,$ip]);
+}
+function login_account_delay_seconds(int $failures): int {
+    return min(5, max(1, $failures - 29));
+}
+function login_account_delay_remaining(string $login, int $delaySeconds): int {
+    $st=db()->prepare('SELECT MAX(UNIX_TIMESTAMP(created_at)) FROM login_attempts WHERE success=0 AND login=? AND created_at>=UTC_TIMESTAMP()-INTERVAL 15 MINUTE');
+    $st->execute([$login]);$last=$st->fetchColumn();
+    if($last===false||$last===null)return 0;
+    return max(0,$delaySeconds-(time()-(int)$last));
+}
+function login_record_threshold_events(string $ip,string $login): void {
+    $pair=login_attempt_count('ip=? AND login=?',[$ip,$login]);
+    if($pair===5)login_security_history($login,'Login blocked','IP/login threshold reached (5 failures in 15 minutes)',$ip);
+    $ipCount=login_attempt_count('ip=?',[$ip]);
+    if($ipCount===20)login_security_history($login,'Login blocked','IP threshold reached (20 failures in 15 minutes)',$ip);
+}
+function attempt_login(string $login,string $password,bool $adminOnly=false): ?string {
+    $login=mb_strtolower(trim($login));
+    if ($login === '' || mb_strlen($login)>64) $login=mb_substr($login,0,64);
+    $ip=client_ip() ?? '0.0.0.0';
+    login_attempt_cleanup();
+    $pairFails=login_attempt_count('ip=? AND login=?',[$ip,$login]);
+    $ipFails=login_attempt_count('ip=?',[$ip]);
+    $accountFails=login_attempt_count('login=?',[$login]);
+    $blockedSeconds=0;
+    if ($pairFails>=5) $blockedSeconds=login_block_remaining('ip=? AND login=?',[$ip,$login]);
+    if ($ipFails>=20) $blockedSeconds=max($blockedSeconds,login_block_remaining('ip=?',[$ip]));
+    if ($blockedSeconds>0) {
+        return t('login_rate_blocked',['minutes'=>(string)max(1,(int)ceil($blockedSeconds/60))]);
+    }
+    if($accountFails>=30){
+        $delay=login_account_delay_seconds($accountFails);
+        $remaining=login_account_delay_remaining($login,$delay);
+        if($remaining>0)return t('login_rate_delay',['seconds'=>(string)$remaining]);
+    }
+
+    $st=db()->prepare('SELECT * FROM users WHERE login=?'); $st->execute([$login]); $u=$st->fetch();
+    $dummy='$2y$10$usesomesillystringfore7hnbRJHxXVLeakoG8K30oukPsA.ztMG';
+    $validPassword=password_verify($password,(string)($u['password_hash']??$dummy));
+    if (!$u || !(int)$u['active'] || !empty($u['deleted_at']) || !$validPassword || ($u['locked_until'] && strtotime($u['locked_until'].' UTC')>time()) || ($adminOnly && ($u['role']??'')!=='admin')) {
+        login_attempt_record($ip,$login,false);
+        login_record_threshold_events($ip,$login);
+        $accountFailsAfter=$accountFails+1;
+        if($accountFailsAfter>=30){
+            $delay=login_account_delay_seconds($accountFailsAfter);
+            return t('login_rate_delay',['seconds'=>(string)$delay]);
+        }
+        return t('wrong_login_password');
+    }
+    login_attempt_record($ip,$login,true);
+    db()->prepare('DELETE FROM login_attempts WHERE ip=? AND login=? AND success=0')->execute([$ip,$login]);
+    if (!empty($u['totp_enabled_at'])) {
+        if (totp_trusted_device_valid((int)$u['id'])) { totp_complete_login($u,$ip); return null; }
+        session_regenerate_id(true);
+        $_SESSION['pending_2fa']=['user_id'=>(int)$u['id'],'started_at'=>time(),'attempts'=>0,'login'=>$login];
+        return null;
+    }
+    totp_complete_login($u,$ip);
+    return null;
+}
+
+function logout_user(): void { destroy_user_session(false); redirect('login.php'); }
+
+
+function permission_catalog(): array {
+    return ['dashboard.view','shipments.view','shipments.create','shipments.print','shipments.correct','shipments.cancel','shipments.export','loading.view','loading.confirm','customers.view','customers.edit','customers.export','carriers.view','carriers.edit','carriers.export','history.view','admin.users','admin.settings','admin.updates','admin.database','admin.integrity','admin.page_setup'];
+}
+function permission_default(string $role, string $perm): bool {
+    if ($role === 'admin') return true;
+    if (str_starts_with($perm, 'admin.')) return false;
+    if (str_ends_with($perm, '.export')) return false;
+    if ($role === 'viewer') return $perm === 'dashboard.view';
+    return $role === 'operator';
+}
+function permission_dependencies(string $perm): array {
+    if (in_array($perm, ['shipments.print','shipments.correct','shipments.cancel'], true)) return ['shipments.view'];
+    if (in_array($perm, ['customers.edit','customers.export'], true)) return ['customers.view'];
+    if (in_array($perm, ['carriers.edit','carriers.export'], true)) return ['carriers.view'];
+    if ($perm === 'shipments.export') return ['shipments.view'];
+    if ($perm === 'loading.confirm') return ['loading.view'];
+    return [];
+}
+function roles_all(): array {
+    try { return db()->query('SELECT `key`,name_en,name_pt,name_nl,is_system FROM roles ORDER BY is_system DESC, name_en')->fetchAll(PDO::FETCH_ASSOC); }
+    catch(Throwable $e) { return [['key'=>'admin','name_en'=>'Admin','name_pt'=>'Administrador','name_nl'=>'Beheerder','is_system'=>1],['key'=>'operator','name_en'=>'Operator','name_pt'=>'Operador','name_nl'=>'Operator','is_system'=>1],['key'=>'viewer','name_en'=>'Viewer','name_pt'=>'Visualizador','name_nl'=>'Kijker','is_system'=>1]]; }
+}
+function role_name(array $role): string { $lang=current_lang();$key=['en'=>'name_en','pt'=>'name_pt','nl'=>'name_nl'][$lang]??'name_en';return (string)($role[$key]??$role['key']??''); }
+function role_label(string $key): string { foreach(roles_all() as $role)if((string)$role['key']===$key)return role_name($role);return $key; }
+function role_permission_default(string $role, string $perm): bool {
+    if($role==='admin')return true;
+    try{$st=db()->prepare('SELECT allowed FROM role_permissions WHERE role_key=? AND perm=?');$st->execute([$role,$perm]);$v=$st->fetchColumn();if($v!==false)return (int)$v===1;}catch(Throwable $e){}
+    return permission_default($role,$perm);
+}
+function can(string $perm): bool {
+    static $cache=[];
+    $u=current_user(); if(!$u)return false;
+    // v1.4.0-pl6: the licence only takes permissions away (read-only, modules), for admins too
+    if(!license_perm_allowed($perm))return false;
+    if($u['role']==='admin')return true;
+    if(!in_array($perm,permission_catalog(),true))return false;
+    $uid=(int)$u['id'];
+    if(!isset($cache[$uid])){
+        $cache[$uid]=['role'=>[],'user'=>[]];
+        try{$st=db()->prepare('SELECT perm,allowed FROM role_permissions WHERE role_key=?');$st->execute([(string)$u['role']]);foreach($st->fetchAll(PDO::FETCH_ASSOC) as $r)$cache[$uid]['role'][(string)$r['perm']]=(int)$r['allowed']===1;}catch(Throwable $e){}
+        try{$st=db()->prepare('SELECT perm,allowed FROM user_permissions WHERE user_id=?');$st->execute([$uid]);foreach($st->fetchAll(PDO::FETCH_ASSOC) as $r)$cache[$uid]['user'][(string)$r['perm']]=(int)$r['allowed']===1;}catch(Throwable $e){}
+    }
+    $allowed=$cache[$uid]['user'][$perm]??$cache[$uid]['role'][$perm]??role_permission_default((string)$u['role'],$perm);
+    if(!$allowed)return false;
+    foreach(permission_dependencies($perm) as $dep)if(!can($dep))return false;
+    return true;
+}
+function normalize_permission_selection(array $selected): array {
+    $all=permission_catalog();$set=array_fill_keys(array_intersect($all,array_map('strval',$selected)),true);$changed=true;
+    while($changed){$changed=false;foreach($all as $perm){$deps=permission_dependencies($perm);if(isset($set[$perm]))foreach($deps as $dep)if(!isset($set[$dep])){$set[$dep]=true;$changed=true;}if(!isset($set[$perm]))continue;}}
+    foreach($all as $perm)if(!isset($set[$perm]))foreach($all as $dependent)if(in_array($perm,permission_dependencies($dependent),true))unset($set[$dependent]);
+    return array_keys($set);
+}
+function maintenance_active(): bool {
+    $flag=dirname(__DIR__,2).'/storage/updates/maintenance.flag';
+    return setting('maintenance_mode','0')==='1' || is_file($flag);
+}
+function maintenance_message(): string { return setting('maintenance_message',''); }
+function enforce_maintenance_access(): void {
+    if((PHP_SAPI==='cli' && basename((string)($_SERVER['SCRIPT_NAME']??''))==='fncontrol-2fa-reset.php') || !maintenance_active() || in_array(basename((string)($_SERVER['SCRIPT_NAME']??'')),['login.php','logout.php'],true))return;
+    $u=current_user();
+    if($u && $u['role']==='admin')return;
+    $jsonRequest=str_contains((string)($_SERVER['HTTP_ACCEPT']??''),'application/json')||!empty($_SERVER['HTTP_X_REQUESTED_WITH'])||str_starts_with((string)($_GET['p']??''),'api-')||in_array((string)($_GET['p']??''),['loading-data','loading-save'],true);
+    if($jsonRequest){http_response_code(503);header('Retry-After: 60');header('Content-Type: application/json; charset=utf-8');echo json_encode(['ok'=>false,'error'=>t('maintenance_unavailable')]);exit;}
+    redirect('login.php?maintenance=1');
+}
+function require_perm(string $perm): array {
+    $u=require_login();
+    if (!can($perm)) {
+        http_response_code(403);
+        if (str_contains((string)($_SERVER['HTTP_ACCEPT']??''),'application/json')) { header('Content-Type: application/json; charset=utf-8'); echo json_encode(['ok'=>false,'error'=>t('permission_denied')]); exit; }
+        page_header(t('forbidden')); echo '<div class="alert error">'.h(t('permission_denied')).'</div>'; page_footer(); exit;
+    }
+    return $u;
+}

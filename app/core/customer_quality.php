@@ -1,0 +1,332 @@
+<?php
+declare(strict_types=1);
+require_once __DIR__ . '/license.php'; // v1.4.0-pl6
+
+function customer_quality_split(string $value): array {
+    $value=trim(preg_replace('/\s+/u',' ',$value)??$value);
+    if(preg_match('/^(.+?)\s+-\s+(.+)$/u',$value,$m))return [trim($m[1]),trim($m[2])];
+    if(preg_match('/^(\S+)\s+(.+)$/u',$value,$m))return [trim($m[1]),trim($m[2])];
+    return [$value,''];
+}
+function customer_postcode_formats(): array {
+    return [
+          'NL'=>'/^\d{4}\s[A-Z]{2}$/','SE'=>'/^\d{3}\s\d{2}$/','CZ'=>'/^\d{3}\s\d{2}$/','SK'=>'/^\d{3}\s\d{2}$/','GR'=>'/^\d{3}\s\d{2}$/',
+          'PL'=>'/^\d{2}-\d{3}$/','PT'=>'/^\d{4}-\d{3}$/','GB'=>'/^[A-Z]{1,2}\d[A-Z\d]?\s\d[A-Z]{2}$/',
+          'LV'=>'/^LV-\d{4}$/','RO'=>'/^\d{6}$/','DE'=>'/^\d{5}$/','FR'=>'/^\d{5}$/','IT'=>'/^\d{5}$/','ES'=>'/^\d{5}$/','FI'=>'/^\d{5}$/','HR'=>'/^\d{5}$/','EE'=>'/^\d{5}$/',
+          'BE'=>'/^\d{4}$/','AT'=>'/^\d{4}$/','CH'=>'/^\d{4}$/','DK'=>'/^\d{4}$/','NO'=>'/^\d{4}$/','LU'=>'/^\d{4}$/','HU'=>'/^\d{4}$/','SI'=>'/^\d{4}$/','BG'=>'/^\d{4}$/','CA'=>'/^[A-Z]\d[A-Z]\s\d[A-Z]\d$/'
+        ];
+}
+function customer_normalize(array $c): array {
+    $data=$c;$changes=[];$warnings=[];
+    foreach(['company','street','postcode_city','country','country_iso','vat_number'] as $f){
+        if(!array_key_exists($f,$data))continue;
+        $v=trim((string)$data[$f]);$v=preg_replace('/\s+/u',' ',$v)??$v;
+        $v=preg_replace('/\s+,/u',',',$v)??$v;$v=preg_replace('/,(?=\S)/u',', ',$v)??$v;
+        $data[$f]=$v;
+    }
+    $iso=strtoupper((string)($data['country_iso']??''));$pc=(string)($data['postcode_city']??'');
+    if($pc!==''){
+        [$postal,$city]=customer_quality_split($pc);$postal=trim($postal);
+        $uppercasePostal=in_array($iso,['NL','GB','CA','IE','MT','LV'],true)
+            || (in_array($iso,['PL','PT'],true) && preg_match('/^[0-9\s-]+$/',$postal));
+        if($uppercasePostal)$postal=strtoupper($postal);
+        $prefixIso=['DE-'=>['DE','/^\\d{5}$/'],'D-'=>['DE','/^\\d{5}$/'],'B-'=>['BE','/^\\d{4}$/'],'FI-'=>['FI','/^\\d{5}$/'],'F-'=>['FR','/^\\d{5}$/'],'NL-'=>['NL','/^\\d{4}[A-Z]{2}$/'],'A-'=>['AT','/^\\d{4}$/'],'CH-'=>['CH','/^\\d{4}$/'],'S-'=>['SE','/^\\d{5}$/'],'DK-'=>['DK','/^\\d{4}$/'],'I-'=>['IT','/^\\d{5}$/'],'E-'=>['ES','/^\\d{5}$/'],'P-'=>['PT','/^\\d{4}-\\d{3}$/'],'PL-'=>['PL','/^\\d{2}-?\\d{3}$/'],'CZ-'=>['CZ','/^\\d{5}$/'],'EL '=>['GR','/^\\d{5}$/']];
+        foreach($prefixIso as $prefix=>$rule){if($iso===$rule[0]&&str_starts_with($postal,$prefix)){$candidate=trim(substr($postal,strlen($prefix)));if(preg_match($rule[1],$candidate)){$postal=$candidate;break;}}}
+        $postal=preg_replace('/^(\d{2})-\s+(\d{3})$/','$1-$2',$postal)??$postal;
+        if($iso==='NL'&&preg_match('/^(\d{4})$/',$postal)&&preg_match('/^([A-Z]{2})\s+(.+)$/u',$city,$m)){$postal.=' '.$m[1];$city=$m[2];}
+        if($iso==='NL'&&preg_match('/^(\d{4})([A-Z]{2})$/',$postal,$m))$postal=$m[1].' '.$m[2];
+        if(in_array($iso,['SE','CZ','SK','GR'],true)&&preg_match('/^\d{5}$/',$postal))$postal=substr($postal,0,3).' '.substr($postal,3,2);
+        if($iso==='PL')$postal=preg_replace('/^(\d{2})-?\s?(\d{3})$/','$1-$2',$postal)??$postal;
+        if($iso==='GB'&&preg_match('/^([A-Z]{1,2}\d[A-Z\d]?)(\d[A-Z]{2})$/',$postal,$m))$postal=$m[1].' '.$m[2];
+        if($iso==='LV'&&preg_match('/^\d{4}$/',$postal))$postal='LV-'.$postal;
+        if($iso==='RO'&&preg_match('/^\d{5}$/',$postal))$postal='0'.$postal;
+        if($iso==='CA'){$postal=preg_replace('/^[A-Z]{2}\s+/','',$postal)??$postal;if(preg_match('/^([A-Z]\d[A-Z])\s?(\d[A-Z]\d)$/',$postal,$m))$postal=$m[1].' '.$m[2];}
+        $formats=customer_postcode_formats();
+        if(isset($formats[$iso])&&!preg_match($formats[$iso],$postal))$warnings[]='postcode_invalid';
+        if($postal!==''&&$city!=='')$data['postcode_city']=$postal.' - '.$city;elseif($postal!=='')$data['postcode_city']=$postal;
+    }
+    if(in_array($iso,['DE','AT','CH'],true)&&isset($data['street'])){
+        $street=(string)$data['street'];
+        $street=preg_replace('/\bstr\.?(?=\s*\d)/iu','Str.',$street)??$street;
+        $street=preg_replace('/\bStr\.(?=\d)/u','Str. ',$street)??$street;
+        $data['street']=$street;
+    }
+    $street=(string)($data['street']??'');$city=customer_quality_split((string)($data['postcode_city']??''))[1];
+    if($street!==''&&!preg_match('/\d/u',$street))$warnings[]='street_no_number';
+    if($street!==''&&$city!==''&&mb_strtolower(trim($street),'UTF-8')===mb_strtolower(trim($city),'UTF-8'))$warnings[]='street_is_city';
+    if($city!==''&&preg_match('/^[A-Z]{1,2}\s+.+$/iu',$city)&&!preg_match('/^(La|Le|El|Il|De|Den|St|Les|Los|Las|Am)\s/iu',$city))$warnings[]='split_city';
+    if(isset($c['country_iso'])&&$iso!==''&&$iso!==strtoupper((string)$c['country_iso']))$data['country_iso']=$iso;
+    foreach($c as $k=>$v)if(array_key_exists($k,$data)&&$v!==$data[$k])$changes[$k]=[$v,$data[$k]];
+    return ['data'=>$data,'changes'=>$changes,'warnings'=>array_values(array_unique($warnings))];
+}
+function customer_identity_key(array $c): string {
+    $normal=static function(string $s,bool $compact=false):string{
+        $s=mb_strtolower(trim($s),'UTF-8');$s=str_replace('ß','ss',$s);
+        $s=preg_replace('/straße|strasse|str\.?|str\b/u','str',$s)??$s;
+        if(class_exists('Normalizer')){
+            $decomp=Normalizer::normalize($s, Normalizer::FORM_D);
+            if(is_string($decomp))$s=$decomp;
+            $s=preg_replace('/\\p{Mn}+/u','',$s)??$s;
+        }else{
+            $map=['ä'=>'a','ö'=>'o','ü'=>'u','å'=>'a','é'=>'e','è'=>'e','ê'=>'e','ë'=>'e','á'=>'a','à'=>'a','â'=>'a','ã'=>'a','ç'=>'c','ñ'=>'n','í'=>'i','ì'=>'i','î'=>'i','ï'=>'i','ó'=>'o','ò'=>'o','ô'=>'o','õ'=>'o','ú'=>'u','ù'=>'u','û'=>'u','ý'=>'y','ÿ'=>'y','æ'=>'ae','œ'=>'oe'];
+            $s=strtr($s,$map);
+        }
+        $s=preg_replace('/[^a-z0-9 ]+/',' ',$s)??$s;$s=preg_replace('/\s+/',' ',$s)??$s;
+        return $compact?str_replace(' ','',$s):trim($s);
+    };
+    $name=$normal((string)($c['company']??''));
+    $name=preg_replace('/\b(gmbh|ag|bv|nv|sa|s a|b v|n v|sas|sarl|srl|s r l|spa|s p a|s l|s l u|sl|slu|ltd|limited|ab|oy|oyj|as|aps|kg|lda|bvba|sprl|se|plc|llc|inc|ug|kft|doo|sro|ek)\b/u',' ',$name)??$name;
+    $name=trim(preg_replace('/\s+/',' ',$name)??$name);
+    [$postal]=customer_quality_split((string)($c['postcode_city']??''));
+    return substr($name.'|'.$normal((string)($c['street']??'')).'|'.$normal($postal,true).'|'.strtoupper(trim((string)($c['country_iso']??''))),0,255);
+}
+function customer_quality_similarity(string $a,string $b):float{
+    $clean=static function($s){$s=mb_strtolower($s,'UTF-8');$s=iconv('UTF-8','ASCII//TRANSLIT//IGNORE',$s)?:$s;return preg_replace('/[^a-z0-9]/','',$s)??'';};
+    $a=$clean($a);$b=$clean($b);if($a===$b)return 1.0;if($a===''||$b==='')return 0.0;similar_text($a,$b,$pct);return $pct/100;
+}
+function customer_review_hash(string $type,array $suggested):string{
+    unset($suggested['_verified_at'],$suggested['_verified_source']);
+    return hash('sha256',$type.'|'.(string)json_encode($suggested,JSON_UNESCAPED_UNICODE|JSON_INVALID_UTF8_SUBSTITUTE));
+}
+function customer_review_supersede(int $customerId,?string $keepType=null,?string $keepHash=null):void{
+    // pl18: a new verification result replaces older open verification items of the same customer (they were produced
+    // by an earlier run/logic). Duplicates, merges and decisions already taken (accepted/rejected) are not touched.
+    $types="'address_suggestion','address_not_found','postcode_mismatch','city_mismatch'";
+    if($keepType!==null&&$keepHash!==null){
+        db()->prepare("UPDATE customer_review_items SET status='auto_closed',resolved_at=UTC_TIMESTAMP() WHERE customer_id=? AND status='open' AND item_type IN ($types) AND NOT (item_type=? AND suggestion_hash=?)")->execute([$customerId,$keepType,$keepHash]);
+    }else{
+        db()->prepare("UPDATE customer_review_items SET status='auto_closed',resolved_at=UTC_TIMESTAMP() WHERE customer_id=? AND status='open' AND item_type IN ($types)")->execute([$customerId]);
+    }
+}
+function customer_review_enqueue(int $customerId,string $type,array $current,array $suggested=[],?int $otherId=null):void{
+    if($customerId<1)return;
+    $exists=db()->prepare('SELECT 1 FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME=? LIMIT 1');
+    $exists->execute(['customer_review_items']);
+    if(!$exists->fetchColumn())return;
+    $cur=json_encode($current,JSON_UNESCAPED_UNICODE|JSON_INVALID_UTF8_SUBSTITUTE);$sug=json_encode($suggested,JSON_UNESCAPED_UNICODE|JSON_INVALID_UTF8_SUBSTITUTE);
+    $hash=customer_review_hash($type,$suggested);
+    // pl18/pl19: the same result seen again after it was superseded (auto_closed) is reopened with the CURRENT values
+    // (the customer may have changed in between); rejected items stay rejected
+    db()->prepare("UPDATE customer_review_items SET current_value=?,suggested_value=?,other_customer_id=?,status='open',created_at=CURRENT_TIMESTAMP,resolved_at=NULL,resolved_by=NULL WHERE customer_id=? AND item_type=? AND suggestion_hash=? AND status='auto_closed'")->execute([$cur,$sug,$otherId,$customerId,$type,$hash]);
+    db()->prepare('INSERT IGNORE INTO customer_review_items(customer_id,other_customer_id,item_type,current_value,suggested_value,suggestion_hash) VALUES(?,?,?,?,?,?)')->execute([$customerId,$otherId,$type,$cur,$sug,$hash]);
+}
+function customer_quality_is_suspect(array $candidate,array $existing):bool{
+    $name=customer_quality_similarity((string)($candidate['company']??''),(string)($existing['company']??''));
+    $addr=customer_quality_similarity((string)($candidate['street']??'').' '.(string)($candidate['postcode_city']??''),(string)($existing['street']??'').' '.(string)($existing['postcode_city']??''));
+    $sameAddress=customer_quality_similarity((string)($candidate['street']??''),(string)($existing['street']??''))>=.99
+        && customer_quality_similarity((string)($candidate['postcode_city']??''),(string)($existing['postcode_city']??''))>=.99;
+    // Same physical address with a different legal entity is review-only, never an automatic merge.
+    return ($name>=.85&&$addr>=.85)||($addr>=.93&&$name>=.5)||($sameAddress&&$name<.99);
+}
+function customer_quality_find_suspects(array $c,int $excludeId=0):array{
+    $q=db()->prepare('SELECT id,company,street,postcode_city,country_iso FROM customers WHERE active=1 AND country_iso=? AND id<>? ORDER BY id DESC LIMIT 1000');
+    $q->execute([strtoupper((string)($c['country_iso']??'')),$excludeId]);$out=[];
+    foreach($q->fetchAll(PDO::FETCH_ASSOC) as $r){
+        $ns=customer_quality_similarity((string)$c['company'],(string)$r['company']);
+        $as=customer_quality_similarity((string)$c['street'].' '.(string)$c['postcode_city'],(string)$r['street'].' '.(string)$r['postcode_city']);
+        if(customer_quality_is_suspect($c,$r))$out[]=$r+['name_score'=>$ns,'address_score'=>$as];
+    }return $out;
+}
+function customer_quality_apply(array $data,int $id=0,string $source='manual'):array{
+    $normalized=customer_normalize($data);
+    $enabled=setting('customer_auto_normalize','1')==='1';
+    $result=$normalized;
+    if(!$enabled){
+        $result['data']=$data;
+        if($normalized['changes'])$result['warnings']=array_values(array_unique(array_merge($result['warnings'],['postcode_invalid'])));
+    }
+    if($id>0){
+        foreach($result['warnings'] as $w)customer_review_enqueue($id,$w,$data,$enabled?[]:$normalized['data']);
+        if(!$enabled&&$normalized['changes'])customer_review_enqueue($id,'postcode_invalid',$data,$normalized['data']);
+    }
+    return $result;
+}
+
+function customer_quality_record_review(int $id,array $data,string $source=''):void{
+    if($id<1)return;
+    $normalized=customer_normalize($data);$auto=setting('customer_auto_normalize','1')==='1';
+    foreach($normalized['warnings'] as $warning)customer_review_enqueue($id,$warning,$data,[]);
+    if(!$auto&&$normalized['changes'])customer_review_enqueue($id,'postcode_invalid',$data,$normalized['data']);
+}
+function customer_quality_store_key(int $id,array $data):void{
+    if($id>0&&db_column_exists('customers','identity_key'))db()->prepare('UPDATE customers SET identity_key=? WHERE id=?')->execute([customer_identity_key($data),$id]);
+}
+function customer_quality_rebuild_keys(int $limit=200,int $after=0):array{
+    $limit=max(1,min(200,$limit));$q=db()->prepare('SELECT id,company,street,postcode_city,country_iso FROM customers WHERE identity_key IS NULL OR identity_key=\'\' ORDER BY id LIMIT '.$limit);$q->execute();$rows=$q->fetchAll(PDO::FETCH_ASSOC);
+    $up=db()->prepare('UPDATE customers SET identity_key=? WHERE id=?');foreach($rows as $r)$up->execute([customer_identity_key($r),(int)$r['id']]);
+    return ['processed'=>count($rows),'last_id'=>$rows?(int)end($rows)['id']:$after,'done'=>count($rows)<$limit];
+}
+
+function customer_quality_known_city_suggestion(string $city,string $iso): ?string {
+    $city=trim($city);
+    if($city===''||!preg_match('/^([A-Z]{1,2})\\s+(.+)$/u',$city,$m))return null;
+    $prefix=$m[1];if(in_array(mb_strtolower($prefix),['la','le','el','il','de','den','st','les','los','las','am'],true))return null;
+    if(!function_exists('db'))return null;
+    try{
+        $q=db()->prepare("SELECT postcode_city FROM customers WHERE active=1 AND country_iso=?");
+        $q->execute([strtoupper($iso)]);
+        while(($value=$q->fetchColumn())!==false){[, $known]=customer_quality_split((string)$value);if($known!==''&&mb_strtolower($known,'UTF-8')===mb_strtolower(str_replace(' ','',$prefix).$m[2],'UTF-8'))return $known;}
+    }catch(Throwable $e){error_log('[fnControl][split-city] '.$e->getMessage());}
+    return null;
+}
+
+
+function customer_review_resolve(int $reviewId,string $status): void {
+    if(!in_array($status,['accepted','rejected','auto_closed'],true))throw new InvalidArgumentException('Invalid review status');
+    db()->prepare('UPDATE customer_review_items SET status=?,resolved_at=UTC_TIMESTAMP(),resolved_by=? WHERE id=? AND status=\'open\'')
+        ->execute([$status,(int)(current_user()['id']??0),$reviewId]);
+}
+function customer_merge_records(int $sourceId,int $targetId): void {
+    if($sourceId<1||$targetId<1||$sourceId===$targetId)throw new RuntimeException('Choose two different customers');
+    $pdo=db();$pdo->beginTransaction();
+    try{
+        $q=$pdo->prepare('SELECT * FROM customers WHERE id IN (?,?) ORDER BY id FOR UPDATE');$q->execute([$sourceId,$targetId]);$rows=[];
+        foreach($q->fetchAll(PDO::FETCH_ASSOC) as $r)$rows[(int)$r['id']]=$r;
+        if(!isset($rows[$sourceId],$rows[$targetId]))throw new RuntimeException('Customer not found');
+        $source=$rows[$sourceId];$target=$rows[$targetId];
+        if((int)$source['active']!==1)throw new RuntimeException('Source customer is already inactive');
+        if((int)$target['active']!==1)throw new RuntimeException('Target customer must be active');
+        // Only the foreign key is relinked. Historical shipment snapshots are intentionally untouched.
+        $pdo->prepare('UPDATE shipments SET customer_id=? WHERE customer_id=?')->execute([$targetId,$sourceId]);
+        $relinked=(int)$pdo->query('SELECT ROW_COUNT()')->fetchColumn();
+        $pdo->prepare('UPDATE customers SET active=0 WHERE id=?')->execute([$sourceId]);
+        $after=$source;$after['active']=0;
+        add_history(null,'Customer merged',$source,$after,null,'customer #'.$sourceId.' merged into customer #'.$targetId.'; shipments relinked by customer_id only','web');
+        add_history(null,'Customer merge target',null,['customer_id'=>$targetId,'relinked_shipments'=>$relinked],null,'target of merge from customer #'.$sourceId.'; shipments relinked: '.$relinked,'web');
+        $pdo->prepare("UPDATE customer_review_items SET status='accepted',resolved_at=UTC_TIMESTAMP(),resolved_by=? WHERE status='open' AND (customer_id=? OR other_customer_id=?)")
+            ->execute([(int)(current_user()['id']??0),$sourceId,$sourceId]);
+        $pdo->commit();
+    }catch(Throwable $e){if($pdo->inTransaction())$pdo->rollBack();throw $e;}
+}
+function customer_undo_auto_event(int $historyId): void {
+    $pdo=db();$pdo->beginTransaction();
+    try{
+        $q=$pdo->prepare('SELECT * FROM history WHERE id=? FOR UPDATE');$q->execute([$historyId]);$event=$q->fetch(PDO::FETCH_ASSOC);
+        if(!$event||($event['source']??'')!=='auto')throw new RuntimeException('Only automatic customer changes can be undone');
+        if(!in_array((string)$event['event_type'],['Customer updated','Customer address normalized'],true))throw new RuntimeException('This event cannot be undone');
+        if(!preg_match('/customer #(\d+)/',(string)$event['details'],$m))throw new RuntimeException('Customer ID missing from event');
+        $id=(int)$m[1];$before=json_decode((string)$event['previous_value'],true);$after=json_decode((string)$event['new_value'],true);
+        if(!is_array($before)||!is_array($after))throw new RuntimeException('Event does not contain reversible values');
+        $curQ=$pdo->prepare('SELECT * FROM customers WHERE id=? FOR UPDATE');$curQ->execute([$id]);$current=$curQ->fetch(PDO::FETCH_ASSOC);
+        if(!$current)throw new RuntimeException('Customer no longer exists');
+        foreach($after as $field=>$value)if(array_key_exists($field,$current)){
+            $now=$current[$field];
+            if(($now===null)!==($value===null) || ($now!==null && (string)$now!==(string)$value))throw new RuntimeException('Customer has changed since this event; undo refused');
+        }
+        $fields=['company','street','postcode_city','country','country_iso','vat_number','active'];
+        $sets=[];$vals=[];foreach($fields as $field)if(array_key_exists($field,$before)&&db_column_exists('customers',$field)){$sets[]=$field.'=?';$vals[]=$before[$field];}
+        if(!$sets)throw new RuntimeException('No reversible customer fields');
+        if(db_column_exists('customers','identity_key')){$sets[]='identity_key=?';$vals[]=customer_identity_key(array_merge($current,$before));}
+        $vals[]=$id;$pdo->prepare('UPDATE customers SET '.implode(',',$sets).' WHERE id=?')->execute($vals);
+        add_history(null,'Customer undo',$current,$before,null,'undo of history event #'.$historyId.' for customer #'.$id,'web');
+        $pdo->commit();
+    }catch(Throwable $e){if($pdo->inTransaction())$pdo->rollBack();throw $e;}
+}
+
+
+function customer_verification_clear_unresolved(array $row,array $notes):void{
+    // pl16: an unresolved postcode/city difference means the record is no longer verified. The old timestamp is cleared
+    // (verified_source is kept as the last source used) and the change is logged.
+    if(empty($row['verified_at'])||!db_column_exists('customers','verified_at'))return;
+    db()->prepare('UPDATE customers SET verified_at=NULL WHERE id=?')->execute([(int)$row['id']]);
+    $why=array_values(array_filter([!empty($notes['postcode_found'])?'postcode':'',!empty($notes['city_found'])?'city':'']));
+    add_history(null,'Customer verification cleared',['verified_at'=>$row['verified_at']],['verified_at'=>null],null,'customer #'.(int)$row['id'].' unresolved '.implode('+',$why).' difference','auto');
+}
+function customer_bulk_verify_batch(int $limit=10,?int $afterId=null,bool $dryRun=false):array {
+    // v1.4.0-pl6: the batch writes (verified_at, review queue, history) -> not while read-only, not without the module (web and CLI)
+    if(!$dryRun&&(!license_writable()||!license_feature('verification')))return ['processed'=>0,'verified'=>0,'review'=>0,'failed'=>0,'last_id'=>$afterId??0,'done'=>true,'disabled'=>true,'license'=>true];
+    if(setting('customer_bulk_verify','1')!=='1')return ['processed'=>0,'verified'=>0,'review'=>0,'failed'=>0,'last_id'=>$afterId??0,'done'=>true,'disabled'=>true];
+    $limit=max(1,min(50,$limit));$days=max(1,(int)setting('customer_reverify_days','365'));
+    $sql="SELECT * FROM customers WHERE active=1 AND (verified_at IS NULL OR verified_at < DATE_SUB(UTC_TIMESTAMP(), INTERVAL {$days} DAY))";
+    $args=[];
+    if($afterId!==null){$sql.=' AND id>?';$args[]=$afterId;}
+    $sql.=' ORDER BY id LIMIT '.$limit;
+    $q=db()->prepare($sql);$q->execute($args);$rows=$q->fetchAll(PDO::FETCH_ASSOC);
+    $stats=['processed'=>0,'verified'=>0,'review'=>0,'failed'=>0,'last_id'=>0,'done'=>count($rows)<$limit];
+    foreach($rows as $row){
+        if(customer_nominatim_pause_remaining()>0){$stats['done']=false;break;}
+        $stats['processed']++;$stats['last_id']=(int)$row['id'];
+        $v=customer_verify_online($row);
+        if(empty($v['available'])){$stats['failed']++;continue;}
+        if(!empty($v['verified'])&&empty($v['differences'])&&(!empty($v['notes']['postcode_found'])||!empty($v['notes']['city_found']))){
+            if(!$dryRun){
+                $current=['company'=>$row['company'],'street'=>$row['street'],'postcode_city'=>$row['postcode_city'],'country'=>$row['country'],'country_iso'=>$row['country_iso']];
+                $flag=[];
+                if(!empty($v['notes']['postcode_found'])){$flag['postcode_found']=(string)$v['notes']['postcode_found'];$flag['postcode_source']=(string)($v['notes']['postcode_source']??'osm');}
+                if(!empty($v['notes']['city_found'])){$flag['city_found']=(string)$v['notes']['city_found'];$flag['city_source']=(string)($v['notes']['city_source']??'osm');}
+                $flagType=!empty($v['notes']['postcode_found'])?'postcode_mismatch':'city_mismatch';
+                customer_review_enqueue((int)$row['id'],$flagType,$current,$flag);
+                customer_review_supersede((int)$row['id'],$flagType,customer_review_hash($flagType,$flag));
+                customer_verification_clear_unresolved($row,$v['notes']);
+            }
+            $stats['review']++;continue;
+        }
+        if(!empty($v['verified'])&&empty($v['differences'])){
+            if(!$dryRun){
+                customer_review_supersede((int)$row['id']); // pl18: verified clean -> older open verification items are obsolete
+                $before=['verified_at'=>$row['verified_at']??null,'verified_source'=>$row['verified_source']??null];
+                $sets=[];$vals=[];
+                if(db_column_exists('customers','verified_at')){$sets[]='verified_at=?';$vals[]=$v['verified_at']??gmdate('Y-m-d H:i:s');}
+                if(db_column_exists('customers','verified_source')){$sets[]='verified_source=?';$vals[]=$v['source']??implode('+',$v['sources']??['osm']);}
+                if($sets){$vals[]=(int)$row['id'];db()->prepare('UPDATE customers SET '.implode(',',$sets).' WHERE id=?')->execute($vals);}
+                add_history(null,'Customer verified',$before,['verified_at'=>$v['verified_at']??null,'verified_source'=>$v['source']??implode('+',$v['sources']??['osm'])],null,'customer #'.(int)$row['id'].' verified by online services','auto');
+            }
+            $stats['verified']++;
+        }else{
+            if(!$dryRun){
+                $current=['company'=>$row['company'],'street'=>$row['street'],'postcode_city'=>$row['postcode_city'],'country'=>$row['country'],'country_iso'=>$row['country_iso']];
+                if(!empty($v['differences'])){
+                    $suggested=$v['suggestion']??[];$suggested['_verified_at']=$v['verified_at']??null; /* pl16: null stays null (no artificial timestamp) */ $suggested['_verified_source']=$v['source']??implode('+',$v['sources']??['osm']);
+                    if(!empty($v['notes']['city_found'])){$suggested['city_found']=(string)$v['notes']['city_found'];$suggested['city_source']=(string)($v['notes']['city_source']??'osm');}
+                    if(!empty($v['notes']['postcode_found'])){$suggested['postcode_found']=(string)$v['notes']['postcode_found'];$suggested['postcode_source']=(string)($v['notes']['postcode_source']??'osm');} // pl12: keep the postcode difference visible
+                    customer_review_enqueue((int)$row['id'],'address_suggestion',$current,$suggested);
+                    customer_review_supersede((int)$row['id'],'address_suggestion',customer_review_hash('address_suggestion',$suggested));
+                    if(!empty($v['notes']['postcode_found'])||!empty($v['notes']['city_found']))customer_verification_clear_unresolved($row,$v['notes']);
+                }
+                else{customer_review_enqueue((int)$row['id'],'address_not_found',$current,[]);customer_review_supersede((int)$row['id'],'address_not_found',customer_review_hash('address_not_found',[]));}
+            }
+            $stats['review']++;
+        }
+    }
+    return $stats;
+}
+
+function customer_record_auto_normalization(int $id,?array $before,array $after,string $source='auto'):void{
+    if($id<1||!$before)return;
+    $fields=['company','street','postcode_city','country','country_iso','vat_number','active'];$b=[];$a=[];
+    foreach($fields as $f){$b[$f]=$before[$f]??null;$a[$f]=$after[$f]??null;}
+    if($b===$a)return;
+    add_history(null,'Customer address normalized',$b,$a,null,'customer #'.$id.'; automatic normalization',$source);
+}
+
+function customer_review_type_applicable(string $type):bool{
+    return !in_array($type,['duplicate_suspect','address_not_found','postcode_mismatch','city_mismatch'],true);
+}
+function customer_review_apply_item(int $reviewId):void {
+    $pdo=db();$pdo->beginTransaction();
+    try{
+        $q=$pdo->prepare("SELECT * FROM customer_review_items WHERE id=? AND status='open' FOR UPDATE");$q->execute([$reviewId]);$item=$q->fetch(PDO::FETCH_ASSOC);
+        if(!$item)throw new RuntimeException('Review item not found');
+        $suggested=json_decode((string)$item['suggested_value'],true);
+        if((string)$item['item_type']==='duplicate_suspect')throw new RuntimeException('Duplicate suspects must be resolved through customer merge');
+        if(!customer_review_type_applicable((string)$item['item_type']))throw new RuntimeException('This item type cannot be applied');
+        if(!is_array($suggested)||!$suggested)throw new RuntimeException('This item has no usable suggestion');
+        $cq=$pdo->prepare('SELECT * FROM customers WHERE id=? FOR UPDATE');$cq->execute([(int)$item['customer_id']]);$before=$cq->fetch(PDO::FETCH_ASSOC);
+        if(!$before)throw new RuntimeException('Customer not found');
+        $allowed=['company','street','postcode_city','country','country_iso','vat_number'];$sets=[];$values=[];
+        $unresolved=!empty($suggested['postcode_found'])||!empty($suggested['city_found']);
+        if($unresolved)unset($allowed[array_search('postcode_city',$allowed,true)]); // pl16: a flagged postcode/city is never changed indirectly
+        foreach($allowed as $field)if(array_key_exists($field,$suggested)&&db_column_exists('customers',$field)){$sets[]=$field.'=?';$values[]=$suggested[$field];}
+        if(db_column_exists('customers','verified_at')){ // pl17: an unresolved flag always clears verified_at, even without _verified_at
+            if($unresolved){$sets[]='verified_at=?';$values[]=null;}
+            elseif(array_key_exists('_verified_at',$suggested)){$sets[]='verified_at=?';$values[]=$suggested['_verified_at'];}
+        }
+        if(!$unresolved&&!empty($suggested['_verified_at'])&&isset($suggested['_verified_source'])&&db_column_exists('customers','verified_source')){$sets[]='verified_source=?';$values[]=$suggested['_verified_source'];}
+        if(db_column_exists('customers','identity_key')){$sets[]='identity_key=?';$values[]=customer_identity_key(array_merge($before,array_intersect_key($suggested,array_flip($allowed))));}
+        if(!$sets)throw new RuntimeException('No applicable fields in suggestion');
+        $values[]=(int)$item['customer_id'];$pdo->prepare('UPDATE customers SET '.implode(',',$sets).' WHERE id=?')->execute($values);
+        $aq=$pdo->prepare('SELECT * FROM customers WHERE id=?');$aq->execute([(int)$item['customer_id']]);$after=$aq->fetch(PDO::FETCH_ASSOC);
+        audit_party_change('customer',(int)$item['customer_id'],$before,$after,'Customer updated',null,'review item #'.$reviewId.' suggestion accepted');
+        customer_review_resolve($reviewId,'accepted');$pdo->commit();
+    }catch(Throwable $e){if($pdo->inTransaction())$pdo->rollBack();throw $e;}
+}

@@ -1,0 +1,25 @@
+# PHPStan for fnControl (no framework, no autoload: core functions are loaded by app/core/bootstrap.php).
+# Raised step by step (fix, then bump) — see CLAUDE.md. v1.3.0-pl8: level 3. v1.3.0-pl9: the 38 level-4 findings fixed -> level 4.
+parameters:
+    level: 4
+    # v1.4.0-pl6: cache inside this site's storage/ (several sites on one server must not share /tmp/phpstan)
+    tmpDir: storage/phpstan
+    phpVersion: 80300
+    paths:
+        - app/core
+        - app/views
+        - app/data
+        - public
+        - bin
+    # exclude the bundled libraries from ANALYSIS only, so their classes (FPDF, QRcode) are still discovered
+    excludePaths:
+        analyse:
+            - app/Lib/*
+            - vendor/*
+    # functions/classes used by views and endpoints live here
+    scanDirectories:
+        - app/core
+        - app/Lib
+    bootstrapFiles:
+        - phpstan-bootstrap.php
+    reportUnmatchedIgnoredErrors: false

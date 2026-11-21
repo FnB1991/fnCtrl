@@ -1,0 +1,210 @@
+<?php
+
+declare(strict_types=1);
+
+/*
+ * 1.7.0 DM-1 (dark mode, stage 1) — semantic colour tokens without any visual change.
+ *
+ * 1. Frozen reference: tests/fixtures/theme_gallery_reference.css is the stylesheet exactly as it was before DM-1
+ *    (SHA-256 pinned below), so the comparison itself cannot drift.
+ * 2. Equivalence proof, without any normalisation: remove the DM-1 token block (placed right after the first rule,
+ *    "[hidden]{display:none!important}", which alpha5_static_test requires at the very start) from public/assets/app.css and put
+ *    every var(--token) back as the token's light value; the result must be BYTE-IDENTICAL to the reference
+ *    (same rules, order, selectors, comments, !important, media queries and colour spelling).
+ *    The substitution is only valid because every token is defined exactly once, in that single top-level :root
+ *    block, never redefined anywhere, and used without fallbacks — all checked here.
+ * 3. Static check: outside custom-property definitions, a colour literal may only appear in the approved exceptions:
+ *    physical-document previews (label, CMR, QR) and the two declarations pinned by existing tests
+ *    (v127pl23 focus outline #087F8C, v130pl2 status dot #16A34A).
+ */
+
+if (PHP_SAPI !== 'cli') {
+    exit(1);
+}
+
+$root = dirname(__DIR__);
+$failures = 0;
+function dm1_check(string $label, bool $ok, string $detail = ''): void
+{
+    global $failures;
+    echo ($ok ? 'PASS ' : 'FAIL ') . $label . ($ok || $detail === '' ? '' : ' — ' . $detail) . "\n";
+    if (!$ok) {
+        $failures++;
+    }
+}
+
+const DM1_REFERENCE_SHA256 = '878ee5cc41c2a85d4053ff12a0121ec58f4c397f133d47915eaea40b9ba6bef2';
+const DM1_BEGIN = '/* 1.7.0 DM-1 colour tokens: BEGIN.';
+const DM1_END = "/* 1.7.0 DM-1 colour tokens: END */\n";
+const DM1_FIRST_RULE = "[hidden]{display:none!important}\n";
+const DM1_COLOR = '/#[0-9a-fA-F]{3,8}\b|rgba?\([^)]*\)|(?<![-\w])(?:white|black)(?![-\w])/';
+const DM1_PAPER = '/\.(labelpreview|live-label|label-v2-[\w-]+|preview-qr|label-top|preview-meta|cmr-preview-[\w-]+)\b|\.totp-qr\b/';
+const DM1_PINNED = [
+    ['.dashboard-kpis>.stat:focus-visible', 'outline', '#087F8C'],
+    ['.verification-status-ok .status-dot', 'background', '#16A34A'],
+];
+
+$referencePath = $root . '/tests/fixtures/theme_gallery_reference.css';
+$reference = (string)file_get_contents($referencePath);
+$css = (string)file_get_contents($root . '/public/assets/app.css');
+
+// 1.7.0 DM-2 (approved adjustment, Decision 3): the DM-2 dark-theme block is appended at the very end of app.css and
+// verified by v170_dm2_dark_theme_test.php. It runs from its BEGIN marker to the end of the file (no END marker:
+// v127pl2_customers_columns_test requires app.css to end with "}"), and it ends with a "@media print" group.
+// Only that block is excluded here, before every original DM-1 check below runs unchanged on the rest of the file.
+const DM1_DM2_BEGIN = '/* 1.7.0 DM-2 dark theme: BEGIN.';
+$dm2At = strpos($css, DM1_DM2_BEGIN);
+$dm2AtEnd = false;
+if ($dm2At !== false && ($printAt = strrpos($css, '@media print')) !== false && $printAt > $dm2At) {
+    $depth = 0;
+    for ($j = $printAt; $j < strlen($css); $j++) {
+        if ($css[$j] === '{') {
+            $depth++;
+        } elseif ($css[$j] === '}' && --$depth === 0) {
+            break;
+        }
+    }
+    $dm2AtEnd = $j < strlen($css) && rtrim(substr($css, $j + 1)) === '';
+}
+dm1_check('the DM-2 block is a single block at the very end of app.css (BEGIN marker once, a @media print group closes the file)', $dm2At !== false && substr_count($css, DM1_DM2_BEGIN) === 1 && $dm2AtEnd);
+if ($dm2At !== false) {
+    $css = substr($css, 0, $dm2At);
+}
+
+// ---- 1. frozen reference
+dm1_check('reference stylesheet is the frozen pre-DM-1 app.css (SHA-256)', hash('sha256', $reference) === DM1_REFERENCE_SHA256, hash('sha256', $reference));
+
+// ---- token block
+// The block sits right after the first rule, because alpha5_static_test requires app.css to START with
+// "[hidden]{display:none!important}" (that rule has no colour, so it is unaffected by the tokens).
+$begin = strpos($css, DM1_BEGIN);
+$end = strpos($css, DM1_END);
+$blockAt = strlen(DM1_FIRST_RULE);
+dm1_check('app.css still starts with the [hidden] rule required by alpha5_static_test', str_starts_with($css, DM1_FIRST_RULE) && str_starts_with($reference, DM1_FIRST_RULE));
+dm1_check('exactly one DM-1 token block, directly after the first rule of app.css', $begin === $blockAt && $end !== false && $end > $begin && substr_count($css, DM1_BEGIN) === 1 && substr_count($css, DM1_END) === 1);
+$block = $begin === $blockAt && $end !== false && $end > $begin ? substr($css, $begin, $end + strlen(DM1_END) - $begin) : '';
+$body = $block !== '' ? substr($css, 0, $begin) . substr($css, $begin + strlen($block)) : $css;
+$blockLines = explode("\n", trim($block));
+$tokens = [];
+$blockShapeOk = count($blockLines) >= 4 && $blockLines[1] === ':root{' && $blockLines[count($blockLines) - 2] === '}';
+foreach (array_slice($blockLines, 2, -2) as $line) {
+    if (preg_match('/^ (--[a-z0-9-]+):([^;{}]+);$/', $line, $m) !== 1 || isset($tokens[$m[1]])) {
+        $blockShapeOk = false;
+        continue;
+    }
+    $tokens[$m[1]] = $m[2];
+}
+dm1_check('token block is one top-level :root rule with one "--token:value;" per line, no duplicates', $blockShapeOk && $tokens !== []);
+$valuesAreColours = true;
+foreach ($tokens as $value) {
+    $valuesAreColours = $valuesAreColours && preg_match('/^(?:' . trim(DM1_COLOR, '/') . ')$/', $value) === 1;
+}
+dm1_check('every token value is a single colour literal', $valuesAreColours);
+
+$redefined = [];
+foreach (array_keys($tokens) as $name) {
+    if (preg_match('/' . preg_quote($name, '/') . '\s*:/', $body) === 1) {
+        $redefined[] = $name;
+    }
+}
+dm1_check('no token is defined or redefined anywhere else in app.css', $redefined === [], implode(', ', $redefined));
+preg_match_all('/var\(\s*(--[a-z0-9-]+)\s*([,)])/', $body, $uses, PREG_SET_ORDER);
+$fallback = [];
+$undefinedDm1 = [];
+$used = [];
+foreach ($uses as $u) {
+    if (isset($tokens[$u[1]])) {
+        $used[$u[1]] = true;
+        if ($u[2] === ',') {
+            $fallback[] = $u[1];
+        }
+    }
+}
+dm1_check('tokens are used without fallbacks', $fallback === [], implode(', ', $fallback));
+dm1_check('every token is used', count($used) === count($tokens), implode(', ', array_diff(array_keys($tokens), array_keys($used))));
+
+// ---- 2. equivalence proof: byte-identical after expansion, no normalisation
+$expanded = (string)preg_replace_callback('/var\((--[a-z0-9-]+)\)/', static fn (array $m): string => $tokens[$m[1]] ?? $m[0], $body);
+$identical = $expanded === $reference;
+$firstDiff = '';
+if (!$identical) {
+    $len = min(strlen($expanded), strlen($reference));
+    for ($i = 0; $i < $len && $expanded[$i] === $reference[$i]; $i++) {
+    }
+    $firstDiff = 'first difference at byte ' . $i . ': ' . json_encode(substr($reference, max(0, $i - 30), 60)) . ' vs ' . json_encode(substr($expanded, max(0, $i - 30), 60));
+}
+dm1_check('equivalence: app.css minus the token block, with every token expanded to its light value, is byte-identical to the reference', $identical, $firstDiff);
+
+// ---- 3. static check: colour literals only in definitions and approved exceptions
+/** @return list<array{sel:string, prop:string, lit:string}> */
+function dm1_colour_literals(string $css): array
+{
+    $out = [];
+    $n = strlen($css);
+    $i = 0;
+    $selStart = 0;
+    $depth = 0;
+    while ($i < $n) {
+        if (substr($css, $i, 2) === '/*') {
+            $close = strpos($css, '*/', $i + 2);
+            $i = $close === false ? $n : $close + 2;
+            continue;
+        }
+        $c = $css[$i];
+        if ($c === '{') {
+            $sel = trim((string)preg_replace('#/\*.*?\*/#s', '', substr($css, $selStart, $i - $selStart)));
+            if (str_starts_with($sel, '@media') || str_starts_with($sel, '@supports')) {
+                $depth++;
+                $i++;
+                $selStart = $i;
+                continue;
+            }
+            $close = strpos($css, '}', $i);
+            $body = (string)preg_replace('#/\*.*?\*/#s', '', substr($css, $i + 1, (int)$close - $i - 1));
+            preg_match_all('/([-\w]+)\s*:([^;]*)/', $body, $decls, PREG_SET_ORDER);
+            foreach ($decls as $d) {
+                if (str_starts_with($d[1], '--')) {
+                    continue; // custom-property definitions hold the colour values
+                }
+                preg_match_all(DM1_COLOR, $d[2], $lits);
+                foreach ($lits[0] as $lit) {
+                    $out[] = ['sel' => (string)preg_replace('/\s+/', ' ', $sel), 'prop' => $d[1], 'lit' => $lit];
+                }
+            }
+            $i = (int)$close + 1;
+            $selStart = $i;
+            continue;
+        }
+        if ($c === '}') {
+            $depth = max(0, $depth - 1);
+            $i++;
+            $selStart = $i;
+            continue;
+        }
+        $i++;
+    }
+    return $out;
+}
+$stray = [];
+$paperKept = 0;
+$pinnedKept = 0;
+foreach (dm1_colour_literals($css) as $o) {
+    if (preg_match(DM1_PAPER, $o['sel']) === 1) {
+        $paperKept++;
+        continue;
+    }
+    if (in_array([$o['sel'], $o['prop'], $o['lit']], DM1_PINNED, true)) {
+        $pinnedKept++;
+        continue;
+    }
+    $stray[] = $o['sel'] . ' { ' . $o['prop'] . ': ' . $o['lit'] . ' }';
+}
+dm1_check('no colour literal outside token definitions and the approved exceptions', $stray === [], implode(' | ', array_slice($stray, 0, 5)));
+dm1_check('physical-document previews kept their literal colours (21 declarations)', $paperKept === 21, (string)$paperKept);
+dm1_check('the two declarations pinned by existing tests kept their literals', $pinnedKept === 2, (string)$pinnedKept);
+$referenceLiterals = count(dm1_colour_literals($reference));
+$tokenUses = array_sum(array_map(static fn (string $name): int => substr_count($body, 'var(' . $name . ')'), array_keys($tokens)));
+dm1_check('colour literals in the reference = token uses + kept literals (no colour lost or added)', $referenceLiterals > 0 && $referenceLiterals === $tokenUses + $paperKept + $pinnedKept, $referenceLiterals . ' vs ' . $tokenUses . '+' . $paperKept . '+' . $pinnedKept);
+
+echo 'DM-1 theme tokens: ' . ($failures === 0 ? 'all checks passed' : $failures . ' failed checks') . "\n";
+exit($failures === 0 ? 0 : 1);

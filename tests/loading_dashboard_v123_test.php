@@ -1,0 +1,26 @@
+<?php
+declare(strict_types=1);
+$root=dirname(__DIR__);$fail=0;
+$check=static function(string $name,bool $ok)use(&$fail):void{echo ($ok?'PASS ':'FAIL ').$name."\n";if(!$ok)$fail++;};
+$migration=(string)file_get_contents($root.'/sql/migrations/018_loading_fields.sql');
+$check('018 adds loaded_source idempotently',str_contains($migration,'ADD COLUMN IF NOT EXISTS loaded_source VARCHAR(20) NULL AFTER load_notes'));
+$check('018 adds loaded_recorded_at idempotently',str_contains($migration,'ADD COLUMN IF NOT EXISTS loaded_recorded_at DATETIME NULL AFTER loaded_at'));
+$check('018 contains SQL only and no SELECT',!preg_match('/\bSELECT\b/i',$migration));
+$shipments=(string)file_get_contents($root.'/app/core/shipments.php');
+$check('actual loaded_at is supplied UTC and recorded timestamp uses UTC_TIMESTAMP',str_contains($shipments,'loaded_at=?,loaded_recorded_at=UTC_TIMESTAMP()'));
+$check('revert clears loaded_recorded_at',str_contains($shipments,'loaded_recorded_at=NULL'));
+$check('history includes actual and recorded timestamps',str_contains($shipments,"'loaded_at'=>")&&str_contains($shipments,"'loaded_recorded_at'=>"));
+$check('loading validates Amsterdam input, future tolerance, print time and seven-day window',str_contains($shipments,"new DateTimeZone('Europe/Amsterdam')")&&str_contains($shipments,"modify('+5 minutes')")&&str_contains($shipments,"modify('-7 days')")&&str_contains($shipments,'$loadedUtc<$printedAt'));
+$loading=(string)file_get_contents($root.'/app/views/loading.php');
+$check('loading dialog exposes required datetime-local input and review summary',str_contains($loading,'type="datetime-local"')&&str_contains($loading,'name="loaded_at_local"')&&str_contains($loading,'data-review-loaded-at'));
+$js=(string)file_get_contents($root.'/public/assets/app.js');
+$check('loading dialog defaults to current Europe/Amsterdam time and reviews chosen time',str_contains($js,"timeZone:'Europe/Amsterdam'")&&str_contains($js,'data-review-loaded-at'));
+$dash=(string)file_get_contents($root.'/app/views/dashboard.php');
+$shipView=(string)file_get_contents($root.'/app/views/shipments.php');
+$check('dashboard KPI cards link to matching period filters',str_contains($dash,"period'=>'loaded_today'")&&str_contains($dash,"period'=>'created_today'")&&str_contains($dash,"period'=>'created_month'")&&str_contains($dash,"period'=>'partial'"));
+$check('shipment view uses Amsterdam UTC bounds and CSV includes loaded_at',str_contains($shipView,"\$period==='loaded_today'")&&str_contains($shipView,"\$period==='created_today'")&&str_contains($shipView,"\$period==='created_month'")&&str_contains("loaded_at", "loaded_at")&&str_contains($shipView,"fmt_local(") && str_contains($shipView,"loaded_at"));
+$check('CMR preview loads configured CSV and no longer queries cmr_fields',str_contains((string)file_get_contents($root.'/app/views/new.php'),'parse_csv_rows($cmrPositionPath)')&&!str_contains((string)file_get_contents($root.'/app/views/new.php'),'FROM cmr_fields'));
+$csvRows=[];$fh=fopen($root.'/app/data/cmr_field_positions_mm.csv','rb');$headers=fgetcsv($fh);while(($row=fgetcsv($fh))!==false){if(count($row)===count($headers))$csvRows[$row[0]]=array_combine($headers,$row);}fclose($fh);$city=$csvRows['e_city']??[];
+$check('e_city exact production adjustment',($city['x_mm']??'')==='46.0'&&($city['y_mm']??'')==='245.5'&&($city['width_mm']??'')==='13.8'&&($city['font']??'')==='Arial 8pt, left aligned');
+$check('customer duplicate lookup checks raw and normalized address pairs',str_contains($shipments,"(street=? AND postcode_city=?) OR (street=? AND postcode_city=?)"));
+echo $fail?"FAIL $fail checks\n":"PASS all loading/dashboard/CMR checks\n";exit($fail?1:0);

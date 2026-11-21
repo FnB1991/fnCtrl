@@ -1,0 +1,172 @@
+<!doctype html>
+<!--
+  1.7.0 DM-1 theme gallery (test fixture, never served by the application).
+  Real class names from public/assets/app.css with fictitious data only.
+  Served by tests/fixtures/theme_gallery_screens.php under /ref/ (frozen
+  pre-DM-1 stylesheet) and /new/ (current app.css); both pages are identical
+  except for the stylesheet behind "theme.css".
+  1.7.0 DM-2: the same page is also served under /dark/ with data-theme="dark"
+  on <html>; sections x-docs (document previews, must stay light), x-ops and
+  x-cover (components for the tokens the DM-1 catalogue did not exercise) were
+  added. The x-docs section is also served alone as paper.html.
+  This catalogue is representative; it does not replace the per-screen check
+  planned for DM-4.
+-->
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Theme gallery · fnControl</title>
+<link rel="stylesheet" href="theme.css">
+<style>*,*::before,*::after{animation:none!important;transition:none!important;caret-color:transparent!important}</style>
+</head><body>
+<a class="skip-link" href="#main">Skip to content</a>
+<aside class="sidebar"><a class="sidebrand" href="#"><img src="img/brand/fnctrl-mark-light.svg" alt=""><span class="brand-lockup"><b><span>fn</span><em>Ctrl</em></b><small>Precision in Every Operation.</small></span></a>
+<nav class="sidenav" aria-label="Main navigation">
+<a class="active" href="#"><span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg></span><span>Dashboard</span></a>
+<a href="#"><span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="M12 8v8M8 12h8"/></svg></span><span>New CMR</span></a>
+<a href="#"><span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.7"><path d="m12 3 9 5-9 5-9-5 9-5Z"/><path d="M3 8v9l9 5 9-5V8M12 13v9"/></svg></span><span>Shipments</span></a>
+<a href="#"><span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M3 6h12v12H3zM15 10h4l3 4v4h-7z"/></svg></span><span>Loading</span></a>
+<div class="navsection">Administration</div>
+<a href="#"><span class="ico" aria-hidden="true"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="12" r="3"/></svg></span><span>Settings</span></a>
+</nav>
+<div class="sideuser"><span class="avatar">A</span><span><b>Alex Example</b><small>Administrator</small></span><a href="#">Profile</a><form><button class="logout-button" type="button" title="Log out">↗ <span>Log out</span></button></form></div></aside>
+
+<div class="app-shell"><header class="topbar"><a class="mobile-brand" href="#"><img src="img/brand/fnctrl-mark-light.svg" alt=""><b>fnCtrl</b></a>
+<form class="global-search"><span>⌕</span><input placeholder="Search shipments, customers…" aria-label="Search"></form>
+<div class="top-actions"><nav class="langs" aria-label="Language"><a class="active" href="#">EN</a> <a href="#">PT</a> <a href="#">NL</a></nav>
+<details class="profile-menu" open><summary class="profile-link">Alex Example ▾</summary><div class="profile-dropdown"><a href="#">Change password</a><form><button type="button">Log out</button></form></div></details></div></header>
+
+<main id="main"><div class="page-heading"><h1>Theme gallery</h1><a class="btn primary" href="#">＋ New CMR</a></div>
+
+<div class="alert success" role="status">Shipment SH-0001 saved.</div>
+<div class="alert warn" role="status">Two pallets are still unscanned.</div>
+<div class="alert error" role="alert">The reference could not be validated.</div>
+<div class="alert">Neutral information message.</div>
+
+<section class="cards">
+<div class="card stat"><span>Open</span><strong>12</strong><small>shipments</small></div>
+<div class="card stat"><span>Printed</span><strong>7</strong><small>today</small></div>
+<div class="card stat"><span>Loaded</span><strong>31</strong><small>this week</small></div>
+<div class="card stat"><span>Cancelled</span><strong>1</strong><small>this month</small></div>
+</section>
+
+<section class="dashboard-kpis dashboard-compact-kpis"><a class="stat" href="#"><span>Pallets</span><strong>48</strong></a><a class="stat" href="#"><span>Overdue</span><strong>3</strong></a></section>
+
+<div class="card"><h2>Buttons</h2><p class="actions-row">
+<a class="btn" href="#">Default</a> <a class="btn primary" href="#">Primary</a> <button class="btn-primary" type="button">btn-primary</button>
+<button class="btn-secondary" type="button">Secondary</button> <button class="btn-danger" type="button">Danger</button>
+<button class="btn-danger-solid" type="button">Danger solid</button> <button class="outline-button" type="button">Outline</button>
+<button class="btn btn-sm" type="button">Small</button> <button class="btn-compact" type="button">Compact</button>
+<button class="btn-pill" type="button">Pill</button> <button class="icon-btn" type="button" aria-label="Edit">✎</button>
+<button class="dark-secondary" type="button">Dark secondary</button> <button type="button" disabled>Disabled</button></p></div>
+
+<div class="card"><h2>Indicators</h2><p>
+<span class="pill">Open</span> <span class="pill printed">Printed</span> <span class="pill loaded">Loaded</span> <span class="pill cancelled">Cancelled</span>
+<span class="pill update-status-success">Success</span> <span class="pill update-status-warn">Warning</span> <span class="pill update-status-error">Error</span> <span class="pill update-status-muted">Muted</span>
+<span class="status-pill active">Active</span> <span class="status-pill inactive">Inactive</span> <span class="badge">Badge</span> <span class="count-badge">4</span>
+<span class="lic-pill ok">Valid</span> <span class="lic-pill warn">Expiring</span> <span class="lic-pill bad">Expired</span> <span class="review-status">Review</span> <span class="personalized-badge">Custom</span></p>
+<p><span class="db-status-dot success"></span> OK <span class="db-status-dot warn"></span> Warn <span class="db-status-dot error"></span> Error
+<span class="verification-status verification-status-ok"><span class="status-dot"></span> Up</span>
+<span class="verification-status verification-status-paused"><span class="status-dot"></span> Paused</span>
+<span class="verification-status verification-status-down"><span class="status-dot"></span> Down</span></p>
+<p><span class="scan-status scan-ok">Scanned</span> <span class="scan-status scan-warn">Duplicate</span> <span class="scan-status scan-error">Unknown pallet</span> <span class="muted">Muted text</span> <span class="hint">Hint text</span> <code class="mono">SH-0001</code></p></div>
+
+<div class="card"><h2>Form</h2><form class="formgrid settings-form">
+<label>Customer <span class="req-mark">*</span><input value="Example Trading B.V."></label>
+<label>Status<select><option>Open</option><option>Printed</option></select></label>
+<label class="field-error">Reference<input value="ABC" aria-invalid="true"><span class="field-help">Use 6 to 12 characters.</span></label>
+<label>Notes<textarea>Deliver to dock 2.</textarea></label>
+<label class="dialog-check"><input type="checkbox" checked> Send confirmation</label>
+<label class="password-field">Password<input type="password" value="example"><button class="password-toggle" type="button">Show</button></label>
+<p class="form-required-hint">* required field</p></form></div>
+
+<nav class="tabs"><a class="active" href="#">Active</a><a href="#">Archived</a></nav>
+<nav class="admin-tabs"><a class="active" href="#">Users</a><a href="#">Roles</a></nav>
+<div class="searchbar"><label class="search-field">Search<input name="q" value="SH-00"></label><select name="status"><option>All</option></select><button type="button">Filter</button></div>
+
+<div class="tablewrap"><table class="grid shipments-table"><thead><tr><th>Shipment</th><th>Customer</th><th>Date</th><th class="num">Pallets</th><th>Status</th><th class="col-actions">Actions</th></tr></thead><tbody>
+<tr><td><a class="table-link sh-link" href="#">SH-0001</a></td><td class="shipment-customer">Example Trading B.V.</td><td class="date-cell">2026-11-20</td><td class="num">4</td><td><span class="pill printed">Printed</span></td><td class="row-actions"><a class="btn btn-sm" href="#">Open</a></td></tr>
+<tr class="return-highlight"><td><a class="table-link sh-link" href="#">SH-0002</a></td><td class="shipment-customer">Sample Logistics GmbH</td><td class="date-cell">2026-11-21</td><td class="num">2</td><td><span class="pill loaded">Loaded</span></td><td class="row-actions"><a class="btn btn-sm" href="#">Open</a></td></tr>
+<tr><td><a class="table-link sh-link" href="#">SH-0003</a></td><td class="shipment-customer">Demo Retail S.A.</td><td class="date-cell">2026-11-21</td><td class="num">1</td><td><span class="pill cancelled">Cancelled</span></td><td class="row-actions"><a class="btn btn-sm" href="#">Open</a></td></tr>
+</tbody></table></div>
+<div class="pagination"><span>3 of 3</span><div><a href="#">‹</a><a class="current" href="#">1</a><a href="#">›</a></div></div>
+
+<div class="tablewrap"><table class="grid customers-table"><thead><tr><th>Customer</th><th>Country</th><th>City</th><th>Actions</th></tr></thead><tbody>
+<tr><td>Example Trading B.V.</td><td>NL</td><td>Eindhoven</td><td><a class="btn btn-sm" href="#">Edit</a></td></tr>
+<tr class="customer-verified"><td>Sample Logistics GmbH</td><td>DE</td><td>Köln</td><td><a class="btn btn-sm" href="#">Edit</a></td></tr></tbody></table></div>
+
+<section class="dashboard-section"><div class="dashboard-section-heading"><h2>Overdue</h2><span class="dashboard-overdue-badge">2</span></div>
+<ul class="dashboard-overdue-list"><li><a href="#">SH-0004</a><span>Example Trading B.V.</span><b>3 d</b></li></ul>
+<ul class="dashboard-recent-list"><li><a href="#">SH-0005</a><span>Demo Retail S.A.</span><span class="pill">Open</span></li></ul></section>
+
+<div class="kpi-grid"><div class="kpi"><small>Scanned</small><strong>18</strong></div><div class="kpi"><small>Missing</small><strong>2</strong></div></div>
+
+<div class="scan-summary"><div class="scan-progress"><span style="width:60%"></span></div><p class="scan-pallet-state scanned">P-01 scanned</p></div>
+
+<details class="print-step print-step-open" open><summary>Step 1 · Print CMR <span class="print-step-state">done</span></summary><p>Fictitious print step body.</p></details>
+
+<ol class="history-timeline"><li class="history-event"><header><b>Printed</b><span class="muted">2026-11-21 10:00</span><a class="history-sh" href="#">SH-0001</a></header><p>By Alex Example.</p></li></ol>
+
+<div class="changelog-list"><div class="changelog-version"><div class="changelog-version-head"><h3>1.0.0</h3></div><ul><li class="changelog-new">New item</li><li class="changelog-improved">Improved item</li><li class="changelog-fixed">Fixed item</li></ul></div></div>
+
+<div class="lic-card"><div class="lic-head"><h3>License</h3><span class="lic-pill ok">Valid</span></div><dl class="lic-dl"><dt>Customer</dt><dd>Example B.V.</dd></dl></div>
+
+<div class="role-matrix-wrap"><table class="role-matrix"><thead><tr><th>Permission</th><th class="role-col-head">Admin</th><th class="role-col-head">Operator</th></tr></thead><tbody><tr class="matrix-group"><td colspan="3">Shipments</td></tr><tr><td>View</td><td><input type="checkbox" checked></td><td class="readonly-permission"><input type="checkbox" checked disabled></td></tr></tbody></table></div>
+
+<section class="card" id="x-docs"><h2>Document previews (stay light)</h2>
+<aside class="live-label preview-panel-wrap label-v2-preview"><div class="preview-tabs"><button type="button" class="preview-tab active">Label</button><button type="button" class="preview-tab">CMR</button></div><div class="preview-panel active"><div class="label-top"><strong>Label preview</strong><small>152 × 102 mm</small></div>
+<div class="label-v2-head"><div><b>Example Warehouse B.V.</b><small>Demo street 1 · 0000 AA Example · NL</small></div><div class="label-v2-sh"><small>SH</small><b>SH-0001</b></div></div>
+<div class="label-v2-recipient"><div><small>SHIP TO</small><b>Example Trading B.V.</b><span>1234 AB Example, NL</span></div><div class="label-v2-country">NL</div></div>
+<div class="label-v2-middle"><div><small>PALLET</small><b>1 / 2</b></div><div class="label-v2-qr">QR<br><small>generated on save</small></div><div class="crn-preview"><small>CUSTOMER REFERENCE (CRN)</small><div class="preview-refs"><span>REF-0001</span></div></div></div>
+<div class="label-v2-bottom"><div><small>CARRIER</small><b>Demo Carrier</b></div><div><small>TOTAL QUANTITY</small><b>10 CARTONS</b></div><div><small>WEIGHT / PALLET (AVG)</small><b>100 kg</b></div><div><small>DATE</small><b>21-11-2026</b></div></div><small class="muted">Live preview</small></div></aside>
+<div class="cmr-preview-paper"><svg viewBox="0 0 210 80" aria-hidden="true"><rect x="1" y="1" width="208" height="78" fill="#fff" stroke="#555" stroke-width=".7"/><text x="105" y="7" text-anchor="middle" font-size="3.2" font-weight="bold">CMR INTERNATIONAL CONSIGNMENT NOTE</text></svg><span class="cmr-preview-field" style="position:absolute;left:10px;top:30px">Example Trading B.V.</span></div>
+<div class="totp-section"><img class="totp-qr" src="img/brand/fnctrl-icon.svg" alt="QR placeholder" width="120" height="120"></div>
+</section>
+<section class="card" id="x-ops"><h2>Operations</h2>
+<ol class="setup-steps"><li class="done">Done step</li><li class="current">Current step</li><li>Next step</li></ol>
+<ul class="scan-pallets"><li class="scanned"><b>P-01</b> <span class="scan-pallet-state">scanned</span></li><li><b>P-02</b> <span class="scan-pallet-state">waiting</span></li></ul>
+<div class="scan-flash scan-ok">OK</div><div class="scan-flash scan-warn">Duplicate</div><div class="scan-flash scan-error">Unknown</div>
+<div class="verification-columns"><div class="verification-field verification-same"><span>Street</span><b>Demo 1</b></div><div class="verification-field verification-different"><span>City</span><b>Example</b></div></div>
+<p class="customer-quality-summary">Quality: <strong>98%</strong> complete</p>
+<p class="reference-test-result ok">Reference matches.</p><p class="reference-test-result bad">Reference does not match.</p>
+<p class="amazon-note">Amazon note example.</p><p class="lic-err">License error example.</p>
+<div class="temporary-password-result">Temporary password: <code>EXAMPLE-0000</code></div>
+<div class="loading-review">Loading review panel</div><div class="reference-result">Reference result panel</div>
+<button class="panel-trigger" type="button">Open panel</button><div class="manual-panel">Manual panel text</div>
+<p class="field-help">Field help text.</p><input placeholder="Placeholder text" aria-label="placeholder demo">
+<p class="global-result"><a href="#">SH-0001 · Example Trading</a></p>
+<div class="print-step printed"><b>Printed step</b></div>
+<table class="user-permission-table"><thead><tr><th>Permission</th><th>Role</th></tr></thead><tbody><tr class="permission-group"><th colspan="2">Group</th></tr><tr><td>View</td><td class="editable-permission"><input type="checkbox" checked aria-label="v"></td></tr></tbody></table>
+<div class="permission-exceptions-head">Exceptions</div><span class="dashboard-overdue-badge">2</span>
+<div class="dashboard-chart"><svg viewBox="0 0 200 60" width="200" height="60"><line x1="0" y1="50" x2="200" y2="50" stroke="currentColor"/><text x="2" y="46" fill="currentColor">10</text><rect class="bar-created" x="40" y="10" width="20" height="40"/><rect class="bar-loaded" x="62" y="20" width="20" height="30"/></svg><div class="chart-legend"><span><i class="created"></i>Created</span><span><i class="loaded"></i>Loaded</span></div></div>
+<p><span class="changelog-new">New</span> <span class="changelog-improved">Improved</span> <span class="changelog-fixed">Fixed</span> <span class="req-mark">*</span> <span class="dialog-error">Dialog error</span></p>
+</section>
+<section class="card" id="x-cover"><h2>Components added for DM-2 token coverage</h2>
+<details class="chart-data" open><summary>Chart data</summary><p>Fictitious chart table.</p></details>
+<div class="scan-camera"><video id="scan-video" muted playsinline width="160" height="90"></video></div>
+<div class="role-matrix-wrap"><table class="role-matrix"><thead><tr><th>Permission</th><th class="admin-role-col">Admin</th><th class="role-col-head">Operator</th></tr></thead><tbody><tr><td>View</td><td class="admin-role-col"><input type="checkbox" checked disabled aria-label="admin view"></td><td><input type="checkbox" checked aria-label="operator view"></td></tr></tbody></table></div>
+<div class="brand-upload"><p>Logo upload area (fictitious).</p></div>
+<table class="grid users-table"><thead><tr><th>User</th><th>Role</th></tr></thead><tbody><tr><td>alex</td><td>Administrator</td></tr></tbody></table>
+<table class="grid login-attempts-table"><thead><tr><th>Time</th><th>Result</th></tr></thead><tbody><tr><td>10:00</td><td>OK</td></tr></tbody></table>
+<div class="refrow"><input placeholder="Reference value" aria-label="reference demo"></div>
+<button class="role-menu-trigger" type="button" aria-label="Role menu">⋯</button>
+<dialog class="shipment-dialog"><p>Closed shipment dialog (backdrop selector coverage).</p></dialog>
+<dialog class="loading-dialog"><p>Closed loading dialog (backdrop selector coverage).</p></dialog>
+<form class="permission-grid-form"><fieldset><legend>Shipments</legend><label><input type="checkbox" checked> View</label></fieldset></form>
+<span class="calibration-point">+</span>
+<div class="exception-row"><span>Exception example</span></div>
+</section>
+
+<dialog class="confirm-dialog" open><div class="confirm-dialog-body"><h2>Cancel shipment?</h2><p>This fictitious shipment will be cancelled.</p></div><div class="confirm-dialog-actions"><button type="button">Keep</button><button class="btn-danger-solid" type="button">Cancel shipment</button></div></dialog>
+
+<dialog class="admin-dialog" open><div class="dialog-head"><h2>Edit user</h2></div><div class="dialog-tabs"><button class="active" type="button">Profile</button><button type="button">Permissions</button></div><div class="dialog-content dialog-fields"><label>Name<input value="Alex Example"></label><p class="dialog-error">Example error text.</p></div><div class="dialog-actions dialog-actions-right"><button type="button">Close</button><button class="primary" type="button">Save</button></div></dialog>
+
+</main><footer class="app-footer">fnControl v0.0.0 · <a href="#">What's new</a> · <a href="#">Privacy</a> · © FNB</footer></div>
+
+<nav class="mobile-nav" aria-label="Main navigation">
+<a href="#"><span class="mobile-nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3" y="3" width="7" height="7" rx="1"/></svg></span><small>Dashboard</small></a>
+<a href="#"><span class="mobile-nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M12 8v8M8 12h8"/></svg></span><small>New CMR</small></a>
+<a href="#"><span class="mobile-nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.7"><path d="m12 3 9 5-9 5-9-5 9-5Z"/></svg></span><small>Shipments</small></a>
+<span class="mobile-nav-spacer" aria-hidden="true"></span>
+<details class="mobile-more" open><summary><span class="mobile-nav-icon" aria-hidden="true">⋯</span><small>More</small></summary><div class="mobile-more-sheet"><div class="mobile-more-links"><a href="#"><span class="mobile-more-icon" aria-hidden="true">▣</span><span>Customers</span></a><a href="#"><span class="mobile-more-icon" aria-hidden="true">⚙</span><span>Settings</span></a></div><div class="mobile-sheet-language" role="group" aria-label="Language"><span>Language</span><div class="mobile-language-segment"><a class="active" href="#">EN</a><a href="#">PT</a><a href="#">NL</a></div></div><a class="mobile-more-account" href="#"><span class="mobile-more-icon" aria-hidden="true">⚿</span><span>Change password</span></a><form><button class="mobile-logout" type="button"><span class="mobile-more-icon" aria-hidden="true">↗</span><span>Log out</span></button></form></div></details></nav>
+
+<div id="session-warning" class="session-warning"><span>Your session is about to expire.</span><button type="button">Stay signed in</button></div>
+</body></html>
