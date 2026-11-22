@@ -262,7 +262,8 @@ $opPage = $http('GET', 'index.php?p=new&edit=' . rawurlencode($sh));
 $opFields = $formFields($opPage['body']);
 $before = $snapshot($pdo, $sh);
 $opPost = $replaceCrn($opFields, 'operator tries to replace an issued reference now');
-$check('operator replacing an issued CRN is refused with err_ref_change_admin', $errorIs($resultBody($opPost), 'err_ref_change_admin'), 'HTTP ' . $opPost['status'] . ', shown: "' . $errorTexts($resultBody($opPost)) . '"');
+$opLocation = preg_match('/^Location:\s*(\S+)/mi', $opPost['headers'], $olm) ? $olm[1] : '';
+$check('operator replacing an issued CRN is refused with err_ref_change_admin', $errorIs($resultBody($opPost), 'err_ref_change_admin'), 'HTTP ' . $opPost['status'] . ', location "' . $opLocation . '", shown: "' . $errorTexts($resultBody($opPost)) . '"');
 $check('operator attempt leaves the database unchanged', $snapshot($pdo, $sh) === $before);
 
 // ---------------------------------------------------------------- scenario 3: admin, justification too short
