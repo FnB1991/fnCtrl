@@ -136,3 +136,16 @@ authorization.
   passed.
 - This approval closes DM-2 only.
 - Approved by: Felipe.
+
+### 2026-11-22 — CRN/PO D8 (uniqueness scope) — APPROVED
+- Decision: one FNCTRL installation represents one warehouse (plan D8 in
+  `FNCTRL_PLANO_TECNICO_REFERENCIAS.md`; history in `FNCTRL_DECISION_LOG.md`, DL-017).
+- PO is unique within each installation. The same PO may exist in different
+  installations.
+- CRN remains globally unique within each installation.
+- No `warehouses` entity and no `warehouse_id` column.
+- The table-level unique key `uq_po_key` on `shipment_refs.po_key` already
+  gives per-installation uniqueness; migration 023 is not changed for this.
+- This decision does not approve stage 1 and does not validate migration 023;
+  both depend on validation on MariaDB 11.8.
+- Approved by: Felipe.

@@ -212,6 +212,25 @@ not cancel the decisions it implemented.
 - Evidence: owner's message after the update of `FNCTRL_ENGINEERING_DECISIONS.md`
 - Status: Deferred
 
+### DL-017 — CRN/PO uniqueness scope: one installation = one warehouse (plan D8)
+- Date: 2026-11-22
+- Decision Type: Architecture
+- Decision: each FNCTRL installation represents one warehouse. PO is unique
+  within an installation; the same PO may exist in different installations.
+  CRN remains globally unique within an installation. No `warehouses` entity
+  and no `warehouse_id` column.
+- Scope: CRN/PO data model (stage 1). Plan item D8 in
+  `FNCTRL_PLANO_TECNICO_REFERENCIAS.md` (status changed from pending to approved).
+- Rationale: the product has no warehouse entity; the settings are one sender
+  and one place per installation. The table-level unique key on `po_key`
+  already gives uniqueness per installation, so no multi-warehouse design is needed.
+- Approved by: Felipe
+- Evidence: formal approval message of 2026-11-22; static inspection of
+  `sql/schema.sql`, `sql/migrations/023_crn_po_model.sql` and
+  `app/core/shipments.php` (`shipment_refs_assert_available`).
+- Status: Approved. This does not declare stage 1 approved; that depends on
+  validation on MariaDB 11.8.
+
 ## Not recorded on purpose
 - The 14 pending decisions in `FNCTRL_ENGINEERING_DECISIONS.md`: no formal approval.
 - Update Engine 1C.x work: no evidence of owner approval. Code comments are
