@@ -196,9 +196,11 @@ try {
     check('S9 no history event was created only for the archival (one Correction per save)', (int)scalar($pdoA, "SELECT COUNT(*) FROM history WHERE sh=? AND event_type LIKE '%rchiv%'", [$s1['sh']]) === 0);
     check('S9 the Correction history event still keeps the previous references', (int)scalar($pdoA, "SELECT COUNT(*) FROM history WHERE sh=? AND event_type='Correction'", [$s1['sh']]) >= 2);
 
-    // S10: an archived CRN and PO are free again for another shipment
+    // S10: an archived CRN and PO are free again for another shipment (created as operator: an admin creation
+    // needs an active users row for the responsible person, which this fixture does not create)
+    as_user('joana', 'operator', $OPERATOR);
     $s10 = attempt(fn() => save_shipment(base_form(['company' => 'Other BV', 'crn' => [1 => 'CRN900001'], 'po' => [1 => 'PO-S2-1']])));
-    check('S10 archived CRN and PO can be used by another shipment', $s10['ok']);
+    check('S10 archived CRN and PO can be used by another shipment', $s10['ok'], $s10['err']);
 
     // S11: loaded shipments cannot be corrected; a reverted one can
     as_user('joana', 'operator', $OPERATOR);
@@ -216,7 +218,7 @@ try {
     $s12 = null;
     try { shipment_insert_ref($pdoA, $s11c['ok'] ? $s11c['sh'] : $s1['sh'], ['position' => 9, 'crn' => 'CRN900001', 'typed' => 'CRN900001', 'po' => '', 'ref_type' => 'crn', 'ref_value' => 'CRN900001']); }
     catch (Throwable $e) { $s12 = $e; }
-    check('S12 a duplicate CRN at the database level is mapped to err_ref_in_use', $s12 instanceof RuntimeException && $s12->getMessage() === $T['err_ref_in_use']);
+    check('S12 a duplicate CRN at the database level is mapped to err_ref_in_use', $s12 instanceof RuntimeException && $s12->getMessage() === $T['err_ref_in_use'], $s12 ? $s12->getMessage() : 'no exception: the duplicate was inserted');
 
     // S13: authorization enforced inside save_shipment(), not only by the route (direct calls and direct POSTs alike)
     as_user('ines', 'operator', ['shipments.view', 'shipments.create', 'loading.view']); // no shipments.correct
