@@ -1,0 +1,18 @@
+diff -ruN cons4/sim79/tests/v170_migration_admin_extended_test.php cons41/sim79/tests/v170_migration_admin_extended_test.php
+--- cons4/sim79/tests/v170_migration_admin_extended_test.php	2026-11-22 08:25:36.000000000 +0000
++++ cons41/sim79/tests/v170_migration_admin_extended_test.php	2026-11-22 08:48:52.000000000 +0000
+@@ -98,6 +98,14 @@
+     ['C: ALTER PROCEDURE as PREPARE text', "PREPARE s FROM 'ALTER PROCEDURE p SQL SECURITY DEFINER';\nEXECUTE s;", 'indirect execution (ALTER PROCEDURE)'],
+     ['C: ALTER FUNCTION as PREPARE text', "PREPARE s FROM 'ALTER FUNCTION f SQL SECURITY DEFINER';\nEXECUTE s;", 'indirect execution (ALTER FUNCTION)'],
+     ['C: ALTER FUNCTION as 013-style variable text', "SET @q = IF(1, 'DO 1', 'ALTER FUNCTION f SQL SECURITY DEFINER');\nPREPARE s FROM @q;", 'indirect execution (ALTER FUNCTION)'],
++    // round 4.1 (Felipe, 2026-11-22): ALTER PACKAGE / ALTER PACKAGE BODY fixed as a contract (test only; executor unchanged)
++    ['C: ALTER PACKAGE', 'ALTER PACKAGE pk COMPILE;', 'indirect execution (ALTER PACKAGE)'],
++    ['C: ALTER PACKAGE BODY', 'ALTER PACKAGE BODY pk COMPILE;', 'indirect execution (ALTER PACKAGE)'],
++    ['C: alter package body in lower case with a comment', 'alter /* x */ package body pk compile;', 'indirect execution (ALTER PACKAGE)'],
++    ['C: ALTER PACKAGE BODY with a quoted, qualified name', 'ALTER PACKAGE BODY `db`.`pk` COMPILE;', 'indirect execution (ALTER PACKAGE)'],
++    ['C: ALTER PACKAGE as PREPARE text', "PREPARE s FROM 'ALTER PACKAGE pk COMPILE';\nEXECUTE s;", 'indirect execution (ALTER PACKAGE)'],
++    ['C: ALTER PACKAGE BODY as PREPARE text', "PREPARE s FROM 'ALTER PACKAGE BODY pk COMPILE';\nEXECUTE s;", 'indirect execution (ALTER PACKAGE)'],
++    ['C: ALTER PACKAGE BODY as 013-style variable text', "SET @q = IF(1, 'DO 1', 'ALTER PACKAGE BODY pk COMPILE');\nPREPARE s FROM @q;\nEXECUTE s;", 'indirect execution (ALTER PACKAGE)'],
+     ['C: SET GLOBAL init_connect', "SET GLOBAL init_connect = 'GRANT ALL ON *.* TO x';", 'changing a GLOBAL server variable'],
+     ['C: SET @@GLOBAL.', 'SET @@GLOBAL.event_scheduler = ON;', 'changing a GLOBAL server variable'],
+     ['C: SET @@global . with spaces', 'SET @@global . log_bin_trust_function_creators = 1;', 'changing a GLOBAL server variable'],

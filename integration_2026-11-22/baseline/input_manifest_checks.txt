@@ -1,0 +1,7 @@
+Extracted trees re-hashed (find sim79 -type f | sha256sum) and compared with the delivered manifests:
+rev5     == overnight/manifest_before_rev5.sha256                 : OK (3002 files)
+overnight== overnight/manifest_after_overnight.sha256             : OK (3008 files)
+round2   == update_engine/round2/manifest_after_round2.sha256     : OK (3006 files)
+b25_exec == b25_executor/manifest_after_b25_executor.sha256       : OK (3008 files)
+Changed vs rev5: overnight 30 files, round2 14 files, b25_executor 18 files (round2 + sql_statements.php, v161 test, 2 new tests).
+Files changed by BOTH lines of work: lang/en.php, lang/nl.php, lang/pt.php (only).

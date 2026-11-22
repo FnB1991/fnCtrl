@@ -1,0 +1,8 @@
+178c178
+< f0e0b78554009d29d5249713a2fa248e49c3cf22b661126143552a8bd75dfc54  ./app/core/sql_statements.php
+---
+> fda611b652ef2ab02a81a47f0954fc3f042f2a42579cb13c4aaef77b93d24f99  ./app/core/sql_statements.php
+3006c3006
+< ec69555e3a7fbb4030d962454a706208cfb069b0cf4ebcd591188102dedae37b  ./tests/v170_migration_admin_extended_test.php
+---
+> 6e649862597c9f71195ed035f0ac7b220771663f900bda1537693a4bfa049002  ./tests/v170_migration_admin_extended_test.php

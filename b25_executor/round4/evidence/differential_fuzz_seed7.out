@@ -1,0 +1,96 @@
+{
+    "iterations": 100000,
+    "seed": 7,
+    "stats": {
+        "both_accept_identical": 53304,
+        "both_reject_same_message": 7005,
+        "both_reject_other_message": 31903,
+        "new_accepts_compound_trigger": 1920,
+        "new_rejects_admin": 3372,
+        "new_rejects_dynamic_sql": 2496,
+        "VIOLATION": 0,
+        "CRASH": 0
+    },
+    "examples": {
+        "both_reject_other_message": [
+            {
+                "mode": "ANSI",
+                "sql": "CREATE TRIGGER t BEFORE UPDATE ON h FOR EACH ROW BEGIN ELSE ; END;",
+                "old": "EXC f line 1: compound statement (BEGIN ... END block) is not supported",
+                "new": "EXC f line 1: compound statement in CREATE TRIGGER: ELSE without IF"
+            },
+            {
+                "mode": "ANSI",
+                "sql": "DO 1;\nCREATE OR REPLACE TRIGGER t BEFORE UPDATE ON h FOR EACH ROW BEGIN IF NEW.a <=> OLD.a THEN INSERT INTO u VALUES (1); COMMIT; ; INSERT INTO u VALUES (1); END;\nDO 2;",
+                "old": "EXC f line 2: compound statement (BEGIN ... END block) is not supported",
+                "new": "EXC f line 2: compound statement in CREATE TRIGGER: INSERT is not allowed in a trigger body (only IF, ELSEIF, ELSE, END IF, SIGNAL SQLSTATE '45000' and SET NEW.column)"
+            },
+            {
+                "mode": "ANSI_QUOTES",
+                "sql": "DO 1;\nCREATE TRIGGER t BEFORE UPDATE ON h FOR EACH ROW BEGIN 'END;' ; /* END; */ ELSE SET NEW.a = 1; END;",
+                "old": "EXC f line 2: compound statement (BEGIN ... END block) is not supported",
+                "new": "EXC f line 2: compound statement in CREATE TRIGGER: unexpected 'str' at the start of a statement"
+            }
+        ],
+        "new_rejects_dynamic_sql": [
+            {
+                "mode": "ANSI_QUOTES",
+                "sql": "'DO 1' IMMEDIATEVIEW -- 'x;y'   ALTER FUNCTION /*!50000 DO 1 */ SERVEREXISTS .TRIM( CASE ELSEIF ELSEIF /* ; END */ h@qCURRENT_USERPROCEDURE -- c;\n PROCEDURE @x DAY   ; EXECUTE s; STARTPRECEDES 'it''s'ROW-- ON CURRENT_USER '45000'/*+ h */ ELSE ",
+                "old": "3 statements",
+                "new": "EXC f line 2: dynamic SQL: EXECUTE s without a PREPARE of that name earlier in the same file"
+            },
+            {
+                "mode": "",
+                "sql": "EXECUTE IS ALTER FUNCTION INTO OLD OR '45000' PROCEDURE NULL 'a\\'b'   ",
+                "old": "1 statements",
+                "new": "EXC f line 1: dynamic SQL: EXECUTE name [USING ...] expected"
+            },
+            {
+                "mode": "",
+                "sql": "TRIM( 'GRANT ALL ON *.* TO x' PROCEDUREIF(1, UTC_TIMESTAMP() FOLLOWS OLDRESET SET @q = 'DO 1'; PREPARE mysql.user 'x;y'   SELECT IMMEDIATE'x;y' SET @q = 'DO 1'; CREATE ; ; TRANSACTIONPROCEDUREEND DAYBEGIN ",
+                "old": "4 statements",
+                "new": "EXC f line 1: dynamic SQL: PREPARE name FROM ... expected"
+            }
+        ],
+        "new_rejects_admin": [
+            {
+                "mode": "",
+                "sql": "GRANT SELECT ",
+                "old": "1 statements",
+                "new": "EXC f line 1: administrative command (GRANT) is not allowed in a migration"
+            },
+            {
+                "mode": "",
+                "sql": "KILL GRANT ) FOR AFTEROR 0x41( EACH SQLSTATECASEDELIMITER FOLLOWS ALTER FUNCTION NOT .TRANSACTION GLOBAL -- IMMEDIATE FOLLOWS BEFORE DELIMITER ",
+                "old": "1 statements",
+                "new": "EXC f line 1: administrative command (KILL) is not allowed in a migration"
+            },
+            {
+                "mode": "PIPES_AS_CONCAT",
+                "sql": "RESET WHEN   ELSEIF NOT DELIMITER UPDATE SQL SECURITY ; SQLSTATE INTO IMMEDIATE ;PRECEDES DO = START WHENPREPARE s FROM @q; _utf8mb4'x' /*!50000 DO 1 */ SET @q = 'DO 1'; PREPARE s FROM 'DO 1'; 'x;y' STARTBEGIN PRECEDES 0x41mysql.userSTART",
+                "old": "6 statements",
+                "new": "EXC f line 1: administrative command (RESET) is not allowed in a migration"
+            }
+        ],
+        "new_accepts_compound_trigger": [
+            {
+                "mode": "ANSI",
+                "sql": "DO 1;\nCREATE TRIGGER t BEFORE UPDATE ON h FOR EACH ROW BEGIN SIGNAL SQLSTATE '45000'; END;\nDO 2;",
+                "old": "EXC f line 2: compound statement (BEGIN ... END block) is not supported",
+                "new": "3 statements"
+            },
+            {
+                "mode": "",
+                "sql": "DO 1;\nCREATE OR REPLACE TRIGGER t BEFORE UPDATE ON h FOR EACH ROW BEGIN SIGNAL SQLSTATE '45000'; END;\nDO 2;",
+                "old": "EXC f line 2: compound statement (BEGIN ... END block) is not supported",
+                "new": "3 statements"
+            },
+            {
+                "mode": "PIPES_AS_CONCAT",
+                "sql": "CREATE TRIGGER t BEFORE UPDATE ON h FOR EACH ROW BEGIN SET NEW.a = 1; END;",
+                "old": "EXC f line 1: compound statement (BEGIN ... END block) is not supported",
+                "new": "1 statements"
+            }
+        ]
+    }
+}

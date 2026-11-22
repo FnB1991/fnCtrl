@@ -1,0 +1,10 @@
+REJECTED: ALTER PROCEDURE p SQL SECURITY DEFINER; -> SQL line 1: indirect execution (ALTER PROCEDURE) is not allowed in a migration
+REJECTED: ALTER FUNCTION f SQL SECURITY INVOKER; -> SQL line 1: indirect execution (ALTER FUNCTION) is not allowed in a migration
+REJECTED: PREPARE s FROM 'ALTER PROCEDURE p SQL SECURITY DEFINER'; EXECUTE s; -> SQL line 1: dynamic SQL, prepared text line 1: indirect execution (ALTER PROCEDURE) is not allowed in a migration
+REJECTED: PREPARE s FROM 'ALTER FUNCTION f SQL SECURITY DEFINER'; EXECUTE s; -> SQL line 1: dynamic SQL, prepared text line 1: indirect execution (ALTER FUNCTION) is not allowed in a migration
+REJECTED: EXECUTE IMMEDIATE 'ALTER PROCEDURE p SQL SECURITY DEFINER'; -> SQL line 1: dynamic SQL: EXECUTE IMMEDIATE is not allowed in a migration
+REJECTED: ALTER PACKAGE pk COMPILE; -> SQL line 1: indirect execution (ALTER PACKAGE) is not allowed in a migration
+REJECTED: PREPARE s FROM 'ALTER PACKAGE pk COMPILE'; EXECUTE s; -> SQL line 1: dynamic SQL, prepared text line 1: indirect execution (ALTER PACKAGE) is not allowed in a migration
+REJECTED: SET @q = 'ALTER FUNCTION f SQL SECURITY DEFINER'; PREPARE s FROM @q; EXECUTE s; -> SQL line 1: dynamic SQL, prepared text line 1: indirect execution (ALTER FUNCTION) is not allowed in a migration
+REJECTED: /*!50000 ALTER PROCEDURE p SQL SECURITY DEFINER */; -> SQL line 1: indirect execution (ALTER PROCEDURE) is not allowed in a migration
+REJECTED: alter   procedure `p` comment 'x'; -> SQL line 1: indirect execution (ALTER PROCEDURE) is not allowed in a migration

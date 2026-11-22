@@ -1,0 +1,25 @@
+date: 2026-11-22T08:36:57Z  host: FNB-GAMINGPC  user: felipe  zip: b14022a4d2b02a35eaa85e0536168039c80c0b17624e894776890ed73a5e66a2
+PHP 8.3.37 (cli) (built: Nov 20 2026 14:52:33) (NTS)
+PHPStan - PHP Static Analysis Tool 2.3.7
+--- phpstan.neon:     level: 4
+--- analyse
+Note: Using configuration file /home/felipe/fnctrl_integration_rev4.JvbyFw/sim79/phpstan.neon.
+ ------ --------------------------------------------------------------------- 
+  Line   app/core/license_online.php                                          
+ ------ --------------------------------------------------------------------- 
+  130    Variable $http_response_header on left side of ?? always exists and  
+         is not nullable.                                                     
+         🪪  nullCoalesce.variable                                            
+ ------ --------------------------------------------------------------------- 
+
+ ------ --------------------------------------------------------------- 
+  Line   app/core/sql_statements.php                                    
+ ------ --------------------------------------------------------------- 
+  111    Strict comparison using !== between null and null will always  
+         evaluate to false.                                             
+         🪪  notIdentical.alwaysFalse                                   
+ ------ --------------------------------------------------------------- 
+
+ [ERROR] Found 2 errors                                                         
+
+PHPSTAN_EXIT=1

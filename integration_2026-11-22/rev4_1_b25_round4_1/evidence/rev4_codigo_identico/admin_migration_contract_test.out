@@ -1,0 +1,20 @@
+PASS roles table idempotent
+PASS role_permissions table idempotent
+PASS system roles seeded with INSERT IGNORE
+PASS role permissions seeded with INSERT IGNORE
+PASS ENUM inspected before ALTER
+PASS role converted to VARCHAR(40)
+PASS deleted_at added conditionally
+PASS user sessions table idempotent
+PASS TOTP columns are idempotent
+PASS trusted devices table is idempotent with cascade
+PASS TOTP migration is numbered 015 after immutable 014
+PASS maintenance settings seeded idempotently
+PASS previous migration 009 preserved
+PASS fresh schema uses VARCHAR role
+PASS fresh schema includes role matrix and sessions
+PASS public installer endpoint removed
+PASS missing config fails closed instead of redirecting to installer
+PASS migration preserves existing role values without rewriting users
+PASS system role seeds match current permission catalogue
+PASS migration SQL statements match the updater splitter

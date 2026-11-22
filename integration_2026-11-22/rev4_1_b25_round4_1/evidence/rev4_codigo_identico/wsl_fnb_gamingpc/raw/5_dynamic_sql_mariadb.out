@@ -1,0 +1,9 @@
+INFO disposable MariaDB 11.8.6-MariaDB-5ubuntu0.1 from Ubuntu / PHP 8.3.37
+INFO sql_statements.php sha256 fda611b652ef2ab02a81a47f0954fc3f042f2a42579cb13c4aaef77b93d24f99
+INFO [server default] session sql_mode = 'STRICT_TRANS_TABLES,ERROR_FOR_DIVISION_BY_ZERO,NO_AUTO_CREATE_USER,NO_ENGINE_SUBSTITUTION'
+INFO the server itself executes EXECUTE IMMEDIATE 'GRANT ...' when sent directly: GRANT USAGE ON *.* TO `probe`@`localhost` | GRANT SELECT ON `fnctrl_dyn_1`.* TO `probe`@`localhost`
+INFO [STRICT_TRANS_TABLES,NO_BACKSLASH_ESCAPES] session sql_mode = 'NO_BACKSLASH_ESCAPES,STRICT_TRANS_TABLES'
+INFO [STRICT_TRANS_TABLES,NO_BACKSLASH_ESCAPES] literal 'it\'s' not valid for the server here: SQLSTATE[42000]: Syntax error or access violation: 1064 You have an error in your SQL syntax; check the manual that corresponds to your MariaDB server version for the right syntax to use near ''' at line 1
+INFO [ANSI_QUOTES] session sql_mode = 'ANSI_QUOTES'
+dynamic SQL MariaDB check: all checks passed
+DYN_CHECK_EXIT=0

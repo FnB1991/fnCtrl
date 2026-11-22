@@ -1,0 +1,60 @@
+INFO disposable MariaDB 10.11.14-MariaDB-0ubuntu0.24.04.1 / PHP 8.3.6
+INFO sql_statements.php sha256 fda611b652ef2ab02a81a47f0954fc3f042f2a42579cb13c4aaef77b93d24f99
+INFO [server default] session sql_mode = STRICT_TRANS_TABLES,ERROR_FOR_DIVISION_BY_ZERO,NO_AUTO_CREATE_USER,NO_ENGINE_SUBSTITUTION
+PASS [server default] schema.sql split by the executor and executed (23 statements)
+PASS [server default] schema.sql created history_no_delete + history_no_update
+PASS [server default] TODAY (schema triggers): ip cleanup UPDATE rejected with 45000
+PASS [server default] B25 fixture accepted by the executor as exactly 1 statement
+PASS [server default] B25 fixture CREATE OR REPLACE TRIGGER executed on MariaDB
+PASS [server default] history_no_update now has the compound body
+PASS [server default] forbidden: recent row ip_address=NULL -> 45000
+PASS [server default] forbidden: old row event_type change -> 45000
+PASS [server default] forbidden: old row ip_address changed to another IP -> 45000
+PASS [server default] forbidden: old row details rewritten freely -> 45000
+PASS [server default] forbidden: DELETE still -> 45000
+PASS [server default] no-op UPDATE on a recent row also -> 45000 (fixture requires old ts)
+PASS [server default] allowed: 90-day ip_address cleanup succeeds
+PASS [server default] allowed: details IP strip on old row 1 succeeds (PHP history_strip_ip == SQL rule)
+PASS [server default] allowed: details IP strip on old row 3 succeeds (PHP history_strip_ip == SQL rule)
+INFO [server default] tab before IP= (PHP \s + trim() vs SQL [[:space:]] + TRIM()): accepted (no error (rows=1))
+PASS [server default] final rows: old IPs cleared, recent row untouched
+PASS [server default] history row count unchanged (4)
+INFO [STRICT_TRANS_TABLES,NO_BACKSLASH_ESCAPES] session sql_mode = NO_BACKSLASH_ESCAPES,STRICT_TRANS_TABLES
+PASS [STRICT_TRANS_TABLES,NO_BACKSLASH_ESCAPES] schema.sql split by the executor and executed (23 statements)
+PASS [STRICT_TRANS_TABLES,NO_BACKSLASH_ESCAPES] schema.sql created history_no_delete + history_no_update
+PASS [STRICT_TRANS_TABLES,NO_BACKSLASH_ESCAPES] TODAY (schema triggers): ip cleanup UPDATE rejected with 45000
+PASS [STRICT_TRANS_TABLES,NO_BACKSLASH_ESCAPES] B25 fixture accepted by the executor as exactly 1 statement
+PASS [STRICT_TRANS_TABLES,NO_BACKSLASH_ESCAPES] B25 fixture CREATE OR REPLACE TRIGGER executed on MariaDB
+PASS [STRICT_TRANS_TABLES,NO_BACKSLASH_ESCAPES] history_no_update now has the compound body
+PASS [STRICT_TRANS_TABLES,NO_BACKSLASH_ESCAPES] forbidden: recent row ip_address=NULL -> 45000
+PASS [STRICT_TRANS_TABLES,NO_BACKSLASH_ESCAPES] forbidden: old row event_type change -> 45000
+PASS [STRICT_TRANS_TABLES,NO_BACKSLASH_ESCAPES] forbidden: old row ip_address changed to another IP -> 45000
+PASS [STRICT_TRANS_TABLES,NO_BACKSLASH_ESCAPES] forbidden: old row details rewritten freely -> 45000
+PASS [STRICT_TRANS_TABLES,NO_BACKSLASH_ESCAPES] forbidden: DELETE still -> 45000
+PASS [STRICT_TRANS_TABLES,NO_BACKSLASH_ESCAPES] no-op UPDATE on a recent row also -> 45000 (fixture requires old ts)
+PASS [STRICT_TRANS_TABLES,NO_BACKSLASH_ESCAPES] allowed: 90-day ip_address cleanup succeeds
+PASS [STRICT_TRANS_TABLES,NO_BACKSLASH_ESCAPES] allowed: details IP strip on old row 1 succeeds (PHP history_strip_ip == SQL rule)
+PASS [STRICT_TRANS_TABLES,NO_BACKSLASH_ESCAPES] allowed: details IP strip on old row 3 succeeds (PHP history_strip_ip == SQL rule)
+INFO [STRICT_TRANS_TABLES,NO_BACKSLASH_ESCAPES] tab before IP= (PHP \s + trim() vs SQL [[:space:]] + TRIM()): accepted (no error (rows=1))
+PASS [STRICT_TRANS_TABLES,NO_BACKSLASH_ESCAPES] final rows: old IPs cleared, recent row untouched
+PASS [STRICT_TRANS_TABLES,NO_BACKSLASH_ESCAPES] history row count unchanged (4)
+INFO [ANSI_QUOTES] session sql_mode = ANSI_QUOTES
+PASS [ANSI_QUOTES] schema.sql split by the executor and executed (23 statements)
+PASS [ANSI_QUOTES] schema.sql created history_no_delete + history_no_update
+PASS [ANSI_QUOTES] TODAY (schema triggers): ip cleanup UPDATE rejected with 45000
+PASS [ANSI_QUOTES] B25 fixture accepted by the executor as exactly 1 statement
+PASS [ANSI_QUOTES] B25 fixture CREATE OR REPLACE TRIGGER executed on MariaDB
+PASS [ANSI_QUOTES] history_no_update now has the compound body
+PASS [ANSI_QUOTES] forbidden: recent row ip_address=NULL -> 45000
+PASS [ANSI_QUOTES] forbidden: old row event_type change -> 45000
+PASS [ANSI_QUOTES] forbidden: old row ip_address changed to another IP -> 45000
+PASS [ANSI_QUOTES] forbidden: old row details rewritten freely -> 45000
+PASS [ANSI_QUOTES] forbidden: DELETE still -> 45000
+PASS [ANSI_QUOTES] no-op UPDATE on a recent row also -> 45000 (fixture requires old ts)
+PASS [ANSI_QUOTES] allowed: 90-day ip_address cleanup succeeds
+PASS [ANSI_QUOTES] allowed: details IP strip on old row 1 succeeds (PHP history_strip_ip == SQL rule)
+PASS [ANSI_QUOTES] allowed: details IP strip on old row 3 succeeds (PHP history_strip_ip == SQL rule)
+INFO [ANSI_QUOTES] tab before IP= (PHP \s + trim() vs SQL [[:space:]] + TRIM()): accepted (no error (rows=1))
+PASS [ANSI_QUOTES] final rows: old IPs cleared, recent row untouched
+PASS [ANSI_QUOTES] history row count unchanged (4)
+b25 executor mariadb check: 51 checks, 0 failed

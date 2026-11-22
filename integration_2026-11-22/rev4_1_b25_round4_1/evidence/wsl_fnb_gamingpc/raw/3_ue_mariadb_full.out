@@ -1,0 +1,25 @@
+INFO disposable MariaDB 11.8.6-MariaDB-5ubuntu0.1 from Ubuntu on 127.0.0.1:30937, database fnctrl_ue_test_12b68155 (production uses MariaDB 11.8)
+PASS [setup] copied db.php is byte-identical
+PASS [setup] copied sql_statements.php is byte-identical
+PASS [setup] copied migrations.php is byte-identical
+PASS [setup] copied system_updates.php is byte-identical
+PASS [setup] initial migration 001 applied with the real run_pending_migrations()
+PASS [real_success] update 1.6.0 → 1.6.1 applied
+PASS [real_success] migration 002 ran on MariaDB (column unit exists, row 2 = box) and is recorded
+PASS [real_success] VERSION 1.6.1, run state cleared, maintenance off
+PASS [real_success] one real dump written by migration_backup()
+PASS [real_success] DATABASE_BACKUP.txt records the verified dump hash
+PASS [real_success] the dump restores into a fresh database: items identical to before the update, without the new column
+PASS [real_revert] Revert (acknowledged) succeeded
+PASS [real_revert] files back to 1.6.0 (VERSION, app/code.php, migration file removed)
+PASS [real_revert] EVIDENCE: the database is NOT reverted (column unit and the 002 record remain)
+PASS [real_migration_failure] UpdateMigrationFailure reported (never success)
+PASS [real_migration_failure] EVIDENCE: not atomic — the 1st statement (CREATE TABLE audit_marks) stays, 002 is not recorded
+PASS [real_migration_failure] run state migration_failed, maintenance on, files of 1.6.1 stay
+PASS [real_migration_failure] maintenance exit refused: 1 migration pending (real schema_migrations)
+PASS [real_migration_failure] Revert refused after the migration failure
+PASS [real_fix_forward] fix-forward 1.6.1 → 1.6.2 applied after the failure
+PASS [real_fix_forward] corrected 002 ran and is recorded; run state cleared; maintenance off
+PASS [real_fix_forward] history keeps every attempt in order
+update engine mariadb: 22 checks, 0 skipped, 0 failed
+UE_MARIADB_EXIT=0

@@ -1,0 +1,177 @@
+PASS regression: 001_shipment_manual.sql splits exactly as the round 2 splitter in 6 sql_modes (1 statements)
+PASS regression: 002_shipment_refs.sql splits exactly as the round 2 splitter in 6 sql_modes (7 statements)
+PASS regression: 003_weight_fields.sql splits exactly as the round 2 splitter in 6 sql_modes (1 statements)
+PASS regression: 004_loading_status.sql splits exactly as the round 2 splitter in 6 sql_modes (1 statements)
+PASS regression: 005_pallets.sql splits exactly as the round 2 splitter in 6 sql_modes (1 statements)
+PASS regression: 006_scan_events.sql splits exactly as the round 2 splitter in 6 sql_modes (1 statements)
+PASS regression: 007_sh_counters.sql splits exactly as the round 2 splitter in 6 sql_modes (1 statements)
+PASS regression: 008_cmr_fields.sql splits exactly as the round 2 splitter in 6 sql_modes (1 statements)
+PASS regression: 009_cmr_carton_unit.sql splits exactly as the round 2 splitter in 6 sql_modes (2 statements)
+PASS regression: 009_label_templates.sql splits exactly as the round 2 splitter in 6 sql_modes (1 statements)
+PASS regression: 010_drop_legacy_uq_crn.sql splits exactly as the round 2 splitter in 6 sql_modes (1 statements)
+PASS regression: 011_user_permissions.sql splits exactly as the round 2 splitter in 6 sql_modes (1 statements)
+PASS regression: 012_login_attempts.sql splits exactly as the round 2 splitter in 6 sql_modes (1 statements)
+PASS regression: 013_roles_user_admin.sql splits exactly as the round 2 splitter in 6 sql_modes (14 statements)
+PASS regression: 014_user_sessions_maintenance.sql splits exactly as the round 2 splitter in 6 sql_modes (2 statements)
+PASS regression: 015_totp_2fa.sql splits exactly as the round 2 splitter in 6 sql_modes (4 statements)
+PASS regression: 016_customer_comma_spacing.sql splits exactly as the round 2 splitter in 6 sql_modes (1 statements)
+PASS regression: 017_export_permissions.sql splits exactly as the round 2 splitter in 6 sql_modes (3 statements)
+PASS regression: 018_loading_fields.sql splits exactly as the round 2 splitter in 6 sql_modes (2 statements)
+PASS regression: 019_shipment_recorded_by.sql splits exactly as the round 2 splitter in 6 sql_modes (3 statements)
+PASS regression: 020_page_setup_customer_check.sql splits exactly as the round 2 splitter in 6 sql_modes (5 statements)
+PASS regression: 021_customer_quality.sql splits exactly as the round 2 splitter in 6 sql_modes (7 statements)
+PASS regression: 022_carrier_address.sql splits exactly as the round 2 splitter in 6 sql_modes (1 statements)
+PASS regression: schema.sql splits exactly as the round 2 splitter in 6 sql_modes (23 statements)
+PASS regression: 23 frozen sources (22 numbered migrations with two 009 files, plus schema.sql)
+PASS accepted [default]: IF ... END IF with SIGNAL
+PASS accepted [NO_BACKSLASH_ESCAPES]: IF ... END IF with SIGNAL
+PASS accepted [ANSI_QUOTES]: IF ... END IF with SIGNAL
+PASS accepted [default]: statement after the trigger is split normally
+PASS accepted [ANSI_QUOTES]: statement after the trigger is split normally
+PASS accepted [default]: statement before the trigger is split normally
+PASS accepted [default]: IF / ELSEIF / ELSE
+PASS accepted [default]: nested IF inside ELSE
+PASS accepted [default]: SET NEW with several assignments and functions
+PASS accepted [default]: body with a single SET NEW (former v161 example)
+PASS accepted [default]: ";", END IF, COMMIT and END inside strings do not affect the block
+PASS accepted [NO_BACKSLASH_ESCAPES]: ";", END IF, COMMIT and END inside strings do not affect the block
+PASS accepted [ANSI_QUOTES]: ";", END IF, COMMIT and END inside strings do not affect the block
+PASS accepted [default]: comments with END / BEGIN / ";" inside the body do not affect the block
+PASS accepted [default]: backtick identifiers named end / begin
+PASS accepted [ANSI_QUOTES]: backtick identifiers named end / begin
+PASS accepted [ANSI_QUOTES]: ANSI_QUOTES: double-quoted identifiers
+PASS accepted [ANSI]: ANSI_QUOTES: double-quoted identifiers
+PASS accepted [default]: default mode: SIGNAL SQLSTATE VALUE "45000" (double-quoted string)
+PASS accepted [NO_BACKSLASH_ESCAPES]: default mode: SIGNAL SQLSTATE VALUE "45000" (double-quoted string)
+PASS accepted [default]: CREATE OR REPLACE ... FOLLOWS
+PASS accepted [default]: CREATE TRIGGER IF NOT EXISTS ... PRECEDES
+PASS accepted [default]: lower-case keywords
+PASS accepted [default]: last statement without ";" after END
+PASS accepted [default]: CRLF line endings
+PASS accepted [default]: operators: LIKE ... ESCAPE, NOT IN, BETWEEN, REGEXP, IS NOT, arithmetic
+PASS accepted [NO_BACKSLASH_ESCAPES]: NO_BACKSLASH_ESCAPES: trailing backslash in a string inside the body
+PASS index, line and sha256 around a compound trigger
+PASS rejected [default]: DEFINER = user@host
+PASS rejected [ANSI_QUOTES]: DEFINER = user@host
+PASS rejected [default]: DEFINER = CURRENT_USER
+PASS rejected [default]: COMMIT in the body
+PASS rejected [default]: ROLLBACK in the body
+PASS rejected [default]: START TRANSACTION in the body
+PASS rejected [default]: SAVEPOINT in the body
+PASS rejected [default]: XA in the body
+PASS rejected [default]: LOCK TABLES in the body
+PASS rejected [default]: UNLOCK TABLES in the body
+PASS rejected [default]: INSERT in the body
+PASS rejected [ANSI_QUOTES]: INSERT in the body
+PASS rejected [default]: UPDATE in the body
+PASS rejected [default]: DELETE in the body
+PASS rejected [default]: REPLACE in the body
+PASS rejected [default]: CALL in the body
+PASS rejected [default]: PREPARE in the body
+PASS rejected [default]: EXECUTE in the body
+PASS rejected [default]: DEALLOCATE in the body
+PASS rejected [default]: DECLARE in the body
+PASS rejected [default]: CASE statement in the body
+PASS rejected [default]: CASE expression in an IF condition
+PASS rejected [default]: CASE expression in SET NEW
+PASS rejected [default]: LOOP in the body
+PASS rejected [default]: WHILE in the body
+PASS rejected [default]: REPEAT in the body
+PASS rejected [default]: LEAVE in the body
+PASS rejected [default]: ITERATE in the body
+PASS rejected [default]: RETURN in the body
+PASS rejected [default]: label before a nested block
+PASS rejected [default]: nested BEGIN
+PASS rejected [default]: labelled trigger body (label before BEGIN)
+PASS rejected [default]: BEGIN NOT ATOMIC as the body
+PASS rejected [default]: END with a label
+PASS rejected [default]: SET @user variable
+PASS rejected [default]: SET sql_mode
+PASS rejected [default]: SET autocommit
+PASS rejected [default]: SET SESSION variable
+PASS rejected [default]: SET OLD.column
+PASS rejected [default]: second assignment is not NEW.
+PASS rejected [default]: SET NEW in an AFTER trigger
+PASS rejected [default]: SET NEW in a DELETE trigger
+PASS rejected [default]: NEW in a DELETE trigger
+PASS rejected [default]: OLD in an INSERT trigger
+PASS rejected [default]: SIGNAL of another SQLSTATE class
+PASS rejected [default]: SIGNAL with a condition name
+PASS rejected [default]: SIGNAL with MYSQL_ERRNO
+PASS rejected [default]: SIGNAL with two properties
+PASS rejected [default]: SIGNAL message from an expression
+PASS rejected [ANSI_QUOTES]: ANSI_QUOTES: SQLSTATE "45000" is an identifier
+PASS rejected [default]: RESIGNAL
+PASS rejected [default]: GRANT in the body
+PASS rejected [default]: FLUSH in the body
+PASS rejected [default]: KILL in the body
+PASS rejected [default]: CREATE in the body
+PASS rejected [default]: DROP in the body
+PASS rejected [default]: ALTER in the body
+PASS rejected [default]: TRUNCATE in the body
+PASS rejected [default]: SELECT ... INTO in the body
+PASS rejected [default]: DO in the body
+PASS rejected [default]: subquery in an expression
+PASS rejected [default]: EXISTS subquery in an expression
+PASS rejected [default]: function outside the list (SLEEP)
+PASS rejected [default]: function outside the list (LOAD_FILE)
+PASS rejected [default]: function outside the list (BENCHMARK)
+PASS rejected [default]: stored function call
+PASS rejected [default]: IF() function (ambiguous with the IF statement)
+PASS rejected [default]: space between a function name and "("
+PASS rejected [default]: comment between a function name and "("
+PASS rejected [default]: user variable in an expression
+PASS rejected [default]: system variable in an expression
+PASS rejected [default]: bare column name
+PASS rejected [default]: quoted bare column name
+PASS rejected [ANSI_QUOTES]: quoted bare column name
+PASS rejected [default]: CURRENT_USER without parentheses
+PASS rejected [default]: hexadecimal literal X'41'
+PASS rejected [default]: 0x literal
+PASS rejected [default]: character set introducer
+PASS rejected [default]: COLLATE (not in the grammar)
+PASS rejected [default]: non-ASCII character in the body
+PASS rejected [default]: ":=" assignment
+PASS rejected [default]: two adjacent operands
+PASS rejected [default]: unbalanced parenthesis
+PASS rejected [default]: empty THEN branch
+PASS rejected [default]: THEN missing
+PASS rejected [default]: END IF without IF
+PASS rejected [default]: END before END IF
+PASS rejected [default]: ELSE without IF
+PASS rejected [default]: ELSEIF after ELSE
+PASS rejected [default]: ELSE right after THEN
+PASS rejected [default]: empty statement in the body
+PASS rejected [default]: empty body
+PASS rejected [default]: unterminated block at the end of the SQL
+PASS rejected [default]: unterminated IF at the end of the SQL
+PASS rejected [default]: string after END
+PASS rejected [default]: statement after END without ";"
+PASS rejected [default]: error reports the line where the trigger starts
+PASS rejected [default]: executable comment in a compound trigger
+PASS rejected [default]: optimizer hint in a compound trigger
+PASS rejected [default]: whole compound trigger inside an executable comment
+PASS rejected [default]: schema-qualified trigger table
+PASS rejected [default]: schema-qualified trigger name
+PASS rejected [default]: bare trigger name "begin"
+PASS rejected [default]: OR REPLACE with IF NOT EXISTS
+PASS rejected [default]: statement-level trigger syntax (no FOR EACH ROW)
+PASS rejected [default]: single-statement trigger whose statement is BEGIN
+PASS rejected [default]: CREATE PROCEDURE ... BEGIN still refused
+PASS rejected [default]: CREATE FUNCTION ... BEGIN still refused
+PASS rejected [default]: CREATE EVENT ... BEGIN still refused
+PASS rejected [default]: BEGIN NOT ATOMIC still refused
+PASS rejected [default]: DELIMITER still refused
+PASS rejected [default]: BEGIN; outside a trigger still refused
+PASS rejected [default]: COMMIT outside a trigger still refused
+PASS rejected [ORACLE]: sql_mode ORACLE still refused
+PASS rejected: 200 nested parentheses (bounded recursion)
+PASS single-statement CREATE TRIGGER still accepted unchanged (schema.sql form)
+PASS proposal fixture [default]: one statement, exact source text
+PASS proposal fixture [NO_BACKSLASH_ESCAPES]: one statement, exact source text
+PASS proposal fixture [STRICT_TRANS_TABLES,NO_BACKSLASH_ESCAPES]: one statement, exact source text
+PASS proposal fixture [ANSI_QUOTES]: one statement, exact source text
+PASS no migration alters `history` (otherwise the column list below must include it)
+PASS history has the 12 known columns
+PASS every column of history is protected by the fixture (compared NEW <=> OLD, or the ip_address/details rule)
+compound trigger splitter: all checks passed

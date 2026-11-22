@@ -1,0 +1,12 @@
+{
+    "cases": 100000,
+    "categories": {
+        "both_accept_identical": 53282,
+        "both_reject_other_message": 31798,
+        "both_reject_same_message": 7094,
+        "new_accepts_compound_trigger": 1980,
+        "new_rejects_admin": 3312,
+        "new_rejects_dynamic_sql": 2534
+    },
+    "violations": 0
+}

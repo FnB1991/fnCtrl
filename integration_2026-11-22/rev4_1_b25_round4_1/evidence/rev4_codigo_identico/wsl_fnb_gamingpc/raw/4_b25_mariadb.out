@@ -1,0 +1,10 @@
+INFO disposable MariaDB 11.8.6-MariaDB-5ubuntu0.1 from Ubuntu / PHP 8.3.37
+INFO sql_statements.php sha256 fda611b652ef2ab02a81a47f0954fc3f042f2a42579cb13c4aaef77b93d24f99
+INFO [server default] session sql_mode = STRICT_TRANS_TABLES,ERROR_FOR_DIVISION_BY_ZERO,NO_AUTO_CREATE_USER,NO_ENGINE_SUBSTITUTION
+INFO [server default] tab before IP= (PHP \s + trim() vs SQL [[:space:]] + TRIM()): accepted (no error (rows=1))
+INFO [STRICT_TRANS_TABLES,NO_BACKSLASH_ESCAPES] session sql_mode = NO_BACKSLASH_ESCAPES,STRICT_TRANS_TABLES
+INFO [STRICT_TRANS_TABLES,NO_BACKSLASH_ESCAPES] tab before IP= (PHP \s + trim() vs SQL [[:space:]] + TRIM()): accepted (no error (rows=1))
+INFO [ANSI_QUOTES] session sql_mode = ANSI_QUOTES
+INFO [ANSI_QUOTES] tab before IP= (PHP \s + trim() vs SQL [[:space:]] + TRIM()): accepted (no error (rows=1))
+b25 executor mariadb check: 51 checks, 0 failed
+B25_CHECK_EXIT=0

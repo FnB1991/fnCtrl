@@ -1,0 +1,4 @@
+Byte-for-byte regression (round 4): migrations 001-022 (23 files) + sql/schema.sql, 6 sql_modes
+round 2 splitter (Update Engine): cfbfc0d7cc65e4bfd7c418a1403d49007136dd493067807e624076e4c6aad9c9
+executor round 4                : cfbfc0d7cc65e4bfd7c418a1403d49007136dd493067807e624076e4c6aad9c9
+RESULT: IDENTICAL (cmp exit 0), 510 statements x text/index/line/sha256

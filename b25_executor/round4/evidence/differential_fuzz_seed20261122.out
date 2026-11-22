@@ -1,0 +1,96 @@
+{
+    "iterations": 100000,
+    "seed": 20261122,
+    "stats": {
+        "both_accept_identical": 53282,
+        "both_reject_same_message": 7094,
+        "both_reject_other_message": 31798,
+        "new_accepts_compound_trigger": 1980,
+        "new_rejects_admin": 3312,
+        "new_rejects_dynamic_sql": 2534,
+        "VIOLATION": 0,
+        "CRASH": 0
+    },
+    "examples": {
+        "new_rejects_admin": [
+            {
+                "mode": "",
+                "sql": "PURGE MESSAGE_TEXT USEROR PROCEDURE x: IF(1, END IF BEGIN 'a\\'b' TRANSACTION /* ; END */ USER PREPARE s FROM 'DO 1';hPURGE 0x41 FOR NULL TRIM(",
+                "old": "2 statements",
+                "new": "EXC f line 1: administrative command (PURGE) is not allowed in a migration"
+            },
+            {
+                "mode": "PIPES_AS_CONCAT",
+                "sql": "ALTER PROCEDURE 1 CASE ELSEIF 1 a 'it''s' 'DO 1' ROLE DEFINER GRANTREPLACE -- CASE /*+ h */ EXISTS ;# d\n \r\n # d\n PRECEDES ",
+                "old": "1 statements",
+                "new": "EXC f line 1: indirect execution (ALTER PROCEDURE) is not allowed in a migration"
+            },
+            {
+                "mode": "",
+                "sql": "t TRIGGER COMMIT ; ALTER FUNCTION FOLLOWS'it''s' PRECEDES ",
+                "old": "2 statements",
+                "new": "EXC f line 1: indirect execution (ALTER FUNCTION) is not allowed in a migration"
+            }
+        ],
+        "both_reject_other_message": [
+            {
+                "mode": "ANSI",
+                "sql": "DO 1;\nCREATE TRIGGER t BEFORE UPDATE ON h FOR EACH ROW BEGIN SIGNAL SQLSTATE '45000'; INSERT INTO u VALUES (1); ",
+                "old": "EXC f line 2: compound statement (BEGIN ... END block) is not supported",
+                "new": "EXC f line 2: compound statement in CREATE TRIGGER: INSERT is not allowed in a trigger body (only IF, ELSEIF, ELSE, END IF, SIGNAL SQLSTATE '45000' and SET NEW.column)"
+            },
+            {
+                "mode": "ANSI",
+                "sql": "DO 1;\nCREATE OR REPLACE TRIGGER t BEFORE UPDATE ON h FOR EACH ROW BEGIN ; ELSE END;",
+                "old": "EXC f line 2: compound statement (BEGIN ... END block) is not supported",
+                "new": "EXC f line 2: compound statement in CREATE TRIGGER: empty statement in the trigger body"
+            },
+            {
+                "mode": "ANSI_QUOTES",
+                "sql": "DO 1;\nCREATE TRIGGER t BEFORE UPDATE ON h FOR EACH ROW BEGIN 'END;' /* END; */ SET NEW.a = 1; END;",
+                "old": "EXC f line 2: compound statement (BEGIN ... END block) is not supported",
+                "new": "EXC f line 2: compound statement in CREATE TRIGGER: unexpected 'str' at the start of a statement"
+            }
+        ],
+        "new_rejects_dynamic_sql": [
+            {
+                "mode": "PIPES_AS_CONCAT",
+                "sql": "WHENEVENTFLUSH = AFTER h FLUSH (AND @x VIEWUSERREPLACE ;-- c;\nPREPARE s FROM @q; \r\n ) TRIGGER PREPAREEXECUTE s; ALTER FUNCTION GLOBAL ALTER PROCEDURE GLOBAL ; h EXISTS SET CASEDEFINER SELECT'it''s'IF(1, /* ; END */ '45000' ",
+                "old": "5 statements",
+                "new": "EXC f line 2: dynamic SQL: PREPARE FROM @q needs the statement right before it to be SET @q = 'SQL' or SET @q = IF(condition, 'SQL', 'SQL')"
+            },
+            {
+                "mode": "ANSI",
+                "sql": "PREPARE TRANSACTION # d\n `b;` ALTER FUNCTIONVIEW. SIGNAL TRANSACTION IMMEDIATE h /* ; END */(x:DEALLOCATENULL . 90 PREPARE s FROM 'DO 1'; ",
+                "old": "1 statements",
+                "new": "EXC f line 1: dynamic SQL: PREPARE could not be analysed"
+            },
+            {
+                "mode": "ANSI",
+                "sql": "DEALLOCATE OLD TRIGGER AFTER = \"q;\" START EXECUTE s;.; /*!50000 DO 1 */TRIM( ",
+                "old": "3 statements",
+                "new": "EXC f line 1: dynamic SQL: DEALLOCATE PREPARE name expected"
+            }
+        ],
+        "new_accepts_compound_trigger": [
+            {
+                "mode": "ANSI",
+                "sql": "DO 1;\nCREATE TRIGGER t BEFORE UPDATE ON h FOR EACH ROW BEGIN SET NEW.a = 1; END;",
+                "old": "EXC f line 2: compound statement (BEGIN ... END block) is not supported",
+                "new": "2 statements"
+            },
+            {
+                "mode": "PIPES_AS_CONCAT",
+                "sql": "CREATE TRIGGER t BEFORE UPDATE ON h FOR EACH ROW BEGIN SIGNAL SQLSTATE '45000'; /* END; */ SIGNAL SQLSTATE '45000'; END;",
+                "old": "EXC f line 1: compound statement (BEGIN ... END block) is not supported",
+                "new": "1 statements"
+            },
+            {
+                "mode": "ANSI_QUOTES",
+                "sql": "CREATE TRIGGER t BEFORE UPDATE ON h FOR EACH ROW BEGIN /* END; */ SET NEW.a = 1; END;\nDO 2;",
+                "old": "EXC f line 1: compound statement (BEGIN ... END block) is not supported",
+                "new": "2 statements"
+            }
+        ]
+    }
+}

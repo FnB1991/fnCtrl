@@ -1,0 +1,70 @@
+INFO disposable MariaDB 10.11.14-MariaDB-0ubuntu0.24.04.1 / PHP 8.3.6
+INFO sql_statements.php sha256 fda611b652ef2ab02a81a47f0954fc3f042f2a42579cb13c4aaef77b93d24f99
+INFO [server default] session sql_mode = 'STRICT_TRANS_TABLES,ERROR_FOR_DIVISION_BY_ZERO,NO_AUTO_CREATE_USER,NO_ENGINE_SUBSTITUTION'
+PASS [server default] literal 'a''b': splitter decoding equals the server
+PASS [server default] literal 'it\'s': splitter decoding equals the server
+PASS [server default] literal 'x\ny': splitter decoding equals the server
+PASS [server default] literal 'back\\slash': splitter decoding equals the server
+PASS [server default] literal 'p\%q\_r': splitter decoding equals the server
+PASS [server default] literal 'tab\tz': splitter decoding equals the server
+PASS [server default] literal 'ctrl\Zz': splitter decoding equals the server
+PASS [server default] literal 'unknown\Aescape': splitter decoding equals the server
+PASS [server default] literal 'trail\\': splitter decoding equals the server
+PASS [server default] literal 'DEFAULT ''operator''': splitter decoding equals the server
+PASS [server default] 013 run 1 through the executor: no error, role VARCHAR(40), deleted_at present
+PASS [server default] 013 run 2 through the executor: no error, role VARCHAR(40), deleted_at present
+PASS [server default] 013 left the role default 'operator'
+PASS [server default] accepted dynamic SQL case 1 runs on the server
+PASS [server default] accepted dynamic SQL case 2 runs on the server
+PASS [server default] accepted dynamic SQL case 3 runs on the server
+PASS [server default] server also refuses PREPARE of two statements
+PASS [server default] review bypass #1 rejected by the executor (nothing sent to the server)
+PASS [server default] review bypass #2 rejected by the executor (nothing sent to the server)
+PASS [server default] review bypass #3 rejected by the executor (nothing sent to the server)
+PASS [server default] probe user still has no privileges
+INFO the server itself executes EXECUTE IMMEDIATE 'GRANT ...' when sent directly: GRANT USAGE ON *.* TO `probe`@`localhost` | GRANT SELECT ON `fnctrl_dyn_1`.* TO `probe`@`localhost`
+INFO [STRICT_TRANS_TABLES,NO_BACKSLASH_ESCAPES] session sql_mode = 'NO_BACKSLASH_ESCAPES,STRICT_TRANS_TABLES'
+PASS [STRICT_TRANS_TABLES,NO_BACKSLASH_ESCAPES] literal 'a''b': splitter decoding equals the server
+INFO [STRICT_TRANS_TABLES,NO_BACKSLASH_ESCAPES] literal 'it\'s' not valid for the server here: SQLSTATE[42000]: Syntax error or access violation: 1064 You have an error in your SQL syntax; check the manual that corresponds to your MariaDB server version for the right syntax to use near ''' at line 1
+PASS [STRICT_TRANS_TABLES,NO_BACKSLASH_ESCAPES] literal 'x\ny': splitter decoding equals the server
+PASS [STRICT_TRANS_TABLES,NO_BACKSLASH_ESCAPES] literal 'back\\slash': splitter decoding equals the server
+PASS [STRICT_TRANS_TABLES,NO_BACKSLASH_ESCAPES] literal 'p\%q\_r': splitter decoding equals the server
+PASS [STRICT_TRANS_TABLES,NO_BACKSLASH_ESCAPES] literal 'tab\tz': splitter decoding equals the server
+PASS [STRICT_TRANS_TABLES,NO_BACKSLASH_ESCAPES] literal 'ctrl\Zz': splitter decoding equals the server
+PASS [STRICT_TRANS_TABLES,NO_BACKSLASH_ESCAPES] literal 'unknown\Aescape': splitter decoding equals the server
+PASS [STRICT_TRANS_TABLES,NO_BACKSLASH_ESCAPES] literal 'trail\\': splitter decoding equals the server
+PASS [STRICT_TRANS_TABLES,NO_BACKSLASH_ESCAPES] literal 'DEFAULT ''operator''': splitter decoding equals the server
+PASS [STRICT_TRANS_TABLES,NO_BACKSLASH_ESCAPES] 013 run 1 through the executor: no error, role VARCHAR(40), deleted_at present
+PASS [STRICT_TRANS_TABLES,NO_BACKSLASH_ESCAPES] 013 run 2 through the executor: no error, role VARCHAR(40), deleted_at present
+PASS [STRICT_TRANS_TABLES,NO_BACKSLASH_ESCAPES] 013 left the role default 'operator'
+PASS [STRICT_TRANS_TABLES,NO_BACKSLASH_ESCAPES] accepted dynamic SQL case 1 runs on the server
+PASS [STRICT_TRANS_TABLES,NO_BACKSLASH_ESCAPES] accepted dynamic SQL case 2 runs on the server
+PASS [STRICT_TRANS_TABLES,NO_BACKSLASH_ESCAPES] accepted dynamic SQL case 3 runs on the server
+PASS [STRICT_TRANS_TABLES,NO_BACKSLASH_ESCAPES] server also refuses PREPARE of two statements
+PASS [STRICT_TRANS_TABLES,NO_BACKSLASH_ESCAPES] review bypass #1 rejected by the executor (nothing sent to the server)
+PASS [STRICT_TRANS_TABLES,NO_BACKSLASH_ESCAPES] review bypass #2 rejected by the executor (nothing sent to the server)
+PASS [STRICT_TRANS_TABLES,NO_BACKSLASH_ESCAPES] review bypass #3 rejected by the executor (nothing sent to the server)
+PASS [STRICT_TRANS_TABLES,NO_BACKSLASH_ESCAPES] probe user still has no privileges
+INFO [ANSI_QUOTES] session sql_mode = 'ANSI_QUOTES'
+PASS [ANSI_QUOTES] literal 'a''b': splitter decoding equals the server
+PASS [ANSI_QUOTES] literal 'it\'s': splitter decoding equals the server
+PASS [ANSI_QUOTES] literal 'x\ny': splitter decoding equals the server
+PASS [ANSI_QUOTES] literal 'back\\slash': splitter decoding equals the server
+PASS [ANSI_QUOTES] literal 'p\%q\_r': splitter decoding equals the server
+PASS [ANSI_QUOTES] literal 'tab\tz': splitter decoding equals the server
+PASS [ANSI_QUOTES] literal 'ctrl\Zz': splitter decoding equals the server
+PASS [ANSI_QUOTES] literal 'unknown\Aescape': splitter decoding equals the server
+PASS [ANSI_QUOTES] literal 'trail\\': splitter decoding equals the server
+PASS [ANSI_QUOTES] literal 'DEFAULT ''operator''': splitter decoding equals the server
+PASS [ANSI_QUOTES] 013 run 1 through the executor: no error, role VARCHAR(40), deleted_at present
+PASS [ANSI_QUOTES] 013 run 2 through the executor: no error, role VARCHAR(40), deleted_at present
+PASS [ANSI_QUOTES] 013 left the role default 'operator'
+PASS [ANSI_QUOTES] accepted dynamic SQL case 1 runs on the server
+PASS [ANSI_QUOTES] accepted dynamic SQL case 2 runs on the server
+PASS [ANSI_QUOTES] accepted dynamic SQL case 3 runs on the server
+PASS [ANSI_QUOTES] server also refuses PREPARE of two statements
+PASS [ANSI_QUOTES] review bypass #1 rejected by the executor (nothing sent to the server)
+PASS [ANSI_QUOTES] review bypass #2 rejected by the executor (nothing sent to the server)
+PASS [ANSI_QUOTES] review bypass #3 rejected by the executor (nothing sent to the server)
+PASS [ANSI_QUOTES] probe user still has no privileges
+dynamic SQL MariaDB check: all checks passed

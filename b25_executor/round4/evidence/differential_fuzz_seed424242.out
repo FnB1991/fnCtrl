@@ -1,0 +1,96 @@
+{
+    "iterations": 100000,
+    "seed": 424242,
+    "stats": {
+        "both_accept_identical": 53467,
+        "both_reject_same_message": 6875,
+        "both_reject_other_message": 31864,
+        "new_accepts_compound_trigger": 1988,
+        "new_rejects_admin": 3279,
+        "new_rejects_dynamic_sql": 2527,
+        "VIOLATION": 0,
+        "CRASH": 0
+    },
+    "examples": {
+        "new_rejects_dynamic_sql": [
+            {
+                "mode": "",
+                "sql": "AFTER\r\n SIGNALSTARTGLOBALmysql.user IS-- c;\nSET @q = 'DO 1'; PREPARE s FROM @q; CREATE _utf8mb4'x'  WHEN SELECT 'GRANT ALL ON *.* TO x' ",
+                "old": "3 statements",
+                "new": "EXC f line 3: dynamic SQL: PREPARE FROM @q needs the statement right before it to be SET @q = 'SQL' or SET @q = IF(condition, 'SQL', 'SQL')"
+            },
+            {
+                "mode": "ANSI_QUOTES",
+                "sql": "PREPARE <=>PRECEDESFOLLOWS IMMEDIATEUTC_TIMESTAMP() 'x;y' <=>ELSE DELETE SELECT t DAY OR UTC_TIMESTAMP() FOLLOWS @x END IF ON DEALLOCATE '45000' x: MESSAGE_TEXT ",
+                "old": "1 statements",
+                "new": "EXC f line 1: dynamic SQL: PREPARE could not be analysed"
+            },
+            {
+                "mode": "",
+                "sql": "EXECUTE s; AND 'GRANT ALL ON *.* TO x' DO FLUSHFORSQL SECURITY END --`b;` IMMEDIATE ; START ROLE DEALLOCATEDELIMITER _utf8mb4'x' '45000'MESSAGE_TEXT# d\n ELSE_utf8mb4'x' 0x41 SQL SECURITYPROCEDURETRANSACTION ROW INSERT NULL INTERVAL AND VIEW UTC_TIMESTAMP()CURRENT_USER PREPARE/*!50000 DO 1 */",
+                "old": "3 statements",
+                "new": "EXC f line 1: dynamic SQL: EXECUTE s without a PREPARE of that name earlier in the same file"
+            }
+        ],
+        "both_reject_other_message": [
+            {
+                "mode": "NO_BACKSLASH_ESCAPES",
+                "sql": "CREATE OR REPLACE TRIGGER t BEFORE UPDATE ON h FOR EACH ROW BEGIN INSERT INTO u VALUES (1); 'END;' ELSE END IF; IF NEW.a <=> OLD.a THEN SET NEW.b = TRIM(OLD.b); END;\nDO 2;",
+                "old": "EXC f line 1: compound statement (BEGIN ... END block) is not supported",
+                "new": "EXC f line 1: compound statement in CREATE TRIGGER: INSERT is not allowed in a trigger body (only IF, ELSEIF, ELSE, END IF, SIGNAL SQLSTATE '45000' and SET NEW.column)"
+            },
+            {
+                "mode": "ANSI_QUOTES",
+                "sql": "DEALLOCATE SERVERCASE h ALTER FUNCTION ( SQL SECURITY EXISTS '45000'START EXECUTE'it''s' ; \r\n NEWFUNCTION FLUSH ; 'it''s' TRIM( INSERT MESSAGE_TEXT KILL , END IF <=> EXECUTE EXECUTE ; PREPARE s FROM 'DO 1'; END 'a\\'b'CURRENT_USER GRANTROWNULL IMMEDIATE IS ",
+                "old": "EXC f line 2: compound statement (BEGIN ... END block) is not supported",
+                "new": "EXC f line 1: dynamic SQL: DEALLOCATE PREPARE name expected"
+            },
+            {
+                "mode": "ANSI",
+                "sql": "DO 1;\nCREATE TRIGGER t BEFORE UPDATE ON h FOR EACH ROW BEGIN IF NEW.a <=> OLD.a THEN SET NEW.a = 1; END;",
+                "old": "EXC f line 2: compound statement (BEGIN ... END block) is not supported",
+                "new": "EXC f line 2: compound statement in CREATE TRIGGER: END before END IF"
+            }
+        ],
+        "new_rejects_admin": [
+            {
+                "mode": "ANSI_QUOTES",
+                "sql": "ELSEIFCASE ( /*+ h */ COMMIT @x PURGECOMMITCOMMIT ROW ALTER PROCEDUREEXECUTE s; USER ALTER PROCEDURE'it''s' '45000';KILL UTC_TIMESTAMP() ;OR ( -- \"q;\"PREPAREPROCEDURE --'GRANT ALL ON *.* TO x' ATOMIC MESSAGE_TEXT GLOBAL NEW'DO 1' TRIGGER OR ",
+                "old": "4 statements",
+                "new": "EXC f line 1: administrative command (KILL) is not allowed in a migration"
+            },
+            {
+                "mode": "ANSI",
+                "sql": "PROCEDURE MESSAGE_TEXT EXISTS CURRENT_USER PREPARE s FROM 'DO 1'; 'a\\'b' mysql.user ROLE TRANSACTION a TRANSACTION IF(1, FOLLOWS EACH ROW /*+ h */'x;y'EVENT'GRANT ALL ON *.* TO x' TRANSACTION FOLLOWS PREPARE START @x BEGIN = ; KILL @x/*+ h */",
+                "old": "3 statements",
+                "new": "EXC f line 1: administrative command (KILL) is not allowed in a migration"
+            },
+            {
+                "mode": "NO_BACKSLASH_ESCAPES",
+                "sql": "PURGE ELSEIFPURGE IS # d\nROLE USERSIGNAL ; DEFINER UPDATE @x ALTER FUNCTION TRIM(=DEALLOCATE DELIMITER BEGIN ( ALTER FUNCTIONFUNCTION ,_utf8mb4'x' DEFINER =DEFINER -- c;\n",
+                "old": "2 statements",
+                "new": "EXC f line 1: administrative command (PURGE) is not allowed in a migration"
+            }
+        ],
+        "new_accepts_compound_trigger": [
+            {
+                "mode": "ANSI_QUOTES",
+                "sql": "CREATE TRIGGER t BEFORE UPDATE ON h FOR EACH ROW BEGIN SIGNAL SQLSTATE '45000'; END;",
+                "old": "EXC f line 1: compound statement (BEGIN ... END block) is not supported",
+                "new": "1 statements"
+            },
+            {
+                "mode": "NO_BACKSLASH_ESCAPES",
+                "sql": "CREATE OR REPLACE TRIGGER t BEFORE UPDATE ON h FOR EACH ROW BEGIN SIGNAL SQLSTATE '45000'; /* END; */ END;",
+                "old": "EXC f line 1: compound statement (BEGIN ... END block) is not supported",
+                "new": "1 statements"
+            },
+            {
+                "mode": "",
+                "sql": "CREATE OR REPLACE TRIGGER t BEFORE UPDATE ON h FOR EACH ROW BEGIN /* END; */ SET NEW.b = TRIM(OLD.b); END;",
+                "old": "EXC f line 1: compound statement (BEGIN ... END block) is not supported",
+                "new": "1 statements"
+            }
+        ]
+    }
+}

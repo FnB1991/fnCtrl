@@ -1,0 +1,118 @@
+PASS rejected [default]: review #1: PREPARE FROM a literal holding GRANT
+PASS rejected [NO_BACKSLASH_ESCAPES]: review #1: PREPARE FROM a literal holding GRANT
+PASS rejected [ANSI_QUOTES]: review #1: PREPARE FROM a literal holding GRANT
+PASS rejected [default]: review #2: EXECUTE IMMEDIATE with GRANT
+PASS rejected [NO_BACKSLASH_ESCAPES]: review #2: EXECUTE IMMEDIATE with GRANT
+PASS rejected [ANSI_QUOTES]: review #2: EXECUTE IMMEDIATE with GRANT
+PASS rejected [default]: review #3: SET @sql = GRANT, then PREPARE FROM @sql
+PASS rejected [NO_BACKSLASH_ESCAPES]: review #3: SET @sql = GRANT, then PREPARE FROM @sql
+PASS rejected [ANSI_QUOTES]: review #3: SET @sql = GRANT, then PREPARE FROM @sql
+PASS rejected [default]: EXECUTE IMMEDIATE with harmless SQL
+PASS rejected [default]: EXECUTE IMMEDIATE from a variable
+PASS rejected [default]: EXECUTE IMMEDIATE from an expression
+PASS rejected [default]: EXECUTE IMMEDIATE in lower case with a comment
+PASS rejected [default]: EXECUTE IMMEDIATE in an executable comment
+PASS rejected [default]: SET STATEMENT ... FOR EXECUTE IMMEDIATE
+PASS rejected [default]: SET STATEMENT ... FOR PREPARE
+PASS rejected [default]: SET STATEMENT ... FOR EXECUTE
+PASS rejected [default]: prepared FLUSH
+PASS rejected [default]: prepared KILL
+PASS rejected [default]: prepared SHUTDOWN
+PASS rejected [default]: prepared INSTALL PLUGIN
+PASS rejected [default]: prepared REVOKE in lower case
+PASS rejected [default]: prepared GRANT after a comment
+PASS rejected [default]: prepared GRANT hidden in an executable comment
+PASS rejected [default]: prepared GRANT spelled with a backslash escape (default mode)
+PASS rejected [default]: prepared GRANT after SET STATEMENT ... FOR
+PASS rejected [default]: prepared COMMIT
+PASS rejected [default]: prepared START TRANSACTION
+PASS rejected [default]: prepared SET sql_mode
+PASS rejected [default]: prepared SET autocommit
+PASS rejected [default]: prepared SELECT (result set)
+PASS rejected [default]: prepared LOAD DATA
+PASS rejected [default]: prepared INTO OUTFILE
+PASS rejected [default]: prepared USE
+PASS rejected [default]: prepared nested PREPARE
+PASS rejected [default]: prepared nested EXECUTE
+PASS rejected [default]: prepared nested EXECUTE IMMEDIATE
+PASS rejected [default]: prepared compound trigger
+PASS rejected [default]: prepared single-statement trigger
+PASS rejected [default]: prepared text with two statements
+PASS rejected [default]: prepared text with two harmless statements
+PASS rejected [default]: prepared text with a trailing ";"
+PASS rejected [default]: prepared text with a leading comment
+PASS rejected [default]: empty prepared text
+PASS rejected [default]: prepared text with an unterminated string
+PASS rejected [default]: prepared text with a NUL escape (default mode)
+PASS rejected [default]: PREPARE FROM a variable never assigned in the file
+PASS rejected [default]: PREPARE FROM a variable assigned two statements before
+PASS rejected [default]: PREPARE FROM another variable than the one just assigned
+PASS rejected [default]: PREPARE FROM a variable reassigned by SELECT ... INTO
+PASS rejected [default]: PREPARE FROM a variable assigned by SELECT ... INTO
+PASS rejected [default]: PREPARE FROM a variable built with CONCAT
+PASS rejected [default]: PREPARE FROM a variable built with CHAR()
+PASS rejected [default]: PREPARE FROM adjacent literals
+PASS rejected [default]: PREPARE FROM a hexadecimal literal variable
+PASS rejected [default]: PREPARE FROM an X'..' literal variable
+PASS rejected [default]: PREPARE FROM a literal with a character set introducer
+PASS rejected [default]: PREPARE FROM a variable with a COLLATE clause
+PASS rejected [default]: PREPARE FROM a variable assigned twice in one SET
+PASS rejected [default]: PREPARE FROM a variable assigned with :=
+PASS rejected [default]: PREPARE FROM an IF() whose branch is an expression
+PASS rejected [default]: PREPARE FROM an IF() whose branch holds GRANT
+PASS rejected [NO_BACKSLASH_ESCAPES]: PREPARE FROM an IF() whose branch holds GRANT
+PASS rejected [ANSI_QUOTES]: PREPARE FROM an IF() whose branch holds GRANT
+PASS rejected [default]: PREPARE FROM an IF() whose first branch holds FLUSH
+PASS rejected [default]: PREPARE FROM an IF() with four arguments
+PASS rejected [default]: PREPARE FROM an IF() with an assignment in the condition
+PASS rejected [default]: PREPARE FROM an IF() followed by more text
+PASS rejected [default]: PREPARE FROM a quoted variable name
+PASS rejected [default]: PREPARE FROM an expression
+PASS rejected [default]: PREPARE FROM a system variable
+PASS rejected [default]: vetted SET hidden in an executable comment
+PASS rejected [default]: PREPARE in an executable comment
+PASS rejected [default]: PREPARE with a quoted statement name
+PASS rejected [default]: the vetted variable of the previous file is not carried over
+PASS rejected [default]: EXECUTE without PREPARE in the file
+PASS rejected [default]: EXECUTE after DEALLOCATE
+PASS rejected [default]: EXECUTE after DROP PREPARE
+PASS rejected [default]: EXECUTE of another name
+PASS rejected [default]: EXECUTE with trailing text
+PASS rejected [default]: EXECUTE in an executable comment
+PASS the refusal names the line of the PREPARE
+PASS accepted [default]: PREPARE FROM a literal, EXECUTE, DEALLOCATE
+PASS accepted [NO_BACKSLASH_ESCAPES]: PREPARE FROM a literal, EXECUTE, DEALLOCATE
+PASS accepted [ANSI_QUOTES]: PREPARE FROM a literal, EXECUTE, DEALLOCATE
+PASS accepted [default]: 013 pattern: SET @v = IF(...), PREPARE, EXECUTE, DEALLOCATE
+PASS accepted [NO_BACKSLASH_ESCAPES]: 013 pattern: SET @v = IF(...), PREPARE, EXECUTE, DEALLOCATE
+PASS accepted [ANSI_QUOTES]: 013 pattern: SET @v = IF(...), PREPARE, EXECUTE, DEALLOCATE
+PASS accepted [default]: SET @v = literal, PREPARE FROM @v
+PASS accepted [NO_BACKSLASH_ESCAPES]: SET @v = literal, PREPARE FROM @v
+PASS accepted [ANSI_QUOTES]: SET @v = literal, PREPARE FROM @v
+PASS accepted [default]: EXECUTE ... USING
+PASS accepted [NO_BACKSLASH_ESCAPES]: EXECUTE ... USING
+PASS accepted [ANSI_QUOTES]: EXECUTE ... USING
+PASS accepted [default]: EXECUTE twice and DROP PREPARE
+PASS accepted [NO_BACKSLASH_ESCAPES]: EXECUTE twice and DROP PREPARE
+PASS accepted [ANSI_QUOTES]: EXECUTE twice and DROP PREPARE
+PASS accepted [default]: lower case
+PASS accepted [NO_BACKSLASH_ESCAPES]: lower case
+PASS accepted [ANSI_QUOTES]: lower case
+PASS accepted [default]: a SET that only stores text is accepted (nothing runs it)
+PASS accepted [NO_BACKSLASH_ESCAPES]: a SET that only stores text is accepted (nothing runs it)
+PASS accepted [ANSI_QUOTES]: a SET that only stores text is accepted (nothing runs it)
+PASS accepted [default]: string literals that mention the commands are data, not dynamic SQL
+PASS accepted [NO_BACKSLASH_ESCAPES]: string literals that mention the commands are data, not dynamic SQL
+PASS accepted [ANSI_QUOTES]: string literals that mention the commands are data, not dynamic SQL
+PASS literal value: doubled quotes
+PASS literal value: backslash escapes follow NO_BACKSLASH_ESCAPES
+PASS 013 [default]: accepted, 14 statements, both PREPARE/EXECUTE pairs present
+PASS 013 [STRICT_TRANS_TABLES,NO_BACKSLASH_ESCAPES]: accepted, 14 statements, both PREPARE/EXECUTE pairs present
+PASS 013 [ANSI_QUOTES]: accepted, 14 statements, both PREPARE/EXECUTE pairs present
+PASS 013: the role ALTER text it prepares is accepted SQL
+PASS 013: the deleted_at ALTER text it prepares is accepted SQL
+PASS 013: the no-op text it prepares is accepted SQL
+PASS 013 with GRANT in place of its no-op branch is rejected
+PASS 013 with a statement between SET and PREPARE is rejected
+PASS every migration and schema.sql is still accepted
+migration dynamic SQL: all checks passed

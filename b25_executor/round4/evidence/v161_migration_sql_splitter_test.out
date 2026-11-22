@@ -1,0 +1,186 @@
+PASS copied sql_statements.php is byte-identical to the project file
+PASS copied migrations.php is byte-identical to the project file
+PASS 23 migration files found
+PASS 001_shipment_manual.sql (default): identical to the former runner splitter
+PASS 001_shipment_manual.sql (default): identical to the former installer splitter
+PASS 001_shipment_manual.sql (NO_BACKSLASH_ESCAPES): identical to the former runner splitter
+PASS 001_shipment_manual.sql (NO_BACKSLASH_ESCAPES): identical to the former installer splitter
+PASS 002_shipment_refs.sql (default): identical to the former runner splitter
+PASS 002_shipment_refs.sql (default): identical to the former installer splitter
+PASS 002_shipment_refs.sql (NO_BACKSLASH_ESCAPES): identical to the former runner splitter
+PASS 002_shipment_refs.sql (NO_BACKSLASH_ESCAPES): identical to the former installer splitter
+PASS 003_weight_fields.sql (default): identical to the former runner splitter
+PASS 003_weight_fields.sql (default): identical to the former installer splitter
+PASS 003_weight_fields.sql (NO_BACKSLASH_ESCAPES): identical to the former runner splitter
+PASS 003_weight_fields.sql (NO_BACKSLASH_ESCAPES): identical to the former installer splitter
+PASS 004_loading_status.sql (default): identical to the former runner splitter
+PASS 004_loading_status.sql (default): identical to the former installer splitter
+PASS 004_loading_status.sql (NO_BACKSLASH_ESCAPES): identical to the former runner splitter
+PASS 004_loading_status.sql (NO_BACKSLASH_ESCAPES): identical to the former installer splitter
+PASS 005_pallets.sql (default): identical to the former runner splitter
+PASS 005_pallets.sql (default): identical to the former installer splitter
+PASS 005_pallets.sql (NO_BACKSLASH_ESCAPES): identical to the former runner splitter
+PASS 005_pallets.sql (NO_BACKSLASH_ESCAPES): identical to the former installer splitter
+PASS 006_scan_events.sql (default): identical to the former runner splitter
+PASS 006_scan_events.sql (default): identical to the former installer splitter
+PASS 006_scan_events.sql (NO_BACKSLASH_ESCAPES): identical to the former runner splitter
+PASS 006_scan_events.sql (NO_BACKSLASH_ESCAPES): identical to the former installer splitter
+PASS 007_sh_counters.sql (default): identical to the former runner splitter
+PASS 007_sh_counters.sql (default): identical to the former installer splitter
+PASS 007_sh_counters.sql (NO_BACKSLASH_ESCAPES): identical to the former runner splitter
+PASS 007_sh_counters.sql (NO_BACKSLASH_ESCAPES): identical to the former installer splitter
+PASS 008_cmr_fields.sql (default): identical to the former runner splitter
+PASS 008_cmr_fields.sql (default): identical to the former installer splitter
+PASS 008_cmr_fields.sql (NO_BACKSLASH_ESCAPES): identical to the former runner splitter
+PASS 008_cmr_fields.sql (NO_BACKSLASH_ESCAPES): identical to the former installer splitter
+PASS 009_cmr_carton_unit.sql (default): identical to the former runner splitter
+PASS 009_cmr_carton_unit.sql (default): identical to the former installer splitter
+PASS 009_cmr_carton_unit.sql (NO_BACKSLASH_ESCAPES): identical to the former runner splitter
+PASS 009_cmr_carton_unit.sql (NO_BACKSLASH_ESCAPES): identical to the former installer splitter
+PASS 009_label_templates.sql (default): identical to the former runner splitter
+PASS 009_label_templates.sql (default): identical to the former installer splitter
+PASS 009_label_templates.sql (NO_BACKSLASH_ESCAPES): identical to the former runner splitter
+PASS 009_label_templates.sql (NO_BACKSLASH_ESCAPES): identical to the former installer splitter
+PASS 010_drop_legacy_uq_crn.sql (default): identical to the former runner splitter
+PASS 010_drop_legacy_uq_crn.sql (default): identical to the former installer splitter
+PASS 010_drop_legacy_uq_crn.sql (NO_BACKSLASH_ESCAPES): identical to the former runner splitter
+PASS 010_drop_legacy_uq_crn.sql (NO_BACKSLASH_ESCAPES): identical to the former installer splitter
+PASS 011_user_permissions.sql (default): identical to the former runner splitter
+PASS 011_user_permissions.sql (default): identical to the former installer splitter
+PASS 011_user_permissions.sql (NO_BACKSLASH_ESCAPES): identical to the former runner splitter
+PASS 011_user_permissions.sql (NO_BACKSLASH_ESCAPES): identical to the former installer splitter
+PASS 012_login_attempts.sql (default): identical to the former runner splitter
+PASS 012_login_attempts.sql (default): identical to the former installer splitter
+PASS 012_login_attempts.sql (NO_BACKSLASH_ESCAPES): identical to the former runner splitter
+PASS 012_login_attempts.sql (NO_BACKSLASH_ESCAPES): identical to the former installer splitter
+PASS 013_roles_user_admin.sql (default): identical to the former runner splitter
+PASS 013_roles_user_admin.sql (default): identical to the former installer splitter
+PASS 013_roles_user_admin.sql (NO_BACKSLASH_ESCAPES): identical to the former runner splitter
+PASS 013_roles_user_admin.sql (NO_BACKSLASH_ESCAPES): identical to the former installer splitter
+PASS 014_user_sessions_maintenance.sql (default): identical to the former runner splitter
+PASS 014_user_sessions_maintenance.sql (default): identical to the former installer splitter
+PASS 014_user_sessions_maintenance.sql (NO_BACKSLASH_ESCAPES): identical to the former runner splitter
+PASS 014_user_sessions_maintenance.sql (NO_BACKSLASH_ESCAPES): identical to the former installer splitter
+PASS 015_totp_2fa.sql (default): identical to the former runner splitter
+PASS 015_totp_2fa.sql (default): identical to the former installer splitter
+PASS 015_totp_2fa.sql (NO_BACKSLASH_ESCAPES): identical to the former runner splitter
+PASS 015_totp_2fa.sql (NO_BACKSLASH_ESCAPES): identical to the former installer splitter
+PASS 016_customer_comma_spacing.sql (default): identical to the former runner splitter
+PASS 016_customer_comma_spacing.sql (default): identical to the former installer splitter
+PASS 016_customer_comma_spacing.sql (NO_BACKSLASH_ESCAPES): identical to the former runner splitter
+PASS 016_customer_comma_spacing.sql (NO_BACKSLASH_ESCAPES): identical to the former installer splitter
+PASS 017_export_permissions.sql (default): identical to the former runner splitter
+PASS 017_export_permissions.sql (default): identical to the former installer splitter
+PASS 017_export_permissions.sql (NO_BACKSLASH_ESCAPES): identical to the former runner splitter
+PASS 017_export_permissions.sql (NO_BACKSLASH_ESCAPES): identical to the former installer splitter
+PASS 018_loading_fields.sql (default): identical to the former runner splitter
+PASS 018_loading_fields.sql (default): identical to the former installer splitter
+PASS 018_loading_fields.sql (NO_BACKSLASH_ESCAPES): identical to the former runner splitter
+PASS 018_loading_fields.sql (NO_BACKSLASH_ESCAPES): identical to the former installer splitter
+PASS 019_shipment_recorded_by.sql (default): identical to the former runner splitter
+PASS 019_shipment_recorded_by.sql (default): identical to the former installer splitter
+PASS 019_shipment_recorded_by.sql (NO_BACKSLASH_ESCAPES): identical to the former runner splitter
+PASS 019_shipment_recorded_by.sql (NO_BACKSLASH_ESCAPES): identical to the former installer splitter
+PASS 020_page_setup_customer_check.sql (default): identical to the former runner splitter
+PASS 020_page_setup_customer_check.sql (default): identical to the former installer splitter
+PASS 020_page_setup_customer_check.sql (NO_BACKSLASH_ESCAPES): identical to the former runner splitter
+PASS 020_page_setup_customer_check.sql (NO_BACKSLASH_ESCAPES): identical to the former installer splitter
+PASS 021_customer_quality.sql (default): identical to the former runner splitter
+PASS 021_customer_quality.sql (default): identical to the former installer splitter
+PASS 021_customer_quality.sql (NO_BACKSLASH_ESCAPES): identical to the former runner splitter
+PASS 021_customer_quality.sql (NO_BACKSLASH_ESCAPES): identical to the former installer splitter
+PASS 022_carrier_address.sql (default): identical to the former runner splitter
+PASS 022_carrier_address.sql (default): identical to the former installer splitter
+PASS 022_carrier_address.sql (NO_BACKSLASH_ESCAPES): identical to the former runner splitter
+PASS 022_carrier_address.sql (NO_BACKSLASH_ESCAPES): identical to the former installer splitter
+PASS schema.sql (default): identical to the former runner splitter
+PASS schema.sql (default): identical to the former installer splitter
+PASS schema.sql (NO_BACKSLASH_ESCAPES): identical to the former runner splitter
+PASS schema.sql (NO_BACKSLASH_ESCAPES): identical to the former installer splitter
+PASS statement counts kept: 013 = 14, 014 = 2, schema.sql = 23, 002 = 7
+PASS adversarial: ";" inside a single-quoted string
+PASS adversarial: ";" inside a double-quoted string
+PASS adversarial: ";" inside a backtick identifier
+PASS adversarial: backtick doubled
+PASS adversarial: backslash-escaped quote (default mode)
+PASS adversarial: doubled quote
+PASS adversarial: trailing backslash: default mode keeps the string open
+PASS adversarial: trailing backslash: NO_BACKSLASH_ESCAPES closes the string
+PASS adversarial: double quotes are strings by default (backslash escapes)
+PASS adversarial: ANSI_QUOTES: double quotes are identifiers (no backslash escape)
+PASS adversarial: ANSI implies ANSI_QUOTES
+PASS adversarial: DB2 implies ANSI_QUOTES
+PASS adversarial: MAXDB implies ANSI_QUOTES
+PASS adversarial: POSTGRESQL implies ANSI_QUOTES
+PASS adversarial: sql_mode ORACLE refused
+PASS adversarial: sql_mode MSSQL refused ([identifiers] not supported)
+PASS adversarial: "--x" is not a comment
+PASS adversarial: "-- " comment hides ";"
+PASS adversarial: "--<tab>" is a comment
+PASS adversarial: "--" followed by a newline is a comment
+PASS adversarial: "--" at the very end is refused as ambiguous
+PASS adversarial: "-- " at the very end is a comment
+PASS adversarial: "#" comment hides ";"
+PASS adversarial: block comment with ";" at the end of a line
+PASS adversarial: ordinary leading comments are dropped
+PASS adversarial: leading executable comment is kept
+PASS adversarial: leading MariaDB executable comment is kept
+PASS adversarial: leading optimizer hint is kept
+PASS adversarial: ordinary comment before an executable comment is dropped, the executable one kept
+PASS adversarial: ";" inside an executable comment refused
+PASS adversarial: two statements on one line
+PASS adversarial: empty statements ignored
+PASS adversarial: last statement without ";" accepted
+PASS adversarial: CRLF line endings
+PASS adversarial: UTF-8 BOM at the start removed
+PASS adversarial: unterminated string refused with its line
+PASS adversarial: unterminated quoted identifier refused
+PASS adversarial: unterminated comment refused
+PASS adversarial: NUL byte refused
+PASS adversarial: DELIMITER refused
+PASS adversarial: CREATE PROCEDURE with BEGIN refused
+PASS adversarial: CREATE TRIGGER with BEGIN refused (body outside the closed grammar)
+PASS adversarial: BEGIN NOT ATOMIC refused
+PASS adversarial: single-statement CREATE TRIGGER accepted (schema.sql uses it)
+PASS adversarial: START TRANSACTION refused
+PASS adversarial: BEGIN refused
+PASS adversarial: BEGIN WORK refused
+PASS adversarial: COMMIT refused
+PASS adversarial: ROLLBACK refused
+PASS adversarial: SAVEPOINT refused
+PASS adversarial: SET autocommit refused
+PASS adversarial: SET @@session.autocommit refused
+PASS adversarial: SET SESSION sql_mode refused
+PASS adversarial: SET sql_mode refused
+PASS adversarial: SET GLOBAL sql_mode refused
+PASS adversarial: SET STATEMENT sql_mode ... FOR refused
+PASS adversarial: sql_mode in a later assignment refused
+PASS adversarial: sql_mode change hidden in an executable comment refused
+PASS adversarial: user variable named @sql_mode accepted
+PASS adversarial: keywords inside strings do not trigger a refusal (013 pattern)
+PASS adversarial: keywords inside comments do not trigger a refusal
+PASS adversarial: SELECT returning rows refused
+PASS adversarial: parenthesised SELECT refused
+PASS adversarial: WITH ... SELECT refused
+PASS adversarial: SHOW refused
+PASS adversarial: EXPLAIN refused
+PASS adversarial: DESCRIBE refused
+PASS adversarial: CALL refused
+PASS adversarial: CHECK TABLE refused
+PASS adversarial: SELECT ... INTO @var accepted
+PASS adversarial: INSERT ... SELECT accepted
+PASS adversarial: USE refused
+PASS adversarial: SOURCE refused
+PASS adversarial: LOAD DATA LOCAL refused
+PASS adversarial: INTO OUTFILE refused
+PASS adversarial: backslash client command refused
+PASS adversarial: PREPARE/EXECUTE accepted (013)
+PASS statement index, line and sha256
+PASS pre-analysis: unsupported SQL in the 2nd pending file stops the run
+PASS pre-analysis: no statement of the VALID 1st migration was executed and its hook (005) did not run
+PASS pre-analysis: an unreadable pending file stops the run before any migration SQL
+PASS sql_mode that cannot be read: nothing executed at all
+PASS the sql_mode of the executing connection is used (ANSI_QUOTES: 2 statements)
+PASS the sql_mode is read before anything else
+PASS valid migrations run in order, statements without leading comments, each recorded
+sql splitter: all checks passed

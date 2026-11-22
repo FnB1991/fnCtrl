@@ -1,0 +1,1754 @@
+diff -ruN src/sim79/app/core/sql_statements.php work/app/core/sql_statements.php
+--- src/sim79/app/core/sql_statements.php	2026-11-21 12:11:38.000000000 +0000
++++ work/app/core/sql_statements.php	2026-11-22 08:25:36.028753334 +0000
+@@ -18,6 +18,23 @@
+  * from its first non-comment character to the character before the ";", trimmed: only ordinary comments and spaces
+  * BEFORE the statement are dropped. Constructs the runner cannot execute safely are rejected with
+  * MigrationSyntaxException (see sql_reject_reason()).
++ *
++ * v1.7.0 (B25 executor task): ONE compound statement is recognised, a row trigger with a BEGIN ... END body:
++ *   CREATE [OR REPLACE] TRIGGER [IF NOT EXISTS] name {BEFORE|AFTER} {INSERT|UPDATE|DELETE} ON table FOR EACH ROW
++ *   [{FOLLOWS|PRECEDES} other] BEGIN ... END
++ * Inside that body a ";" does not end the statement, and the body must follow a closed grammar
++ * (sql_compound_trigger_scan(), SqlTriggerBodyParser): IF/ELSEIF/ELSE/END IF, SIGNAL SQLSTATE '45000'
++ * [SET MESSAGE_TEXT = '...'] and SET NEW.col = expr, with expressions limited to NEW./OLD. columns, literals,
++ * operators and a fixed list of side-effect-free functions. Anything else, a DEFINER clause or an executable comment in
++ * such a statement is rejected. Every other statement is split and classified exactly as before; procedures,
++ * functions, events, BEGIN NOT ATOMIC, DELIMITER and transaction control stay rejected.
++ *
++ * v1.7.0 (B25 executor, review fix): dynamic SQL is validated by what it will execute (sql_dynamic_sql_reason()).
++ * EXECUTE IMMEDIATE is rejected. PREPARE name FROM accepts only a string literal, or a user variable assigned by the
++ * statement right before it with SET @var = 'literal' or SET @var = IF(condition, 'literal', 'literal') (the 013
++ * pattern); every literal that can become the prepared text must itself be exactly one statement accepted by this
++ * splitter (so administrative commands, transaction control, nested dynamic SQL etc. stay rejected). EXECUTE name
++ * needs a PREPARE of that name earlier in the same file.
+  */
+ 
+ /** One SQL statement as it will be sent to the server. */
+@@ -84,13 +101,28 @@
+     $out = [];
+     $start = null;   // offset of the first non-comment character of the current statement
+     $code = '';      // classification view: code with strings/identifiers/comments blanked, executable bodies kept
++    $literals = [];  // raw source text of each string literal of the current statement, in order
++    $identifiers = []; // raw source text of each quoted identifier of the current statement, in order
++    $hasExecutable = false; // the current statement contains an executable comment or optimizer hint
++    $dynamic = ['vetted' => null, 'prepared' => []]; // dynamic SQL state of this file (sql_dynamic_sql_reason())
+     $i = 0;
+     $lineAt = static fn (int $offset): int => substr_count($sql, "\n", 0, $offset) + 1;
+-    $finish = static function (int $end) use (&$out, &$start, &$code, $sql, $source, $lineAt): void {
++    $finish = static function (int $end) use (&$out, &$start, &$code, &$literals, &$identifiers, &$hasExecutable, &$dynamic, $sql, $sqlMode, $source, $lineAt): void {
+         if ($start !== null) {
+             $text = rtrim(substr($sql, $start, $end - $start));
+             $line = $lineAt($start);
+-            $reason = sql_reject_reason($code);
++            $block = sql_compound_trigger_scan($code, $literals, $hasExecutable, true);
++            if ($block === null) {
++                $reason = sql_reject_reason($code) ?? sql_system_schema_reason($code, $identifiers)
++                    ?? sql_dynamic_sql_reason($code, $literals, $hasExecutable, $sqlMode, $dynamic);
++            } elseif ($block['error'] !== null) {
++                $reason = $block['error'];
++            } else {
++                $reason = $block['closed'] ? null : 'compound statement in CREATE TRIGGER: unterminated BEGIN ... END block';
++            }
++            if ($block !== null) {
++                $dynamic['vetted'] = null;
++            }
+             if ($reason !== null) {
+                 throw new MigrationSyntaxException($source . ' line ' . $line . ': ' . $reason);
+             }
+@@ -98,6 +130,9 @@
+         }
+         $start = null;
+         $code = '';
++        $literals = [];
++        $identifiers = [];
++        $hasExecutable = false;
+     };
+     while ($i < $n) {
+         $c = $sql[$i];
+@@ -116,6 +151,7 @@
+                     throw new MigrationSyntaxException($source . ' line ' . $lineAt($i) . ': ";" inside an executable comment or optimizer hint');
+                 }
+                 $start ??= $i;
++                $hasExecutable = true;
+                 if ($isExec) {
+                     $inner = (string)preg_replace('/^\/\*M?!\d*/', '', substr($body, 0, -2));
+                     $code .= ' ' . $inner . ' ';
+@@ -176,10 +212,27 @@
+             if (!$closed) {
+                 throw new MigrationSyntaxException($source . ' line ' . $lineAt($open) . ': unterminated ' . ($isIdentifier ? 'quoted identifier' : 'string'));
+             }
++            if ($isIdentifier) {
++                $identifiers[] = substr($sql, $open, $i - $open);
++            } else {
++                $literals[] = substr($sql, $open, $i - $open);
++            }
+             $code .= $isIdentifier ? ' `id` ' : " 'str' ";
+             continue;
+         }
+         if ($c === ';') {
++            if ($start !== null) {
++                // Inside the BEGIN ... END body of a recognised compound trigger a ";" does not end the statement.
++                $block = sql_compound_trigger_scan($code, $literals, $hasExecutable, false);
++                if ($block !== null && $block['error'] !== null) {
++                    throw new MigrationSyntaxException($source . ' line ' . $lineAt($start) . ': ' . $block['error']);
++                }
++                if ($block !== null && !$block['closed']) {
++                    $code .= ';';
++                    $i++;
++                    continue;
++                }
++            }
+             $finish($i);
+             $i++;
+             continue;
+@@ -213,6 +266,11 @@
+     if (in_array($first, ['DELIMITER', 'SOURCE', 'USE'], true)) {
+         return $first . ' is a client command or changes the database; not supported';
+     }
++    // v1.7.0 hardening: server administration has no place in a schema migration.
++    if (preg_match('/^(GRANT|REVOKE|FLUSH|KILL|SHUTDOWN|INSTALL)\b/', $c, $m) === 1
++        || preg_match('/^SET\s+STATEMENT\b.*\bFOR\s+(GRANT|REVOKE|FLUSH|KILL|SHUTDOWN|INSTALL)\b/', $c, $m) === 1) {
++        return 'administrative command (' . $m[1] . ') is not allowed in a migration';
++    }
+     if ($first === 'BEGIN' && preg_match('/^BEGIN(\s+WORK)?$/', $c) !== 1) {
+         return 'compound statement (BEGIN ... END block) is not supported';
+     }
+@@ -226,6 +284,18 @@
+     if ($first === 'SET' && preg_match('/(?:^SET|,)\s*(?:STATEMENT\s+)?(?:(?:SESSION|LOCAL|GLOBAL)\s+|@@(?:SESSION\.|LOCAL\.|GLOBAL\.)?)?(AUTOCOMMIT|SQL_MODE)\s*:?=/', $c, $m) === 1) {
+         return 'changing ' . strtolower($m[1]) . ' is not allowed in a migration';
+     }
++    // v1.7.0 hardening, groups A, B and C (Felipe, 2026-11-22): user, privilege, server and replication administration,
++    // and indirect execution, checked on the statement and on the statement after SET STATEMENT ... FOR.
++    $targets = [$c];
++    if (preg_match('/^SET\s+STATEMENT\b.*?\bFOR\s+(.*)$/', $c, $m) === 1) {
++        $targets[] = $m[1];
++    }
++    foreach ($targets as $t) {
++        $reason = sql_admin_extended_reason($t);
++        if ($reason !== null) {
++            return $reason;
++        }
++    }
+     if (preg_match('/^LOAD\s+(DATA|XML)\b/', $c) === 1) {
+         return 'LOAD DATA / LOAD XML is not allowed in a migration';
+     }
+@@ -239,3 +309,769 @@
+     }
+     return null;
+ }
++
++/**
++ * v1.7.0 (B25): recognises the compound row trigger in the classification view $code of the statement read so far.
++ * Returns null when the statement is not "CREATE [OR REPLACE] TRIGGER ... FOR EACH ROW [FOLLOWS|PRECEDES x] BEGIN":
++ * it is then classified by sql_reject_reason() exactly as before (which rejects any other CREATE ... TRIGGER with
++ * BEGIN). Otherwise returns closed=true when the body ended with its END, and error when the text read so far breaks
++ * the closed grammar. $literals holds the source text of each string literal of the statement, in order.
++ * $atEnd is true when no more text follows (end of the SQL, or the statement is being finished).
++ * @param list<string> $literals
++ * @return array{closed:bool, error:?string}|null
++ */
++function sql_compound_trigger_scan(string $code, array $literals, bool $hasExecutable, bool $atEnd): ?array
++{
++    if (preg_match('/^\s*CREATE\b/i', $code) !== 1 || preg_match('/\bTRIGGER\b/i', $code) !== 1 || preg_match('/\bBEGIN\b/i', $code) !== 1) {
++        return null;
++    }
++    [$tokens, $bad] = sql_code_tokens($code);
++    $word = static fn (int $k): string => ($tokens[$k][0] ?? '') === 'w' ? $tokens[$k][1] : '';
++    if ($word(0) !== 'CREATE') {
++        return null;
++    }
++    $p = 1;
++    $orReplace = false;
++    if ($word($p) === 'OR' && $word($p + 1) === 'REPLACE') {
++        $orReplace = true;
++        $p += 2;
++    }
++    $prefix = 'compound statement in CREATE TRIGGER: ';
++    if ($word($p) === 'DEFINER') {
++        for ($k = $p + 1; $k < count($tokens) && $k <= $p + 8; $k++) {
++            if ($word($k) === 'TRIGGER') {
++                return ['closed' => false, 'error' => $prefix . 'DEFINER is not allowed (the trigger must belong to the account that runs the migration)'];
++            }
++        }
++        return null;
++    }
++    if ($word($p) !== 'TRIGGER') {
++        return null;
++    }
++    $p++;
++    if ($word($p) === 'IF' && $word($p + 1) === 'NOT' && $word($p + 2) === 'EXISTS') {
++        if ($orReplace) {
++            return null;
++        }
++        $p += 3;
++    }
++    $reserved = ['BEGIN', 'END', 'IF', 'ELSE', 'ELSEIF', 'THEN', 'FOR', 'EACH', 'ROW', 'ON', 'BEFORE', 'AFTER',
++        'FOLLOWS', 'PRECEDES', 'TRIGGER', 'DEFINER', 'NOT', 'EXISTS', 'INSERT', 'UPDATE', 'DELETE', 'NEW', 'OLD'];
++    // unqualified name: a quoted identifier, or a bare word that is not a keyword of this grammar
++    $name = static function (int $k) use ($tokens, $reserved): bool {
++        $t = $tokens[$k] ?? null;
++        if ($t === null || ($t[0] !== 'i' && ($t[0] !== 'w' || in_array($t[1], $reserved, true)))) {
++            return false;
++        }
++        return ($tokens[$k + 1][1] ?? '') !== '.';
++    };
++    if (!$name($p)) {
++        return null;
++    }
++    $p++;
++    $timing = $word($p);
++    $event = $word($p + 1);
++    if (!in_array($timing, ['BEFORE', 'AFTER'], true) || !in_array($event, ['INSERT', 'UPDATE', 'DELETE'], true) || $word($p + 2) !== 'ON' || !$name($p + 3)) {
++        return null;
++    }
++    $p += 4;
++    if ($word($p) !== 'FOR' || $word($p + 1) !== 'EACH' || $word($p + 2) !== 'ROW') {
++        return null;
++    }
++    $p += 3;
++    if (in_array($word($p), ['FOLLOWS', 'PRECEDES'], true)) {
++        if (!$name($p + 1)) {
++            return null;
++        }
++        $p += 2;
++    }
++    if ($word($p) !== 'BEGIN') {
++        return null; // single-statement trigger: unchanged path
++    }
++    if ($bad !== null && $bad < $tokens[$p][2]) {
++        return null; // the header itself was not fully understood
++    }
++    $p++;
++    // From here on this IS a compound trigger: everything must fit the closed grammar.
++    if ($hasExecutable) {
++        return ['closed' => false, 'error' => $prefix . 'executable comments and optimizer hints are not allowed'];
++    }
++    if ($bad !== null) {
++        return ['closed' => false, 'error' => $prefix . 'unsupported character in the trigger body'];
++    }
++    $strCount = count(array_filter($tokens, static fn (array $t): bool => $t[0] === 's'));
++    if ($strCount !== count($literals)) {
++        return ['closed' => false, 'error' => $prefix . 'string literals could not be matched'];
++    }
++    $parser = new SqlTriggerBodyParser(array_slice($tokens, $p), $literals, $timing, $event);
++    return $parser->scan($atEnd);
++}
++
++/**
++ * Tokens of a classification view: ['s', "'str'", offset, literal#] string placeholder, ['i', '`id`', offset, -1]
++ * quoted identifier placeholder, ['w', WORD, offset, spaceBefore] bare word (upper case), ['n', number, ...],
++ * ['o', operator, offset, spaceBefore]. Returns the tokens read and the offset of the first character that is not
++ * understood (null when the whole view was tokenised).
++ * @return array{0: list<array{0:string, 1:string, 2:int, 3:int}>, 1: ?int}
++ */
++function sql_code_tokens(string $code): array
++{
++    $tokens = [];
++    $n = strlen($code);
++    $i = 0;
++    $lit = 0;
++    while ($i < $n) {
++        $space = 0;
++        while ($i < $n && ctype_space($code[$i])) {
++            $i++;
++            $space = 1;
++        }
++        if ($i >= $n) {
++            break;
++        }
++        if (preg_match('/\G(?:\'str\'|`id`)/', $code, $m, 0, $i) === 1) {
++            $tokens[] = $m[0][0] === "'" ? ['s', $m[0], $i, $lit++] : ['i', $m[0], $i, -1];
++        } elseif (preg_match('/\G[A-Za-z_][A-Za-z0-9_$]*/', $code, $m, 0, $i) === 1) {
++            $tokens[] = ['w', strtoupper($m[0]), $i, $space];
++        } elseif (preg_match('/\G(?:\d+(?:\.\d+)?(?:[eE][+-]?\d+)?|\.\d+)(?![A-Za-z0-9_$.])/', $code, $m, 0, $i) === 1) {
++            $tokens[] = ['n', $m[0], $i, $space];
++        } elseif (preg_match('/\G(?:<=>|<=|>=|<>|!=|:=|\|\||&&|<<|>>|[=<>+\-*\/%(),.!~&|^;@?])/', $code, $m, 0, $i) === 1) {
++            $tokens[] = ['o', $m[0], $i, $space];
++        } else {
++            return [$tokens, $i];
++        }
++        $i += strlen($m[0]);
++    }
++    return [$tokens, null];
++}
++
++/**
++ * v1.7.0 (B25): closed grammar of the BEGIN ... END body of a compound row trigger (tokens after BEGIN).
++ *   body      := piece (";" piece)*         a piece is the text between two ";" of the body
++ *   piece     := "END" | "END IF" | opener* simple
++ *   opener    := "IF" expr "THEN" | "ELSEIF" expr "THEN" | "ELSE"      (ELSEIF/ELSE only first in a piece)
++ *   simple    := "SIGNAL SQLSTATE" ["VALUE"] '45000' ["SET MESSAGE_TEXT =" string]
++ *              | "SET NEW." column "=" expr ("," "NEW." column "=" expr)*   (BEFORE INSERT/UPDATE only)
++ *   expr      := unary (binop unary)*
++ *   unary     := ("NOT" | "!" | "-" | "+" | "~")* primary postfix*
++ *   primary   := string | number | NULL | TRUE | FALSE | (NEW|OLD) "." column | "(" expr ")"
++ *              | function "(" [expr ("," expr)*] ")" | "INTERVAL" unary unit
++ *   postfix   := IS [NOT] (NULL|TRUE|FALSE|UNKNOWN) | [NOT] LIKE unary [ESCAPE unary] | [NOT] (REGEXP|RLIKE) unary
++ *              | [NOT] IN "(" expr ("," expr)* ")" | [NOT] BETWEEN unary AND unary
++ * Anything else is rejected with its reason: other statements (INSERT, UPDATE, DELETE, CALL, PREPARE, DECLARE, CASE,
++ * loops, labels, nested BEGIN, transaction control, SET @var / sql_mode / autocommit), other SQLSTATE classes, user
++ * or system variables, subqueries, functions outside the list, bare identifiers, and unbalanced blocks.
++ */
++final class SqlTriggerBodyParser
++{
++    private const FUNCTIONS = ['UTC_TIMESTAMP', 'UTC_DATE', 'UTC_TIME', 'TRIM', 'LTRIM', 'RTRIM', 'REGEXP_REPLACE',
++        'REGEXP_INSTR', 'REGEXP_SUBSTR', 'COALESCE', 'IFNULL', 'NULLIF', 'ISNULL', 'CONCAT', 'CONCAT_WS', 'LENGTH',
++        'CHAR_LENGTH', 'LOWER', 'UPPER', 'SUBSTRING', 'SUBSTR', 'LEFT', 'RIGHT', 'REPLACE', 'LOCATE', 'INSTR',
++        'DATE_ADD', 'DATE_SUB', 'GREATEST', 'LEAST', 'ABS'];
++    private const BINARY_WORDS = ['AND', 'OR', 'XOR', 'DIV', 'MOD'];
++    private const BINARY_OPS = ['=', '<=>', '<>', '!=', '<', '>', '<=', '>=', '+', '-', '*', '/', '%', '&&', '||', '&', '|', '^', '<<', '>>'];
++    private const UNITS = ['MICROSECOND', 'SECOND', 'MINUTE', 'HOUR', 'DAY', 'WEEK', 'MONTH', 'QUARTER', 'YEAR'];
++    private const PREFIX = 'compound statement in CREATE TRIGGER: ';
++    private const MAX_DEPTH = 64;
++
++    /** @var list<array{0:string, 1:string, 2:int, 3:int}> tokens of the piece being parsed */
++    private array $piece = [];
++    private int $p = 0;
++    private int $depth = 0;
++
++    /**
++     * @param list<array{0:string, 1:string, 2:int, 3:int}> $tokens tokens after BEGIN
++     * @param list<string> $literals
++     */
++    public function __construct(
++        private readonly array $tokens,
++        private readonly array $literals,
++        private readonly string $timing,
++        private readonly string $event
++    ) {
++    }
++
++    /** @return array{closed:bool, error:?string} */
++    public function scan(bool $atEnd): array
++    {
++        $pieces = [[]];
++        foreach ($this->tokens as $t) {
++            if ($t[0] === 'o' && $t[1] === ';') {
++                $pieces[] = [];
++            } else {
++                $pieces[count($pieces) - 1][] = $t;
++            }
++        }
++        if ($atEnd && $pieces[count($pieces) - 1] === []) {
++            array_pop($pieces); // the text after the last ";" of the body is still empty
++        }
++        /** @var list<bool> $ifs one entry per open IF: true once its ELSE was seen */
++        $ifs = [];
++        $closed = false;
++        foreach ($pieces as $j => $piece) {
++            if ($closed) {
++                return $this->fail('text after the END of the trigger body');
++            }
++            if ($piece === []) {
++                return $this->fail('empty statement in the trigger body');
++            }
++            $this->piece = $piece;
++            $this->p = 0;
++            $first = $this->word(0);
++            if ($first === 'END') {
++                if (count($piece) === 1) {
++                    if ($j === 0) {
++                        return $this->fail('empty trigger body');
++                    }
++                    if ($ifs !== []) {
++                        return $this->fail('END before END IF');
++                    }
++                    $closed = true;
++                    continue;
++                }
++                if (count($piece) === 2 && $this->word(1) === 'IF') {
++                    if ($ifs === []) {
++                        return $this->fail('END IF without IF');
++                    }
++                    array_pop($ifs);
++                    continue;
++                }
++                return $this->fail('only END IF and the final END may start with END');
++            }
++            while (true) {
++                $w = $this->word($this->p);
++                if ($w === 'ELSE' || $w === 'ELSEIF') {
++                    if ($this->p !== 0) {
++                        return $this->fail($w . ' must follow a complete statement');
++                    }
++                    if ($ifs === []) {
++                        return $this->fail($w . ' without IF');
++                    }
++                    if ($ifs[count($ifs) - 1]) {
++                        return $this->fail($w . ' after ELSE');
++                    }
++                    $this->p++;
++                    if ($w === 'ELSE') {
++                        $ifs[count($ifs) - 1] = true;
++                        continue;
++                    }
++                    $error = $this->condition();
++                    if ($error !== null) {
++                        return $this->fail($error);
++                    }
++                    continue;
++                }
++                if ($w === 'IF') {
++                    $this->p++;
++                    $error = $this->condition();
++                    if ($error !== null) {
++                        return $this->fail($error);
++                    }
++                    $ifs[] = false;
++                    continue;
++                }
++                break;
++            }
++            $error = $this->simple();
++            if ($error !== null) {
++                return $this->fail($error);
++            }
++        }
++        if (!$closed && $atEnd) {
++            return $this->fail('unterminated BEGIN ... END block');
++        }
++        return ['closed' => $closed, 'error' => null];
++    }
++
++    /** @return array{closed:bool, error:string} */
++    private function fail(string $reason): array
++    {
++        return ['closed' => false, 'error' => self::PREFIX . $reason];
++    }
++
++    private function word(int $k): string
++    {
++        $t = $this->piece[$k] ?? null;
++        return $t !== null && $t[0] === 'w' ? $t[1] : '';
++    }
++
++    private function op(int $k): string
++    {
++        $t = $this->piece[$k] ?? null;
++        return $t !== null && $t[0] === 'o' ? $t[1] : '';
++    }
++
++    private function describe(int $k): string
++    {
++        $t = $this->piece[$k] ?? null;
++        return $t === null ? 'end of statement' : $t[1];
++    }
++
++    /** "expr THEN" after IF / ELSEIF. */
++    private function condition(): ?string
++    {
++        $error = $this->expr();
++        if ($error !== null) {
++            return $error;
++        }
++        if ($this->word($this->p) !== 'THEN') {
++            return 'THEN expected, found ' . $this->describe($this->p);
++        }
++        $this->p++;
++        if ($this->p >= count($this->piece)) {
++            return 'a statement must follow THEN';
++        }
++        return null;
++    }
++
++    /** SIGNAL or SET NEW.col = expr, which must end the piece. */
++    private function simple(): ?string
++    {
++        $w = $this->word($this->p);
++        if ($w === 'SIGNAL') {
++            $this->p++;
++            if ($this->word($this->p) !== 'SQLSTATE') {
++                return 'SIGNAL must name SQLSTATE \'45000\'';
++            }
++            $this->p++;
++            if ($this->word($this->p) === 'VALUE') {
++                $this->p++;
++            }
++            $t = $this->piece[$this->p] ?? null;
++            if ($t === null || $t[0] !== 's' || !in_array($this->literals[$t[3]] ?? '', ["'45000'", '"45000"'], true)) {
++                return 'only SIGNAL SQLSTATE \'45000\' is allowed';
++            }
++            $this->p++;
++            if ($this->word($this->p) === 'SET') {
++                if ($this->word($this->p + 1) !== 'MESSAGE_TEXT' || $this->op($this->p + 2) !== '=' || ($this->piece[$this->p + 3][0] ?? '') !== 's') {
++                    return 'SIGNAL accepts only SET MESSAGE_TEXT = \'text\'';
++                }
++                $this->p += 4;
++            }
++        } elseif ($w === 'SET') {
++            if ($this->timing !== 'BEFORE' || $this->event === 'DELETE') {
++                return 'SET NEW.column is only allowed in a BEFORE INSERT or BEFORE UPDATE trigger';
++            }
++            $this->p++;
++            do {
++                if ($this->word($this->p) !== 'NEW' || $this->op($this->p + 1) !== '.' || !in_array($this->piece[$this->p + 2][0] ?? '', ['w', 'i'], true)) {
++                    return 'only SET NEW.column = expression is allowed (not ' . $this->describe($this->p) . ')';
++                }
++                $this->p += 3;
++                if ($this->op($this->p) !== '=') {
++                    return '"=" expected after SET NEW.column';
++                }
++                $this->p++;
++                $error = $this->expr();
++                if ($error !== null) {
++                    return $error;
++                }
++                $more = $this->op($this->p) === ',';
++                if ($more) {
++                    $this->p++;
++                }
++            } while ($more);
++        } elseif ($w === '') {
++            return 'unexpected ' . $this->describe($this->p) . ' at the start of a statement';
++        } else {
++            return $w . ' is not allowed in a trigger body (only IF, ELSEIF, ELSE, END IF, SIGNAL SQLSTATE \'45000\' and SET NEW.column)';
++        }
++        if ($this->p !== count($this->piece)) {
++            return 'unexpected ' . $this->describe($this->p) . ' after the end of the statement';
++        }
++        return null;
++    }
++
++    private function expr(): ?string
++    {
++        if (++$this->depth > self::MAX_DEPTH) {
++            return 'expression nested too deeply';
++        }
++        $error = $this->unary();
++        while ($error === null && (in_array($this->word($this->p), self::BINARY_WORDS, true) || in_array($this->op($this->p), self::BINARY_OPS, true))) {
++            $this->p++;
++            $error = $this->unary();
++        }
++        $this->depth--;
++        return $error;
++    }
++
++    private function unary(): ?string
++    {
++        if (++$this->depth > self::MAX_DEPTH) {
++            return 'expression nested too deeply';
++        }
++        while ($this->word($this->p) === 'NOT' || in_array($this->op($this->p), ['!', '-', '+', '~'], true)) {
++            $this->p++;
++        }
++        $error = $this->primary();
++        while ($error === null) {
++            $w = $this->word($this->p);
++            if ($w === 'IS') {
++                $this->p++;
++                if ($this->word($this->p) === 'NOT') {
++                    $this->p++;
++                }
++                if (!in_array($this->word($this->p), ['NULL', 'TRUE', 'FALSE', 'UNKNOWN'], true)) {
++                    return 'IS [NOT] NULL/TRUE/FALSE/UNKNOWN expected';
++                }
++                $this->p++;
++                continue;
++            }
++            $negated = $w === 'NOT' && in_array($this->word($this->p + 1), ['LIKE', 'REGEXP', 'RLIKE', 'IN', 'BETWEEN'], true);
++            $k = $negated ? $this->p + 1 : $this->p;
++            $w = $this->word($k);
++            if ($w === 'LIKE' || $w === 'REGEXP' || $w === 'RLIKE') {
++                $this->p = $k + 1;
++                $error = $this->unary();
++                if ($error === null && $w === 'LIKE' && $this->word($this->p) === 'ESCAPE') {
++                    $this->p++;
++                    $error = $this->unary();
++                }
++                continue;
++            }
++            if ($w === 'BETWEEN') {
++                $this->p = $k + 1;
++                $error = $this->unary();
++                if ($error === null) {
++                    if ($this->word($this->p) !== 'AND') {
++                        return 'AND expected in BETWEEN';
++                    }
++                    $this->p++;
++                    $error = $this->unary();
++                }
++                continue;
++            }
++            if ($w === 'IN') {
++                $this->p = $k + 1;
++                if ($this->op($this->p) !== '(') {
++                    return '"(" expected after IN';
++                }
++                $this->p++;
++                $error = $this->exprList();
++                continue;
++            }
++            break;
++        }
++        $this->depth--;
++        return $error;
++    }
++
++    /** expr ("," expr)* ")" — the "(" was consumed. */
++    private function exprList(): ?string
++    {
++        while (true) {
++            $error = $this->expr();
++            if ($error !== null) {
++                return $error;
++            }
++            if ($this->op($this->p) === ',') {
++                $this->p++;
++                continue;
++            }
++            if ($this->op($this->p) !== ')') {
++                return '")" expected, found ' . $this->describe($this->p);
++            }
++            $this->p++;
++            return null;
++        }
++    }
++
++    private function primary(): ?string
++    {
++        $t = $this->piece[$this->p] ?? null;
++        if ($t === null) {
++            return 'expression expected, found end of statement';
++        }
++        if ($t[0] === 's' || $t[0] === 'n') {
++            $this->p++;
++            return null;
++        }
++        if ($t[0] === 'i') {
++            return 'column references must be NEW.column or OLD.column';
++        }
++        if ($t[0] === 'o') {
++            if ($t[1] === '(') {
++                $this->p++;
++                $error = $this->expr();
++                if ($error !== null) {
++                    return $error;
++                }
++                if ($this->op($this->p) !== ')') {
++                    return '")" expected, found ' . $this->describe($this->p);
++                }
++                $this->p++;
++                return null;
++            }
++            if ($t[1] === '@') {
++                return 'user and system variables are not allowed in a trigger body';
++            }
++            return 'unexpected ' . $t[1] . ' in an expression';
++        }
++        $w = $t[1];
++        if (in_array($w, ['NULL', 'TRUE', 'FALSE'], true)) {
++            $this->p++;
++            return null;
++        }
++        if ($w === 'NEW' || $w === 'OLD') {
++            if ($this->op($this->p + 1) !== '.' || !in_array($this->piece[$this->p + 2][0] ?? '', ['w', 'i'], true)) {
++                return $w . '.column expected';
++            }
++            if (($w === 'NEW' && $this->event === 'DELETE') || ($w === 'OLD' && $this->event === 'INSERT')) {
++                return $w . ' does not exist in a ' . $this->event . ' trigger';
++            }
++            $this->p += 3;
++            return null;
++        }
++        if ($w === 'INTERVAL') {
++            $this->p++;
++            $error = $this->unary();
++            if ($error !== null) {
++                return $error;
++            }
++            if (!in_array($this->word($this->p), self::UNITS, true)) {
++                return 'INTERVAL unit expected, found ' . $this->describe($this->p);
++            }
++            $this->p++;
++            return null;
++        }
++        if (in_array($w, self::FUNCTIONS, true) && $this->op($this->p + 1) === '(' && ($this->piece[$this->p + 1][3] ?? 1) === 0) {
++            $this->p += 2;
++            if ($this->op($this->p) === ')') {
++                $this->p++;
++                return null;
++            }
++            return $this->exprList();
++        }
++        return $w . ' is not allowed in a trigger expression (only NEW./OLD. columns, literals, operators and the listed functions)';
++    }
++}
++
++/**
++ * v1.7.0 (B25 executor, review fix): dynamic SQL rules, applied to a statement already accepted by
++ * sql_reject_reason(). $state carries, for the current file, the user variable vetted by the previous statement
++ * (with the literals it may hold) and the statement names prepared so far. Returns why the statement is rejected,
++ * or null. The text that PREPARE will run must be known here: a string literal, or a user variable that the
++ * statement right before assigned from literals only. Each such literal must be exactly one statement that this
++ * splitter accepts and that is not dynamic SQL itself.
++ * @param list<string> $literals
++ * @param array{vetted: ?array{var:string, literals:list<string>}, prepared: array<string, true>} $state
++ */
++function sql_dynamic_sql_reason(string $code, array $literals, bool $hasExecutable, string $sqlMode, array &$state): ?string
++{
++    $vetted = $state['vetted'];
++    $state['vetted'] = null; // a vetted variable is only usable by the very next statement
++    $c = strtoupper(trim((string)preg_replace('/\s+/', ' ', $code)));
++    $c = ltrim($c, '( ');
++    if (preg_match('/\bEXECUTE\s+IMMEDIATE\b/', $c) === 1) {
++        return 'dynamic SQL: EXECUTE IMMEDIATE is not allowed in a migration';
++    }
++    if (preg_match('/^SET\s+STATEMENT\b.*\bFOR\s+(PREPARE|EXECUTE|DEALLOCATE|DROP\s+PREPARE)\b/', $c) === 1) {
++        return 'dynamic SQL: PREPARE / EXECUTE / DEALLOCATE are not allowed after SET STATEMENT ... FOR';
++    }
++    $first = (string)strtok($c, ' ');
++    if (preg_match('/^(?:DEALLOCATE|DROP)\s+PREPARE\s+([A-Z_][A-Z0-9_$]*)$/', $c, $m) === 1) {
++        unset($state['prepared'][$m[1]]);
++        return null;
++    }
++    if (in_array($first, ['PREPARE', 'EXECUTE', 'DEALLOCATE'], true) || preg_match('/^DROP\s+PREPARE\b/', $c) === 1) {
++        if ($hasExecutable) {
++            return 'dynamic SQL: executable comments are not allowed in ' . $first;
++        }
++        [$tokens, $bad] = sql_code_tokens($code);
++        $word = static fn (int $k): string => ($tokens[$k][0] ?? '') === 'w' ? $tokens[$k][1] : '';
++        if ($bad !== null) {
++            return 'dynamic SQL: ' . $first . ' could not be analysed';
++        }
++        if ($first === 'PREPARE') {
++            $name = $word(1);
++            if ($name === '' || $word(2) !== 'FROM') {
++                return 'dynamic SQL: PREPARE name FROM ... expected';
++            }
++            if (count($tokens) === 4 && $tokens[3][0] === 's') {
++                $sources = [$literals[$tokens[3][3]] ?? ''];
++            } elseif (count($tokens) === 5 && $tokens[3][1] === '@' && $tokens[4][0] === 'w' && $tokens[4][3] === 0) {
++                if ($vetted === null || $vetted['var'] !== $tokens[4][1]) {
++                    return 'dynamic SQL: PREPARE FROM @' . strtolower($tokens[4][1]) . ' needs the statement right before it to be'
++                        . ' SET @' . strtolower($tokens[4][1]) . " = 'SQL' or SET @" . strtolower($tokens[4][1]) . " = IF(condition, 'SQL', 'SQL')";
++                }
++                $sources = $vetted['literals'];
++            } else {
++                return 'dynamic SQL: PREPARE accepts only a string literal or a user variable (no expressions)';
++            }
++            foreach ($sources as $raw) {
++                $reason = sql_dynamic_literal_reason($raw, $sqlMode);
++                if ($reason !== null) {
++                    return $reason;
++                }
++            }
++            $state['prepared'][$name] = true;
++            return null;
++        }
++        if ($first === 'EXECUTE') {
++            $name = $word(1);
++            if ($name === '' || (count($tokens) > 2 && $word(2) !== 'USING')) {
++                return 'dynamic SQL: EXECUTE name [USING ...] expected';
++            }
++            if (!isset($state['prepared'][$name])) {
++                return 'dynamic SQL: EXECUTE ' . strtolower($name) . ' without a PREPARE of that name earlier in the same file';
++            }
++            return null;
++        }
++        return 'dynamic SQL: DEALLOCATE PREPARE name expected';
++    }
++    if ($first === 'SET' && !$hasExecutable) {
++        $state['vetted'] = sql_dynamic_vetted_assignment($code, $literals);
++    }
++    return null;
++}
++
++/**
++ * SET @var = 'literal' or SET @var = IF(condition, 'literal', 'literal'): the variable and the literals it can hold.
++ * Anything else (expressions, CONCAT, several assignments, := in the condition, quoted variable names) is not vetted.
++ * @param list<string> $literals
++ * @return array{var:string, literals:list<string>}|null
++ */
++function sql_dynamic_vetted_assignment(string $code, array $literals): ?array
++{
++    [$t, $bad] = sql_code_tokens($code);
++    $n = count($t);
++    if ($bad !== null || $n < 5 || $t[0][1] !== 'SET' || $t[1][1] !== '@' || $t[2][0] !== 'w' || $t[2][3] !== 0 || $t[3][1] !== '=') {
++        return null;
++    }
++    $lit = static fn (array $tok): string => $literals[$tok[3]] ?? '';
++    if ($n === 5 && $t[4][0] === 's') {
++        return ['var' => $t[2][1], 'literals' => [$lit($t[4])]];
++    }
++    if ($n < 11 || $t[4][1] !== 'IF' || $t[5][1] !== '(' || $t[5][3] !== 0 || $t[$n - 5][1] !== ',' || $t[$n - 4][0] !== 's'
++        || $t[$n - 3][1] !== ',' || $t[$n - 2][0] !== 's' || $t[$n - 1][1] !== ')') {
++        return null;
++    }
++    $depth = 0;
++    for ($k = 5; $k < $n; $k++) {
++        $v = $t[$k][0] === 'o' ? $t[$k][1] : '';
++        if ($v === ':=') {
++            return null;
++        }
++        $depth += $v === '(' ? 1 : ($v === ')' ? -1 : 0);
++        if ($depth === 0 && $k !== $n - 1) {
++            return null; // the IF( ... ) must span to the end
++        }
++        if ($v === ',' && $depth === 1 && $k !== $n - 5 && $k !== $n - 3) {
++            return null; // exactly three arguments
++        }
++        if (($k === $n - 5 || $k === $n - 3) && $depth !== 1) {
++            return null;
++        }
++    }
++    return ['var' => $t[2][1], 'literals' => [$lit($t[$n - 4]), $lit($t[$n - 2])]];
++}
++
++/** Why the SQL text held by string literal $raw (with its quotes) may not be prepared, or null. */
++function sql_dynamic_literal_reason(string $raw, string $sqlMode): ?string
++{
++    $flags = sql_mode_flags($sqlMode);
++    $text = sql_literal_value($raw, $flags['no_backslash_escapes']);
++    try {
++        $statements = sql_split_statements($text, $sqlMode, 'prepared text');
++    } catch (MigrationSyntaxException $e) {
++        return 'dynamic SQL, ' . $e->getMessage();
++    }
++    if (count($statements) !== 1 || $statements[0]->sql !== trim($text)) {
++        return 'dynamic SQL: the prepared text must be exactly one statement, without ";" or comments around it';
++    }
++    $inner = strtoupper(ltrim($statements[0]->sql, "( \t\r\n"));
++    if (preg_match('/^(PREPARE|EXECUTE|DEALLOCATE|DROP\s+PREPARE)\b/', $inner, $m) === 1) {
++        return 'dynamic SQL: nested ' . $m[1] . ' is not allowed';
++    }
++    if (preg_match('/^CREATE\b.*\bTRIGGER\b/s', $inner) === 1) {
++        return 'dynamic SQL: CREATE TRIGGER is not allowed in prepared text';
++    }
++    return null;
++}
++
++/** Value of a quoted string literal as MariaDB reads it (doubled quotes; backslash escapes unless disabled). */
++function sql_literal_value(string $raw, bool $noBackslashEscapes): string
++{
++    $q = $raw[0] ?? '';
++    $inner = substr($raw, 1, -1);
++    $out = '';
++    $map = ['0' => "\0", 'b' => "\x08", 'n' => "\n", 'r' => "\r", 't' => "\t", 'Z' => "\x1A", '%' => '\\%', '_' => '\\_'];
++    for ($i = 0, $n = strlen($inner); $i < $n; $i++) {
++        $ch = $inner[$i];
++        if (!$noBackslashEscapes && $ch === '\\' && $i + 1 < $n) {
++            $i++;
++            $out .= $map[$inner[$i]] ?? $inner[$i];
++        } elseif ($ch === $q && ($inner[$i + 1] ?? '') === $q) {
++            $out .= $q;
++            $i++;
++        } else {
++            $out .= $ch;
++        }
++    }
++    return $out;
++}
++
++/**
++ * v1.7.0 hardening, groups A, B and C, on one normalised statement (upper case, single spaces, leading "(" removed).
++ * A: CREATE/ALTER/DROP/RENAME USER, CREATE/DROP ROLE, SET PASSWORD, SET ROLE, SET DEFAULT ROLE.
++ * B: RESET, PURGE, BINLOG, UNINSTALL, CHANGE MASTER, START/STOP SLAVE/REPLICA, CREATE/ALTER/DROP SERVER.
++ * C: CREATE/ALTER EVENT, CREATE/ALTER PROCEDURE/FUNCTION/PACKAGE (also without BEGIN), SET GLOBAL / @@GLOBAL.
++ * (Writes to the mysql system schema are checked by sql_system_schema_reason(), which needs the identifiers.)
++ */
++function sql_admin_extended_reason(string $c): ?string
++{
++    $definer = '(?:DEFINER ?= ?(?:CURRENT_USER(?: ?\( ?\))?|CURRENT_ROLE|[^ @]+(?: ?@ ?[^ @]+)?) )?';
++    if (preg_match('/^(?:(CREATE(?: OR REPLACE)?|ALTER|DROP|RENAME) (USER|ROLE)|SET (PASSWORD|ROLE|DEFAULT ROLE))\b/', $c, $m) === 1) {
++        $command = ($m[3] ?? '') !== '' ? 'SET ' . $m[3] : str_replace(' OR REPLACE', '', $m[1]) . ' ' . $m[2];
++        return 'administrative command (' . $command . ') is not allowed in a migration';
++    }
++    if (preg_match('/^(RESET|PURGE|BINLOG|UNINSTALL|CHANGE (?:MASTER|REPLICATION)|(?:START|STOP) (?:ALL )?(?:SLAVES?|REPLICAS?)|(?:CREATE(?: OR REPLACE)?|ALTER|DROP) SERVER)\b/', $c, $m) === 1) {
++        return 'administrative command (' . str_replace(' OR REPLACE', '', $m[1]) . ') is not allowed in a migration';
++    }
++    if (preg_match('/^(?:CREATE(?: OR REPLACE)?|ALTER) ' . $definer . 'EVENT\b/', $c) === 1) {
++        return 'indirect execution (EVENT) is not allowed in a migration';
++    }
++    if (preg_match('/^CREATE(?: OR REPLACE)? ' . $definer . '(?:AGGREGATE )?(PROCEDURE|FUNCTION|PACKAGE)\b/', $c, $m) === 1) {
++        return 'indirect execution (' . $m[1] . ') is not allowed in a migration';
++    }
++    // round 4 (independent review): ALTER PROCEDURE/FUNCTION can switch SQL SECURITY between DEFINER and INVOKER
++    if (preg_match('/^ALTER (PROCEDURE|FUNCTION|PACKAGE)\b/', $c, $m) === 1) {
++        return 'indirect execution (ALTER ' . $m[1] . ') is not allowed in a migration';
++    }
++    if (str_starts_with($c, 'SET ') && preg_match('/(?:^SET|,) ?(?:STATEMENT )?(?:GLOBAL |@@GLOBAL ?\.)/', $c) === 1) {
++        return 'changing a GLOBAL server variable is not allowed in a migration';
++    }
++    return null;
++}
++
++/**
++ * v1.7.0 hardening, group C: a statement that writes or changes objects (INSERT, UPDATE, DELETE, REPLACE, ALTER, DROP,
++ * TRUNCATE, RENAME, CREATE, LOAD) may not name the `mysql` system schema (privilege tables), quoted or not.
++ * $identifiers holds the source text of the quoted identifiers of the statement, in the order of their `id`
++ * placeholders in $code. Reads (SELECT ... INTO @var, SET @v = (SELECT ...)) are not covered by this rule.
++ * @param list<string> $identifiers
++ */
++function sql_system_schema_reason(string $code, array $identifiers): ?string
++{
++    $k = 0;
++    $view = (string)preg_replace_callback('/`id`/', static function () use (&$k, $identifiers): string {
++        $raw = $identifiers[$k++] ?? '';
++        $q = $raw[0] ?? '';
++        $name = $q === '' ? '' : str_replace($q . $q, $q, substr($raw, 1, -1));
++        return ' ' . str_replace(['`', '"'], '', $name) . ' ';
++    }, $code);
++    $c = strtoupper(trim((string)preg_replace('/\s+/', ' ', $view)));
++    $c = ltrim($c, '( ');
++    if (preg_match('/^SET STATEMENT\b.*?\bFOR (.*)$/', $c, $m) === 1) {
++        $c = $m[1];
++    }
++    if (preg_match('/^(INSERT|UPDATE|DELETE|REPLACE|ALTER|DROP|TRUNCATE|RENAME|CREATE|LOAD)\b/', $c) !== 1) {
++        return null;
++    }
++    // executable comment bodies keep their backticks in $code
++    if (preg_match('/(?<![A-Z0-9_$.])`?MYSQL`? ?\. ?\S/', $c) === 1) {
++        return 'writing to the mysql system schema is not allowed in a migration';
++    }
++    return null;
++}
+diff -ruN src/sim79/tests/b25_compound_trigger_splitter_test.php work/tests/b25_compound_trigger_splitter_test.php
+--- src/sim79/tests/b25_compound_trigger_splitter_test.php	1970-01-01 00:00:00.000000000 +0000
++++ work/tests/b25_compound_trigger_splitter_test.php	2026-11-22 06:05:43.008734527 +0000
+@@ -0,0 +1,335 @@
++<?php
++
++declare(strict_types=1);
++
++/*
++ * v1.7.0 (B25 executor task) — compound row triggers in the shared SQL splitter (app/core/sql_statements.php).
++ *
++ * Part 1: byte-for-byte regression. Migrations 001-022 and sql/schema.sql split into exactly the statements (text,
++ *         index, line, sha256) of the Update Engine round 2 splitter, in six sql_modes. The frozen hashes below were
++ *         produced by that splitter (sha256 of json_encode of the statement lists per mode, in the order of $modes).
++ * Part 2: accepted compound triggers (closed grammar), each giving ONE statement with the exact source text.
++ * Part 3: rejected constructs (fail closed), inside and outside a trigger body, in the sql_modes that matter.
++ * Part 4: fixture of the proposed history_no_update trigger (B25_TECHNICAL_PROPOSAL.md §4.1): it passes the grammar,
++ *         and every column of `history` in schema.sql is protected by it. The real migration 023 is NOT part of this
++ *         task; when it is integrated its own test must repeat the column check against the migration file.
++ * No database is used.
++ */
++
++if (PHP_SAPI !== 'cli') {
++    exit(1);
++}
++
++$repo = dirname(__DIR__);
++require $repo . '/app/core/sql_statements.php';
++$failures = 0;
++function ct_check(string $label, bool $ok, string $detail = ''): void
++{
++    global $failures;
++    echo ($ok ? 'PASS ' : 'FAIL ') . $label . ($ok || $detail === '' ? '' : ' — ' . $detail) . "\n";
++    if (!$ok) {
++        $failures++;
++    }
++}
++
++/** @return list<string>|string statements, or "EXCEPTION: <message>" */
++function ct_split(string $sql, string $mode = ''): array|string
++{
++    try {
++        return array_map(static fn (MigrationStatement $s): string => $s->sql, sql_split_statements($sql, $mode, 'case'));
++    } catch (MigrationSyntaxException $e) {
++        return 'EXCEPTION: ' . $e->getMessage();
++    }
++}
++
++// ===================== Part 1: byte-for-byte regression =====================
++$modes = ['', 'NO_BACKSLASH_ESCAPES', 'STRICT_TRANS_TABLES,NO_BACKSLASH_ESCAPES', 'ANSI_QUOTES', 'ANSI', 'PIPES_AS_CONCAT'];
++/** file => [statement count in the default mode, sha256 of the statement lists of all $modes] */
++$frozen = [
++    '001_shipment_manual.sql' => [1, 'b4e4bcce0e11b33b3eb99c92bdc4c231c6d057a7b56067486581e6ec62ba07a2'],
++    '002_shipment_refs.sql' => [7, '9430e6b9e25c276c847ab1dd7b366ac15e121066e2c89da9207d69993e26727d'],
++    '003_weight_fields.sql' => [1, '0b7b868f844de38e560a64e221bb6f96c7b3ad7240bdc25f100969d83c47952a'],
++    '004_loading_status.sql' => [1, '4620e16af3fd063a52ee63c6fc685a035d60902e89c3cfdf2839aed368c7de5e'],
++    '005_pallets.sql' => [1, '3fe7460fc48cecf939f4d38066bfbe53c161cc2f57951d02327f04dde19acb10'],
++    '006_scan_events.sql' => [1, '133a3d7e8c9f0efcdc06149ba156ccdeedb44a0e28b0ecec6f9ed25aa1ef66a7'],
++    '007_sh_counters.sql' => [1, '7b32a6fed2bce602841e90ea081395d3d6d1f1b1da7a29912a24c246370e4c6e'],
++    '008_cmr_fields.sql' => [1, 'f15a38a77e1a97ff2beb9380d26b55cebcce4a3167530f5451bb822cd6626acd'],
++    '009_cmr_carton_unit.sql' => [2, '2782cbaa1e32cc614c3ce237b42d1546fa7ed665b6ee467ec399d03b9a79c4a9'],
++    '009_label_templates.sql' => [1, '1f5232abdbe66cb560d7d447454967a981f3d66d39071a1f7e190e1c7b249e4b'],
++    '010_drop_legacy_uq_crn.sql' => [1, '0f97e29b9f61c973cb8c3c920ed8295e34ff77053b064d6c6ba6a32fb0dd97f8'],
++    '011_user_permissions.sql' => [1, 'fa3e873467e022af6017863ecc3762e9e6b3a242f6712e935ce4902a04010b88'],
++    '012_login_attempts.sql' => [1, '923232dbc0884a66a392b30f0026516dc6ec30d985820731c275281ac6d5f938'],
++    '013_roles_user_admin.sql' => [14, '2039ae43faefeef8abe2e1055437bce705faac86adb50aaa1e15d1e62391c6fd'],
++    '014_user_sessions_maintenance.sql' => [2, '1a59bfae916b5a87700a7fbe9a98b6ce1e69164a8f0f6c642869c04c6aae45d0'],
++    '015_totp_2fa.sql' => [4, 'd8ddd4d10cbd57d7789f5e2ee6afab0966ed52ced49a1a60aabf572911ace5a3'],
++    '016_customer_comma_spacing.sql' => [1, 'd97e6461bc03af2e7b43069a8a8278fde3ca68238f857e0b27ecb0858a15c8e5'],
++    '017_export_permissions.sql' => [3, '35c08114615468c776e301806fd30f5cc944db08d7d2e4fffdbf09fd3a973d9c'],
++    '018_loading_fields.sql' => [2, '9c47cefbfe693484c13ad9e6b9b785cc0272d23bc5bd33d65b9c78d9ff310fc7'],
++    '019_shipment_recorded_by.sql' => [3, '8f54345aa0ec4a7d11f3f86a6de5d6c98c3476199aad19ffe1614bdd51f2e881'],
++    '020_page_setup_customer_check.sql' => [5, '83bd3b0536869379c95a4788db78f69d91cc0dd53dbb42ef2dd10ce0535152d9'],
++    '021_customer_quality.sql' => [7, 'c2813f767898e1009c090f723c34b562e47e31a49b33d6443b6221da81b0f715'],
++    '022_carrier_address.sql' => [1, '3ac7b1a27e7c8314b6abb49190b9802c78b6ed27243d03a5c70cbbee9dc7d260'],
++    'schema.sql' => [23, '08d6f2a6662b55229df78ca9bb8c0663a23403e4465002f72fdd591f00db12d0'],
++];
++foreach ($frozen as $file => [$count, $hash]) {
++    $path = $file === 'schema.sql' ? $repo . '/sql/schema.sql' : $repo . '/sql/migrations/' . $file;
++    if (!is_file($path)) {
++        ct_check("regression: {$file} exists", false);
++        continue;
++    }
++    $sql = (string)file_get_contents($path);
++    $lists = [];
++    foreach ($modes as $mode) {
++        try {
++            $lists[$mode] = array_map(static fn (MigrationStatement $s): array => [$s->sql, $s->index, $s->line, $s->sha256], sql_split_statements($sql, $mode, $file));
++        } catch (MigrationSyntaxException $e) {
++            $lists[$mode] = 'EXCEPTION: ' . $e->getMessage();
++        }
++    }
++    ct_check("regression: {$file} splits exactly as the round 2 splitter in 6 sql_modes ({$count} statements)",
++        is_array($lists['']) && count($lists['']) === $count && hash('sha256', (string)json_encode($lists)) === $hash);
++}
++ct_check('regression: 23 frozen sources (22 numbered migrations with two 009 files, plus schema.sql)', count($frozen) === 24);
++
++// ===================== Part 2: accepted compound triggers =====================
++$h = 'CREATE TRIGGER t1 BEFORE UPDATE ON h FOR EACH ROW';
++$accepted = [
++    // [label, sql, modes, expected statements]
++    ['IF ... END IF with SIGNAL', "{$h}\nBEGIN\n  IF NEW.a <> OLD.a THEN\n    SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'no';\n  END IF;\nEND;",
++        ['', 'NO_BACKSLASH_ESCAPES', 'ANSI_QUOTES'], ["{$h}\nBEGIN\n  IF NEW.a <> OLD.a THEN\n    SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'no';\n  END IF;\nEND"]],
++    ['statement after the trigger is split normally', "{$h} BEGIN IF NEW.a <> OLD.a THEN SIGNAL SQLSTATE '45000'; END IF; END;\nDO 1;",
++        ['', 'ANSI_QUOTES'], ["{$h} BEGIN IF NEW.a <> OLD.a THEN SIGNAL SQLSTATE '45000'; END IF; END", 'DO 1']],
++    ['statement before the trigger is split normally', "DO 1;\n{$h} BEGIN SIGNAL SQLSTATE '45000'; END;",
++        [''], ['DO 1', "{$h} BEGIN SIGNAL SQLSTATE '45000'; END"]],
++    ['IF / ELSEIF / ELSE', "{$h} BEGIN IF NEW.a = 1 THEN SET NEW.b = 1; ELSEIF NEW.a = 2 THEN SET NEW.b = 2; ELSE SIGNAL SQLSTATE '45000'; END IF; END;",
++        [''], ["{$h} BEGIN IF NEW.a = 1 THEN SET NEW.b = 1; ELSEIF NEW.a = 2 THEN SET NEW.b = 2; ELSE SIGNAL SQLSTATE '45000'; END IF; END"]],
++    ['nested IF inside ELSE', "{$h} BEGIN IF NEW.a IS NULL THEN SET NEW.a = 0; ELSE IF NEW.a < 0 THEN SIGNAL SQLSTATE '45000'; END IF; END IF; END",
++        [''], ["{$h} BEGIN IF NEW.a IS NULL THEN SET NEW.a = 0; ELSE IF NEW.a < 0 THEN SIGNAL SQLSTATE '45000'; END IF; END IF; END"]],
++    ['SET NEW with several assignments and functions', "{$h} BEGIN SET NEW.a = TRIM(NEW.a), NEW.b = COALESCE(NEW.b, OLD.b, 'x'), NEW.c = DATE_SUB(UTC_TIMESTAMP(), INTERVAL 1 DAY); END;",
++        [''], ["{$h} BEGIN SET NEW.a = TRIM(NEW.a), NEW.b = COALESCE(NEW.b, OLD.b, 'x'), NEW.c = DATE_SUB(UTC_TIMESTAMP(), INTERVAL 1 DAY); END"]],
++    ['body with a single SET NEW (former v161 example)', 'CREATE TRIGGER x BEFORE INSERT ON t FOR EACH ROW BEGIN SET NEW.a=1; END;',
++        [''], ['CREATE TRIGGER x BEFORE INSERT ON t FOR EACH ROW BEGIN SET NEW.a=1; END']],
++    ['";", END IF, COMMIT and END inside strings do not affect the block', "{$h} BEGIN IF NEW.a = 'END IF; COMMIT; END' THEN SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'x; END;'; END IF; END;",
++        ['', 'NO_BACKSLASH_ESCAPES', 'ANSI_QUOTES'], ["{$h} BEGIN IF NEW.a = 'END IF; COMMIT; END' THEN SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'x; END;'; END IF; END"]],
++    ['comments with END / BEGIN / ";" inside the body do not affect the block', "{$h} BEGIN /* END; */ IF NEW.a = 1 -- END IF;\n THEN # BEGIN;\n SIGNAL SQLSTATE '45000'; END IF; END;",
++        [''], ["{$h} BEGIN /* END; */ IF NEW.a = 1 -- END IF;\n THEN # BEGIN;\n SIGNAL SQLSTATE '45000'; END IF; END"]],
++    ['backtick identifiers named end / begin', "CREATE TRIGGER `begin` BEFORE UPDATE ON `end` FOR EACH ROW BEGIN SET NEW.`end` = OLD.`begin`; END;",
++        ['', 'ANSI_QUOTES'], ["CREATE TRIGGER `begin` BEFORE UPDATE ON `end` FOR EACH ROW BEGIN SET NEW.`end` = OLD.`begin`; END"]],
++    ['ANSI_QUOTES: double-quoted identifiers', 'CREATE TRIGGER "t" BEFORE UPDATE ON "h" FOR EACH ROW BEGIN SET NEW."a" = OLD."a"; END;',
++        ['ANSI_QUOTES', 'ANSI'], ['CREATE TRIGGER "t" BEFORE UPDATE ON "h" FOR EACH ROW BEGIN SET NEW."a" = OLD."a"; END']],
++    ['default mode: SIGNAL SQLSTATE VALUE "45000" (double-quoted string)', "{$h} BEGIN SIGNAL SQLSTATE VALUE \"45000\"; END;",
++        ['', 'NO_BACKSLASH_ESCAPES'], ["{$h} BEGIN SIGNAL SQLSTATE VALUE \"45000\"; END"]],
++    ['CREATE OR REPLACE ... FOLLOWS', "CREATE OR REPLACE TRIGGER t2 BEFORE UPDATE ON h FOR EACH ROW FOLLOWS t1 BEGIN SIGNAL SQLSTATE '45000'; END;",
++        [''], ["CREATE OR REPLACE TRIGGER t2 BEFORE UPDATE ON h FOR EACH ROW FOLLOWS t1 BEGIN SIGNAL SQLSTATE '45000'; END"]],
++    ['CREATE TRIGGER IF NOT EXISTS ... PRECEDES', "CREATE TRIGGER IF NOT EXISTS t3 AFTER DELETE ON h FOR EACH ROW PRECEDES t1 BEGIN IF OLD.a = 1 THEN SIGNAL SQLSTATE '45000'; END IF; END;",
++        [''], ["CREATE TRIGGER IF NOT EXISTS t3 AFTER DELETE ON h FOR EACH ROW PRECEDES t1 BEGIN IF OLD.a = 1 THEN SIGNAL SQLSTATE '45000'; END IF; END"]],
++    ['lower-case keywords', "create trigger t4 before update on h for each row begin if new.a <=> old.a then set new.b = 1; end if; end;",
++        [''], ["create trigger t4 before update on h for each row begin if new.a <=> old.a then set new.b = 1; end if; end"]],
++    ['last statement without ";" after END', "{$h} BEGIN SIGNAL SQLSTATE '45000'; END",
++        [''], ["{$h} BEGIN SIGNAL SQLSTATE '45000'; END"]],
++    ['CRLF line endings', "{$h}\r\nBEGIN\r\n  SIGNAL SQLSTATE '45000';\r\nEND;\r\nDO 1;\r\n",
++        [''], ["{$h}\r\nBEGIN\r\n  SIGNAL SQLSTATE '45000';\r\nEND", 'DO 1']],
++    ['operators: LIKE ... ESCAPE, NOT IN, BETWEEN, REGEXP, IS NOT, arithmetic', "{$h} BEGIN IF NOT (NEW.a LIKE 'x!%' ESCAPE '!' AND NEW.b NOT IN (1, 2) AND NEW.c BETWEEN 1 AND 3 + 4 AND NEW.d REGEXP '^a' AND NEW.e IS NOT NULL AND -NEW.f * 2 / 3 % 4 >= 0) THEN SIGNAL SQLSTATE '45000'; END IF; END;",
++        [''], ["{$h} BEGIN IF NOT (NEW.a LIKE 'x!%' ESCAPE '!' AND NEW.b NOT IN (1, 2) AND NEW.c BETWEEN 1 AND 3 + 4 AND NEW.d REGEXP '^a' AND NEW.e IS NOT NULL AND -NEW.f * 2 / 3 % 4 >= 0) THEN SIGNAL SQLSTATE '45000'; END IF; END"]],
++    ['NO_BACKSLASH_ESCAPES: trailing backslash in a string inside the body', "{$h} BEGIN IF NEW.a = 'c:\\' THEN SIGNAL SQLSTATE '45000'; END IF; END;",
++        ['NO_BACKSLASH_ESCAPES'], ["{$h} BEGIN IF NEW.a = 'c:\\' THEN SIGNAL SQLSTATE '45000'; END IF; END"]],
++];
++foreach ($accepted as [$label, $sql, $caseModes, $expected]) {
++    foreach ($caseModes as $mode) {
++        $got = ct_split($sql, $mode);
++        ct_check('accepted [' . ($mode === '' ? 'default' : $mode) . ']: ' . $label, $got === $expected, json_encode($got));
++    }
++}
++$st = sql_split_statements("DO 1;\n\n{$h}\nBEGIN\n SIGNAL SQLSTATE '45000';\nEND;\nDO\n 2;", '', 'case');
++ct_check('index, line and sha256 around a compound trigger', count($st) === 3 && $st[1]->index === 2 && $st[1]->line === 3 && $st[2]->line === 7
++    && $st[1]->sha256 === hash('sha256', "{$h}\nBEGIN\n SIGNAL SQLSTATE '45000';\nEND") && $st[2]->sql === "DO\n 2");
++
++// ===================== Part 3: rejected constructs =====================
++$b = static fn (string $body, string $head = 'CREATE TRIGGER t1 BEFORE UPDATE ON h FOR EACH ROW'): string => $head . ' BEGIN ' . $body . ' END;';
++$sig = "SIGNAL SQLSTATE '45000';";
++$rejected = [
++    // [label, sql, modes, expected message substring]
++    ['DEFINER = user@host', "CREATE DEFINER=`root`@`localhost` TRIGGER t BEFORE UPDATE ON h FOR EACH ROW BEGIN {$sig} END;", ['', 'ANSI_QUOTES'], 'DEFINER is not allowed'],
++    ['DEFINER = CURRENT_USER', "CREATE OR REPLACE DEFINER = CURRENT_USER TRIGGER t BEFORE UPDATE ON h FOR EACH ROW BEGIN {$sig} END;", [''], 'DEFINER is not allowed'],
++    ['COMMIT in the body', $b('COMMIT;'), [''], 'COMMIT is not allowed'],
++    ['ROLLBACK in the body', $b('ROLLBACK;'), [''], 'ROLLBACK is not allowed'],
++    ['START TRANSACTION in the body', $b('START TRANSACTION;'), [''], 'START is not allowed'],
++    ['SAVEPOINT in the body', $b('SAVEPOINT a;'), [''], 'SAVEPOINT is not allowed'],
++    ['XA in the body', $b("XA START 'x';"), [''], 'XA is not allowed'],
++    ['LOCK TABLES in the body', $b('LOCK TABLES h WRITE;'), [''], 'LOCK is not allowed'],
++    ['UNLOCK TABLES in the body', $b('UNLOCK TABLES;'), [''], 'UNLOCK is not allowed'],
++    ['INSERT in the body', $b('INSERT INTO u VALUES (1);'), ['', 'ANSI_QUOTES'], 'INSERT is not allowed'],
++    ['UPDATE in the body', $b('UPDATE u SET a = 1;'), [''], 'UPDATE is not allowed'],
++    ['DELETE in the body', $b('DELETE FROM u;'), [''], 'DELETE is not allowed'],
++    ['REPLACE in the body', $b('REPLACE INTO u VALUES (1);'), [''], 'REPLACE is not allowed'],
++    ['CALL in the body', $b('CALL p();'), [''], 'CALL is not allowed'],
++    ['PREPARE in the body', $b('PREPARE s FROM @q;'), [''], 'PREPARE is not allowed'],
++    ['EXECUTE in the body', $b('EXECUTE s;'), [''], 'EXECUTE is not allowed'],
++    ['DEALLOCATE in the body', $b('DEALLOCATE PREPARE s;'), [''], 'DEALLOCATE is not allowed'],
++    ['DECLARE in the body', $b('DECLARE x INT;'), [''], 'DECLARE is not allowed'],
++    ['CASE statement in the body', $b("CASE WHEN NEW.a = 1 THEN {$sig} END CASE;"), [''], 'CASE is not allowed'],
++    ['CASE expression in an IF condition', $b("IF CASE WHEN NEW.a = 1 THEN 1 END = 1 THEN {$sig} END IF;"), [''], 'CASE is not allowed'],
++    ['CASE expression in SET NEW', $b('SET NEW.a = CASE WHEN OLD.a = 1 THEN 2 END;'), [''], 'CASE is not allowed'],
++    ['LOOP in the body', $b('LOOP SET NEW.a = 1; END LOOP;'), [''], 'LOOP is not allowed'],
++    ['WHILE in the body', $b('WHILE 1 DO SET NEW.a = 1; END WHILE;'), [''], 'WHILE is not allowed'],
++    ['REPEAT in the body', $b('REPEAT SET NEW.a = 1; UNTIL 1 END REPEAT;'), [''], 'REPEAT is not allowed'],
++    ['LEAVE in the body', $b('LEAVE x;'), [''], 'LEAVE is not allowed'],
++    ['ITERATE in the body', $b('ITERATE x;'), [''], 'ITERATE is not allowed'],
++    ['RETURN in the body', $b('RETURN 1;'), [''], 'RETURN is not allowed'],
++    ['label before a nested block', $b("l1: BEGIN {$sig} END;"), [''], 'compound statement in CREATE TRIGGER'],
++    ['nested BEGIN', $b("BEGIN {$sig} END;"), [''], 'BEGIN is not allowed'],
++    ['labelled trigger body (label before BEGIN)', "CREATE TRIGGER t BEFORE UPDATE ON h FOR EACH ROW l1: BEGIN {$sig} END l1;", [''], 'compound statement'],
++    ['BEGIN NOT ATOMIC as the body', "CREATE TRIGGER t BEFORE UPDATE ON h FOR EACH ROW BEGIN NOT ATOMIC {$sig} END;", [''], 'compound statement in CREATE TRIGGER'],
++    ['END with a label', "CREATE TRIGGER t BEFORE UPDATE ON h FOR EACH ROW BEGIN {$sig} END x;", [''], 'only END IF and the final END'],
++    ['SET @user variable', $b('SET @x = 1;'), [''], 'only SET NEW.column'],
++    ['SET sql_mode', $b("SET sql_mode = '';"), [''], 'only SET NEW.column'],
++    ['SET autocommit', $b('SET autocommit = 0;'), [''], 'only SET NEW.column'],
++    ['SET SESSION variable', $b('SET SESSION x = 1;'), [''], 'only SET NEW.column'],
++    ['SET OLD.column', $b('SET OLD.a = 1;'), [''], 'only SET NEW.column'],
++    ['second assignment is not NEW.', $b('SET NEW.a = 1, @x = 2;'), [''], 'only SET NEW.column'],
++    ['SET NEW in an AFTER trigger', $b('SET NEW.a = 1;', 'CREATE TRIGGER t AFTER UPDATE ON h FOR EACH ROW'), [''], 'only allowed in a BEFORE INSERT or BEFORE UPDATE'],
++    ['SET NEW in a DELETE trigger', $b('SET NEW.a = 1;', 'CREATE TRIGGER t BEFORE DELETE ON h FOR EACH ROW'), [''], 'only allowed in a BEFORE INSERT or BEFORE UPDATE'],
++    ['NEW in a DELETE trigger', $b("IF NEW.a = 1 THEN {$sig} END IF;", 'CREATE TRIGGER t BEFORE DELETE ON h FOR EACH ROW'), [''], 'NEW does not exist in a DELETE trigger'],
++    ['OLD in an INSERT trigger', $b("IF OLD.a = 1 THEN {$sig} END IF;", 'CREATE TRIGGER t BEFORE INSERT ON h FOR EACH ROW'), [''], 'OLD does not exist in a INSERT trigger'],
++    ['SIGNAL of another SQLSTATE class', $b("SIGNAL SQLSTATE '23000';"), [''], "only SIGNAL SQLSTATE '45000'"],
++    ['SIGNAL with a condition name', $b('SIGNAL my_condition;'), [''], "SIGNAL must name SQLSTATE '45000'"],
++    ['SIGNAL with MYSQL_ERRNO', $b("SIGNAL SQLSTATE '45000' SET MYSQL_ERRNO = 1644;"), [''], 'only SET MESSAGE_TEXT'],
++    ['SIGNAL with two properties', $b("SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'a', MYSQL_ERRNO = 1;"), [''], 'after the end of the statement'],
++    ['SIGNAL message from an expression', $b("SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = CONCAT('a', NEW.a);"), [''], 'only SET MESSAGE_TEXT'],
++    ['ANSI_QUOTES: SQLSTATE "45000" is an identifier', $b('SIGNAL SQLSTATE "45000";'), ['ANSI_QUOTES'], "only SIGNAL SQLSTATE '45000'"],
++    ['RESIGNAL', $b('RESIGNAL;'), [''], 'RESIGNAL is not allowed'],
++    ['GRANT in the body', $b('GRANT ALL ON *.* TO x;'), [''], 'GRANT is not allowed'],
++    ['FLUSH in the body', $b('FLUSH PRIVILEGES;'), [''], 'FLUSH is not allowed'],
++    ['KILL in the body', $b('KILL 1;'), [''], 'KILL is not allowed'],
++    ['CREATE in the body', $b('CREATE TABLE z (a INT);'), [''], 'CREATE is not allowed'],
++    ['DROP in the body', $b('DROP TABLE z;'), [''], 'DROP is not allowed'],
++    ['ALTER in the body', $b('ALTER TABLE z ADD b INT;'), [''], 'ALTER is not allowed'],
++    ['TRUNCATE in the body', $b('TRUNCATE z;'), [''], 'TRUNCATE is not allowed'],
++    ['SELECT ... INTO in the body', $b('SELECT 1 INTO @x;'), [''], 'SELECT is not allowed'],
++    ['DO in the body', $b('DO SLEEP(1);'), [''], 'DO is not allowed'],
++    ['subquery in an expression', $b("IF (SELECT COUNT(*) FROM u) > 0 THEN {$sig} END IF;"), [''], 'SELECT is not allowed in a trigger expression'],
++    ['EXISTS subquery in an expression', $b("IF EXISTS (SELECT 1) THEN {$sig} END IF;"), [''], 'EXISTS is not allowed in a trigger expression'],
++    ['function outside the list (SLEEP)', $b("IF SLEEP(1) THEN {$sig} END IF;"), [''], 'SLEEP is not allowed in a trigger expression'],
++    ['function outside the list (LOAD_FILE)', $b("SET NEW.a = LOAD_FILE('/etc/passwd');"), [''], 'LOAD_FILE is not allowed'],
++    ['function outside the list (BENCHMARK)', $b('SET NEW.a = BENCHMARK(1, 1);'), [''], 'BENCHMARK is not allowed'],
++    ['stored function call', $b('SET NEW.a = my_func(1);'), [''], 'MY_FUNC is not allowed'],
++    ['IF() function (ambiguous with the IF statement)', $b('SET NEW.a = IF(OLD.a, 1, 2);'), [''], 'IF is not allowed in a trigger expression'],
++    ['space between a function name and "("', $b('SET NEW.a = TRIM (OLD.a);'), [''], 'TRIM is not allowed'],
++    ['comment between a function name and "("', $b('SET NEW.a = TRIM/**/(OLD.a);'), [''], 'TRIM is not allowed'],
++    ['user variable in an expression', $b("IF @x = 1 THEN {$sig} END IF;"), [''], 'user and system variables are not allowed'],
++    ['system variable in an expression', $b("IF @@sql_mode = '' THEN {$sig} END IF;"), [''], 'user and system variables are not allowed'],
++    ['bare column name', $b("IF a = 1 THEN {$sig} END IF;"), [''], 'A is not allowed in a trigger expression'],
++    ['quoted bare column name', $b("IF `a` = 1 THEN {$sig} END IF;"), ['', 'ANSI_QUOTES'], 'column references must be NEW.column or OLD.column'],
++    ['CURRENT_USER without parentheses', $b('SET NEW.a = CURRENT_USER;'), [''], 'CURRENT_USER is not allowed'],
++    ['hexadecimal literal X\'41\'', $b("SET NEW.a = X'41';"), [''], 'X is not allowed'],
++    ['0x literal', $b('SET NEW.a = 0x41;'), [''], 'unsupported character'],
++    ['character set introducer', $b("SET NEW.a = _utf8mb4'x';"), [''], '_UTF8MB4 is not allowed'],
++    ['COLLATE (not in the grammar)', $b("IF NEW.a = 'x' COLLATE utf8mb4_bin THEN {$sig} END IF;"), [''], 'THEN expected'],
++    ['non-ASCII character in the body', $b("SET NEW.a = 1 \u{00D7} 2;"), [''], 'unsupported character'],
++    ['":=" assignment', $b('SET NEW.a := 1;'), [''], '"=" expected'],
++    ['two adjacent operands', $b('SET NEW.a = 1 2;'), [''], 'after the end of the statement'],
++    ['unbalanced parenthesis', $b("IF (NEW.a = 1 THEN {$sig} END IF;"), [''], '")" expected'],
++    ['empty THEN branch', $b('IF NEW.a = 1 THEN END IF;'), [''], 'END is not allowed'],
++    ['THEN missing', $b("IF NEW.a = 1 {$sig} END IF;"), [''], 'THEN expected'],
++    ['END IF without IF', $b('END IF;'), [''], 'END IF without IF'],
++    ['END before END IF', $b("IF NEW.a = 1 THEN {$sig}"), [''], 'END before END IF'],
++    ['ELSE without IF', $b("ELSE {$sig}"), [''], 'ELSE without IF'],
++    ['ELSEIF after ELSE', $b("IF NEW.a = 1 THEN {$sig} ELSE {$sig} ELSEIF NEW.a = 2 THEN {$sig} END IF;"), [''], 'ELSEIF after ELSE'],
++    ['ELSE right after THEN', $b("IF NEW.a = 1 THEN ELSE {$sig} END IF;"), [''], 'ELSE must follow a complete statement'],
++    ['empty statement in the body', $b(";{$sig}"), [''], 'empty statement'],
++    ['empty body', 'CREATE TRIGGER t BEFORE UPDATE ON h FOR EACH ROW BEGIN END;', [''], 'empty trigger body'],
++    ['unterminated block at the end of the SQL', "CREATE TRIGGER t BEFORE UPDATE ON h FOR EACH ROW BEGIN {$sig}", [''], 'unterminated BEGIN ... END block'],
++    ['unterminated IF at the end of the SQL', "CREATE TRIGGER t BEFORE UPDATE ON h FOR EACH ROW BEGIN IF NEW.a = 1 THEN {$sig}\n", [''], 'unterminated BEGIN ... END block'],
++    ['string after END', "CREATE TRIGGER t BEFORE UPDATE ON h FOR EACH ROW BEGIN {$sig} END 'x';", [''], 'only END IF and the final END'],
++    ['statement after END without ";"', "CREATE TRIGGER t BEFORE UPDATE ON h FOR EACH ROW BEGIN {$sig} END DO 1;", [''], 'only END IF and the final END'],
++    ['error reports the line where the trigger starts', "DO 1;\nCREATE TRIGGER t BEFORE UPDATE ON h FOR EACH ROW BEGIN\n INSERT INTO u VALUES (1);\nEND;", [''], 'case line 2: compound statement in CREATE TRIGGER: INSERT is not allowed'],
++    ['executable comment in a compound trigger', "CREATE TRIGGER t BEFORE UPDATE ON h FOR EACH ROW BEGIN /*!50000 SET NEW.a = 1 */; END;", [''], 'executable comments and optimizer hints are not allowed'],
++    ['optimizer hint in a compound trigger', "CREATE TRIGGER t BEFORE UPDATE ON h FOR EACH ROW BEGIN SET NEW.a = /*+ x */ 1; END;", [''], 'executable comments and optimizer hints are not allowed'],
++    ['whole compound trigger inside an executable comment', "/*!50003 CREATE TRIGGER t BEFORE UPDATE ON h FOR EACH ROW BEGIN SET NEW.a = 1; END */;", [''], 'inside an executable comment'],
++    ['schema-qualified trigger table', "CREATE TRIGGER t BEFORE UPDATE ON other.h FOR EACH ROW BEGIN {$sig} END;", [''], 'compound statement (BEGIN ... END block) is not supported'],
++    ['schema-qualified trigger name', "CREATE TRIGGER other.t BEFORE UPDATE ON h FOR EACH ROW BEGIN {$sig} END;", [''], 'compound statement (BEGIN ... END block) is not supported'],
++    ['bare trigger name "begin"', "CREATE TRIGGER begin BEFORE UPDATE ON h FOR EACH ROW BEGIN {$sig} END;", [''], 'compound statement (BEGIN ... END block) is not supported'],
++    ['OR REPLACE with IF NOT EXISTS', "CREATE OR REPLACE TRIGGER IF NOT EXISTS t BEFORE UPDATE ON h FOR EACH ROW BEGIN {$sig} END;", [''], 'compound statement (BEGIN ... END block) is not supported'],
++    ['statement-level trigger syntax (no FOR EACH ROW)', "CREATE TRIGGER t BEFORE UPDATE ON h BEGIN {$sig} END;", [''], 'compound statement (BEGIN ... END block) is not supported'],
++    ['single-statement trigger whose statement is BEGIN', "CREATE TRIGGER t BEFORE UPDATE ON h FOR EACH ROW SET NEW.a = 1, @begin = 1;", [''], 'compound statement (BEGIN ... END block) is not supported'],
++    ['CREATE PROCEDURE ... BEGIN still refused', 'CREATE PROCEDURE p() BEGIN SET @a = 1; END;', [''], 'compound statement (BEGIN ... END block) is not supported'],
++    ['CREATE FUNCTION ... BEGIN still refused', 'CREATE FUNCTION f() RETURNS INT BEGIN RETURN 1; END;', [''], 'compound statement (BEGIN ... END block) is not supported'],
++    ['CREATE EVENT ... BEGIN still refused', 'CREATE EVENT e ON SCHEDULE EVERY 1 DAY DO BEGIN DELETE FROM u; END;', [''], 'compound statement (BEGIN ... END block) is not supported'],
++    ['BEGIN NOT ATOMIC still refused', 'BEGIN NOT ATOMIC SET @a = 1; END;', [''], 'compound statement (BEGIN ... END block) is not supported'],
++    ['DELIMITER still refused', "DELIMITER //\nCREATE TRIGGER t BEFORE UPDATE ON h FOR EACH ROW BEGIN {$sig} END //\nDELIMITER ;", [''], 'DELIMITER'],
++    ['BEGIN; outside a trigger still refused', 'BEGIN;', [''], 'transaction control'],
++    ['COMMIT outside a trigger still refused', 'COMMIT;', [''], 'transaction control'],
++    ['sql_mode ORACLE still refused', $b($sig), ['ORACLE'], 'ORACLE is not supported'],
++];
++foreach ($rejected as [$label, $sql, $caseModes, $want]) {
++    foreach ($caseModes as $mode) {
++        $got = ct_split($sql, $mode);
++        ct_check('rejected [' . ($mode === '' ? 'default' : $mode) . ']: ' . $label, is_string($got) && str_contains($got, $want), json_encode($got));
++    }
++}
++$deep = $b('SET NEW.a = ' . str_repeat('(', 200) . '1' . str_repeat(')', 200) . ';');
++ct_check('rejected: 200 nested parentheses (bounded recursion)', str_contains((string)json_encode(ct_split($deep)), 'nested too deeply'));
++ct_check('single-statement CREATE TRIGGER still accepted unchanged (schema.sql form)',
++    ct_split("CREATE TRIGGER t BEFORE DELETE ON h FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='x';") === ["CREATE TRIGGER t BEFORE DELETE ON h FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='x'"]);
++
++// ===================== Part 4: fixture of the proposed history_no_update trigger =====================
++$proposal = <<<'SQL'
++-- 023_history_ip_retention.sql (proposal fixture, B25_TECHNICAL_PROPOSAL.md §4.1; not the migration file)
++CREATE OR REPLACE TRIGGER history_no_update BEFORE UPDATE ON history FOR EACH ROW
++BEGIN
++  IF NOT (
++        NEW.id             <=> OLD.id
++    AND NEW.event_id       <=> OLD.event_id
++    AND NEW.ts             <=> OLD.ts
++    AND NEW.user_login     <=> OLD.user_login
++    AND NEW.sh             <=> OLD.sh
++    AND NEW.event_type     <=> OLD.event_type
++    AND NEW.previous_value <=> OLD.previous_value
++    AND NEW.new_value      <=> OLD.new_value
++    AND NEW.revision       <=> OLD.revision
++    AND NEW.source         <=> OLD.source
++    AND OLD.ts < UTC_TIMESTAMP() - INTERVAL 90 DAY
++    AND (NEW.ip_address IS NULL OR NEW.ip_address <=> OLD.ip_address)
++    AND (NEW.details <=> OLD.details
++         OR (OLD.details LIKE '%IP=%'
++             AND NEW.details <=> TRIM(REGEXP_REPLACE(OLD.details, '[;,]?[[:space:]]*IP=[0-9A-Fa-f:.]+', ''))))
++  ) THEN
++    SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'history is append-only';
++  END IF;
++END;
++SQL;
++foreach (['', 'NO_BACKSLASH_ESCAPES', 'STRICT_TRANS_TABLES,NO_BACKSLASH_ESCAPES', 'ANSI_QUOTES'] as $mode) {
++    $got = ct_split($proposal, $mode);
++    $want = substr(trim(substr($proposal, (int)strpos($proposal, 'CREATE'))), 0, -1);
++    ct_check('proposal fixture [' . ($mode === '' ? 'default' : $mode) . ']: one statement, exact source text', $got === [$want], json_encode($got));
++}
++// columns of `history` (schema.sql) versus columns protected by the fixture
++$schema = (string)file_get_contents($repo . '/sql/schema.sql');
++preg_match('/CREATE TABLE IF NOT EXISTS history \((.*?)\n\) ENGINE/s', $schema, $m);
++$columns = [];
++foreach (preg_split('/,(?![^(]*\))/', $m[1] ?? '') ?: [] as $def) {
++    $word = strtolower((string)strtok(trim($def), " \n"));
++    if ($word !== '' && !in_array($word, ['index', 'key', 'primary', 'unique', 'constraint', 'fulltext', 'foreign'], true)) {
++        $columns[] = $word;
++    }
++}
++sort($columns);
++$alters = [];
++foreach (glob($repo . '/sql/migrations/*.sql') ?: [] as $f) {
++    if (preg_match('/\bALTER\s+TABLE\s+`?history`?\b/i', (string)file_get_contents($f)) === 1) {
++        $alters[] = basename($f);
++    }
++}
++ct_check('no migration alters `history` (otherwise the column list below must include it)', $alters === [], implode(', ', $alters));
++preg_match_all('/NEW\.(\w+)\s*<=>\s*OLD\.\1\b/', $proposal, $mm);
++$compared = array_values(array_unique($mm[1]));
++$special = ['details', 'ip_address'];
++$protected = array_unique(array_merge($compared, array_values(array_filter($special, static fn (string $c): bool => str_contains($proposal, 'NEW.' . $c)))));
++$protected = array_values($protected);
++sort($protected);
++ct_check('history has the 12 known columns', count($columns) === 12, implode(',', $columns));
++ct_check('every column of history is protected by the fixture (compared NEW <=> OLD, or the ip_address/details rule)', $columns === $protected,
++    'history: ' . implode(',', $columns) . ' / trigger: ' . implode(',', $protected));
++
++echo 'compound trigger splitter: ' . ($failures === 0 ? 'all checks passed' : $failures . ' failed checks') . "\n";
++exit($failures === 0 ? 0 : 1);
+diff -ruN src/sim79/tests/v161_migration_sql_splitter_test.php work/tests/v161_migration_sql_splitter_test.php
+--- src/sim79/tests/v161_migration_sql_splitter_test.php	2026-11-21 12:14:48.000000000 +0000
++++ work/tests/v161_migration_sql_splitter_test.php	2026-11-22 07:38:35.769453954 +0000
+@@ -221,7 +221,9 @@
+     ['NUL byte refused', "DO 1;\0", '', 'EXCEPTION:NUL byte'],
+     ['DELIMITER refused', "DELIMITER //\nCREATE PROCEDURE p() BEGIN DO 1; END //\nDELIMITER ;", '', 'EXCEPTION:DELIMITER'],
+     ['CREATE PROCEDURE with BEGIN refused', 'CREATE PROCEDURE p() BEGIN DO 1; END;', '', 'EXCEPTION:compound statement'],
+-    ['CREATE TRIGGER with BEGIN refused', 'CREATE TRIGGER x BEFORE INSERT ON t FOR EACH ROW BEGIN SET NEW.a=1; END;', '', 'EXCEPTION:compound statement'],
++    // v1.7.0 (B25): a compound trigger whose body follows the closed grammar is accepted (tests/b25_compound_trigger_splitter_test.php);
++    // a body outside that grammar is still refused.
++    ['CREATE TRIGGER with BEGIN refused (body outside the closed grammar)', 'CREATE TRIGGER x BEFORE INSERT ON t FOR EACH ROW BEGIN INSERT INTO u VALUES (1); END;', '', 'EXCEPTION:compound statement'],
+     ['BEGIN NOT ATOMIC refused', 'BEGIN NOT ATOMIC DO 1; END;', '', 'EXCEPTION:compound statement'],
+     ['single-statement CREATE TRIGGER accepted (schema.sql uses it)', "CREATE TRIGGER t BEFORE DELETE ON h FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='x';", '', ["CREATE TRIGGER t BEFORE DELETE ON h FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='x'"]],
+     ['START TRANSACTION refused', 'START TRANSACTION;', '', 'EXCEPTION:transaction control'],
+@@ -256,7 +258,9 @@
+     ['LOAD DATA LOCAL refused', "LOAD DATA LOCAL INFILE 'f' INTO TABLE t;", '', 'EXCEPTION:LOAD DATA'],
+     ['INTO OUTFILE refused', "SELECT * FROM t INTO OUTFILE '/tmp/x';", '', 'EXCEPTION:INTO OUTFILE'],
+     ['backslash client command refused', "DO 1;\n\\G", '', 'EXCEPTION:client command'],
+-    ['PREPARE/EXECUTE accepted (013)', "PREPARE s FROM @q;\nEXECUTE s;\nDEALLOCATE PREPARE s;", '', ['PREPARE s FROM @q', 'EXECUTE s', 'DEALLOCATE PREPARE s']],
++    // v1.7.0 (B25 review fix): PREPARE FROM @var needs the statement right before it to assign @var from literals only
++    // (the 013 pattern), and the literal must be SQL the runner accepts (tests/v170_migration_dynamic_sql_test.php).
++    ['PREPARE/EXECUTE accepted (013)', "SET @q = 'DO 1';\nPREPARE s FROM @q;\nEXECUTE s;\nDEALLOCATE PREPARE s;", '', ["SET @q = 'DO 1'", 'PREPARE s FROM @q', 'EXECUTE s', 'DEALLOCATE PREPARE s']],
+ ];
+ foreach ($cases as [$label, $sql, $mode, $expected]) {
+     $got = sp_split($sql, $mode);
+diff -ruN src/sim79/tests/v170_migration_admin_commands_test.php work/tests/v170_migration_admin_commands_test.php
+--- src/sim79/tests/v170_migration_admin_commands_test.php	1970-01-01 00:00:00.000000000 +0000
++++ work/tests/v170_migration_admin_commands_test.php	2026-11-22 06:06:11.533832061 +0000
+@@ -0,0 +1,106 @@
++<?php
++
++declare(strict_types=1);
++
++/*
++ * v1.7.0 (executor hardening, separate from B25) — the shared SQL splitter (app/core/sql_statements.php) rejects
++ * server administration statements in migrations and in the installer SQL: GRANT, REVOKE, FLUSH, KILL, SHUTDOWN and
++ * INSTALL (PLUGIN / SONAME), also hidden in an executable comment, after a leading "(", after SET STATEMENT ... FOR,
++ * in any letter case and in the sql_modes that change the lexical rules. The same words inside strings, comments,
++ * identifiers or as part of longer words do not trigger a refusal, and none of migrations 001-022 or schema.sql uses
++ * them. No database is used.
++ */
++
++if (PHP_SAPI !== 'cli') {
++    exit(1);
++}
++
++$repo = dirname(__DIR__);
++require $repo . '/app/core/sql_statements.php';
++$failures = 0;
++function ac_check(string $label, bool $ok, string $detail = ''): void
++{
++    global $failures;
++    echo ($ok ? 'PASS ' : 'FAIL ') . $label . ($ok || $detail === '' ? '' : ' — ' . $detail) . "\n";
++    if (!$ok) {
++        $failures++;
++    }
++}
++
++/** @return list<string>|string */
++function ac_split(string $sql, string $mode = ''): array|string
++{
++    try {
++        return array_map(static fn (MigrationStatement $s): string => $s->sql, sql_split_statements($sql, $mode, 'case'));
++    } catch (MigrationSyntaxException $e) {
++        return 'EXCEPTION: ' . $e->getMessage();
++    }
++}
++
++$rejected = [
++    // [label, sql, word in the message]
++    ['GRANT', "GRANT ALL PRIVILEGES ON *.* TO 'x'@'%';", 'GRANT'],
++    ['GRANT PROXY', "GRANT PROXY ON 'a'@'%' TO 'b'@'%';", 'GRANT'],
++    ['REVOKE', "REVOKE ALL PRIVILEGES, GRANT OPTION FROM 'x'@'%';", 'REVOKE'],
++    ['FLUSH PRIVILEGES', 'FLUSH PRIVILEGES;', 'FLUSH'],
++    ['FLUSH TABLES WITH READ LOCK', 'FLUSH TABLES WITH READ LOCK;', 'FLUSH'],
++    ['FLUSH NO_WRITE_TO_BINLOG LOGS', 'FLUSH NO_WRITE_TO_BINLOG LOGS;', 'FLUSH'],
++    ['KILL', 'KILL 42;', 'KILL'],
++    ['KILL QUERY', 'KILL QUERY 42;', 'KILL'],
++    ['KILL HARD CONNECTION', 'KILL HARD CONNECTION 42;', 'KILL'],
++    ['SHUTDOWN', 'SHUTDOWN;', 'SHUTDOWN'],
++    ['SHUTDOWN WAIT FOR ALL SLAVES', 'SHUTDOWN WAIT FOR ALL SLAVES;', 'SHUTDOWN'],
++    ['INSTALL PLUGIN', "INSTALL PLUGIN x SONAME 'ha_x.so';", 'INSTALL'],
++    ['INSTALL SONAME', "INSTALL SONAME 'ha_x';", 'INSTALL'],
++    ['lower case', 'flush privileges;', 'FLUSH'],
++    ['mixed case', 'GrAnT SELECT ON t TO u;', 'GRANT'],
++    ['after a leading comment', "-- c\n/* d */ KILL 1;", 'KILL'],
++    ['after a leading "("', '(SHUTDOWN);', 'SHUTDOWN'],
++    ['newline instead of a space', "GRANT\nSELECT ON t TO u;", 'GRANT'],
++    ['comment instead of a space', 'FLUSH/**/PRIVILEGES;', 'FLUSH'],
++    ['hidden in an executable comment', '/*!50000 FLUSH PRIVILEGES */;', 'FLUSH'],
++    ['hidden in a MariaDB executable comment', '/*M!100100 KILL 1 */;', 'KILL'],
++    ['after SET STATEMENT ... FOR', 'SET STATEMENT max_statement_time=1 FOR KILL 1;', 'KILL'],
++    ['after SET STATEMENT ... FOR (lower case)', "set statement max_statement_time=1 for grant select on t to u;", 'GRANT'],
++    ['second statement of a file', "DO 1;\nREVOKE SELECT ON t FROM u;", 'REVOKE'],
++];
++foreach ($rejected as [$label, $sql, $word]) {
++    foreach (['', 'NO_BACKSLASH_ESCAPES', 'ANSI_QUOTES'] as $mode) {
++        $got = ac_split($sql, $mode);
++        ac_check('rejected [' . ($mode === '' ? 'default' : $mode) . ']: ' . $label, is_string($got) && str_contains($got, 'administrative command (' . $word . ') is not allowed in a migration'), json_encode($got));
++    }
++}
++$got = ac_split("DO 1;\nDO 2;\nFLUSH PRIVILEGES;");
++ac_check('the refusal names the line of the statement', is_string($got) && str_contains($got, 'case line 3: administrative command (FLUSH)'), json_encode($got));
++
++$accepted = [
++    ['words inside strings', "INSERT INTO t VALUES ('GRANT ALL; FLUSH PRIVILEGES; KILL 1; SHUTDOWN');", ["INSERT INTO t VALUES ('GRANT ALL; FLUSH PRIVILEGES; KILL 1; SHUTDOWN')"]],
++    ['words inside comments', "DO 1 /* GRANT */; -- FLUSH;\n# KILL;\nDO 2;", ['DO 1 /* GRANT */', 'DO 2']],
++    ['quoted identifiers named like the commands', 'CREATE TABLE `grant` (`kill` INT, `flush` INT);', ['CREATE TABLE `grant` (`kill` INT, `flush` INT)']],
++    ['column named like a command after another word', 'ALTER TABLE t ADD COLUMN install INT;', ['ALTER TABLE t ADD COLUMN install INT']],
++    ['longer words that start like a command', 'DO granted_x; DO killer; DO flushed; DO installer; DO shutdowns; DO revoked;', ['DO granted_x', 'DO killer', 'DO flushed', 'DO installer', 'DO shutdowns', 'DO revoked']],
++    ['INSERT ... permission rows (013 pattern)', "INSERT INTO role_permissions(role,permission_key,allowed) VALUES ('admin','admin.updates',1);", ["INSERT INTO role_permissions(role,permission_key,allowed) VALUES ('admin','admin.updates',1)"]],
++    ['SET STATEMENT ... FOR an ordinary statement', 'SET STATEMENT max_statement_time=1 FOR UPDATE t SET a = 1;', ['SET STATEMENT max_statement_time=1 FOR UPDATE t SET a = 1']],
++];
++foreach ($accepted as [$label, $sql, $expected]) {
++    foreach (['', 'NO_BACKSLASH_ESCAPES'] as $mode) {
++        $got = ac_split($sql, $mode);
++        ac_check('accepted [' . ($mode === '' ? 'default' : $mode) . ']: ' . $label, $got === $expected, json_encode($got));
++    }
++}
++
++// The project's own SQL never uses these commands, so the hardening changes nothing for 001-022 and schema.sql.
++$files = glob($repo . '/sql/migrations/*.sql') ?: [];
++$files[] = $repo . '/sql/schema.sql';
++$bad = [];
++foreach ($files as $f) {
++    try {
++        sql_split_statements((string)file_get_contents($f), '', basename($f));
++    } catch (MigrationSyntaxException $e) {
++        $bad[] = $e->getMessage();
++    }
++}
++ac_check('every migration and schema.sql is still accepted (' . count($files) . ' files)', $bad === [], implode(' | ', $bad));
++
++echo 'migration admin commands: ' . ($failures === 0 ? 'all checks passed' : $failures . ' failed checks') . "\n";
++exit($failures === 0 ? 0 : 1);
+diff -ruN src/sim79/tests/v170_migration_admin_extended_test.php work/tests/v170_migration_admin_extended_test.php
+--- src/sim79/tests/v170_migration_admin_extended_test.php	1970-01-01 00:00:00.000000000 +0000
++++ work/tests/v170_migration_admin_extended_test.php	2026-11-22 08:25:36.029337307 +0000
+@@ -0,0 +1,186 @@
++<?php
++
++declare(strict_types=1);
++
++/*
++ * v1.7.0 (executor hardening, groups A, B and C authorised by Felipe on 2026-11-22) — app/core/sql_statements.php
++ * rejects in migrations, in the installer SQL and in prepared (dynamic) SQL:
++ * A: CREATE/ALTER/DROP/RENAME USER, CREATE/DROP ROLE, SET PASSWORD, SET ROLE, SET DEFAULT ROLE;
++ * B: RESET, PURGE, BINLOG, UNINSTALL, CHANGE MASTER, START/STOP SLAVE/REPLICA, CREATE/ALTER/DROP SERVER;
++ * C: CREATE/ALTER EVENT, CREATE/ALTER PROCEDURE/FUNCTION/PACKAGE (also without BEGIN), SET GLOBAL / @@GLOBAL, and statements
++ *    that write or change objects naming the `mysql` system schema.
++ * Also hidden in executable comments, after "(", after SET STATEMENT ... FOR, and as PREPARE text. Ordinary SQL that
++ * only looks similar (tables or columns called user, role, event, server; SET @role_x; mysqlx schema; strings and
++ * comments) stays accepted, and so do migrations 001-022 and schema.sql. No database is used.
++ */
++
++if (PHP_SAPI !== 'cli') {
++    exit(1);
++}
++
++$repo = dirname(__DIR__);
++require $repo . '/app/core/sql_statements.php';
++$failures = 0;
++function ax_check(string $label, bool $ok, string $detail = ''): void
++{
++    global $failures;
++    echo ($ok ? 'PASS ' : 'FAIL ') . $label . ($ok || $detail === '' ? '' : ' — ' . $detail) . "\n";
++    if (!$ok) {
++        $failures++;
++    }
++}
++
++/** @return list<string>|string */
++function ax_split(string $sql, string $mode = ''): array|string
++{
++    try {
++        return array_map(static fn (MigrationStatement $s): string => $s->sql, sql_split_statements($sql, $mode, 'case'));
++    } catch (MigrationSyntaxException $e) {
++        return 'EXCEPTION: ' . $e->getMessage();
++    }
++}
++
++$admin = static fn (string $w): string => 'administrative command (' . $w . ') is not allowed in a migration';
++$rejected = [
++    // group A
++    ['A: CREATE USER', "CREATE USER 'x'@'%' IDENTIFIED BY 'p';", $admin('CREATE USER')],
++    ['A: CREATE OR REPLACE USER', "CREATE OR REPLACE USER x;", $admin('CREATE USER')],
++    ['A: CREATE USER IF NOT EXISTS', 'CREATE USER IF NOT EXISTS x;', $admin('CREATE USER')],
++    ['A: ALTER USER', "ALTER USER x IDENTIFIED BY 'p';", $admin('ALTER USER')],
++    ['A: DROP USER', 'DROP USER IF EXISTS x;', $admin('DROP USER')],
++    ['A: RENAME USER', 'RENAME USER a TO b;', $admin('RENAME USER')],
++    ['A: CREATE ROLE', 'CREATE ROLE r;', $admin('CREATE ROLE')],
++    ['A: DROP ROLE', 'DROP ROLE r;', $admin('DROP ROLE')],
++    ['A: SET PASSWORD', "SET PASSWORD FOR x = PASSWORD('p');", $admin('SET PASSWORD')],
++    ['A: SET PASSWORD (own account)', "SET PASSWORD = PASSWORD('p');", $admin('SET PASSWORD')],
++    ['A: SET ROLE', 'SET ROLE r;', $admin('SET ROLE')],
++    ['A: SET ROLE NONE', 'SET ROLE NONE;', $admin('SET ROLE')],
++    ['A: SET DEFAULT ROLE', 'SET DEFAULT ROLE r FOR x;', $admin('SET DEFAULT ROLE')],
++    // group B
++    ['B: RESET MASTER', 'RESET MASTER;', $admin('RESET')],
++    ['B: RESET SLAVE ALL', 'RESET SLAVE ALL;', $admin('RESET')],
++    ['B: RESET QUERY CACHE', 'RESET QUERY CACHE;', $admin('RESET')],
++    ['B: PURGE BINARY LOGS', "PURGE BINARY LOGS TO 'mysql-bin.000001';", $admin('PURGE')],
++    ['B: PURGE MASTER LOGS BEFORE', "PURGE MASTER LOGS BEFORE '2026-01-01';", $admin('PURGE')],
++    ['B: BINLOG', "BINLOG 'abc';", $admin('BINLOG')],
++    ['B: UNINSTALL PLUGIN', 'UNINSTALL PLUGIN x;', $admin('UNINSTALL')],
++    ['B: UNINSTALL SONAME', "UNINSTALL SONAME 'x';", $admin('UNINSTALL')],
++    ['B: CHANGE MASTER', "CHANGE MASTER TO MASTER_HOST='h';", $admin('CHANGE MASTER')],
++    ['B: CHANGE MASTER with a connection name', "CHANGE MASTER 'c' TO MASTER_HOST='h';", $admin('CHANGE MASTER')],
++    ['B: START SLAVE', 'START SLAVE;', $admin('START SLAVE')],
++    ['B: STOP SLAVE', 'STOP SLAVE;', $admin('STOP SLAVE')],
++    ['B: START REPLICA', 'START REPLICA;', $admin('START REPLICA')],
++    ['B: STOP ALL SLAVES', 'STOP ALL SLAVES;', $admin('STOP ALL SLAVES')],
++    ['B: CREATE SERVER', "CREATE SERVER s FOREIGN DATA WRAPPER mysql OPTIONS (HOST 'h');", $admin('CREATE SERVER')],
++    ['B: ALTER SERVER', "ALTER SERVER s OPTIONS (USER 'u');", $admin('ALTER SERVER')],
++    ['B: DROP SERVER', 'DROP SERVER s;', $admin('DROP SERVER')],
++    // group C
++    ['C: CREATE EVENT with GRANT', 'CREATE EVENT e ON SCHEDULE AT CURRENT_TIMESTAMP DO GRANT ALL ON *.* TO x;', 'indirect execution (EVENT)'],
++    ['C: CREATE OR REPLACE EVENT', 'CREATE OR REPLACE EVENT e ON SCHEDULE EVERY 1 DAY DO DELETE FROM t;', 'indirect execution (EVENT)'],
++    ['C: CREATE DEFINER EVENT', 'CREATE DEFINER=`root`@`localhost` EVENT e ON SCHEDULE EVERY 1 DAY DO DELETE FROM t;', 'indirect execution (EVENT)'],
++    ['C: CREATE DEFINER = CURRENT_USER EVENT', 'CREATE DEFINER = CURRENT_USER EVENT e ON SCHEDULE EVERY 1 DAY DO DELETE FROM t;', 'indirect execution (EVENT)'],
++    ['C: ALTER EVENT', 'ALTER EVENT e ENABLE;', 'indirect execution (EVENT)'],
++    ['C: CREATE PROCEDURE without BEGIN', 'CREATE PROCEDURE p() GRANT ALL ON *.* TO x;', 'indirect execution (PROCEDURE)'],
++    ['C: CREATE DEFINER PROCEDURE', "CREATE DEFINER='a'@'b' PROCEDURE p() DELETE FROM t;", 'indirect execution (PROCEDURE)'],
++    ['C: CREATE FUNCTION without BEGIN', 'CREATE FUNCTION f() RETURNS INT RETURN 1;', 'indirect execution (FUNCTION)'],
++    ['C: CREATE AGGREGATE FUNCTION (UDF)', "CREATE AGGREGATE FUNCTION f RETURNS INTEGER SONAME 'x.so';", 'indirect execution (FUNCTION)'],
++    ['C: CREATE FUNCTION SONAME (UDF)', "CREATE FUNCTION f RETURNS STRING SONAME 'x.so';", 'indirect execution (FUNCTION)'],
++    ['C: CREATE OR REPLACE FUNCTION', 'CREATE OR REPLACE FUNCTION f() RETURNS INT DETERMINISTIC RETURN 1;', 'indirect execution (FUNCTION)'],
++    // round 4 (independent review): ALTER PROCEDURE / ALTER FUNCTION change the security context of a routine
++    ['C: ALTER PROCEDURE ... SQL SECURITY DEFINER', 'ALTER PROCEDURE p SQL SECURITY DEFINER;', 'indirect execution (ALTER PROCEDURE)'],
++    ['C: ALTER FUNCTION ... SQL SECURITY DEFINER', 'ALTER FUNCTION f SQL SECURITY DEFINER;', 'indirect execution (ALTER FUNCTION)'],
++    ['C: ALTER PROCEDURE ... SQL SECURITY INVOKER', 'ALTER PROCEDURE p SQL SECURITY INVOKER;', 'indirect execution (ALTER PROCEDURE)'],
++    ['C: ALTER FUNCTION ... COMMENT (any characteristic)', "ALTER FUNCTION f COMMENT 'x';", 'indirect execution (ALTER FUNCTION)'],
++    ['C: ALTER PROCEDURE with a quoted, qualified name', 'ALTER PROCEDURE `db`.`p` MODIFIES SQL DATA SQL SECURITY DEFINER;', 'indirect execution (ALTER PROCEDURE)'],
++    ['C: alter procedure in lower case with a comment', 'alter /* x */ procedure p sql security definer;', 'indirect execution (ALTER PROCEDURE)'],
++    ['C: ALTER PROCEDURE in an executable comment', '/*!50000 ALTER PROCEDURE p SQL SECURITY DEFINER */;', 'indirect execution (ALTER PROCEDURE)'],
++    ['C: ALTER FUNCTION after SET STATEMENT ... FOR', 'SET STATEMENT max_statement_time=1 FOR ALTER FUNCTION f SQL SECURITY DEFINER;', 'indirect execution (ALTER FUNCTION)'],
++    ['C: ALTER PROCEDURE as PREPARE text', "PREPARE s FROM 'ALTER PROCEDURE p SQL SECURITY DEFINER';\nEXECUTE s;", 'indirect execution (ALTER PROCEDURE)'],
++    ['C: ALTER FUNCTION as PREPARE text', "PREPARE s FROM 'ALTER FUNCTION f SQL SECURITY DEFINER';\nEXECUTE s;", 'indirect execution (ALTER FUNCTION)'],
++    ['C: ALTER FUNCTION as 013-style variable text', "SET @q = IF(1, 'DO 1', 'ALTER FUNCTION f SQL SECURITY DEFINER');\nPREPARE s FROM @q;", 'indirect execution (ALTER FUNCTION)'],
++    ['C: SET GLOBAL init_connect', "SET GLOBAL init_connect = 'GRANT ALL ON *.* TO x';", 'changing a GLOBAL server variable'],
++    ['C: SET @@GLOBAL.', 'SET @@GLOBAL.event_scheduler = ON;', 'changing a GLOBAL server variable'],
++    ['C: SET @@global . with spaces', 'SET @@global . log_bin_trust_function_creators = 1;', 'changing a GLOBAL server variable'],
++    ['C: GLOBAL in a later assignment', 'SET @a = 1, GLOBAL max_connections = 1;', 'changing a GLOBAL server variable'],
++    ['C: INSERT INTO mysql.global_priv', 'INSERT INTO mysql.global_priv VALUES (1);', 'writing to the mysql system schema'],
++    ['C: UPDATE mysql.user', "UPDATE mysql.user SET authentication_string = '';", 'writing to the mysql system schema'],
++    ['C: DELETE FROM `mysql`.`user`', 'DELETE FROM `mysql`.`user`;', 'writing to the mysql system schema'],
++    ['C: REPLACE INTO mysql . db with spaces', 'REPLACE INTO mysql . db VALUES (1);', 'writing to the mysql system schema'],
++    ['C: ALTER TABLE mysql.user', 'ALTER TABLE mysql.user ADD x INT;', 'writing to the mysql system schema'],
++    ['C: DROP TABLE mysql.proc', 'DROP TABLE mysql.proc;', 'writing to the mysql system schema'],
++    ['C: TRUNCATE mysql.general_log', 'TRUNCATE mysql.general_log;', 'writing to the mysql system schema'],
++    ['C: RENAME TABLE into mysql', 'RENAME TABLE t TO mysql.t;', 'writing to the mysql system schema'],
++    ['C: CREATE TABLE in mysql', 'CREATE TABLE mysql.t (a INT);', 'writing to the mysql system schema'],
++    ['C: INSERT reading from mysql.user (copies hashes)', 'INSERT INTO t SELECT * FROM mysql.user;', 'writing to the mysql system schema'],
++    ['C: LOAD ... mysql (LOAD DATA rule first)', "LOAD DATA INFILE 'f' INTO TABLE mysql.user;", 'LOAD DATA'],
++    // hiding places
++    ['hidden in an executable comment (A)', '/*!50000 CREATE USER x */;', $admin('CREATE USER')],
++    ['hidden in an executable comment (C, quoted schema)', '/*!50000 UPDATE `mysql`.`user` SET x = 1 */;', 'writing to the mysql system schema'],
++    ['after a leading "("', '(RESET MASTER);', $admin('RESET')],
++    ['after SET STATEMENT ... FOR (A)', 'SET STATEMENT max_statement_time=1 FOR CREATE USER x;', $admin('CREATE USER')],
++    ['after SET STATEMENT ... FOR (C, mysql schema)', 'SET STATEMENT max_statement_time=1 FOR UPDATE mysql.user SET x = 1;', 'writing to the mysql system schema'],
++    ['lower case', 'create user x;', $admin('CREATE USER')],
++    ['comment instead of a space', 'CREATE/**/USER x;', $admin('CREATE USER')],
++    ['as PREPARE text (A)', "PREPARE s FROM 'CREATE USER x';", $admin('CREATE USER')],
++    ['as PREPARE text (B)', "PREPARE s FROM 'RESET MASTER';", $admin('RESET')],
++    ['as PREPARE text (C, GLOBAL)', "PREPARE s FROM 'SET GLOBAL init_connect = ''DO 1''';", 'changing a GLOBAL server variable'],
++    ['as PREPARE text (C, mysql schema)', "PREPARE s FROM 'UPDATE mysql.user SET x = 1';", 'writing to the mysql system schema'],
++    ['as 013-style variable text (C)', "SET @q = IF(1, 'DO 1', 'CREATE EVENT e ON SCHEDULE EVERY 1 DAY DO DELETE FROM t');\nPREPARE s FROM @q;", 'indirect execution (EVENT)'],
++];
++foreach ($rejected as [$label, $sql, $want]) {
++    foreach (['', 'NO_BACKSLASH_ESCAPES', 'ANSI_QUOTES'] as $mode) {
++        $got = ax_split($sql, $mode);
++        ax_check('rejected [' . ($mode === '' ? 'default' : $mode) . ']: ' . $label, is_string($got) && str_contains($got, $want), json_encode($got));
++    }
++}
++$got = ax_split('UPDATE "mysql"."user" SET x = 1;', 'ANSI_QUOTES');
++ax_check('ANSI_QUOTES: "mysql"."user" is the mysql schema', is_string($got) && str_contains($got, 'writing to the mysql system schema'), json_encode($got));
++$got = ax_split("DO 1;\nDO 2;\nCREATE USER x;");
++ax_check('the refusal names the line', is_string($got) && str_contains($got, 'case line 3: administrative command (CREATE USER)'), json_encode($got));
++
++$accepted = [
++    ['tables and columns called user, role, event, server', 'CREATE TABLE IF NOT EXISTS user_sessions (user VARCHAR(64), role VARCHAR(40), event VARCHAR(20), server VARCHAR(20));'],
++    ['ALTER TABLE users MODIFY role', "ALTER TABLE users MODIFY role VARCHAR(40) NOT NULL DEFAULT 'operator';"],
++    ['UPDATE users SET role', "UPDATE users SET role = 'viewer' WHERE role = 'guest';"],
++    ['CREATE TABLE event_log', 'CREATE TABLE event_log (id INT);'],
++    ['CREATE INDEX on a user column', 'CREATE INDEX idx_user ON history(user_login);'],
++    ['DROP TABLE user_sessions', 'DROP TABLE IF EXISTS user_sessions;'],
++    ['user variables named like the commands', "SET @role_type = 'x', @global = 1, @password = 2, @role = 3;"],
++    ['SET SESSION and @@SESSION are allowed', 'SET SESSION max_statement_time = 0, @@SESSION.foreign_key_checks = 1;'],
++    ['schema mysqlx is not mysql', 'INSERT INTO t SELECT mysqlx.a FROM mysqlx;'],
++    ['a column or table qualified as x.mysql', 'UPDATE t SET a = s.mysql;'],
++    ['strings and comments that mention the commands', "INSERT INTO t VALUES ('CREATE USER x; RESET MASTER; mysql.user; SET GLOBAL x=1') /* DROP USER x */;"],
++    ['a quoted table named `mysql` without a dot', 'CREATE TABLE `mysql` (a INT);'],
++    ['reading the mysql schema into a session variable (not a write; documented)', 'SELECT COUNT(*) INTO @n FROM mysql.user;'],
++    ['DROP EVENT (removal only)', 'DROP EVENT IF EXISTS e;'],
++    ['single-statement CREATE TRIGGER (schema.sql form)', "CREATE TRIGGER t BEFORE DELETE ON h FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='x';"],
++    ['DROP PROCEDURE (removal only)', 'DROP PROCEDURE IF EXISTS p;'],
++    ['DROP FUNCTION (removal only)', 'DROP FUNCTION IF EXISTS f;'],
++    ['ALTER TABLE named like a routine keyword', 'ALTER TABLE procedure_log ADD COLUMN function_name VARCHAR(64);'],
++    ['ALTER TABLE adding a column called procedure', 'ALTER TABLE t ADD COLUMN `procedure` INT;'],
++    ['ALTER TABLE t ALTER COLUMN (ALTER as a sub-clause)', 'ALTER TABLE t ALTER COLUMN function_name SET DEFAULT \'x\';'],
++];
++foreach ($accepted as [$label, $sql]) {
++    foreach (['', 'NO_BACKSLASH_ESCAPES'] as $mode) {
++        $got = ax_split($sql, $mode);
++        ax_check('accepted [' . ($mode === '' ? 'default' : $mode) . ']: ' . $label, is_array($got) && count($got) === 1, json_encode($got));
++    }
++}
++$got = ax_split('SET GLOBAL sql_mode = \'\';');
++ax_check('SET GLOBAL sql_mode keeps its former message', is_string($got) && str_contains($got, 'changing sql_mode'), json_encode($got));
++$got = ax_split('CREATE PROCEDURE p() BEGIN DO 1; END;');
++ax_check('CREATE PROCEDURE ... BEGIN keeps its former message', is_string($got) && str_contains($got, 'compound statement (BEGIN ... END block) is not supported'), json_encode($got));
++
++$bad = [];
++foreach (array_merge(glob($repo . '/sql/migrations/*.sql') ?: [], [$repo . '/sql/schema.sql']) as $f) {
++    foreach (['', 'STRICT_TRANS_TABLES,NO_BACKSLASH_ESCAPES', 'ANSI_QUOTES'] as $mode) {
++        $r = ax_split((string)file_get_contents($f), $mode);
++        if (is_string($r)) {
++            $bad[] = basename($f) . ' [' . $mode . ']: ' . $r;
++        }
++    }
++}
++ax_check('every migration and schema.sql is still accepted in 3 sql_modes', $bad === [], implode(' | ', $bad));
++
++echo 'migration admin commands (groups A, B, C): ' . ($failures === 0 ? 'all checks passed' : $failures . ' failed checks') . "\n";
++exit($failures === 0 ? 0 : 1);
+diff -ruN src/sim79/tests/v170_migration_dynamic_sql_test.php work/tests/v170_migration_dynamic_sql_test.php
+--- src/sim79/tests/v170_migration_dynamic_sql_test.php	1970-01-01 00:00:00.000000000 +0000
++++ work/tests/v170_migration_dynamic_sql_test.php	2026-11-22 07:40:20.319464035 +0000
+@@ -0,0 +1,181 @@
++<?php
++
++declare(strict_types=1);
++
++/*
++ * v1.7.0 (B25 executor, independent review fix) — dynamic SQL in migrations (app/core/sql_statements.php,
++ * sql_dynamic_sql_reason()). The splitter must validate the SQL that PREPARE will run, not only the outer statement:
++ * - EXECUTE IMMEDIATE is rejected in every form;
++ * - PREPARE name FROM accepts only a string literal, or a user variable assigned by the statement right before it with
++ *   SET @var = 'literal' or SET @var = IF(condition, 'literal', 'literal') (pattern of 013_roles_user_admin.sql);
++ * - every literal that can become the prepared text must be exactly one statement accepted by the splitter and not
++ *   dynamic SQL itself, so administrative commands, transaction control, sql_mode changes, result sets, LOAD DATA,
++ *   nested PREPARE/EXECUTE etc. are rejected also when they are hidden in dynamic SQL;
++ * - EXECUTE name needs a PREPARE of that name earlier in the same file.
++ * Positive cases prove that migration 013 keeps splitting into the same 14 statements. No database is used.
++ */
++
++if (PHP_SAPI !== 'cli') {
++    exit(1);
++}
++
++$repo = dirname(__DIR__);
++require $repo . '/app/core/sql_statements.php';
++$failures = 0;
++function ds_check(string $label, bool $ok, string $detail = ''): void
++{
++    global $failures;
++    echo ($ok ? 'PASS ' : 'FAIL ') . $label . ($ok || $detail === '' ? '' : ' — ' . $detail) . "\n";
++    if (!$ok) {
++        $failures++;
++    }
++}
++
++/** @return list<string>|string */
++function ds_split(string $sql, string $mode = ''): array|string
++{
++    try {
++        return array_map(static fn (MigrationStatement $s): string => $s->sql, sql_split_statements($sql, $mode, 'case'));
++    } catch (MigrationSyntaxException $e) {
++        return 'EXCEPTION: ' . $e->getMessage();
++    }
++}
++
++$grant = 'GRANT ALL PRIVILEGES ON *.* TO x';
++$rejected = [
++    // [label, sql, modes, expected message substring]
++    // the three bypasses found by the independent review
++    ['review #1: PREPARE FROM a literal holding GRANT', "PREPARE s FROM '{$grant}';\nEXECUTE s;\nDEALLOCATE PREPARE s;", ['', 'NO_BACKSLASH_ESCAPES', 'ANSI_QUOTES'], 'administrative command (GRANT)'],
++    ['review #2: EXECUTE IMMEDIATE with GRANT', "EXECUTE IMMEDIATE '{$grant}';", ['', 'NO_BACKSLASH_ESCAPES', 'ANSI_QUOTES'], 'EXECUTE IMMEDIATE is not allowed'],
++    ['review #3: SET @sql = GRANT, then PREPARE FROM @sql', "SET @sql = '{$grant}';\nPREPARE s FROM @sql;\nEXECUTE s;", ['', 'NO_BACKSLASH_ESCAPES', 'ANSI_QUOTES'], 'administrative command (GRANT)'],
++    // EXECUTE IMMEDIATE in every form
++    ['EXECUTE IMMEDIATE with harmless SQL', "EXECUTE IMMEDIATE 'DO 1';", [''], 'EXECUTE IMMEDIATE is not allowed'],
++    ['EXECUTE IMMEDIATE from a variable', "SET @q = 'DO 1';\nEXECUTE IMMEDIATE @q;", [''], 'EXECUTE IMMEDIATE is not allowed'],
++    ['EXECUTE IMMEDIATE from an expression', "EXECUTE IMMEDIATE CONCAT('GRA', 'NT ALL ON *.* TO x');", [''], 'EXECUTE IMMEDIATE is not allowed'],
++    ['EXECUTE IMMEDIATE in lower case with a comment', "execute /* x */ immediate 'DO 1';", [''], 'EXECUTE IMMEDIATE is not allowed'],
++    ['EXECUTE IMMEDIATE in an executable comment', "/*!100206 EXECUTE IMMEDIATE '{$grant}' */;", [''], 'EXECUTE IMMEDIATE is not allowed'],
++    ['SET STATEMENT ... FOR EXECUTE IMMEDIATE', "SET STATEMENT max_statement_time=1 FOR EXECUTE IMMEDIATE '{$grant}';", [''], 'EXECUTE IMMEDIATE is not allowed'],
++    ['SET STATEMENT ... FOR PREPARE', "SET STATEMENT max_statement_time=1 FOR PREPARE s FROM 'DO 1';", [''], 'not allowed after SET STATEMENT'],
++    ['SET STATEMENT ... FOR EXECUTE', "PREPARE s FROM 'DO 1';\nSET STATEMENT max_statement_time=1 FOR EXECUTE s;", [''], 'not allowed after SET STATEMENT'],
++    // administrative and other refused commands inside the prepared text
++    ['prepared FLUSH', "PREPARE s FROM 'FLUSH PRIVILEGES';", [''], 'administrative command (FLUSH)'],
++    ['prepared KILL', "PREPARE s FROM 'KILL 1';", [''], 'administrative command (KILL)'],
++    ['prepared SHUTDOWN', "PREPARE s FROM 'SHUTDOWN';", [''], 'administrative command (SHUTDOWN)'],
++    ['prepared INSTALL PLUGIN', "PREPARE s FROM 'INSTALL PLUGIN x SONAME ''x.so''';", [''], 'administrative command (INSTALL)'],
++    ['prepared REVOKE in lower case', "PREPARE s FROM 'revoke all privileges, grant option from x';", [''], 'administrative command (REVOKE)'],
++    ['prepared GRANT after a comment', "PREPARE s FROM '/* c */ GRANT ALL ON *.* TO x';", [''], 'administrative command (GRANT)'],
++    ['prepared GRANT hidden in an executable comment', "PREPARE s FROM '/*!50000 GRANT ALL ON *.* TO x */';", [''], 'administrative command (GRANT)'],
++    ['prepared GRANT spelled with a backslash escape (default mode)', "PREPARE s FROM 'GR\\ANT ALL ON *.* TO x';", [''], 'administrative command (GRANT)'],
++    ['prepared GRANT after SET STATEMENT ... FOR', "PREPARE s FROM 'SET STATEMENT max_statement_time=1 FOR GRANT ALL ON *.* TO x';", [''], 'administrative command (GRANT)'],
++    ['prepared COMMIT', "PREPARE s FROM 'COMMIT';", [''], 'transaction control'],
++    ['prepared START TRANSACTION', "PREPARE s FROM 'START TRANSACTION';", [''], 'transaction control'],
++    ['prepared SET sql_mode', "PREPARE s FROM 'SET sql_mode = ''''';", [''], 'changing sql_mode'],
++    ['prepared SET autocommit', "PREPARE s FROM 'SET autocommit = 0';", [''], 'changing autocommit'],
++    ['prepared SELECT (result set)', "PREPARE s FROM 'SELECT 1';", [''], 'result set'],
++    ['prepared LOAD DATA', "PREPARE s FROM 'LOAD DATA INFILE ''/etc/passwd'' INTO TABLE t';", [''], 'LOAD DATA'],
++    ['prepared INTO OUTFILE', "PREPARE s FROM 'SELECT * FROM t INTO OUTFILE ''/tmp/x''';", [''], 'INTO OUTFILE'],
++    ['prepared USE', "PREPARE s FROM 'USE mysql';", [''], 'USE'],
++    ['prepared nested PREPARE', "PREPARE s FROM 'PREPARE t FROM ''DO 1''';", [''], 'nested PREPARE'],
++    ['prepared nested EXECUTE', "PREPARE s FROM 'EXECUTE t';", [''], 'prepared text line 1: dynamic SQL: EXECUTE t without a PREPARE'],
++    ['prepared nested EXECUTE IMMEDIATE', "PREPARE s FROM 'EXECUTE IMMEDIATE ''DO 1''';", [''], 'EXECUTE IMMEDIATE is not allowed'],
++    ['prepared compound trigger', "PREPARE s FROM 'CREATE TRIGGER t BEFORE UPDATE ON h FOR EACH ROW BEGIN SET NEW.a = 1; END';", [''], 'dynamic SQL'],
++    ['prepared single-statement trigger', "PREPARE s FROM 'CREATE TRIGGER t BEFORE UPDATE ON h FOR EACH ROW SET NEW.a = 1';", [''], 'CREATE TRIGGER is not allowed in prepared text'],
++    ['prepared text with two statements', "PREPARE s FROM 'DO 1; {$grant}';", [''], 'administrative command (GRANT)'],
++    ['prepared text with two harmless statements', "PREPARE s FROM 'DO 1; DO 2';", [''], 'exactly one statement'],
++    ['prepared text with a trailing ";"', "PREPARE s FROM 'DO 1;';", [''], 'exactly one statement'],
++    ['prepared text with a leading comment', "PREPARE s FROM '/* x */ DO 1';", [''], 'exactly one statement'],
++    ['empty prepared text', "PREPARE s FROM '';", [''], 'exactly one statement'],
++    ['prepared text with an unterminated string', "PREPARE s FROM 'DO ''x';", [''], 'unterminated string'],
++    ['prepared text with a NUL escape (default mode)', "PREPARE s FROM 'DO 1\\0';", [''], 'NUL byte'],
++    // where the prepared text comes from
++    ['PREPARE FROM a variable never assigned in the file', "PREPARE s FROM @q;", [''], 'needs the statement right before it'],
++    ['PREPARE FROM a variable assigned two statements before', "SET @q = 'DO 1';\nDO 2;\nPREPARE s FROM @q;", [''], 'needs the statement right before it'],
++    ['PREPARE FROM another variable than the one just assigned', "SET @a = 'DO 1';\nPREPARE s FROM @b;", [''], 'needs the statement right before it'],
++    ['PREPARE FROM a variable reassigned by SELECT ... INTO', "SET @q = 'DO 1';\nSELECT '{$grant}' INTO @q;\nPREPARE s FROM @q;", [''], 'needs the statement right before it'],
++    ['PREPARE FROM a variable assigned by SELECT ... INTO', "SELECT '{$grant}' INTO @q;\nPREPARE s FROM @q;", [''], 'needs the statement right before it'],
++    ['PREPARE FROM a variable built with CONCAT', "SET @q = CONCAT('GRA', 'NT ALL ON *.* TO x');\nPREPARE s FROM @q;", [''], 'needs the statement right before it'],
++    ['PREPARE FROM a variable built with CHAR()', "SET @q = CHAR(71,82,65,78,84);\nPREPARE s FROM @q;", [''], 'needs the statement right before it'],
++    ['PREPARE FROM adjacent literals', "SET @q = 'GRA' 'NT ALL ON *.* TO x';\nPREPARE s FROM @q;", [''], 'needs the statement right before it'],
++    ['PREPARE FROM a hexadecimal literal variable', "SET @q = 0x4752414E5420414C4C;\nPREPARE s FROM @q;", [''], 'needs the statement right before it'],
++    ['PREPARE FROM an X\'..\' literal variable', "SET @q = X'4752414E54';\nPREPARE s FROM @q;", [''], 'needs the statement right before it'],
++    ['PREPARE FROM a literal with a character set introducer', "SET @q = _utf8mb4'{$grant}';\nPREPARE s FROM @q;", [''], 'needs the statement right before it'],
++    ['PREPARE FROM a variable with a COLLATE clause', "SET @q = 'DO 1' COLLATE utf8mb4_bin;\nPREPARE s FROM @q;", [''], 'needs the statement right before it'],
++    ['PREPARE FROM a variable assigned twice in one SET', "SET @q = 'DO 1', @q = '{$grant}';\nPREPARE s FROM @q;", [''], 'needs the statement right before it'],
++    ['PREPARE FROM a variable assigned with :=', "SET @q := 'DO 1';\nPREPARE s FROM @q;", [''], 'needs the statement right before it'],
++    ['PREPARE FROM an IF() whose branch is an expression', "SET @q = IF(1, 'DO 1', CONCAT('GRA', 'NT ALL ON *.* TO x'));\nPREPARE s FROM @q;", [''], 'needs the statement right before it'],
++    ['PREPARE FROM an IF() whose branch holds GRANT', "SET @q = IF(@t LIKE 'enum(%', 'DO 1', '{$grant}');\nPREPARE s FROM @q;", ['', 'NO_BACKSLASH_ESCAPES', 'ANSI_QUOTES'], 'administrative command (GRANT)'],
++    ['PREPARE FROM an IF() whose first branch holds FLUSH', "SET @q = IF(@t = 1, 'FLUSH PRIVILEGES', 'DO 1');\nPREPARE s FROM @q;", [''], 'administrative command (FLUSH)'],
++    ['PREPARE FROM an IF() with four arguments', "SET @q = IF(@t = 1, 'DO 1', 'DO 2', 'DO 3');\nPREPARE s FROM @q;", [''], 'needs the statement right before it'],
++    ['PREPARE FROM an IF() with an assignment in the condition', "SET @q = IF((@t := 1) = 1, 'DO 1', 'DO 2');\nPREPARE s FROM @q;", [''], 'needs the statement right before it'],
++    ['PREPARE FROM an IF() followed by more text', "SET @q = IF(@t = 1, 'DO 1', 'DO 2') + 0;\nPREPARE s FROM @q;", [''], 'needs the statement right before it'],
++    ['PREPARE FROM a quoted variable name', "SET @`q` = 'DO 1';\nPREPARE s FROM @`q`;", [''], 'PREPARE accepts only a string literal or a user variable'],
++    ['PREPARE FROM an expression', "PREPARE s FROM CONCAT('GRA', 'NT ALL ON *.* TO x');", [''], 'PREPARE accepts only a string literal or a user variable'],
++    ['PREPARE FROM a system variable', "PREPARE s FROM @@init_connect;", [''], 'PREPARE accepts only a string literal or a user variable'],
++    ['vetted SET hidden in an executable comment', "/*!50000 SET @q = 'DO 1' */;\nPREPARE s FROM @q;", [''], 'needs the statement right before it'],
++    ['PREPARE in an executable comment', "/*!50000 PREPARE s FROM '{$grant}' */;", [''], 'executable comments are not allowed in PREPARE'],
++    ['PREPARE with a quoted statement name', "PREPARE `s` FROM 'DO 1';", [''], 'PREPARE name FROM ... expected'],
++    ['the vetted variable of the previous file is not carried over', "PREPARE s FROM @role_sql;", [''], 'needs the statement right before it'],
++    // EXECUTE
++    ['EXECUTE without PREPARE in the file', 'EXECUTE s;', [''], 'without a PREPARE of that name'],
++    ['EXECUTE after DEALLOCATE', "PREPARE s FROM 'DO 1';\nDEALLOCATE PREPARE s;\nEXECUTE s;", [''], 'without a PREPARE of that name'],
++    ['EXECUTE after DROP PREPARE', "PREPARE s FROM 'DO 1';\nDROP PREPARE s;\nEXECUTE s;", [''], 'without a PREPARE of that name'],
++    ['EXECUTE of another name', "PREPARE s FROM 'DO 1';\nEXECUTE t;", [''], 'without a PREPARE of that name'],
++    ['EXECUTE with trailing text', "PREPARE s FROM 'DO 1';\nEXECUTE s 1;", [''], 'EXECUTE name [USING ...] expected'],
++    ['EXECUTE in an executable comment', "PREPARE s FROM 'DO 1';\n/*!50000 EXECUTE s */;", [''], 'executable comments are not allowed in EXECUTE'],
++];
++foreach ($rejected as [$label, $sql, $modes, $want]) {
++    foreach ($modes as $mode) {
++        $got = ds_split($sql, $mode);
++        ds_check('rejected [' . ($mode === '' ? 'default' : $mode) . ']: ' . $label, is_string($got) && str_contains($got, $want), json_encode($got));
++    }
++}
++$got = ds_split("DO 1;\nSET @q = '{$grant}';\nPREPARE s FROM @q;");
++ds_check('the refusal names the line of the PREPARE', is_string($got) && str_contains($got, 'case line 3: dynamic SQL, prepared text line 1: administrative command (GRANT)'), json_encode($got));
++
++$accepted = [
++    ['PREPARE FROM a literal, EXECUTE, DEALLOCATE', "PREPARE s FROM 'DO 1';\nEXECUTE s;\nDEALLOCATE PREPARE s;", ["PREPARE s FROM 'DO 1'", 'EXECUTE s', 'DEALLOCATE PREPARE s']],
++    ['013 pattern: SET @v = IF(...), PREPARE, EXECUTE, DEALLOCATE', "SET @t = (SELECT 1);\nSET @v = IF(@t LIKE 'enum(%', 'ALTER TABLE users MODIFY role VARCHAR(40) NOT NULL DEFAULT ''operator''', 'SET @noop=1');\nPREPARE st FROM @v;\nEXECUTE st;\nDEALLOCATE PREPARE st;",
++        ['SET @t = (SELECT 1)', "SET @v = IF(@t LIKE 'enum(%', 'ALTER TABLE users MODIFY role VARCHAR(40) NOT NULL DEFAULT ''operator''', 'SET @noop=1')", 'PREPARE st FROM @v', 'EXECUTE st', 'DEALLOCATE PREPARE st']],
++    ['SET @v = literal, PREPARE FROM @v', "SET @v = 'ALTER TABLE t ADD COLUMN c INT';\nPREPARE s FROM @v;\nEXECUTE s;", ["SET @v = 'ALTER TABLE t ADD COLUMN c INT'", 'PREPARE s FROM @v', 'EXECUTE s']],
++    ['EXECUTE ... USING', "PREPARE s FROM 'UPDATE t SET a = ? WHERE b = ?';\nEXECUTE s USING @a, @b;", ["PREPARE s FROM 'UPDATE t SET a = ? WHERE b = ?'", 'EXECUTE s USING @a, @b']],
++    ['EXECUTE twice and DROP PREPARE', "PREPARE s FROM 'DO 1';\nEXECUTE s;\nEXECUTE s;\nDROP PREPARE s;", ["PREPARE s FROM 'DO 1'", 'EXECUTE s', 'EXECUTE s', 'DROP PREPARE s']],
++    ['lower case', "set @v = if(1, 'do 1', 'do 2');\nprepare s from @v;\nexecute s;\ndeallocate prepare s;", ["set @v = if(1, 'do 1', 'do 2')", 'prepare s from @v', 'execute s', 'deallocate prepare s']],
++    ['a SET that only stores text is accepted (nothing runs it)', "SET @sql = '{$grant}';", ["SET @sql = '{$grant}'"]],
++    ['string literals that mention the commands are data, not dynamic SQL', "INSERT INTO t VALUES ('EXECUTE IMMEDIATE ''GRANT''', 'PREPARE');", ["INSERT INTO t VALUES ('EXECUTE IMMEDIATE ''GRANT''', 'PREPARE')"]],
++];
++foreach ($accepted as [$label, $sql, $expected]) {
++    foreach (['', 'NO_BACKSLASH_ESCAPES', 'ANSI_QUOTES'] as $mode) {
++        $got = ds_split($sql, $mode);
++        ds_check('accepted [' . ($mode === '' ? 'default' : $mode) . ']: ' . $label, $got === $expected, json_encode($got));
++    }
++}
++ds_check('literal value: doubled quotes', sql_literal_value("'a''b'", false) === "a'b" && sql_literal_value("'a''b'", true) === "a'b");
++ds_check('literal value: backslash escapes follow NO_BACKSLASH_ESCAPES', sql_literal_value("'a\\'b\\n'", false) === "a'b\n" && sql_literal_value("'a\\b'", true) === 'a\\b');
++
++// migration 013 keeps working: same 14 statements, its two dynamic texts are validated and accepted
++$m013 = (string)file_get_contents($repo . '/sql/migrations/013_roles_user_admin.sql');
++foreach (['', 'STRICT_TRANS_TABLES,NO_BACKSLASH_ESCAPES', 'ANSI_QUOTES'] as $mode) {
++    $got = ds_split($m013, $mode);
++    ds_check('013 [' . ($mode === '' ? 'default' : $mode) . ']: accepted, 14 statements, both PREPARE/EXECUTE pairs present',
++        is_array($got) && count($got) === 14 && in_array('PREPARE role_stmt FROM @role_sql', $got, true) && in_array('EXECUTE deleted_stmt', $got, true), json_encode($got));
++}
++ds_check('013: the role ALTER text it prepares is accepted SQL', sql_dynamic_literal_reason("'ALTER TABLE users MODIFY role VARCHAR(40) NOT NULL DEFAULT ''operator'''", '') === null);
++ds_check('013: the deleted_at ALTER text it prepares is accepted SQL', sql_dynamic_literal_reason("'ALTER TABLE users ADD COLUMN deleted_at DATETIME NULL AFTER created_at'", '') === null);
++ds_check('013: the no-op text it prepares is accepted SQL', sql_dynamic_literal_reason("'SET @role_noop=1'", '') === null);
++$mutated = str_replace("'SET @role_noop=1');\nPREPARE role_stmt", "'GRANT ALL ON *.* TO x');\nPREPARE role_stmt", $m013);
++ds_check('013 with GRANT in place of its no-op branch is rejected', $mutated !== $m013 && is_string(ds_split($mutated)) && str_contains((string)ds_split($mutated), 'administrative command (GRANT)'));
++$spaced = str_replace("PREPARE role_stmt FROM @role_sql;\n", "DO 0;\nPREPARE role_stmt FROM @role_sql;\n", $m013);
++ds_check('013 with a statement between SET and PREPARE is rejected', $spaced !== $m013 && is_string(ds_split($spaced)) && str_contains((string)ds_split($spaced), 'needs the statement right before it'));
++
++// every migration and schema.sql still accepted
++$bad = [];
++foreach (array_merge(glob($repo . '/sql/migrations/*.sql') ?: [], [$repo . '/sql/schema.sql']) as $f) {
++    $r = ds_split((string)file_get_contents($f));
++    if (is_string($r)) {
++        $bad[] = basename($f) . ': ' . $r;
++    }
++}
++ds_check('every migration and schema.sql is still accepted', $bad === [], implode(' | ', $bad));
++
++echo 'migration dynamic SQL: ' . ($failures === 0 ? 'all checks passed' : $failures . ' failed checks') . "\n";
++exit($failures === 0 ? 0 : 1);

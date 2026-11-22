@@ -1,0 +1,5 @@
+lint: 219/219 ok
+tests: 133/133 ok
+phpstan: not installed (skipped)
+pest: not installed (skipped)
+RESULT: ALL OK

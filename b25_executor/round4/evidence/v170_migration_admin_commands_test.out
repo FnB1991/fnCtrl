@@ -1,0 +1,89 @@
+PASS rejected [default]: GRANT
+PASS rejected [NO_BACKSLASH_ESCAPES]: GRANT
+PASS rejected [ANSI_QUOTES]: GRANT
+PASS rejected [default]: GRANT PROXY
+PASS rejected [NO_BACKSLASH_ESCAPES]: GRANT PROXY
+PASS rejected [ANSI_QUOTES]: GRANT PROXY
+PASS rejected [default]: REVOKE
+PASS rejected [NO_BACKSLASH_ESCAPES]: REVOKE
+PASS rejected [ANSI_QUOTES]: REVOKE
+PASS rejected [default]: FLUSH PRIVILEGES
+PASS rejected [NO_BACKSLASH_ESCAPES]: FLUSH PRIVILEGES
+PASS rejected [ANSI_QUOTES]: FLUSH PRIVILEGES
+PASS rejected [default]: FLUSH TABLES WITH READ LOCK
+PASS rejected [NO_BACKSLASH_ESCAPES]: FLUSH TABLES WITH READ LOCK
+PASS rejected [ANSI_QUOTES]: FLUSH TABLES WITH READ LOCK
+PASS rejected [default]: FLUSH NO_WRITE_TO_BINLOG LOGS
+PASS rejected [NO_BACKSLASH_ESCAPES]: FLUSH NO_WRITE_TO_BINLOG LOGS
+PASS rejected [ANSI_QUOTES]: FLUSH NO_WRITE_TO_BINLOG LOGS
+PASS rejected [default]: KILL
+PASS rejected [NO_BACKSLASH_ESCAPES]: KILL
+PASS rejected [ANSI_QUOTES]: KILL
+PASS rejected [default]: KILL QUERY
+PASS rejected [NO_BACKSLASH_ESCAPES]: KILL QUERY
+PASS rejected [ANSI_QUOTES]: KILL QUERY
+PASS rejected [default]: KILL HARD CONNECTION
+PASS rejected [NO_BACKSLASH_ESCAPES]: KILL HARD CONNECTION
+PASS rejected [ANSI_QUOTES]: KILL HARD CONNECTION
+PASS rejected [default]: SHUTDOWN
+PASS rejected [NO_BACKSLASH_ESCAPES]: SHUTDOWN
+PASS rejected [ANSI_QUOTES]: SHUTDOWN
+PASS rejected [default]: SHUTDOWN WAIT FOR ALL SLAVES
+PASS rejected [NO_BACKSLASH_ESCAPES]: SHUTDOWN WAIT FOR ALL SLAVES
+PASS rejected [ANSI_QUOTES]: SHUTDOWN WAIT FOR ALL SLAVES
+PASS rejected [default]: INSTALL PLUGIN
+PASS rejected [NO_BACKSLASH_ESCAPES]: INSTALL PLUGIN
+PASS rejected [ANSI_QUOTES]: INSTALL PLUGIN
+PASS rejected [default]: INSTALL SONAME
+PASS rejected [NO_BACKSLASH_ESCAPES]: INSTALL SONAME
+PASS rejected [ANSI_QUOTES]: INSTALL SONAME
+PASS rejected [default]: lower case
+PASS rejected [NO_BACKSLASH_ESCAPES]: lower case
+PASS rejected [ANSI_QUOTES]: lower case
+PASS rejected [default]: mixed case
+PASS rejected [NO_BACKSLASH_ESCAPES]: mixed case
+PASS rejected [ANSI_QUOTES]: mixed case
+PASS rejected [default]: after a leading comment
+PASS rejected [NO_BACKSLASH_ESCAPES]: after a leading comment
+PASS rejected [ANSI_QUOTES]: after a leading comment
+PASS rejected [default]: after a leading "("
+PASS rejected [NO_BACKSLASH_ESCAPES]: after a leading "("
+PASS rejected [ANSI_QUOTES]: after a leading "("
+PASS rejected [default]: newline instead of a space
+PASS rejected [NO_BACKSLASH_ESCAPES]: newline instead of a space
+PASS rejected [ANSI_QUOTES]: newline instead of a space
+PASS rejected [default]: comment instead of a space
+PASS rejected [NO_BACKSLASH_ESCAPES]: comment instead of a space
+PASS rejected [ANSI_QUOTES]: comment instead of a space
+PASS rejected [default]: hidden in an executable comment
+PASS rejected [NO_BACKSLASH_ESCAPES]: hidden in an executable comment
+PASS rejected [ANSI_QUOTES]: hidden in an executable comment
+PASS rejected [default]: hidden in a MariaDB executable comment
+PASS rejected [NO_BACKSLASH_ESCAPES]: hidden in a MariaDB executable comment
+PASS rejected [ANSI_QUOTES]: hidden in a MariaDB executable comment
+PASS rejected [default]: after SET STATEMENT ... FOR
+PASS rejected [NO_BACKSLASH_ESCAPES]: after SET STATEMENT ... FOR
+PASS rejected [ANSI_QUOTES]: after SET STATEMENT ... FOR
+PASS rejected [default]: after SET STATEMENT ... FOR (lower case)
+PASS rejected [NO_BACKSLASH_ESCAPES]: after SET STATEMENT ... FOR (lower case)
+PASS rejected [ANSI_QUOTES]: after SET STATEMENT ... FOR (lower case)
+PASS rejected [default]: second statement of a file
+PASS rejected [NO_BACKSLASH_ESCAPES]: second statement of a file
+PASS rejected [ANSI_QUOTES]: second statement of a file
+PASS the refusal names the line of the statement
+PASS accepted [default]: words inside strings
+PASS accepted [NO_BACKSLASH_ESCAPES]: words inside strings
+PASS accepted [default]: words inside comments
+PASS accepted [NO_BACKSLASH_ESCAPES]: words inside comments
+PASS accepted [default]: quoted identifiers named like the commands
+PASS accepted [NO_BACKSLASH_ESCAPES]: quoted identifiers named like the commands
+PASS accepted [default]: column named like a command after another word
+PASS accepted [NO_BACKSLASH_ESCAPES]: column named like a command after another word
+PASS accepted [default]: longer words that start like a command
+PASS accepted [NO_BACKSLASH_ESCAPES]: longer words that start like a command
+PASS accepted [default]: INSERT ... permission rows (013 pattern)
+PASS accepted [NO_BACKSLASH_ESCAPES]: INSERT ... permission rows (013 pattern)
+PASS accepted [default]: SET STATEMENT ... FOR an ordinary statement
+PASS accepted [NO_BACKSLASH_ESCAPES]: SET STATEMENT ... FOR an ordinary statement
+PASS every migration and schema.sql is still accepted (24 files)
+migration admin commands: all checks passed

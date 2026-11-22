@@ -1,0 +1,30 @@
+Note: Using configuration file /home/felipe/fnctrl_integration_rev4.JvbyFw/sim79/phpstan.neon.
+ ------ ---------------------------------------------------------------------
+  Line   app/core/license_online.php
+ ------ ---------------------------------------------------------------------
+  130    Variable $http_response_header on left side of ?? always exists and
+         is not nullable.
+         🪪  nullCoalesce.variable
+ ------ ---------------------------------------------------------------------
+
+ ------ ---------------------------------------------------------------
+  Line   app/core/sql_statements.php
+ ------ ---------------------------------------------------------------
+  111    Strict comparison using !== between null and null will always
+         evaluate to false.
+         🪪  notIdentical.alwaysFalse
+ ------ ---------------------------------------------------------------
+
+ ------ --------------------------------------
+  Line   bin/fncontrol-verify-customers.php
+ ------ --------------------------------------
+  7      Variable $argv might not be defined.
+         🪪  variable.undefined
+ ------ --------------------------------------
+
+ [ERROR] Found 3 errors
+
+phpstan: FAILED
+pest: not installed (skipped)
+RESULT: FAILED — phpstan
+SUITE_EXIT=1

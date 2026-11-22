@@ -1,0 +1,10 @@
+commit:                         213cbe471b06d63dd535f012ce200a5d59437c08
+manifest entries:               3016
+tree files:                     474
+tree files matching manifest:   467
+SHA-256 mismatches:             0
+repo additions (expected):      7  .gitignore, README.md, storage/migrations/.gitkeep, storage/secrets/.gitkeep, storage/updates/.gitkeep, storage/uploads/.gitkeep, storage/verification/.gitkeep
+unexpected extra files:         0
+excluded runtime files:         2549
+unexpected missing files:       0
+RESULT: OK

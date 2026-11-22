@@ -1,0 +1,304 @@
+PASS rejected [default]: A: CREATE USER
+PASS rejected [NO_BACKSLASH_ESCAPES]: A: CREATE USER
+PASS rejected [ANSI_QUOTES]: A: CREATE USER
+PASS rejected [default]: A: CREATE OR REPLACE USER
+PASS rejected [NO_BACKSLASH_ESCAPES]: A: CREATE OR REPLACE USER
+PASS rejected [ANSI_QUOTES]: A: CREATE OR REPLACE USER
+PASS rejected [default]: A: CREATE USER IF NOT EXISTS
+PASS rejected [NO_BACKSLASH_ESCAPES]: A: CREATE USER IF NOT EXISTS
+PASS rejected [ANSI_QUOTES]: A: CREATE USER IF NOT EXISTS
+PASS rejected [default]: A: ALTER USER
+PASS rejected [NO_BACKSLASH_ESCAPES]: A: ALTER USER
+PASS rejected [ANSI_QUOTES]: A: ALTER USER
+PASS rejected [default]: A: DROP USER
+PASS rejected [NO_BACKSLASH_ESCAPES]: A: DROP USER
+PASS rejected [ANSI_QUOTES]: A: DROP USER
+PASS rejected [default]: A: RENAME USER
+PASS rejected [NO_BACKSLASH_ESCAPES]: A: RENAME USER
+PASS rejected [ANSI_QUOTES]: A: RENAME USER
+PASS rejected [default]: A: CREATE ROLE
+PASS rejected [NO_BACKSLASH_ESCAPES]: A: CREATE ROLE
+PASS rejected [ANSI_QUOTES]: A: CREATE ROLE
+PASS rejected [default]: A: DROP ROLE
+PASS rejected [NO_BACKSLASH_ESCAPES]: A: DROP ROLE
+PASS rejected [ANSI_QUOTES]: A: DROP ROLE
+PASS rejected [default]: A: SET PASSWORD
+PASS rejected [NO_BACKSLASH_ESCAPES]: A: SET PASSWORD
+PASS rejected [ANSI_QUOTES]: A: SET PASSWORD
+PASS rejected [default]: A: SET PASSWORD (own account)
+PASS rejected [NO_BACKSLASH_ESCAPES]: A: SET PASSWORD (own account)
+PASS rejected [ANSI_QUOTES]: A: SET PASSWORD (own account)
+PASS rejected [default]: A: SET ROLE
+PASS rejected [NO_BACKSLASH_ESCAPES]: A: SET ROLE
+PASS rejected [ANSI_QUOTES]: A: SET ROLE
+PASS rejected [default]: A: SET ROLE NONE
+PASS rejected [NO_BACKSLASH_ESCAPES]: A: SET ROLE NONE
+PASS rejected [ANSI_QUOTES]: A: SET ROLE NONE
+PASS rejected [default]: A: SET DEFAULT ROLE
+PASS rejected [NO_BACKSLASH_ESCAPES]: A: SET DEFAULT ROLE
+PASS rejected [ANSI_QUOTES]: A: SET DEFAULT ROLE
+PASS rejected [default]: B: RESET MASTER
+PASS rejected [NO_BACKSLASH_ESCAPES]: B: RESET MASTER
+PASS rejected [ANSI_QUOTES]: B: RESET MASTER
+PASS rejected [default]: B: RESET SLAVE ALL
+PASS rejected [NO_BACKSLASH_ESCAPES]: B: RESET SLAVE ALL
+PASS rejected [ANSI_QUOTES]: B: RESET SLAVE ALL
+PASS rejected [default]: B: RESET QUERY CACHE
+PASS rejected [NO_BACKSLASH_ESCAPES]: B: RESET QUERY CACHE
+PASS rejected [ANSI_QUOTES]: B: RESET QUERY CACHE
+PASS rejected [default]: B: PURGE BINARY LOGS
+PASS rejected [NO_BACKSLASH_ESCAPES]: B: PURGE BINARY LOGS
+PASS rejected [ANSI_QUOTES]: B: PURGE BINARY LOGS
+PASS rejected [default]: B: PURGE MASTER LOGS BEFORE
+PASS rejected [NO_BACKSLASH_ESCAPES]: B: PURGE MASTER LOGS BEFORE
+PASS rejected [ANSI_QUOTES]: B: PURGE MASTER LOGS BEFORE
+PASS rejected [default]: B: BINLOG
+PASS rejected [NO_BACKSLASH_ESCAPES]: B: BINLOG
+PASS rejected [ANSI_QUOTES]: B: BINLOG
+PASS rejected [default]: B: UNINSTALL PLUGIN
+PASS rejected [NO_BACKSLASH_ESCAPES]: B: UNINSTALL PLUGIN
+PASS rejected [ANSI_QUOTES]: B: UNINSTALL PLUGIN
+PASS rejected [default]: B: UNINSTALL SONAME
+PASS rejected [NO_BACKSLASH_ESCAPES]: B: UNINSTALL SONAME
+PASS rejected [ANSI_QUOTES]: B: UNINSTALL SONAME
+PASS rejected [default]: B: CHANGE MASTER
+PASS rejected [NO_BACKSLASH_ESCAPES]: B: CHANGE MASTER
+PASS rejected [ANSI_QUOTES]: B: CHANGE MASTER
+PASS rejected [default]: B: CHANGE MASTER with a connection name
+PASS rejected [NO_BACKSLASH_ESCAPES]: B: CHANGE MASTER with a connection name
+PASS rejected [ANSI_QUOTES]: B: CHANGE MASTER with a connection name
+PASS rejected [default]: B: START SLAVE
+PASS rejected [NO_BACKSLASH_ESCAPES]: B: START SLAVE
+PASS rejected [ANSI_QUOTES]: B: START SLAVE
+PASS rejected [default]: B: STOP SLAVE
+PASS rejected [NO_BACKSLASH_ESCAPES]: B: STOP SLAVE
+PASS rejected [ANSI_QUOTES]: B: STOP SLAVE
+PASS rejected [default]: B: START REPLICA
+PASS rejected [NO_BACKSLASH_ESCAPES]: B: START REPLICA
+PASS rejected [ANSI_QUOTES]: B: START REPLICA
+PASS rejected [default]: B: STOP ALL SLAVES
+PASS rejected [NO_BACKSLASH_ESCAPES]: B: STOP ALL SLAVES
+PASS rejected [ANSI_QUOTES]: B: STOP ALL SLAVES
+PASS rejected [default]: B: CREATE SERVER
+PASS rejected [NO_BACKSLASH_ESCAPES]: B: CREATE SERVER
+PASS rejected [ANSI_QUOTES]: B: CREATE SERVER
+PASS rejected [default]: B: ALTER SERVER
+PASS rejected [NO_BACKSLASH_ESCAPES]: B: ALTER SERVER
+PASS rejected [ANSI_QUOTES]: B: ALTER SERVER
+PASS rejected [default]: B: DROP SERVER
+PASS rejected [NO_BACKSLASH_ESCAPES]: B: DROP SERVER
+PASS rejected [ANSI_QUOTES]: B: DROP SERVER
+PASS rejected [default]: C: CREATE EVENT with GRANT
+PASS rejected [NO_BACKSLASH_ESCAPES]: C: CREATE EVENT with GRANT
+PASS rejected [ANSI_QUOTES]: C: CREATE EVENT with GRANT
+PASS rejected [default]: C: CREATE OR REPLACE EVENT
+PASS rejected [NO_BACKSLASH_ESCAPES]: C: CREATE OR REPLACE EVENT
+PASS rejected [ANSI_QUOTES]: C: CREATE OR REPLACE EVENT
+PASS rejected [default]: C: CREATE DEFINER EVENT
+PASS rejected [NO_BACKSLASH_ESCAPES]: C: CREATE DEFINER EVENT
+PASS rejected [ANSI_QUOTES]: C: CREATE DEFINER EVENT
+PASS rejected [default]: C: CREATE DEFINER = CURRENT_USER EVENT
+PASS rejected [NO_BACKSLASH_ESCAPES]: C: CREATE DEFINER = CURRENT_USER EVENT
+PASS rejected [ANSI_QUOTES]: C: CREATE DEFINER = CURRENT_USER EVENT
+PASS rejected [default]: C: ALTER EVENT
+PASS rejected [NO_BACKSLASH_ESCAPES]: C: ALTER EVENT
+PASS rejected [ANSI_QUOTES]: C: ALTER EVENT
+PASS rejected [default]: C: CREATE PROCEDURE without BEGIN
+PASS rejected [NO_BACKSLASH_ESCAPES]: C: CREATE PROCEDURE without BEGIN
+PASS rejected [ANSI_QUOTES]: C: CREATE PROCEDURE without BEGIN
+PASS rejected [default]: C: CREATE DEFINER PROCEDURE
+PASS rejected [NO_BACKSLASH_ESCAPES]: C: CREATE DEFINER PROCEDURE
+PASS rejected [ANSI_QUOTES]: C: CREATE DEFINER PROCEDURE
+PASS rejected [default]: C: CREATE FUNCTION without BEGIN
+PASS rejected [NO_BACKSLASH_ESCAPES]: C: CREATE FUNCTION without BEGIN
+PASS rejected [ANSI_QUOTES]: C: CREATE FUNCTION without BEGIN
+PASS rejected [default]: C: CREATE AGGREGATE FUNCTION (UDF)
+PASS rejected [NO_BACKSLASH_ESCAPES]: C: CREATE AGGREGATE FUNCTION (UDF)
+PASS rejected [ANSI_QUOTES]: C: CREATE AGGREGATE FUNCTION (UDF)
+PASS rejected [default]: C: CREATE FUNCTION SONAME (UDF)
+PASS rejected [NO_BACKSLASH_ESCAPES]: C: CREATE FUNCTION SONAME (UDF)
+PASS rejected [ANSI_QUOTES]: C: CREATE FUNCTION SONAME (UDF)
+PASS rejected [default]: C: CREATE OR REPLACE FUNCTION
+PASS rejected [NO_BACKSLASH_ESCAPES]: C: CREATE OR REPLACE FUNCTION
+PASS rejected [ANSI_QUOTES]: C: CREATE OR REPLACE FUNCTION
+PASS rejected [default]: C: ALTER PROCEDURE ... SQL SECURITY DEFINER
+PASS rejected [NO_BACKSLASH_ESCAPES]: C: ALTER PROCEDURE ... SQL SECURITY DEFINER
+PASS rejected [ANSI_QUOTES]: C: ALTER PROCEDURE ... SQL SECURITY DEFINER
+PASS rejected [default]: C: ALTER FUNCTION ... SQL SECURITY DEFINER
+PASS rejected [NO_BACKSLASH_ESCAPES]: C: ALTER FUNCTION ... SQL SECURITY DEFINER
+PASS rejected [ANSI_QUOTES]: C: ALTER FUNCTION ... SQL SECURITY DEFINER
+PASS rejected [default]: C: ALTER PROCEDURE ... SQL SECURITY INVOKER
+PASS rejected [NO_BACKSLASH_ESCAPES]: C: ALTER PROCEDURE ... SQL SECURITY INVOKER
+PASS rejected [ANSI_QUOTES]: C: ALTER PROCEDURE ... SQL SECURITY INVOKER
+PASS rejected [default]: C: ALTER FUNCTION ... COMMENT (any characteristic)
+PASS rejected [NO_BACKSLASH_ESCAPES]: C: ALTER FUNCTION ... COMMENT (any characteristic)
+PASS rejected [ANSI_QUOTES]: C: ALTER FUNCTION ... COMMENT (any characteristic)
+PASS rejected [default]: C: ALTER PROCEDURE with a quoted, qualified name
+PASS rejected [NO_BACKSLASH_ESCAPES]: C: ALTER PROCEDURE with a quoted, qualified name
+PASS rejected [ANSI_QUOTES]: C: ALTER PROCEDURE with a quoted, qualified name
+PASS rejected [default]: C: alter procedure in lower case with a comment
+PASS rejected [NO_BACKSLASH_ESCAPES]: C: alter procedure in lower case with a comment
+PASS rejected [ANSI_QUOTES]: C: alter procedure in lower case with a comment
+PASS rejected [default]: C: ALTER PROCEDURE in an executable comment
+PASS rejected [NO_BACKSLASH_ESCAPES]: C: ALTER PROCEDURE in an executable comment
+PASS rejected [ANSI_QUOTES]: C: ALTER PROCEDURE in an executable comment
+PASS rejected [default]: C: ALTER FUNCTION after SET STATEMENT ... FOR
+PASS rejected [NO_BACKSLASH_ESCAPES]: C: ALTER FUNCTION after SET STATEMENT ... FOR
+PASS rejected [ANSI_QUOTES]: C: ALTER FUNCTION after SET STATEMENT ... FOR
+PASS rejected [default]: C: ALTER PROCEDURE as PREPARE text
+PASS rejected [NO_BACKSLASH_ESCAPES]: C: ALTER PROCEDURE as PREPARE text
+PASS rejected [ANSI_QUOTES]: C: ALTER PROCEDURE as PREPARE text
+PASS rejected [default]: C: ALTER FUNCTION as PREPARE text
+PASS rejected [NO_BACKSLASH_ESCAPES]: C: ALTER FUNCTION as PREPARE text
+PASS rejected [ANSI_QUOTES]: C: ALTER FUNCTION as PREPARE text
+PASS rejected [default]: C: ALTER FUNCTION as 013-style variable text
+PASS rejected [NO_BACKSLASH_ESCAPES]: C: ALTER FUNCTION as 013-style variable text
+PASS rejected [ANSI_QUOTES]: C: ALTER FUNCTION as 013-style variable text
+PASS rejected [default]: C: ALTER PACKAGE
+PASS rejected [NO_BACKSLASH_ESCAPES]: C: ALTER PACKAGE
+PASS rejected [ANSI_QUOTES]: C: ALTER PACKAGE
+PASS rejected [default]: C: ALTER PACKAGE BODY
+PASS rejected [NO_BACKSLASH_ESCAPES]: C: ALTER PACKAGE BODY
+PASS rejected [ANSI_QUOTES]: C: ALTER PACKAGE BODY
+PASS rejected [default]: C: alter package body in lower case with a comment
+PASS rejected [NO_BACKSLASH_ESCAPES]: C: alter package body in lower case with a comment
+PASS rejected [ANSI_QUOTES]: C: alter package body in lower case with a comment
+PASS rejected [default]: C: ALTER PACKAGE BODY with a quoted, qualified name
+PASS rejected [NO_BACKSLASH_ESCAPES]: C: ALTER PACKAGE BODY with a quoted, qualified name
+PASS rejected [ANSI_QUOTES]: C: ALTER PACKAGE BODY with a quoted, qualified name
+PASS rejected [default]: C: ALTER PACKAGE as PREPARE text
+PASS rejected [NO_BACKSLASH_ESCAPES]: C: ALTER PACKAGE as PREPARE text
+PASS rejected [ANSI_QUOTES]: C: ALTER PACKAGE as PREPARE text
+PASS rejected [default]: C: ALTER PACKAGE BODY as PREPARE text
+PASS rejected [NO_BACKSLASH_ESCAPES]: C: ALTER PACKAGE BODY as PREPARE text
+PASS rejected [ANSI_QUOTES]: C: ALTER PACKAGE BODY as PREPARE text
+PASS rejected [default]: C: ALTER PACKAGE BODY as 013-style variable text
+PASS rejected [NO_BACKSLASH_ESCAPES]: C: ALTER PACKAGE BODY as 013-style variable text
+PASS rejected [ANSI_QUOTES]: C: ALTER PACKAGE BODY as 013-style variable text
+PASS rejected [default]: C: SET GLOBAL init_connect
+PASS rejected [NO_BACKSLASH_ESCAPES]: C: SET GLOBAL init_connect
+PASS rejected [ANSI_QUOTES]: C: SET GLOBAL init_connect
+PASS rejected [default]: C: SET @@GLOBAL.
+PASS rejected [NO_BACKSLASH_ESCAPES]: C: SET @@GLOBAL.
+PASS rejected [ANSI_QUOTES]: C: SET @@GLOBAL.
+PASS rejected [default]: C: SET @@global . with spaces
+PASS rejected [NO_BACKSLASH_ESCAPES]: C: SET @@global . with spaces
+PASS rejected [ANSI_QUOTES]: C: SET @@global . with spaces
+PASS rejected [default]: C: GLOBAL in a later assignment
+PASS rejected [NO_BACKSLASH_ESCAPES]: C: GLOBAL in a later assignment
+PASS rejected [ANSI_QUOTES]: C: GLOBAL in a later assignment
+PASS rejected [default]: C: INSERT INTO mysql.global_priv
+PASS rejected [NO_BACKSLASH_ESCAPES]: C: INSERT INTO mysql.global_priv
+PASS rejected [ANSI_QUOTES]: C: INSERT INTO mysql.global_priv
+PASS rejected [default]: C: UPDATE mysql.user
+PASS rejected [NO_BACKSLASH_ESCAPES]: C: UPDATE mysql.user
+PASS rejected [ANSI_QUOTES]: C: UPDATE mysql.user
+PASS rejected [default]: C: DELETE FROM `mysql`.`user`
+PASS rejected [NO_BACKSLASH_ESCAPES]: C: DELETE FROM `mysql`.`user`
+PASS rejected [ANSI_QUOTES]: C: DELETE FROM `mysql`.`user`
+PASS rejected [default]: C: REPLACE INTO mysql . db with spaces
+PASS rejected [NO_BACKSLASH_ESCAPES]: C: REPLACE INTO mysql . db with spaces
+PASS rejected [ANSI_QUOTES]: C: REPLACE INTO mysql . db with spaces
+PASS rejected [default]: C: ALTER TABLE mysql.user
+PASS rejected [NO_BACKSLASH_ESCAPES]: C: ALTER TABLE mysql.user
+PASS rejected [ANSI_QUOTES]: C: ALTER TABLE mysql.user
+PASS rejected [default]: C: DROP TABLE mysql.proc
+PASS rejected [NO_BACKSLASH_ESCAPES]: C: DROP TABLE mysql.proc
+PASS rejected [ANSI_QUOTES]: C: DROP TABLE mysql.proc
+PASS rejected [default]: C: TRUNCATE mysql.general_log
+PASS rejected [NO_BACKSLASH_ESCAPES]: C: TRUNCATE mysql.general_log
+PASS rejected [ANSI_QUOTES]: C: TRUNCATE mysql.general_log
+PASS rejected [default]: C: RENAME TABLE into mysql
+PASS rejected [NO_BACKSLASH_ESCAPES]: C: RENAME TABLE into mysql
+PASS rejected [ANSI_QUOTES]: C: RENAME TABLE into mysql
+PASS rejected [default]: C: CREATE TABLE in mysql
+PASS rejected [NO_BACKSLASH_ESCAPES]: C: CREATE TABLE in mysql
+PASS rejected [ANSI_QUOTES]: C: CREATE TABLE in mysql
+PASS rejected [default]: C: INSERT reading from mysql.user (copies hashes)
+PASS rejected [NO_BACKSLASH_ESCAPES]: C: INSERT reading from mysql.user (copies hashes)
+PASS rejected [ANSI_QUOTES]: C: INSERT reading from mysql.user (copies hashes)
+PASS rejected [default]: C: LOAD ... mysql (LOAD DATA rule first)
+PASS rejected [NO_BACKSLASH_ESCAPES]: C: LOAD ... mysql (LOAD DATA rule first)
+PASS rejected [ANSI_QUOTES]: C: LOAD ... mysql (LOAD DATA rule first)
+PASS rejected [default]: hidden in an executable comment (A)
+PASS rejected [NO_BACKSLASH_ESCAPES]: hidden in an executable comment (A)
+PASS rejected [ANSI_QUOTES]: hidden in an executable comment (A)
+PASS rejected [default]: hidden in an executable comment (C, quoted schema)
+PASS rejected [NO_BACKSLASH_ESCAPES]: hidden in an executable comment (C, quoted schema)
+PASS rejected [ANSI_QUOTES]: hidden in an executable comment (C, quoted schema)
+PASS rejected [default]: after a leading "("
+PASS rejected [NO_BACKSLASH_ESCAPES]: after a leading "("
+PASS rejected [ANSI_QUOTES]: after a leading "("
+PASS rejected [default]: after SET STATEMENT ... FOR (A)
+PASS rejected [NO_BACKSLASH_ESCAPES]: after SET STATEMENT ... FOR (A)
+PASS rejected [ANSI_QUOTES]: after SET STATEMENT ... FOR (A)
+PASS rejected [default]: after SET STATEMENT ... FOR (C, mysql schema)
+PASS rejected [NO_BACKSLASH_ESCAPES]: after SET STATEMENT ... FOR (C, mysql schema)
+PASS rejected [ANSI_QUOTES]: after SET STATEMENT ... FOR (C, mysql schema)
+PASS rejected [default]: lower case
+PASS rejected [NO_BACKSLASH_ESCAPES]: lower case
+PASS rejected [ANSI_QUOTES]: lower case
+PASS rejected [default]: comment instead of a space
+PASS rejected [NO_BACKSLASH_ESCAPES]: comment instead of a space
+PASS rejected [ANSI_QUOTES]: comment instead of a space
+PASS rejected [default]: as PREPARE text (A)
+PASS rejected [NO_BACKSLASH_ESCAPES]: as PREPARE text (A)
+PASS rejected [ANSI_QUOTES]: as PREPARE text (A)
+PASS rejected [default]: as PREPARE text (B)
+PASS rejected [NO_BACKSLASH_ESCAPES]: as PREPARE text (B)
+PASS rejected [ANSI_QUOTES]: as PREPARE text (B)
+PASS rejected [default]: as PREPARE text (C, GLOBAL)
+PASS rejected [NO_BACKSLASH_ESCAPES]: as PREPARE text (C, GLOBAL)
+PASS rejected [ANSI_QUOTES]: as PREPARE text (C, GLOBAL)
+PASS rejected [default]: as PREPARE text (C, mysql schema)
+PASS rejected [NO_BACKSLASH_ESCAPES]: as PREPARE text (C, mysql schema)
+PASS rejected [ANSI_QUOTES]: as PREPARE text (C, mysql schema)
+PASS rejected [default]: as 013-style variable text (C)
+PASS rejected [NO_BACKSLASH_ESCAPES]: as 013-style variable text (C)
+PASS rejected [ANSI_QUOTES]: as 013-style variable text (C)
+PASS ANSI_QUOTES: "mysql"."user" is the mysql schema
+PASS the refusal names the line
+PASS accepted [default]: tables and columns called user, role, event, server
+PASS accepted [NO_BACKSLASH_ESCAPES]: tables and columns called user, role, event, server
+PASS accepted [default]: ALTER TABLE users MODIFY role
+PASS accepted [NO_BACKSLASH_ESCAPES]: ALTER TABLE users MODIFY role
+PASS accepted [default]: UPDATE users SET role
+PASS accepted [NO_BACKSLASH_ESCAPES]: UPDATE users SET role
+PASS accepted [default]: CREATE TABLE event_log
+PASS accepted [NO_BACKSLASH_ESCAPES]: CREATE TABLE event_log
+PASS accepted [default]: CREATE INDEX on a user column
+PASS accepted [NO_BACKSLASH_ESCAPES]: CREATE INDEX on a user column
+PASS accepted [default]: DROP TABLE user_sessions
+PASS accepted [NO_BACKSLASH_ESCAPES]: DROP TABLE user_sessions
+PASS accepted [default]: user variables named like the commands
+PASS accepted [NO_BACKSLASH_ESCAPES]: user variables named like the commands
+PASS accepted [default]: SET SESSION and @@SESSION are allowed
+PASS accepted [NO_BACKSLASH_ESCAPES]: SET SESSION and @@SESSION are allowed
+PASS accepted [default]: schema mysqlx is not mysql
+PASS accepted [NO_BACKSLASH_ESCAPES]: schema mysqlx is not mysql
+PASS accepted [default]: a column or table qualified as x.mysql
+PASS accepted [NO_BACKSLASH_ESCAPES]: a column or table qualified as x.mysql
+PASS accepted [default]: strings and comments that mention the commands
+PASS accepted [NO_BACKSLASH_ESCAPES]: strings and comments that mention the commands
+PASS accepted [default]: a quoted table named `mysql` without a dot
+PASS accepted [NO_BACKSLASH_ESCAPES]: a quoted table named `mysql` without a dot
+PASS accepted [default]: reading the mysql schema into a session variable (not a write; documented)
+PASS accepted [NO_BACKSLASH_ESCAPES]: reading the mysql schema into a session variable (not a write; documented)
+PASS accepted [default]: DROP EVENT (removal only)
+PASS accepted [NO_BACKSLASH_ESCAPES]: DROP EVENT (removal only)
+PASS accepted [default]: single-statement CREATE TRIGGER (schema.sql form)
+PASS accepted [NO_BACKSLASH_ESCAPES]: single-statement CREATE TRIGGER (schema.sql form)
+PASS accepted [default]: DROP PROCEDURE (removal only)
+PASS accepted [NO_BACKSLASH_ESCAPES]: DROP PROCEDURE (removal only)
+PASS accepted [default]: DROP FUNCTION (removal only)
+PASS accepted [NO_BACKSLASH_ESCAPES]: DROP FUNCTION (removal only)
+PASS accepted [default]: ALTER TABLE named like a routine keyword
+PASS accepted [NO_BACKSLASH_ESCAPES]: ALTER TABLE named like a routine keyword
+PASS accepted [default]: ALTER TABLE adding a column called procedure
+PASS accepted [NO_BACKSLASH_ESCAPES]: ALTER TABLE adding a column called procedure
+PASS accepted [default]: ALTER TABLE t ALTER COLUMN (ALTER as a sub-clause)
+PASS accepted [NO_BACKSLASH_ESCAPES]: ALTER TABLE t ALTER COLUMN (ALTER as a sub-clause)
+PASS SET GLOBAL sql_mode keeps its former message
+PASS CREATE PROCEDURE ... BEGIN keeps its former message
+PASS every migration and schema.sql is still accepted in 3 sql_modes
+migration admin commands (groups A, B, C): all checks passed
