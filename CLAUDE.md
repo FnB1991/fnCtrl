@@ -145,6 +145,19 @@ o código tentar utilizá-las.
   código (`tests/v130pl1_scan_js_runtime_test.php` é o modelo).
 - Tela nova/alterada: conferir no navegador alinhamento e sobreposição,
   desktop e celular, antes de entregar.
+- **Browser-first para tarefas de interface:** quando a tarefa envolver
+  páginas, formulários, fluxos de usuário, erros visuais ou comportamento
+  em runtime, usar Claude in Chrome se estiver conectado. Abrir a aplicação
+  no navegador, reproduzir o cenário, inspecionar DOM/console/rede quando
+  relevante, corrigir a causa no código e repetir o mesmo cenário para
+  validar. Não substituir essa verificação por leitura estática quando o
+  comportamento real puder ser observado.
+- Filtrar logs e console pelo erro ou fluxo investigado; não despejar logs
+  completos sem necessidade. Não registrar nem expor credenciais, tokens,
+  dados pessoais ou conteúdo privado de sessões autenticadas.
+- Claude in Chrome é uma integração pessoal do usuário. Ativação e permissões
+  são configuradas pelo usuário com `/chrome`; o repositório não deve tentar
+  ativar a extensão por variáveis de ambiente ou configurações compartilhadas.
 ## 7. Idioma e convenções
 - **Código, identificadores, comentários e docblocks:** em **inglês**.
 - **Textos de interface:** só em `lang/{en,pt,nl}.php`.
@@ -199,25 +212,53 @@ o código tentar utilizá-las.
 - **Histórico:** `plN` antigos **não são renumerados**.
 ## 10. Processo e papéis
 **Papéis — governança do FNCTRL:**
-- **Claude Code** — desenvolve, investiga e apresenta evidências.
-  **Não aprova o próprio trabalho nem decide o roadmap.**
-- **ChatGPT** — revisão técnica independente: identifica riscos, questiona
-  decisões, recomenda aprovação ou ajustes. **Não implementa no repositório.**
-- **Felipe** — proprietário do FNCTRL. Decide prioridades, aprova planos,
-  autoriza implementação e dá a aprovação final.
-Uma revisão favorável do ChatGPT **não é autorização** para implementar.
-Só Felipe autoriza implementação.
-**Fluxo:**
-1. **Análise** — pedido, achados, riscos.
-2. **Plano técnico** — arquivos afetados, migrações, testes, versão alvo.
-3. **Revisão técnica independente** — ChatGPT.
-4. **Decisão final** — Felipe aprova.
-5. **Implementação** — só depois da aprovação.
-6. **Testes** — `composer test` + relato do que rodou/foi ignorado.
-7. **Evidências** — o que foi testado e como.
-8. **Nova revisão** — ChatGPT; aprovação final Felipe.
-**Exceções de §10** (tarefa trivial; tarefa aprovada em bloco) pulam
-etapas do **processo de aprovação**, nunca as regras de §5 e §12.
+- **Claude Code** — desenvolve, investiga, navega no sistema, corrige e
+  apresenta evidências dentro do escopo autorizado. Não decide o roadmap,
+  não aprova decisões de produto e não autoriza mudanças de alto risco.
+- **ChatGPT** — revisor técnico independente quando a tarefa exigir
+  segunda opinião, análise de risco ou revisão de uma mudança relevante.
+  A revisão não é uma etapa obrigatória para cada correção pequena.
+- **Felipe** — proprietário do FNCTRL. Define objetivos, prioridades e
+  limites; decide mudanças de produto e autoriza operações de alto risco.
+
+**Princípio operacional: executar, verificar e informar — sem burocracia
+intermediária desnecessária.**
+
+1. Quando Felipe pedir explicitamente para investigar e corrigir um problema,
+   isso autoriza Claude Code a reproduzir, diagnosticar, implementar a menor
+   correção segura dentro do escopo e testar o resultado. Não é necessário
+   parar para apresentar um plano formal antes de cada correção.
+2. Durante uma tarefa autorizada, Claude Code pode corrigir problemas
+   adicionais diretamente relacionados ao mesmo fluxo, desde que sejam de
+   baixo risco, limitados e necessários para a solução. Problemas fora do
+   escopo devem ser relatados, não incorporados automaticamente.
+3. Para trabalho de médio risco, Claude Code deve manter as alterações
+   limitadas, validar impactos e explicar decisões relevantes. Se surgir
+   uma mudança de escopo, arquitetura, comportamento de negócio ou dados,
+   deve parar nessa parte e pedir autorização.
+4. Para trabalho de alto risco — autenticação, autorização, licenças,
+   integridade de dados, migrações, infraestrutura, updater, dependências,
+   segredos, produção ou alterações irreversíveis — investigar e apresentar
+   achados primeiro. Não implementar sem autorização específica de Felipe.
+5. Não exigir plano técnico formal, revisão do ChatGPT ou aprovação
+   intermediária para bugfix pequeno e reversível dentro de uma tarefa
+   explicitamente autorizada.
+6. Para mudanças amplas, estruturais, de segurança ou com impacto em dados,
+   apresentar plano e riscos antes de implementar. A revisão independente
+   deve ser usada quando trouxer valor real.
+7. Ao concluir, informar em formato conciso: causa encontrada, arquivos
+   alterados, correção realizada, testes executados e resultados, limitações
+   e riscos restantes. Não afirmar que algo foi validado se não foi.
+8. Se a correção falhar ou criar regressão, investigar e corrigir dentro do
+   escopo autorizado. Se a solução exigir ampliar o escopo ou tocar uma área
+   protegida, parar e pedir autorização.
+
+**Autonomia não revoga as restrições absolutas da §12 nem as decisões
+registradas.** Uma solicitação para corrigir um bug não autoriza mudanças
+no updater, produção, release, migrações, dependências ou decisões de
+produto fora do escopo solicitado. As exceções de tarefa trivial e tarefa
+aprovada em bloco continuam válidas, sem dispensar segurança e testes.
+
 ## 11. Entrega, patches e changelog
 - Cada mudança sai como `PATCH_vX.Y.Z-plN.md` + `manifest.json`
   (`version`, `requires`, `files` com sha256).
