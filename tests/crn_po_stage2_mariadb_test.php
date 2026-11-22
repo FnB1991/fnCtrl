@@ -36,7 +36,8 @@ function test_pdo(string $dbname): PDO {
     $user = (string)getenv('FN_TEST_MARIADB_USER');
     $pass = (string)getenv('FN_TEST_MARIADB_PASS');
     $base = rtrim((string)getenv('FN_TEST_MARIADB_DSN'), ';');
-    $pdo = new PDO($base . ';dbname=' . $dbname, $user, $pass, [
+    // an empty $dbname connects without a default database: the test user needs no privilege on the mysql schema
+    $pdo = new PDO($dbname === '' ? $base : $base . ';dbname=' . $dbname, $user, $pass, [
         PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
         PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
         PDO::ATTR_EMULATE_PREPARES => false,
@@ -68,7 +69,7 @@ require $root . '/app/core/sql_statements.php';
 // ---------------------------------------------------------------- disposable installations
 /** Creates a disposable database with the repository schema and the migrations of this checkout (010 and later). */
 function create_test_install(string $name): PDO {
-    $admin = test_pdo('mysql');
+    $admin = test_pdo('');
     $admin->exec("CREATE DATABASE `$name` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci");
     $pdo = test_pdo($name);
     $mode = sql_session_mode($pdo);
@@ -84,7 +85,7 @@ function create_test_install(string $name): PDO {
 }
 function drop_test_install(string $name): void {
     if (!preg_match('/^fnctrl_test_s2[ab]_[0-9a-f]{8}$/', $name)) throw new LogicException('refusing to drop ' . $name);
-    test_pdo('mysql')->exec("DROP DATABASE IF EXISTS `$name`");
+    test_pdo('')->exec("DROP DATABASE IF EXISTS `$name`");
 }
 
 /** A complete form for save_shipment(); $over replaces fields. */
