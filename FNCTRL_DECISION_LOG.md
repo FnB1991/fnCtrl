@@ -308,6 +308,34 @@ not cancel the decisions it implemented.
   `tests/crn_po_stage2_cmr_test.php` and `tests/crn_po_stage2_labels_test.php`.
 - Status: Approved (items 1, 2, 3 and 5). Item 4 is approved; its execution is pending.
 
+### DL-021 — CRN/PO stage 2: loaded shipments, cancellation, label layout and PO minimum size
+- Date: 2026-11-22
+- Decision Type: Approval
+- Decision:
+  a. A shipment that has been loaded at least once is never corrected again, even
+     after a loading revert, for any user, administrators included (invariant I1 of
+     the technical plan). The first confirmed loading is stored in
+     `shipments.first_loaded_at`, kept by COALESCE and never cleared, and is set by
+     migration 025 for existing shipments from their loaded time or their
+     `Loaded` and `Loading reverted` history events.
+  b. Cancelling a printed shipment keeps its CRN and PO reserved. This confirms
+     decision 4 of DL-019. Nothing is archived on cancellation.
+  c. CRN and PO stay on one line on pallet labels for now. Physical validation with
+     real labels is required. If the result is not legible, two lines are to be
+     implemented, keeping the CRN and the PO identifiable. Not implemented yet.
+  d. The PO on the CMR has a minimum font size of 7 pt. The text is never drawn
+     below 7 pt. A PO that does not fit at 7 pt is shortened with "..."; the full
+     value stays in the database.
+- Scope: business rules of loading and presentation for stage 2. Stage 2 is not
+  declared complete by this entry; the MariaDB validation of the new commit and the
+  HTTP test are still pending.
+- Rationale: recorded from Felipe's answers of 2026-11-22 to the open items.
+- Approved by: Felipe
+- Evidence: migration `025_shipment_first_loaded.sql`; tests S11 (MariaDB) and the
+  CMR floor check in `tests/crn_po_stage2_cmr_test.php`.
+- Status: Approved (a, b, c, d). Implementation of (a) and (d) in this commit; (c) pending
+  physical validation.
+
 ## Not recorded on purpose
 - The 14 pending decisions in `FNCTRL_ENGINEERING_DECISIONS.md`: no formal approval.
 - Update Engine 1C.x work: no evidence of owner approval. Code comments are

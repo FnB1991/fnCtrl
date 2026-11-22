@@ -198,3 +198,14 @@ authorization.
   - Long CRN values in label boxes still shrink to a small font (same as PO).
   - Direct HTTP POST test: needs a configured test installation (login, 2FA,
     licence and test users). It was not executed.
+
+### 2026-11-22 — CRN/PO stage 2 — open items closed (DL-021)
+- Approved by Felipe: a shipment loaded once is never corrected again (I1,
+  `first_loaded_at`, migration 025); cancellation keeps references reserved; labels
+  keep CRN and PO on one line until physical validation; CMR PO minimum 7 pt.
+  Details: `FNCTRL_DECISION_LOG.md`, DL-021.
+- Implemented: migration 025; first loading kept in `mark_loaded`; correction blocked
+  in `save_shipment`, in the correction form and in the list action; `MiniPDF::text`
+  takes a per-call minimum size.
+- Pending: MariaDB run of the new commit (S11 changed); HTTP test; physical check of
+  labels (decision c).
