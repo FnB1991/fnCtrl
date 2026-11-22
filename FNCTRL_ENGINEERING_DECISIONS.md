@@ -149,3 +149,24 @@ authorization.
 - This decision does not approve stage 1 and does not validate migration 023;
   both depend on validation on MariaDB 11.8.
 - Approved by: Felipe.
+
+### 2026-11-22 — CRN/PO Stage 1 — VALIDATED ON MARIADB 11.8.6 AND FORMALLY CLOSED
+- Decision: DL-018 in `FNCTRL_DECISION_LOG.md`.
+- Environment: MariaDB 11.8.6-MariaDB-5ubuntu0.1 (Ubuntu), local WSL server, disposable
+  database per scenario, test user `crnpo_test` (no production connection).
+- Result: 68/68 checks PASS over 21 scenarios (S0..S20). No FAIL and no MISMATCH in
+  execution `evidence-2026112221154030444` (run `2026112221154030444`).
+- Mandatory points: S1, S2, S16 and S20 PASS. Direct write to the generated `po_key`
+  fails with errno 1906 (checked by token `po_key`). Driver: 10 files of 001..009
+  marked and 14 migrations applied (010..023).
+- Product code: no change after `3298f1f`. The only commit after it is the docs-only
+  `caf20d8`. Migration 023 is unchanged.
+- Validation tooling corrections (not product code): preflight markers in comments
+  (MariaDB strips them from `PROCESSLIST.INFO`); grants `TRIGGER`, `CREATE ROUTINE`,
+  `ALTER ROUTINE`; `try_exec` handler also covers SQLWARNING (error 1265, class 01);
+  case-sensitive check for the duplicate PO rows in S18 (BINARY); errno of S5 fixed at
+  1906. Details: `RELATORIO_CORRECOES.md` of the validation kit, Rodada 4.
+- Accepted observations: `PROCESS` global on the test user (test server only);
+  SQLWARNING handling is conservative (a warning in an `ok` statement is recorded as FAIL).
+- Not done: Stage 2 not started. No push, merge, tag, release or deploy.
+- Approved by: Felipe.

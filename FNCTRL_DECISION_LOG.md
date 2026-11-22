@@ -231,6 +231,31 @@ not cancel the decisions it implemented.
 - Status: Approved. This does not declare stage 1 approved; that depends on
   validation on MariaDB 11.8.
 
+### DL-018 — CRN/PO model stage 1 approved after MariaDB 11.8 validation
+- Date: 2026-11-22
+- Decision Type: Approval
+- Decision: stage 1 of the CRN/PO model is approved: PO-only lines, PO
+  uniqueness per installation (DL-017) and migration 023 as delivered.
+- Scope: stage 1 only. Stage 2 is neither started nor approved. Migration 023
+  is not changed. No production database was touched.
+- Rationale: the mandatory validation ran on MariaDB 11.8.6 with a disposable
+  database per scenario: 68/68 checks PASS over 21 scenarios, no FAIL and no
+  MISMATCH. S1, S2, S16 and S20 pass. The direct write to the generated
+  `po_key` fails with errno 1906. The driver applied 14 migrations (010..023)
+  and marked 10 files of 001..009.
+- Evidence: execution `evidence-2026112221154030444` (run
+  `2026112221154030444`); details in `FNCTRL_ENGINEERING_DECISIONS.md` (same date)
+  and in `RELATORIO_CORRECOES.md` of the validation kit, Rodada 4.
+- Recorded observations (accepted, not blocking):
+  1. The validation user has the global `PROCESS` privilege. The kit needs it
+     to check the other sessions of its own run. It exists only on the test
+     server and is not a production requirement.
+  2. The `try_exec` handler also catches warnings (SQLWARNING). A warning
+     raised by a statement expected to succeed is recorded as FAIL. The effect
+     is conservative: it cannot produce a false PASS.
+- Approved by: Felipe
+- Status: Approved
+
 ## Not recorded on purpose
 - The 14 pending decisions in `FNCTRL_ENGINEERING_DECISIONS.md`: no formal approval.
 - Update Engine 1C.x work: no evidence of owner approval. Code comments are
