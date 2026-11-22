@@ -305,8 +305,11 @@ continuam valendo, salvo nas exceções acima.
 **Memória automática** pode guardar preferências de trabalho, mas nunca
 substitui este arquivo nem as decisões aprovadas.
 ## 11. Entrega, patches e changelog
-- Cada mudança sai como `PATCH_vX.Y.Z-plN.md` + `manifest.json`
+- Cada mudança sai como `PATCH_vX.Y.Z[-plN].md` + `manifest.json`
   (`version`, `requires`, `files` com sha256).
+  - Série 1.6.x: `PATCH_v1.6.0-plN.md`.
+  - A partir de 1.7.0: `PATCH_v1.7.0.md`, `PATCH_v1.7.1.md` etc., sem `-plN`.
+  - Pré-lançamentos seguem a nomenclatura da §9 quando houver documentação técnica específica.
 - Instalação pela página **Atualizações**.
 - `VERSION` escrito pelo atualizador (§9).
 - Mudança visível ao usuário entra em `app/data/changelog.php` (EN/PT/NL).
