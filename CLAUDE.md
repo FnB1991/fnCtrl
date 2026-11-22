@@ -180,53 +180,81 @@ o código tentar utilizá-las.
   - Regra provisória: código novo **não piora** o nível atual. Se o
     analisador reclamar, corrija — não adicione `ignore` nem baseline.
 ## 9. Versionamento e releases
+
 **Estado verificado**
-- `VERSION` local contém `1.6.0`. Só o atualizador escreve esse arquivo
-  (`update_write_version()`), a partir de `manifest.version`.
-- A versão de produção é **1.6**, informada pelo proprietário e **não
-  verificada** em produção. `VERSION`, branch e commit locais não representam
-  a versão de produção.
-- Formato histórico: `X.Y.Z`, com `-plN` (pacote de correção interno, ex.
-  `1.2.7-pl24`) e `-alphaN` (ex. `1.1.0-alpha1`). `plN` não é SemVer.
-  Identificadores antigos **não são renumerados**.
-- Atualizador (comportamento atual): `version` e `requires` casam com
-  `^\d+\.\d+\.\d+(?:-[A-Za-z0-9.-]+)?$`; `requires` deve ser **exatamente** a
-  versão instalada; `version` deve ser maior que a instalada, pelo
-  `version_compare`, exceto `instalada-test`. Downgrade e reinstalação são
-  bloqueados. Consequência: um pacote só instala sobre a versão exatamente
-  anterior que ele declara.
+- Produção: **1.6.0**, informada pelo proprietário e confirmada no painel do fnAdmin e no rodapé do CMR. O arquivo `VERSION` de produção não foi lido diretamente.
+- `VERSION` local: `1.6.0`. Só o atualizador escreve esse arquivo (`update_write_version()`), a partir de `manifest.version`.
+- Ambientes de teste são separados da produção. Versão de teste nunca indica versão de produção.
+- Assinatura: os pacotes são assinados pelo fnAdmin, módulo separado com a chave U1. Desde 1.4.0-pl6 o fnControl só instala pacotes assinados. Assinatura não é autorização para instalação em produção.
+- Atualizador (comportamento atual; não alterado por esta seção):
+  - `version` e `requires` casam com `^\d+\.\d+\.\d+(?:-[A-Za-z0-9.-]+)?$`. A regex aceita maiúsculas; a política exige minúsculas (ver "Identificadores de pré-lançamento").
+  - `version` deve ser maior que a instalada, pelo `version_compare`, exceto `instalada-test`.
+  - `requires` deve ser **exatamente** a versão instalada.
+  - Downgrade e reinstalação são bloqueados. Um pacote só instala sobre a versão exatamente anterior que ele declara.
 
-**Política SemVer**
-- MAJOR: mudança incompatível ou transição arquitetural.
-- MINOR: funcionalidade nova compatível.
+**Formatos**
+- `X.Y.Z`: versão estável.
+- `X.Y.Z-plN`: correção da série `X.Y.Z`. É o formato da série 1.6.x (ex.: `1.6.0-pl1`, `1.6.0-pl10`). Fica acima de `X.Y.Z` na ordenação e **não é pré-lançamento**. `plN` não é SemVer.
+- `X.Y.Z-alpha.N`, `X.Y.Z-beta.N`, `X.Y.Z-rc.N`: pré-lançamentos. Ficam abaixo de `X.Y.Z` e só são usados em ambiente de teste.
+- `X.Y.Z-alphaN` (ex.: `1.1.0-alpha1`): formato histórico da série 1.1.0. Não é usado em versões novas.
+- Identificadores antigos **não são renumerados**.
+
+**Série 1.6.x e transição para 1.7.0**
+- A série 1.6.x segue em `1.6.0-plN` até a publicação estável de `1.7.0`.
+- `1.6.0-plN` **não é convertido automaticamente** para `1.6.1`. Qualquer mudança desse tipo exige decisão e documentação específicas.
+- Após a publicação estável de `1.7.0`, o formato `-plN` é encerrado. Correções posteriores usam PATCH convencional: `1.7.1`, `1.7.2` etc.
+- Pré-lançamentos da 1.7 (`1.7.0-alpha.1`, `beta.N`, `rc.N`) são instalados somente em ambiente de teste.
+- Séries são seriais: um ambiente de teste que recebe um pré-lançamento não aceita, depois, pacotes da série anterior pelo atualizador. Para voltar à série anterior, o ambiente de teste é recriado. Correções de produção da 1.6.x devem ser publicadas antes de a 1.7 entrar no ambiente de teste, ou o ambiente é recriado.
+
+**Política SemVer (a partir de 1.7.0)**
+- MAJOR: mudança incompatível ou transição arquitetural. Zera MINOR e PATCH.
+- MINOR: funcionalidade nova compatível. Zera PATCH.
 - PATCH: correção, segurança ou melhoria compatível.
-- Pré-lançamento: `-alpha.N`, `-beta.N`, `-rc.N`, só depois da transição abaixo.
-- Recomendar o incremento pelo impacto real das mudanças. Publicar um número
-  é decisão de Felipe.
+- Pré-lançamentos seguem a ordem `alpha.1` → `alpha.N` → `beta.1` → `beta.N` → `rc.1` → `rc.N` → versão final. Não se volta a uma fase anterior.
+- Recomendar o incremento pelo impacto real das mudanças. Publicar um número é decisão do proprietário.
 
-**Regras**
+**Identificadores de pré-lançamento**
+- A partir de 1.7.0, usar só `alpha.N`, `beta.N` e `rc.N`, em minúsculas. A numeração começa em 1 e não é reaproveitada.
+- Não coexistem `alphaN` e `alpha.N` na mesma base. Para o `version_compare`, `1.7.0-alpha1` e `1.7.0-alpha.1` são equivalentes; só a forma com ponto é publicada.
+- Identificadores em maiúsculas (ex.: `-PL1`) passam na regex, mas não são permitidos por esta política. O `version_compare` os trata como anteriores à versão base.
+- Não usar build metadata (`+...`).
+- Nova forma de identificador só depois de revisar `tests/v160_version_order_test.php`.
+
+**Regras gerais**
 1. Não incrementar a versão a cada commit. Agrupar mudanças em release coerente.
 2. Nunca inventar número nem reutilizar versão já publicada.
-3. Versão de desenvolvimento nunca é tratada como versão de produção.
+3. Versão de teste nunca é tratada como versão de produção.
 4. Declarar explicitamente mudanças incompatíveis e requisitos de migração.
-5. Manter `VERSION`, manifest, `PATCH_*`, changelog e documentação com o mesmo número.
-6. Discrepância entre referências de versão: investigar e reportar. Não ajustar
-   para parecer consistente.
-7. Sem tag Git, release, push, merge ou deploy sem autorização explícita. Sem
-   alterar `VERSION`, metadados de migração ou artefatos de release sem
-   autorização específica.
+5. Consistência: `VERSION`, manifest, `PATCH_*` e documentação técnica devem usar o mesmo número. Essa regra não decide se uma mudança entra no changelog (ver "Changelog").
+6. Discrepância entre referências de versão: investigar e reportar. Não ajustar para parecer consistente.
+7. Sem tag Git, release, push, merge ou deploy sem autorização explícita. Sem alterar `VERSION`, metadados de migração ou artefatos de release sem autorização específica.
 
-**Documentação de release.** Campos: número; data; status (`alpha`, `beta`,
-`rc` ou `estável`); novidades; melhorias; correções; segurança; mudanças
-incompatíveis; requisitos de banco e migração; notas de compatibilidade.
-Onde: `PATCH_vX.Y.Z[-plN].md` (técnico) e `app/data/changelog.php` (o que o
-usuário vê, em EN/PT/NL).
+**Pré-lançamentos e produção**
+- Pré-lançamentos (`alpha`, `beta`, `rc`) são permitidos somente em ambientes de teste, nunca em produção.
+- O fnAdmin não deve disponibilizar pré-lançamentos para instalações de produção. Um pacote assinado não está, por isso, aprovado para produção.
+- O atualizador não distingue canais (aceita qualquer pacote assinado de versão superior). A separação depende deste processo e da configuração do fnAdmin, que ficam fora deste repositório.
 
-**Transição (proposta, não implementada)**
-- A série `-plN` continua até Felipe decidir o fim da série atual.
-- `-alpha.N`, `-beta.N` e `-rc.N` só entram depois de testar o atualizador com
-  esse formato, incluindo a ordenação pelo `version_compare` e a regra de `requires`.
+**Changelog**
+- Registrar somente versões estáveis. Pré-lançamentos não recebem cards.
+- Entram no changelog somente mudanças visíveis ao usuário. Regra histórica da v1.4.0-pl1: versão sem mudança visível não tem card. A ausência de cards das versões 1.4 a 1.6 é intencional.
+- Arquivo: `app/data/changelog.php`, em EN/PT/NL.
+
+**Requisitos de instalação**
+- `requires` é a versão instalada no ambiente de destino, exatamente como está em `VERSION`.
+- Exemplo de série serial: com `1.7.0-alpha.1` instalado num ambiente de teste, um pacote `1.6.0-pl11` é recusado.
+
+**Documentação de release**
+- Campos: número; data; status (`alpha`, `beta`, `rc` ou `estável`); novidades; melhorias; correções; segurança; mudanças incompatíveis; requisitos de banco e migração; notas de compatibilidade.
+- Onde: `PATCH_vX.Y.Z[-plN].md` (técnico) e `app/data/changelog.php` (o que o usuário vê, em EN/PT/NL).
+
+**Preservado**
+- `alphaN` da série 1.1.0 permanece como está.
+- Nomes dos arquivos `PATCH_vX.Y.Z[-plN|-alphaN].md`.
+- Exceção `instalada-test` do atualizador.
+- Assinatura obrigatória a partir de 1.4.0-pl6.
+- Regra histórica do changelog (v1.4.0-pl1).
 - Arquivos antigos não são renomeados.
+
 ## 10. Processo de trabalho e governança
 **Quatro etapas, proporcionais à tarefa**
 1. **Proposta** — o que será feito, o problema que resolve e a abordagem.
