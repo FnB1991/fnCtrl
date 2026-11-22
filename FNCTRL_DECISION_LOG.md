@@ -283,6 +283,31 @@ not cancel the decisions it implemented.
   and the commit that follows it on branch `feat/crn-po-model-stage2`.
 - Status: Approved
 
+### DL-020 — CRN/PO stage 2: final decisions on print, labels, Shop Orders and changelog
+- Date: 2026-11-22
+- Decision Type: Approval
+- Decision:
+  1. CMR PO font size: up to 10 pt (maximum). The PO box keeps its position; the
+     text is reduced only when it does not fit, down to the existing 5 pt floor.
+  2. Pallet labels: the PO is printed for customers other than Amazon too, when
+     a line has a CRN and a PO ("CRN · PO ..."). Amazon labels keep the PO only.
+  3. Shop Orders: investigated, not implemented. The repository, the CMR, the
+     database and the documentation contain no "Shop Orders" term or
+     classification. The CMR "Goods" field (`goods`) is free text with the default
+     "Computer parts"; the sample data lists four example goods values. None of
+     this is a classification named Shop Orders. No workflow was created.
+  4. Direct HTTP POST test for replacing or removing issued references: approved.
+     Not executed in this session (see the stage 2 status in ENGINEERING_DECISIONS).
+  5. Changelog: a new "Unreleased" section, with no release version. The
+     existing top version (1.3.0) is not changed.
+- Scope: presentation and changelog decisions of stage 2. No change to the
+  business rules of DL-019. Stage 2 is not declared complete by this entry.
+- Rationale: recorded from Felipe's stage 2 final decision message of 2026-11-22.
+- Approved by: Felipe
+- Evidence: commits on `feat/crn-po-model-stage2` after `f098517`; test files
+  `tests/crn_po_stage2_cmr_test.php` and `tests/crn_po_stage2_labels_test.php`.
+- Status: Approved (items 1, 2, 3 and 5). Item 4 is approved; its execution is pending.
+
 ## Not recorded on purpose
 - The 14 pending decisions in `FNCTRL_ENGINEERING_DECISIONS.md`: no formal approval.
 - Update Engine 1C.x work: no evidence of owner approval. Code comments are

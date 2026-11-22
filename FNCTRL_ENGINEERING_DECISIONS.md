@@ -179,3 +179,22 @@ authorization.
 - Status of stage 2: implemented and tested locally (SQLite and PHP suite).
   MariaDB 11.8 validation is pending on Felipe's WSL server. Stage 2 is not
   closed until that validation passes.
+
+### 2026-11-22 — CRN/PO stage 2 — final decisions (DL-020) and review fixes
+- Approved by Felipe: PO on CMR up to 10 pt; PO on pallet labels for non-Amazon
+  CRN + PO lines; Shop Orders investigated and not defined in the repository
+  (no workflow); changelog "Unreleased" section; direct HTTP test approved.
+  Details: `FNCTRL_DECISION_LOG.md`, DL-020.
+- Review fix (not a product decision): `RELEASE_LOCK('cmr_shipment_write')` now
+  runs after `COMMIT` in `save_shipment`, `mark_loaded`, `revert_loaded` and
+  `cancel_shipment`. Before, the lock could be released while the transaction
+  was still open. Guarded by a static check in `tests/crn_po_stage2_test.php`.
+- Open after this review (decisions for Felipe, not implemented):
+  - Reverting a loading lets a correction through again (scenario S5 in
+    `FNCTRL_PLANO_TECNICO_REFERENCIAS.md`). The current test S11 records this
+    behaviour; it is not an approved rule.
+  - The stage 2 rule "cancelled shipment keeps references reserved" (DL-019 item
+    4) supersedes the cancel-archives rule (R11) in the technical plan.
+  - Long CRN values in label boxes still shrink to a small font (same as PO).
+  - Direct HTTP POST test: needs a configured test installation (login, 2FA,
+    licence and test users). It was not executed.
