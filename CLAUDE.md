@@ -4,6 +4,9 @@ PHP (>= 8.3) + MariaDB 11.8 em CloudPanel. Sem framework e sem autoload.
 > A aprovação deste documento não descongela o atualizador, não autoriza
 > alterações no banco e não inicia nenhuma implementação. É a aprovação
 > das regras de engenharia e governança do FNCTRL.
+> Revisão 2.1 das instruções de trabalho (refatoração de 2026-11-22): pendente
+> de aprovação de Felipe. A versão 2.0 aprovada em `FNCTRL_ENGINEERING_DECISIONS.md`
+> continua sendo a referência até essa aprovação.
 ## 1. Identidade e arquitetura
 - Sem framework e sem autoload — decisão deliberada, não dívida.
 - Não propor Composer, PSR-4, DI container, ORM ou camada de abstração
@@ -176,48 +179,98 @@ o código tentar utilizá-las.
   - **Alvo nível 6 para código novo:** decisão pendente.
   - Regra provisória: código novo **não piora** o nível atual. Se o
     analisador reclamar, corrija — não adicione `ignore` nem baseline.
-## 9. Versionamento
-- `VERSION` contém a versão do produto; escrita só por
-  `update_write_version()` a partir de `manifest.version`.
-- Regras do atualizador (comportamento atual):
-  - `version` e `requires` casam com
-    `^\d+\.\d+\.\d+(?:-[A-Za-z0-9.-]+)?$`;
-  - `requires == VERSION` atual (igual);
-  - `version > VERSION` (downgrade e reinstalação bloqueados, exceto
-    `current.'-test'`).
-- **SemVer:** MAJOR quebra, MINOR feature compatível, PATCH correção
-  compatível.
-  - A política SemVer define a **convenção oficial** de versionamento do
-    produto.
-  - O comportamento atual do atualizador continua limitado às validações
-    implementadas em seu código; **não presumir** suporte completo a
-    todas as regras da especificação SemVer.
-- **`plN`** em `PATCH_vX.Y.Z-plN.md` é identificador interno do patch,
-  **não** é SemVer.
-- **Changelog:** `app/data/changelog.php`, editado à mão. Fonte oficial
-  do que o usuário vê.
-- **Histórico:** `plN` antigos **não são renumerados**.
-## 10. Processo e papéis
-**Papéis — governança do FNCTRL:**
-- **Claude Code** — desenvolve, investiga e apresenta evidências.
-  **Não aprova o próprio trabalho nem decide o roadmap.**
-- **ChatGPT** — revisão técnica independente: identifica riscos, questiona
-  decisões, recomenda aprovação ou ajustes. **Não implementa no repositório.**
-- **Felipe** — proprietário do FNCTRL. Decide prioridades, aprova planos,
-  autoriza implementação e dá a aprovação final.
-Uma revisão favorável do ChatGPT **não é autorização** para implementar.
-Só Felipe autoriza implementação.
-**Fluxo:**
-1. **Análise** — pedido, achados, riscos.
-2. **Plano técnico** — arquivos afetados, migrações, testes, versão alvo.
-3. **Revisão técnica independente** — ChatGPT.
-4. **Decisão final** — Felipe aprova.
-5. **Implementação** — só depois da aprovação.
-6. **Testes** — `composer test` + relato do que rodou/foi ignorado.
-7. **Evidências** — o que foi testado e como.
-8. **Nova revisão** — ChatGPT; aprovação final Felipe.
-**Exceções de §10** (tarefa trivial; tarefa aprovada em bloco) pulam
-etapas do **processo de aprovação**, nunca as regras de §5 e §12.
+## 9. Versionamento e releases
+**Estado verificado**
+- `VERSION` local contém `1.6.0`. Só o atualizador escreve esse arquivo
+  (`update_write_version()`), a partir de `manifest.version`.
+- A versão de produção é **1.6**, informada pelo proprietário e **não
+  verificada** em produção. `VERSION`, branch e commit locais não representam
+  a versão de produção.
+- Formato histórico: `X.Y.Z`, com `-plN` (pacote de correção interno, ex.
+  `1.2.7-pl24`) e `-alphaN` (ex. `1.1.0-alpha1`). `plN` não é SemVer.
+  Identificadores antigos **não são renumerados**.
+- Atualizador (comportamento atual): `version` e `requires` casam com
+  `^\d+\.\d+\.\d+(?:-[A-Za-z0-9.-]+)?$`; `requires` deve ser **exatamente** a
+  versão instalada; `version` deve ser maior que a instalada, pelo
+  `version_compare`, exceto `instalada-test`. Downgrade e reinstalação são
+  bloqueados. Consequência: um pacote só instala sobre a versão exatamente
+  anterior que ele declara.
+
+**Política SemVer**
+- MAJOR: mudança incompatível ou transição arquitetural.
+- MINOR: funcionalidade nova compatível.
+- PATCH: correção, segurança ou melhoria compatível.
+- Pré-lançamento: `-alpha.N`, `-beta.N`, `-rc.N`, só depois da transição abaixo.
+- Recomendar o incremento pelo impacto real das mudanças. Publicar um número
+  é decisão de Felipe.
+
+**Regras**
+1. Não incrementar a versão a cada commit. Agrupar mudanças em release coerente.
+2. Nunca inventar número nem reutilizar versão já publicada.
+3. Versão de desenvolvimento nunca é tratada como versão de produção.
+4. Declarar explicitamente mudanças incompatíveis e requisitos de migração.
+5. Manter `VERSION`, manifest, `PATCH_*`, changelog e documentação com o mesmo número.
+6. Discrepância entre referências de versão: investigar e reportar. Não ajustar
+   para parecer consistente.
+7. Sem tag Git, release, push, merge ou deploy sem autorização explícita. Sem
+   alterar `VERSION`, metadados de migração ou artefatos de release sem
+   autorização específica.
+
+**Documentação de release.** Campos: número; data; status (`alpha`, `beta`,
+`rc` ou `estável`); novidades; melhorias; correções; segurança; mudanças
+incompatíveis; requisitos de banco e migração; notas de compatibilidade.
+Onde: `PATCH_vX.Y.Z[-plN].md` (técnico) e `app/data/changelog.php` (o que o
+usuário vê, em EN/PT/NL).
+
+**Transição (proposta, não implementada)**
+- A série `-plN` continua até Felipe decidir o fim da série atual.
+- `-alpha.N`, `-beta.N` e `-rc.N` só entram depois de testar o atualizador com
+  esse formato, incluindo a ordenação pelo `version_compare` e a regra de `requires`.
+- Arquivos antigos não são renomeados.
+## 10. Processo de trabalho e governança
+**Quatro etapas, proporcionais à tarefa**
+1. **Proposta** — o que será feito, o problema que resolve e a abordagem.
+   Curta, sem ensaio técnico.
+2. **Análise** — arquivos, convenções, dependências, riscos e a solução mais
+   simples. Tarefa simples: análise breve, sem relatório.
+3. **Implementação** — código direto, reaproveitando o que existe, dentro do escopo.
+4. **Correção** — testes relevantes, `php -l`, regressões. Repetir a validação
+   depois de cada correção. Declarar o que não foi possível validar.
+
+Uma tarefa não está concluída só porque o código foi escrito.
+
+**Autonomia técnica.** Claude Code pode escolher detalhes de implementação,
+organizar correções pequenas, corrigir defeitos encontrados dentro da tarefa
+autorizada e escolher o método de teste existente. Deve perguntar a Felipe
+quando: a regra de produto ou de negócio não está clara; há soluções com
+comportamento de produto materialmente diferente; a decisão muda arquitetura
+aprovada; uma operação de alto risco exige autorização específica; ou o escopo
+não permite prosseguir com segurança. Autonomia técnica não dá autoridade
+sobre decisões de produto.
+
+**Papéis (governança aprovada)**
+- **Claude Code** — desenvolve, investiga e apresenta evidências. **Não aprova
+  o próprio trabalho nem decide o roadmap.**
+- **ChatGPT** — revisão técnica independente: riscos, questionamento de
+  decisões, recomendação de aprovação ou ajustes. **Não implementa no repositório.**
+- **Felipe** — proprietário. Decide prioridades, aprova planos e autoriza
+  implementação.
+
+**Fluxo para mudança de código**
+1. Plano técnico: arquivos afetados, migrações, testes, versão alvo.
+2. Revisão técnica independente (ChatGPT). Revisão favorável **não é autorização**.
+3. Decisão final de Felipe.
+4. Implementação, só depois da aprovação.
+5. Testes, com relato do que rodou e do que foi ignorado; evidências.
+6. Nova revisão (ChatGPT) e aprovação final de Felipe.
+
+Exceções (tarefa trivial; tarefa aprovada em bloco) dispensam etapas de
+aprovação, nunca as regras de §5 e §12. Um pedido explícito de Felipe com
+escopo claro autoriza a implementação; as etapas 2 e 6 (revisão do ChatGPT)
+continuam valendo, salvo nas exceções acima.
+
+**Memória automática** pode guardar preferências de trabalho, mas nunca
+substitui este arquivo nem as decisões aprovadas.
 ## 11. Entrega, patches e changelog
 - Cada mudança sai como `PATCH_vX.Y.Z-plN.md` + `manifest.json`
   (`version`, `requires`, `files` com sha256).
@@ -237,6 +290,7 @@ etapas do **processo de aprovação**, nunca as regras de §5 e §12.
 - Criar camada de abstração, ORM, repositório, DI container.
 - Editar `config.php`, `storage/`, `install.lock`.
 - Editar `VERSION` fora de release formalmente aprovada.
+- Criar tag Git, release, push, merge ou deploy.
 - Rodar migração à mão em produção (desenvolvimento conforme §4).
 - Alterar `bootstrap.php` sem justificativa técnica e aprovação
   (exceção estreita: `require` para arquivo novo de tarefa já aprovada).
