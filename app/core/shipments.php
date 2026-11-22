@@ -1,7 +1,70 @@
 <?php
 declare(strict_types=1);
 
-function validate_shipment(array $d, bool $editing=false): array {
+/** Active references of a shipment keyed by position: what an edit is compared with. @return array<int,array<string,mixed>> */
+function shipment_active_refs(PDO $pdo, string $sh): array {
+    $q=$pdo->prepare('SELECT position,crn,crn_display,po,ref_type,ref_value FROM shipment_refs WHERE sh=? AND active=1 ORDER BY position');
+    $q->execute([$sh]);$out=[];
+    foreach($q->fetchAll(PDO::FETCH_ASSOC) as $r)$out[(int)$r['position']]=$r;
+    return $out;
+}
+/**
+ * Stage 2: a PO-only line that already exists at this position with the same PO stays valid when the setting
+ * allow_po_without_crn is turned off later. A new PO-only line still needs the setting.
+ * @param array<int,array<string,mixed>> $existingRefs
+ */
+function shipment_po_only_kept(int $position, string $po, array $existingRefs): bool {
+    $old=$existingRefs[$position]??null;
+    return $po!==''&&is_array($old)&&(string)($old['ref_type']??'')==='po'&&strtoupper(trim((string)($old['po']??'')))===$po;
+}
+/**
+ * Stage 2: compares the stored active references of a shipment with the new set (both by position).
+ * 'lost' = a reference is removed or replaced (its CRN/PO identity changes, or a PO is removed or changed); these are
+ * admin-only with a justification. 'added' = a new position, or a PO added to an existing CRN line (correction only).
+ * @param list<array<string,mixed>> $old
+ * @param list<array<string,mixed>> $new
+ * @return array{added:list<int>,lost:list<int>}
+ */
+function shipment_ref_changes(array $old, array $new): array {
+    $oldBy=[];foreach($old as $r)$oldBy[(int)$r['position']]=$r;
+    $newBy=[];foreach($new as $r)$newBy[(int)$r['position']]=$r;
+    $added=[];$lost=[];
+    foreach(array_unique(array_merge(array_keys($oldBy),array_keys($newBy))) as $p){
+        $o=$oldBy[$p]??null;$n=$newBy[$p]??null;
+        if($o===null){$added[]=$p;continue;}
+        if($n===null){$lost[]=$p;continue;}
+        $oPo=strtoupper(trim((string)($o['po']??'')));$nPo=strtoupper(trim((string)($n['po']??'')));
+        $sameLine=(string)($o['ref_type']??'')===(string)($n['ref_type']??'')&&(string)$o['ref_value']===(string)$n['ref_value'];
+        if(!$sameLine||($oPo!==''&&$oPo!==$nPo)){$lost[]=$p;continue;}
+        if($oPo===''&&$nPo!=='')$added[]=$p;
+    }
+    sort($added);sort($lost);
+    return ['added'=>$added,'lost'=>$lost];
+}
+/**
+ * Stage 2: copies the references an edit removes or replaces into shipment_refs_archive (no history event: the
+ * "Correction" event already keeps the previous references).
+ * @param list<array<string,mixed>> $oldRefs
+ * @param list<int> $positions
+ */
+function shipment_archive_refs(PDO $pdo, string $sh, array $oldRefs, array $positions, int $rev, string $reason): void {
+    $login=(string)(((current_user())??[])['login']??'');
+    $st=$pdo->prepare('INSERT INTO shipment_refs_archive(sh,rev,position,ref_type,crn,crn_display,ref_value,po,archived_at,archived_by,archive_reason) VALUES(?,?,?,?,?,?,?,?,UTC_TIMESTAMP(),?,?)');
+    foreach($oldRefs as $o){
+        if(!in_array((int)$o['position'],$positions,true))continue;
+        $st->execute([$sh,$rev,(int)$o['position'],(string)$o['ref_type'],$o['crn']??null,(string)($o['crn_display']??''),(string)$o['ref_value'],(string)($o['po']??''),$login,$reason]);
+    }
+}
+/** Stage 2: one active reference line. A duplicate that got past the pre-checks becomes a readable message. */
+function shipment_insert_ref(PDO $pdo, string $sh, array $r): void {
+    try{
+        $pdo->prepare('INSERT INTO shipment_refs(sh,position,crn,crn_display,po,active,ref_type,ref_value) VALUES(?,?,?,?,?,1,?,?)')->execute([$sh,$r['position'],$r['crn'],$r['typed'],$r['po'],$r['ref_type'],$r['ref_value']]);
+    }catch(PDOException $e){
+        if((int)($e->errorInfo[1]??0)===1062)throw new RuntimeException(t('err_ref_in_use'),0,$e);
+        throw $e;
+    }
+}
+function validate_shipment(array $d, bool $editing=false, array $existingRefs=[]): array {
     $errors=[];$company=trim((string)($d['company']??''));
     if($company==='')$errors[]=t('err_company_required');
     $p=filter_var($d['pallets']??null,FILTER_VALIDATE_INT);if($p===false||$p<1||$p>99)$errors[]=t('err_pallets');
@@ -15,15 +78,17 @@ function validate_shipment(array $d, bool $editing=false): array {
     // v1.4.0-pl4: the installation's own reference format (ref_config(); learned once from existing shipments in pl5)
     $refCfg=ref_config();$refPattern=ref_describe($refCfg['segments']);$refExample=ref_example_text($refCfg);
     for($i=1;$i<=10;$i++){
-      $value=mb_strtoupper(trim((string)($d['crn'][$i]??'')),'UTF-8');$po=mb_strtoupper(trim((string)($d['po'][$i]??'')),'UTF-8');if($value===''){if($po==='')continue;if(!$poOnly){$errors[]=sprintf(t('err_po_no_ref'),$i);continue;}if(mb_strlen($po)>40)$errors[]=sprintf(t('err_ref_length'),$i);$refs[]=['position'=>$i,'ref_type'=>'po','ref_value'=>$po,'crn'=>null,'typed'=>'','po'=>$po];continue;}
+      $value=mb_strtoupper(trim((string)($d['crn'][$i]??'')),'UTF-8');$po=mb_strtoupper(trim((string)($d['po'][$i]??'')),'UTF-8');if($value===''){if($po==='')continue;if(!$poOnly&&!shipment_po_only_kept($i,$po,$existingRefs)){$errors[]=sprintf(t('err_po_no_ref'),$i);continue;}if(mb_strlen($po)>40)$errors[]=sprintf(t('err_ref_length'),$i);$refs[]=['position'=>$i,'ref_type'=>'po','ref_value'=>$po,'crn'=>null,'typed'=>'','po'=>$po];continue;}
       $normal=normalize_crn($value);$isCrn=ref_match($value,$refCfg,false)!==null;
       if(!$isCrn&&!$refCfg['extra']&&$refCfg['segments']!==[])$errors[]=t('err_ref_pattern',['n'=>$i,'pattern'=>$refPattern,'example'=>$refExample]);
       if(mb_strlen($value)>40)$errors[]=sprintf(t('err_ref_length'),$i);
       if($amazon&&$po==='')$errors[]=sprintf(t('err_amazon_po'),$i);
-      $refs[]=['position'=>$i,'ref_type'=>$isCrn?'crn':'other','ref_value'=>$isCrn?$normal:$value,'crn'=>$isCrn?$normal:'OTHER-'.strtoupper(substr(hash('sha256',$value),0,24)),'typed'=>$value,'po'=>$amazon?$po:''];
+      $refs[]=['position'=>$i,'ref_type'=>$isCrn?'crn':'other','ref_value'=>$isCrn?$normal:$value,'crn'=>$isCrn?$normal:'OTHER-'.strtoupper(substr(hash('sha256',$value),0,24)),'typed'=>$value,'po'=>$po];
     }
     $manual=($d['sh_mode']??'auto')==='manual';
     if(!$manual&&count($refs)===0)$errors[]=t('err_first_ref');
+    // stage 2: an Amazon order always has a PO; a manual Amazon shipment without references is the case left open
+    if($amazon&&$manual&&$refs===[])$errors[]=t('err_amazon_po_required');
     if($manual){$reason=trim((string)($d['manual_reason']??''));if(mb_strlen($reason)<5||mb_strlen($reason)>200)$errors[]=t('err_manual_reason');}
     $seen=[];$seenPo=[];foreach($refs as $r){if($r['ref_type']==='crn'){if(isset($seen[$r['ref_value']]))$errors[]=t('err_duplicate_crn');$seen[$r['ref_value']]=true;}if($r['po']!==''){if(isset($seenPo[$r['po']]))$errors[]=t('err_duplicate_po');$seenPo[$r['po']]=true;}}
     // a PO-only line never defines the SH: the first reference must be a CRN or an other reference
@@ -110,8 +175,8 @@ function shipment_refs_assert_available(PDO $pdo, array $refs, ?string $editSh):
 }
 function save_shipment(array $d, ?string $editSh=null): string {
     $GLOBALS['FN_LAST_CUSTOMER_CREATED']=false;
-    if($editSh!==null){$reason=trim((string)($d['correction_reason']??''));if(mb_strlen($reason)<3||mb_strlen($reason)>500)throw new RuntimeException(t('err_correction_reason'));$st=db()->prepare('SELECT sh_mode,manual_reason FROM shipments WHERE sh=?');$st->execute([$editSh]);$existing=$st->fetch();if($existing){$d['sh_mode']=$existing['sh_mode']==='manual'?'manual':'auto';if($existing['sh_mode']==='manual'){$d['manual_reason']=$d['manual_reason']??$existing['manual_reason']??'Existing manual shipment';$d['manual_sh_kind']='sequence';}}}
-    [$errors,$refs,$sh,$amazon,$manual]=validate_shipment($d,$editSh!==null);
+    if($editSh!==null){require_perm('shipments.correct');$reason=trim((string)($d['correction_reason']??''));if(mb_strlen($reason)<3||mb_strlen($reason)>500)throw new RuntimeException(t('err_correction_reason'));$st=db()->prepare('SELECT sh_mode,manual_reason FROM shipments WHERE sh=?');$st->execute([$editSh]);$existing=$st->fetch();if($existing){$d['sh_mode']=$existing['sh_mode']==='manual'?'manual':'auto';if($existing['sh_mode']==='manual'){$d['manual_reason']=$d['manual_reason']??$existing['manual_reason']??'Existing manual shipment';$d['manual_sh_kind']='sequence';}}}
+    [$errors,$refs,$sh,$amazon,$manual]=validate_shipment($d,$editSh!==null,$editSh!==null?shipment_active_refs(db(),$editSh):[]);
     if($errors)throw new RuntimeException(implode(' ',$errors));
     $needsManualSequence=false;$needsAutoSequence=false;if($editSh!==null){$sh=$editSh;} elseif($manual&&($d['manual_sh_kind']??'sequence')==='sequence'){$needsManualSequence=true;$sh='';} elseif(!$manual&&ref_config()['mode']!=='reference'){$needsAutoSequence=true;$sh='';}
     $actor=current_user()??[];
@@ -152,6 +217,13 @@ function save_shipment(array $d, ?string $editSh=null): string {
         $q=$pdo->prepare('SELECT * FROM shipments WHERE sh=? FOR UPDATE');$q->execute([$editSh]);$old=$q->fetch();if(!$old||$old['cmr_status']==='Cancelled')throw new RuntimeException(t('err_cancelled_correct'));if($old['loading_status']==='Loaded')throw new RuntimeException(t('err_loaded_correct'));
         $rev=(int)$old['rev']+1;
         $oldRefsQ=$pdo->prepare('SELECT position,crn,crn_display,po,ref_type,ref_value FROM shipment_refs WHERE sh=? AND active=1 ORDER BY position FOR UPDATE');$oldRefsQ->execute([$editSh]);$oldRefs=$oldRefsQ->fetchAll(PDO::FETCH_ASSOC);
+        // stage 2: removing or replacing an issued reference is admin-only and needs a justification; the old line is archived
+        $changes=shipment_ref_changes($oldRefs,$refs);
+        if($changes['lost']!==[]){
+          if((string)(((current_user())??[])['role']??'')!=='admin')throw new RuntimeException(t('err_ref_change_admin'));
+          if(mb_strlen(trim((string)($d['correction_reason']??'')))<10)throw new RuntimeException(t('err_ref_change_reason'));
+          shipment_archive_refs($pdo,$editSh,$oldRefs,$changes['lost'],(int)$old['rev'],trim((string)$d['correction_reason']));
+        }
         $sql='UPDATE shipments SET customer_id=?,rev=?,company=?,street=?,postcode_city=?,country=?,country_iso=?,is_amazon=?,pallets=?,ctn=?,gross_kg=?,net_kg=0,net_kg_manual=?,goods=?,instructions=?,planned_carrier=?,cmr_date=?,last_change_at=UTC_TIMESTAMP(),last_change_by=? WHERE sh=?';
         $pdo->prepare($sql)->execute([$customerId,$rev,$snapshot['company'],$snapshot['street'],$snapshot['postcode_city'],$snapshot['country'],$snapshot['country_iso'],(int)$amazon,(int)$d['pallets'],(int)$d['ctn'],number_format((float)$d['gross_kg'],2,'.',''),$netValue,(trim((string)($d['goods']??''))!==''?trim((string)$d['goods']):'Computer Parts'),trim((string)($d['instructions']??'')),trim((string)($d['planned_carrier']??'')),(string)$d['cmr_date'],current_user()['login'],$editSh]);
         $pdo->prepare('DELETE FROM shipment_refs WHERE sh=?')->execute([$editSh]);
@@ -163,7 +235,7 @@ function save_shipment(array $d, ?string $editSh=null): string {
         $pdo->prepare('INSERT INTO shipments('.$columns.') VALUES('.$values.')')->execute($params);
       }
       foreach($refs as $r){
-        $legacy=$r['crn'];$pdo->prepare('INSERT INTO shipment_refs(sh,position,crn,crn_display,po,active,ref_type,ref_value) VALUES(?,?,?,?,?,1,?,?)')->execute([$sh,$r['position'],$legacy,$r['typed'],$r['po'],$r['ref_type'],$r['ref_value']]);
+        shipment_insert_ref($pdo,$sh,$r);
       }
       $digits=(int)$d['pallets']>99?3:2;
       $ins=$pdo->prepare("INSERT INTO pallets(sh,pallet_no,code,status) VALUES(?,?,?,'active') ON DUPLICATE KEY UPDATE status='active'");

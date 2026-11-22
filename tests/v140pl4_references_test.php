@@ -98,7 +98,7 @@ $oldShip = ['company' => 'X', 'pallets' => '1', 'ctn' => '1', 'gross_kg' => '1',
 [$newErr] = validate_shipment($oldShip); [$editErr] = validate_shipment($oldShip, true);
 check('a new shipment must follow the format, an edited old one with an older-format reference is accepted', $newErr !== [] && $editErr === []);
 $shipCode = (string)file_get_contents($root . '/app/core/shipments.php');
-check('editing an existing shipment does not re-check its first reference against the current format', str_contains($shipCode, 'validate_shipment($d,$editSh!==null)') && str_contains($shipCode, "if(!\$editing&&!\$manual&&\$refCfg['mode']==='reference'"));
+check('editing an existing shipment does not re-check its first reference against the current format', str_contains($shipCode, 'validate_shipment($d,$editSh!==null,') && str_contains($shipCode, "if(!\$editing&&!\$manual&&\$refCfg['mode']==='reference'"));
 $codeHits = [];
 foreach (['app', 'public', 'bin'] as $dir) foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator("$root/$dir", FilesystemIterator::SKIP_DOTS)) as $f) if (in_array($f->getExtension(), ['php', 'js', 'csv'], true) && str_contains((string)file_get_contents($f->getPathname()), 'NNR')) $codeHits[] = substr($f->getPathname(), strlen($root) + 1);
 check('no reference format of the first installation written in the application code', $codeHits === []);
