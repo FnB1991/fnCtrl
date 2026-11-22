@@ -144,6 +144,14 @@ $errorTexts = static function (string $body): string {
 // Error keys are compared against the message in any of the three languages (the session language is not chosen here).
 $langs = [];
 foreach (['en', 'pt', 'nl'] as $l) { $langs[$l] = require __DIR__ . '/../lang/' . $l . '.php'; }
+// A refused save may answer 200 (message on the page) or with a redirect that carries the message in the session. For a
+// redirect, the page it leads to is read on the same session, so the message is found in both cases.
+$resultBody = static function (array $res) use ($http, $sh): string {
+    if (in_array($res['status'], [301, 302, 303], true)) {
+        return $http('GET', 'index.php?p=new&edit=' . rawurlencode($sh))['body'];
+    }
+    return $res['body'];
+};
 $errorIs = static function (string $body, string $key) use ($langs, $errorTexts): bool {
     $shown = $errorTexts($body);
     foreach ($langs as $T) { if (isset($T[$key]) && $shown !== '' && str_contains($shown, (string)$T[$key])) { return true; } }
@@ -215,7 +223,8 @@ $check('the test shipment has a CRN to exercise', $firstCrn !== null);
 if ($firstCrn === null) { echo "STOP: FN_TEST_HTTP_SH needs a CRN reference.\n"; exit(3); }
 $i = (int)preg_replace('/\D/', '', $firstCrn);
 $origCrn = (string)$editBase["crn[$i]"];
-$newCrn = 'HTTP' . substr((string)bin2hex(random_bytes(3)), 0, 6);
+// A CRN in the application's format: year and month (YYMM) + "NNR" + 6 to 8 digits.
+$newCrn = '2611NNR' . random_int(100000, 999999);
 
 // A POST that replaces CRN $i with $newCrn; the caller picks the session through the cookie jar.
 $replaceCrn = static function (array $pageFields, string $reason, bool $withToken = true) use ($newCrn, $i, $http, $sh): array {
@@ -253,7 +262,7 @@ $opPage = $http('GET', 'index.php?p=new&edit=' . rawurlencode($sh));
 $opFields = $formFields($opPage['body']);
 $before = $snapshot($pdo, $sh);
 $opPost = $replaceCrn($opFields, 'operator tries to replace an issued reference now');
-$check('operator replacing an issued CRN is refused with err_ref_change_admin', $errorIs($opPost['body'], 'err_ref_change_admin'), 'HTTP ' . $opPost['status']);
+$check('operator replacing an issued CRN is refused with err_ref_change_admin', $errorIs($resultBody($opPost), 'err_ref_change_admin'), 'HTTP ' . $opPost['status'] . ', shown: "' . $errorTexts($resultBody($opPost)) . '"');
 $check('operator attempt leaves the database unchanged', $snapshot($pdo, $sh) === $before);
 
 // ---------------------------------------------------------------- scenario 3: admin, justification too short
@@ -261,7 +270,7 @@ $adminAgain = $login($env('FN_TEST_HTTP_ADMIN_LOGIN'), $env('FN_TEST_HTTP_ADMIN_
 $adminFields = $formFields($http('GET', 'index.php?p=new&edit=' . rawurlencode($sh))['body']);
 $before = $snapshot($pdo, $sh);
 $shortPost = $replaceCrn($adminFields, 'short');
-$check('admin with a 5-character justification is refused with err_ref_change_reason', $errorIs($shortPost['body'], 'err_ref_change_reason'), 'HTTP ' . $shortPost['status'] . ', shown: "' . $errorTexts($shortPost['body']) . '"');
+$check('admin with a 5-character justification is refused with err_ref_change_reason', $errorIs($resultBody($shortPost), 'err_ref_change_reason'), 'HTTP ' . $shortPost['status'] . ', shown: "' . $errorTexts($resultBody($shortPost)) . '"');
 $check('short justification leaves the database unchanged', $snapshot($pdo, $sh) === $before);
 
 // ---------------------------------------------------------------- scenario 4: POST without CSRF token
@@ -277,7 +286,7 @@ $check('create POST with edit= pointing at an existing shipment does not alter i
 // ---------------------------------------------------------------- scenario 6: admin, valid justification (accepted)
 $archBefore = (int)$pdo->query('SELECT COUNT(*) FROM shipment_refs_archive WHERE sh=' . $pdo->quote($sh))->fetchColumn();
 $okPost = $replaceCrn($adminFields, 'HTTP test: admin replaces an issued CRN with a valid justification');
-$check('admin with a valid justification is accepted (redirect)', in_array($okPost['status'], [301, 302, 303], true), 'HTTP ' . $okPost['status'] . ', shown: "' . $errorTexts($okPost['body']) . '"');
+$check('admin with a valid justification is accepted (redirect)', in_array($okPost['status'], [301, 302, 303], true), 'HTTP ' . $okPost['status'] . ', shown: "' . $errorTexts($resultBody($okPost)) . '"');
 $archAfter = (int)$pdo->query('SELECT COUNT(*) FROM shipment_refs_archive WHERE sh=' . $pdo->quote($sh))->fetchColumn();
 $check('the replaced reference is archived (one more archive row)', $archAfter === $archBefore + 1, "before $archBefore after $archAfter");
 $crnNow = $pdo->prepare("SELECT COUNT(*) FROM shipment_refs WHERE sh=? AND ref_type='crn' AND crn_unique=?");
