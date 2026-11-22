@@ -232,7 +232,7 @@ $replaceCrn = static function (array $pageFields, string $reason, bool $withToke
 // ---------------------------------------------------------------- scenario 1: viewer is refused (no change)
 // One cookie jar is used for the whole run: each login replaces the session, so the roles run in sequence.
 $viewerLogin = $login($env('FN_TEST_HTTP_VIEWER_LOGIN'), $env('FN_TEST_HTTP_VIEWER_PASS'), 'FN_TEST_HTTP_VIEWER_TOTP');
-$check('viewer login reaches the application', $viewerLogin['status'] === 302 && !str_contains($viewerLogin['location'], 'login.php'), $viewerLogin['location']);
+$check('viewer login reaches the application', $viewerLogin['status'] === 302 && !str_contains($viewerLogin['location'], 'login.php'), 'HTTP ' . $viewerLogin['status'] . ', location "' . $viewerLogin['location'] . '"');
 $before = $snapshot($pdo, $sh);
 $vGet = $http('GET', 'index.php?p=new&edit=' . rawurlencode($sh));
 $check('viewer GET of the correction page is refused (403)', $vGet['status'] === 403, 'HTTP ' . $vGet['status']);
@@ -248,7 +248,7 @@ $check('viewer attempt leaves the database unchanged', $snapshot($pdo, $sh) === 
 // The operator is the same browser session pattern: a fresh login with its own cookie jar is done by a separate run
 // of this test; here the operator is logged in through the operator credentials after the viewer, in its own jar.
 $operatorLogin = $login($env('FN_TEST_HTTP_OPERATOR_LOGIN'), $env('FN_TEST_HTTP_OPERATOR_PASS'), 'FN_TEST_HTTP_OPERATOR_TOTP');
-$check('operator login reaches the application', $operatorLogin['status'] === 302 && !str_contains($operatorLogin['location'], 'login.php'), $operatorLogin['location']);
+$check('operator login reaches the application', $operatorLogin['status'] === 302 && !str_contains($operatorLogin['location'], 'login.php'), 'HTTP ' . $operatorLogin['status'] . ', location "' . $operatorLogin['location'] . '"');
 $opPage = $http('GET', 'index.php?p=new&edit=' . rawurlencode($sh));
 $opFields = $formFields($opPage['body']);
 $before = $snapshot($pdo, $sh);
@@ -261,7 +261,7 @@ $adminAgain = $login($env('FN_TEST_HTTP_ADMIN_LOGIN'), $env('FN_TEST_HTTP_ADMIN_
 $adminFields = $formFields($http('GET', 'index.php?p=new&edit=' . rawurlencode($sh))['body']);
 $before = $snapshot($pdo, $sh);
 $shortPost = $replaceCrn($adminFields, 'short');
-$check('admin with a 5-character justification is refused with err_ref_change_reason', $errorIs($shortPost['body'], 'err_ref_change_reason'), 'HTTP ' . $shortPost['status']);
+$check('admin with a 5-character justification is refused with err_ref_change_reason', $errorIs($shortPost['body'], 'err_ref_change_reason'), 'HTTP ' . $shortPost['status'] . ', shown: "' . $errorTexts($shortPost['body']) . '"');
 $check('short justification leaves the database unchanged', $snapshot($pdo, $sh) === $before);
 
 // ---------------------------------------------------------------- scenario 4: POST without CSRF token
@@ -277,7 +277,7 @@ $check('create POST with edit= pointing at an existing shipment does not alter i
 // ---------------------------------------------------------------- scenario 6: admin, valid justification (accepted)
 $archBefore = (int)$pdo->query('SELECT COUNT(*) FROM shipment_refs_archive WHERE sh=' . $pdo->quote($sh))->fetchColumn();
 $okPost = $replaceCrn($adminFields, 'HTTP test: admin replaces an issued CRN with a valid justification');
-$check('admin with a valid justification is accepted (redirect)', in_array($okPost['status'], [301, 302, 303], true), 'HTTP ' . $okPost['status']);
+$check('admin with a valid justification is accepted (redirect)', in_array($okPost['status'], [301, 302, 303], true), 'HTTP ' . $okPost['status'] . ', shown: "' . $errorTexts($okPost['body']) . '"');
 $archAfter = (int)$pdo->query('SELECT COUNT(*) FROM shipment_refs_archive WHERE sh=' . $pdo->quote($sh))->fetchColumn();
 $check('the replaced reference is archived (one more archive row)', $archAfter === $archBefore + 1, "before $archBefore after $archAfter");
 $crnNow = $pdo->prepare("SELECT COUNT(*) FROM shipment_refs WHERE sh=? AND ref_type='crn' AND crn_unique=?");
