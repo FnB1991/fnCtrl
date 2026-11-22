@@ -14,6 +14,8 @@ declare(strict_types=1);
 //   FN_TEST_HTTP_ADMIN_LOGIN / FN_TEST_HTTP_ADMIN_PASS
 //   FN_TEST_HTTP_OPERATOR_LOGIN / FN_TEST_HTTP_OPERATOR_PASS   operator with shipments.correct
 //   FN_TEST_HTTP_VIEWER_LOGIN / FN_TEST_HTTP_VIEWER_PASS       viewer without shipments.correct
+//   FN_TEST_HTTP_ADMIN_TOTP / FN_TEST_HTTP_OPERATOR_TOTP / FN_TEST_HTTP_VIEWER_TOTP
+//       base32 2FA key of an account that has 2FA (optional; needed only for accounts that ask for a code)
 //
 // Run on the WSL test server only:  php tests/crn_po_stage2_http_test.php
 // Accounts whose login requires a second factor cannot complete this test; it reports that and stops.
@@ -140,19 +142,57 @@ $errorIs = static function (string $body, string $key) use ($langs, $errorTexts)
 };
 
 // ---------------------------------------------------------------- login
-$login = static function (string $user, string $pass) use ($http, $formFields): array {
+// TOTP, as the application computes it (RFC 6238: SHA-1, 30 seconds, 6 digits). The secret is the base32 key shown at
+// enrolment, read from an environment variable and never printed. The application refuses a code it has already accepted
+// for the same user (totp_last_step), so each login with 2FA waits for a new 30-second step.
+$b32Decode = static function (string $v): string {
+    $alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
+    $bits = '';
+    foreach (str_split(strtoupper(str_replace([' ', '-'], '', rtrim($v, '=')))) as $ch) {
+        $n = strpos($alphabet, $ch);
+        if ($n === false) { throw new InvalidArgumentException('Invalid base32 TOTP key.'); }
+        $bits .= str_pad(decbin($n), 5, '0', STR_PAD_LEFT);
+    }
+    $out = '';
+    for ($i = 0; $i + 8 <= strlen($bits); $i += 8) { $out .= chr((int)bindec(substr($bits, $i, 8))); }
+    return $out;
+};
+$totpCode = static function (string $b32, int $step) use ($b32Decode): string {
+    $counter = pack('N2', ($step >> 32) & 0xffffffff, $step & 0xffffffff);
+    $hash = hash_hmac('sha1', $counter, $b32Decode($b32), true);
+    $offset = ord($hash[19]) & 0x0f;
+    $bin = ((ord($hash[$offset]) & 0x7f) << 24) | ((ord($hash[$offset + 1]) & 0xff) << 16)
+         | ((ord($hash[$offset + 2]) & 0xff) << 8) | (ord($hash[$offset + 3]) & 0xff);
+    return str_pad((string)($bin % 1000000), 6, '0', STR_PAD_LEFT);
+};
+$lastTotpStep = null;
+
+$login = static function (string $user, string $pass, string $totpEnv) use ($http, $formFields, $env, $totpCode, &$lastTotpStep): array {
     $page = $http('GET', 'login.php');
     $form = $formFields($page['body'], ['login' => $user, 'password' => $pass]);
     $res = $http('POST', 'login.php', $form);
     $loc = preg_match('/^Location:\s*(\S+)/mi', $res['headers'], $m) ? $m[1] : '';
-    return ['status' => $res['status'], 'location' => $loc];
+    if (str_contains($loc, 'step=2fa')) {
+        $key = $env($totpEnv);
+        if ($key === '') { return ['status' => $res['status'], 'location' => $loc, 'needs_totp' => true]; }
+        do {
+            $step = intdiv(time(), 30);
+            if ($lastTotpStep !== null && $step <= $lastTotpStep) { sleep(1); }
+        } while ($lastTotpStep !== null && $step <= $lastTotpStep);
+        $lastTotpStep = $step;
+        $page2 = $http('GET', 'login.php?step=2fa');
+        $form2 = $formFields($page2['body'], ['action' => 'verify_2fa', 'code' => $totpCode($key, $step)]);
+        $res = $http('POST', 'login.php?step=2fa', $form2);
+        $loc = preg_match('/^Location:\s*(\S+)/mi', $res['headers'], $m2) ? $m2[1] : '';
+    }
+    return ['status' => $res['status'], 'location' => $loc, 'needs_totp' => false];
 };
 
 echo "crn_po stage 2 HTTP test against $base (database $dbName)\n";
 
-$admin = $login($env('FN_TEST_HTTP_ADMIN_LOGIN'), $env('FN_TEST_HTTP_ADMIN_PASS'));
-if (str_contains($admin['location'], '2fa')) {
-    echo "STOP: the admin account needs a second factor on the test server. Disable it for this test account or provide a session.\n";
+$admin = $login($env('FN_TEST_HTTP_ADMIN_LOGIN'), $env('FN_TEST_HTTP_ADMIN_PASS'), 'FN_TEST_HTTP_ADMIN_TOTP');
+if ($admin['needs_totp']) {
+    echo "STOP: the admin account needs a second factor. Set FN_TEST_HTTP_ADMIN_TOTP to its base32 key (never paste it in chat).\n";
     exit(3);
 }
 $check('admin login reaches the application', $admin['status'] === 302 && !str_contains($admin['location'], 'login.php'), $admin['location']);
@@ -181,7 +221,7 @@ $replaceCrn = static function (array $pageFields, string $reason, bool $withToke
 
 // ---------------------------------------------------------------- scenario 1: viewer is refused (no change)
 // One cookie jar is used for the whole run: each login replaces the session, so the roles run in sequence.
-$viewerLogin = $login($env('FN_TEST_HTTP_VIEWER_LOGIN'), $env('FN_TEST_HTTP_VIEWER_PASS'));
+$viewerLogin = $login($env('FN_TEST_HTTP_VIEWER_LOGIN'), $env('FN_TEST_HTTP_VIEWER_PASS'), 'FN_TEST_HTTP_VIEWER_TOTP');
 $check('viewer login reaches the application', $viewerLogin['status'] === 302 && !str_contains($viewerLogin['location'], 'login.php'), $viewerLogin['location']);
 $before = $snapshot($pdo, $sh);
 $vGet = $http('GET', 'index.php?p=new&edit=' . rawurlencode($sh));
@@ -193,7 +233,7 @@ $check('viewer attempt leaves the database unchanged', $snapshot($pdo, $sh) === 
 // ---------------------------------------------------------------- scenario 2: operator with shipments.correct
 // The operator is the same browser session pattern: a fresh login with its own cookie jar is done by a separate run
 // of this test; here the operator is logged in through the operator credentials after the viewer, in its own jar.
-$operatorLogin = $login($env('FN_TEST_HTTP_OPERATOR_LOGIN'), $env('FN_TEST_HTTP_OPERATOR_PASS'));
+$operatorLogin = $login($env('FN_TEST_HTTP_OPERATOR_LOGIN'), $env('FN_TEST_HTTP_OPERATOR_PASS'), 'FN_TEST_HTTP_OPERATOR_TOTP');
 $check('operator login reaches the application', $operatorLogin['status'] === 302 && !str_contains($operatorLogin['location'], 'login.php'), $operatorLogin['location']);
 $opPage = $http('GET', 'index.php?p=new&edit=' . rawurlencode($sh));
 $opFields = $formFields($opPage['body']);
@@ -203,7 +243,7 @@ $check('operator replacing an issued CRN is refused with err_ref_change_admin', 
 $check('operator attempt leaves the database unchanged', $snapshot($pdo, $sh) === $before);
 
 // ---------------------------------------------------------------- scenario 3: admin, justification too short
-$adminAgain = $login($env('FN_TEST_HTTP_ADMIN_LOGIN'), $env('FN_TEST_HTTP_ADMIN_PASS'));
+$adminAgain = $login($env('FN_TEST_HTTP_ADMIN_LOGIN'), $env('FN_TEST_HTTP_ADMIN_PASS'), 'FN_TEST_HTTP_ADMIN_TOTP');
 $adminFields = $formFields($http('GET', 'index.php?p=new&edit=' . rawurlencode($sh))['body']);
 $before = $snapshot($pdo, $sh);
 $shortPost = $replaceCrn($adminFields, 'short');
