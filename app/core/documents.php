@@ -1,8 +1,28 @@
 <?php
 declare(strict_types=1);
 
+/**
+ * Ends a PDF request with a translated plain-text refusal (never the generic 500 page): the print page checks the
+ * response type before printing, so a refusal is shown to the operator instead of being sent to the printer.
+ */
+function document_refuse(int $status, string $message): never
+{
+    http_response_code($status);
+    header('Content-Type: text/plain; charset=utf-8');
+    header('Cache-Control: no-store');
+    exit($message);
+}
+
+/** Why a shipment's documents may not be printed now, or null. A cancelled CMR must never be printed again. */
+function document_print_refusal(array $s): ?string
+{
+    if ((string)($s['cmr_status'] ?? '') === 'Cancelled') return t('err_print_cancelled');
+    if (strtotime($s['printed_at'] . ' UTC') < time() - (int)setting('reprint_search_days', '90') * 86400) return t('err_reprint_window');
+    return null;
+}
+
 function cmr_pdf(string $sh): never {
-    $s=get_shipment($sh);if(!$s){http_response_code(404);header('Content-Type: text/plain; charset=utf-8');exit(t('err_shipment_not_found'));}if(strtotime($s['printed_at'].' UTC')<time()-(int)setting('reprint_search_days','90')*86400)throw new RuntimeException(t('err_reprint_window'));
+    $s=get_shipment($sh);if(!$s){http_response_code(404);header('Content-Type: text/plain; charset=utf-8');exit(t('err_shipment_not_found'));}$refusal=document_print_refusal($s);if($refusal!==null)document_refuse(409,$refusal);
     $cfg=setting('cmr_position_file','app/data/cmr_field_positions_mm.csv');
     $path=dirname(__DIR__,2).'/'.$cfg;
     $rows=parse_csv_rows($path);$pos=[];foreach($rows as $r)$pos[$r['field']]=$r;
@@ -10,10 +30,12 @@ function cmr_pdf(string $sh): never {
     $sender=['s_name'=>setting('sender_name',''),'s_str'=>setting('sender_street'),'s_city'=>setting('sender_postcode_city',''),'s_cty'=>setting('sender_country',''),
       'x_name'=>setting('sender_name',''),'x_str'=>setting('sender_street'),'x_city'=>setting('sender_postcode_city',''),'x_cty'=>setting('sender_country','')];
     $data=$sender+[
-      'sh'=>preg_replace('/^[A-Z]{2}/','',$s['sh']),
+      // The form has "NL" pre-printed before the SH box: leave out only that "NL", never other characters of the SH
+      // (a typed SH "TEST01" printed as "ST01"; a prefix "B" or "NLD" lost or kept the wrong letters).
+      'sh'=>str_starts_with((string)$s['sh'],'NL')?substr((string)$s['sh'],2):(string)$s['sh'],
       'c_name'=>$s['company'],'c_str'=>$s['street'],'c_city'=>$s['postcode_city'],'c_cty'=>$s['country'],
       'd_city'=>$s['postcode_city'],'d_cty'=>$s['country'],
-      't_city'=>setting('sender_postcode_city',''),'t_cty'=>'The Netherlands','t_date'=>date('d-m-Y',strtotime($s['cmr_date'])),
+      't_city'=>setting('sender_postcode_city',''),'t_cty'=>setting('sender_country',''),'t_date'=>date('d-m-Y',strtotime($s['cmr_date'])),
       'docs'=>'See details in attached Packing List','carrier'=>trim((string)($s['planned_carrier']??'')),
       // v1.3.0-pl6: box 16 also carries the carrier's address (looked up by the planned carrier's name)
       ...cmr_carrier_address_fields(trim((string)($s['planned_carrier']??''))),
@@ -163,11 +185,12 @@ function render_labels_pdf(array $s, array $palletCodes, bool $isSample = false)
 function labels_pdf(string $sh): never {
     $s = get_shipment($sh);
     if (!$s) { http_response_code(404); header('Content-Type: text/plain; charset=utf-8'); exit(t('err_shipment_not_found')); }
-    if (strtotime($s['printed_at'] . ' UTC') < time() - (int)setting('reprint_search_days', '90') * 86400) throw new RuntimeException(t('err_reprint_window'));
+    $refusal = document_print_refusal($s);
+    if ($refusal !== null) document_refuse(409, $refusal);
     $q = db()->prepare("SELECT code FROM pallets WHERE sh=? AND status='active' ORDER BY pallet_no");
     $q->execute([$sh]);
     $codes = $q->fetchAll(PDO::FETCH_COLUMN);
-    if (count($codes) !== (int)$s['pallets']) throw new RuntimeException(t('err_pallet_mismatch',['expected'=>(int)$s['pallets'],'found'=>count($codes)]));
+    if (count($codes) !== (int)$s['pallets']) document_refuse(409, t('err_pallet_mismatch',['expected'=>(int)$s['pallets'],'found'=>count($codes)]));
     render_labels_pdf($s, $codes);
 }
 function label_test_pdf(): never {

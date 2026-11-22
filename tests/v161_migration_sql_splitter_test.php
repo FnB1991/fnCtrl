@@ -221,7 +221,9 @@ $cases = [
     ['NUL byte refused', "DO 1;\0", '', 'EXCEPTION:NUL byte'],
     ['DELIMITER refused', "DELIMITER //\nCREATE PROCEDURE p() BEGIN DO 1; END //\nDELIMITER ;", '', 'EXCEPTION:DELIMITER'],
     ['CREATE PROCEDURE with BEGIN refused', 'CREATE PROCEDURE p() BEGIN DO 1; END;', '', 'EXCEPTION:compound statement'],
-    ['CREATE TRIGGER with BEGIN refused', 'CREATE TRIGGER x BEFORE INSERT ON t FOR EACH ROW BEGIN SET NEW.a=1; END;', '', 'EXCEPTION:compound statement'],
+    // v1.7.0 (B25): a compound trigger whose body follows the closed grammar is accepted (tests/b25_compound_trigger_splitter_test.php);
+    // a body outside that grammar is still refused.
+    ['CREATE TRIGGER with BEGIN refused (body outside the closed grammar)', 'CREATE TRIGGER x BEFORE INSERT ON t FOR EACH ROW BEGIN INSERT INTO u VALUES (1); END;', '', 'EXCEPTION:compound statement'],
     ['BEGIN NOT ATOMIC refused', 'BEGIN NOT ATOMIC DO 1; END;', '', 'EXCEPTION:compound statement'],
     ['single-statement CREATE TRIGGER accepted (schema.sql uses it)', "CREATE TRIGGER t BEFORE DELETE ON h FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='x';", '', ["CREATE TRIGGER t BEFORE DELETE ON h FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='x'"]],
     ['START TRANSACTION refused', 'START TRANSACTION;', '', 'EXCEPTION:transaction control'],
@@ -256,7 +258,9 @@ $cases = [
     ['LOAD DATA LOCAL refused', "LOAD DATA LOCAL INFILE 'f' INTO TABLE t;", '', 'EXCEPTION:LOAD DATA'],
     ['INTO OUTFILE refused', "SELECT * FROM t INTO OUTFILE '/tmp/x';", '', 'EXCEPTION:INTO OUTFILE'],
     ['backslash client command refused', "DO 1;\n\\G", '', 'EXCEPTION:client command'],
-    ['PREPARE/EXECUTE accepted (013)', "PREPARE s FROM @q;\nEXECUTE s;\nDEALLOCATE PREPARE s;", '', ['PREPARE s FROM @q', 'EXECUTE s', 'DEALLOCATE PREPARE s']],
+    // v1.7.0 (B25 review fix): PREPARE FROM @var needs the statement right before it to assign @var from literals only
+    // (the 013 pattern), and the literal must be SQL the runner accepts (tests/v170_migration_dynamic_sql_test.php).
+    ['PREPARE/EXECUTE accepted (013)', "SET @q = 'DO 1';\nPREPARE s FROM @q;\nEXECUTE s;\nDEALLOCATE PREPARE s;", '', ["SET @q = 'DO 1'", 'PREPARE s FROM @q', 'EXECUTE s', 'DEALLOCATE PREPARE s']],
 ];
 foreach ($cases as [$label, $sql, $mode, $expected]) {
     $got = sp_split($sql, $mode);

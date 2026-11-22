@@ -87,7 +87,11 @@ try {
     } elseif ($mode === 'cleanup') {
         $result['report'] = (string)update_cleanup_old_backups();
     } elseif ($mode === 'manual') {
-        $result['report'] = update_revert_latest_files();
+        // UE-2026-11: these scenarios test the file restore itself; the schema acknowledgement is given (the refusal
+        // without it is tested by mode manual_noack).
+        $result['report'] = update_revert_latest_files(true);
+    } elseif ($mode === 'manual_noack') {
+        $result['report'] = update_revert_latest_files(false);
     }
 } catch (Throwable $e) {
     // update_rollback_files() must never throw; for the manual revert an exception is the refusal/failure message.

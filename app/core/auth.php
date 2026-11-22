@@ -169,15 +169,23 @@ function attempt_login(string $login,string $password,bool $adminOnly=false): ?s
         return t('wrong_login_password');
     }
     login_attempt_record($ip,$login,true);
-    db()->prepare('DELETE FROM login_attempts WHERE ip=? AND login=? AND success=0')->execute([$ip,$login]);
+    // The failure counter is cleared only when the sign-in is complete. Clearing it after the password alone let
+    // wrong 2FA codes (counted in the same table) be reset by re-entering the password, so the limit was never reached.
     if (!empty($u['totp_enabled_at'])) {
-        if (totp_trusted_device_valid((int)$u['id'])) { totp_complete_login($u,$ip); return null; }
+        if (totp_trusted_device_valid((int)$u['id'])) { login_failures_clear($ip,$login); totp_complete_login($u,$ip); return null; }
         session_regenerate_id(true);
         $_SESSION['pending_2fa']=['user_id'=>(int)$u['id'],'started_at'=>time(),'attempts'=>0,'login'=>$login];
         return null;
     }
+    login_failures_clear($ip,$login);
     totp_complete_login($u,$ip);
     return null;
+}
+
+/** Clears the failed attempts of one IP + login pair after a COMPLETE sign-in (password and, when enabled, 2FA). */
+function login_failures_clear(string $ip, string $login): void
+{
+    db()->prepare('DELETE FROM login_attempts WHERE ip=? AND login=? AND success=0')->execute([$ip, $login]);
 }
 
 function logout_user(): void { destroy_user_session(false); redirect('login.php'); }

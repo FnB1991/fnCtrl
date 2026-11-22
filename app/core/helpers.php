@@ -113,6 +113,20 @@ function csrf_check(): void {
     }
 }
 function flash(string $type, string $message): void { $_SESSION['_flash'][] = [$type, $message]; }
+/**
+ * Text to show the user for a caught exception. Business rule errors (RuntimeException with a translated text) are
+ * shown as they are; database and internal errors are logged with a short reference and replaced by a generic
+ * translated message, so no SQL, table or column name reaches the screen (CLAUDE.md §5: never leak internal messages).
+ */
+function user_error_message(Throwable $e, string $context = 'app'): string
+{
+    if ($e instanceof PDOException || !($e instanceof RuntimeException)) {
+        $ref = bin2hex(random_bytes(4));
+        error_log('[fnControl][' . $context . '][' . $ref . '] ' . $e);
+        return t('err_internal_ref', ['ref' => $ref]);
+    }
+    return $e->getMessage();
+}
 function flashes(): array { $x = $_SESSION['_flash'] ?? []; unset($_SESSION['_flash']); return $x; }
 function setting(string $key, string $default = ''): string {
     if (!isset($GLOBALS['_settings_cache'])) { $GLOBALS['_settings_cache'] = []; foreach (db()->query('SELECT setting_key, setting_value FROM settings') as $r) $GLOBALS['_settings_cache'][$r['setting_key']] = $r['setting_value']; }
@@ -235,7 +249,7 @@ function sh_from_crn(string $crn, ?string $prefix = null): string {
  * value can change it (a stored "app_name" is ignored). Changing it means changing this code.
  */
 /** Installed version (VERSION file), e.g. "1.4.0-pl5". */
-function is_amazon_name(string $name): bool { return (bool)preg_match('/amazon|amzn|amz/i', $name); }
+function is_amazon_name(string $name): bool { return (bool)preg_match('/amazon|(^|[^a-z])amz[nl]?(?![a-z])/i', $name); } // "amz"/"amzn"/"amzl" not inside another word: "Hamza", "Ramzi" are not Amazon; "AMZN_EU", "AMZ1" are
 function local_now(): string { return (new DateTimeImmutable('now', new DateTimeZone('Europe/Amsterdam')))->format('Y-m-d H:i:s'); }
 function local_day_utc_bounds(): array {
     $tz=new DateTimeZone('Europe/Amsterdam');$utc=new DateTimeZone('UTC');
@@ -297,7 +311,10 @@ function history_ip_cleanup(int $batch=500): void {
             $q->execute([$lastId,'%IP=%']);$rows=$q->fetchAll(PDO::FETCH_ASSOC);
             foreach($rows as $row){$lastId=(int)$row['id'];$clean=history_strip_ip((string)$row['details']);if($clean!==(string)$row['details'])$up->execute([$clean,$row['id']]);}
         } while(count($rows)===$batch);
-    } catch (Throwable $e) { /* never block sign-in on housekeeping */ }
+    } catch (Throwable $e) {
+        // Never block sign-in on housekeeping, but leave a trace: before migration 023 the append-only trigger rejected this cleanup silently.
+        error_log('[fnControl][history_ip_cleanup] '.get_class($e).': '.$e->getMessage());
+    }
 }
 function history_strip_ip(string $details): string {
     return trim((string)preg_replace('/[;,]?\s*IP=[0-9A-Fa-f:.]+/','',$details));

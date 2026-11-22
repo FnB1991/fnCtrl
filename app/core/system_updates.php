@@ -13,6 +13,8 @@ function update_safe_path(string $path): bool {
  if($path===''||str_contains($path,"\0")||preg_match('/[\x00-\x1F\x7F]/',$path)||str_contains($path,'\\')||str_starts_with($path,'/')||preg_match('/^[A-Za-z]:/',$path))return false;
  $parts=explode('/',$path);foreach($parts as $part)if($part===''||$part==='.'||$part==='..')return false;
  foreach($parts as $part)if($part==='storage'||$part==='install.lock'||$part==='config.php')return false;
+ // UE-2026-11: the removed web installer must never come back through a package (CLAUDE.md §11 packaging rule, now enforced).
+ if(count($parts)>=2&&$parts[0]==='public'&&$parts[1]==='install')return false;
  return true;
 }
 /**
@@ -69,7 +71,330 @@ function update_validate(string $zipPath): array {
 function file_get_contents_from_zip(string $zipPath,string $entry): string { $z=new ZipArchive();if($z->open($zipPath)!==true)throw new RuntimeException(t('err_zip_read'));try{$v=$z->getFromName($entry);if($v===false)throw new RuntimeException(t('err_zip_entry'));return $v;}finally{$z->close();} }
 function update_lock_path(): string { return update_storage('update.lock'); }
 function update_history_file(): string { return update_storage('history/updates.json'); }
-function update_history_add(string $status,string $from,string $to,string $detail='',string $updateId=''): bool { $detail=app_relative_path_text($detail);$f=update_history_file();$a=is_file($f)?json_decode((string)file_get_contents($f),true):[];if(!is_array($a))$a=[];$u=current_user();array_unshift($a,['at'=>date('c'),'status'=>$status,'from'=>$from,'to'=>$to,'user'=>$u['login']??'system','detail'=>$detail]+($updateId!==''?['update_id'=>$updateId]:[]));$a=array_slice($a,0,100);$json=json_encode($a,JSON_PRETTY_PRINT|JSON_UNESCAPED_SLASHES);if($json===false)return false;/* 1C.2: never truncate the history on an encoding failure */$written=@file_put_contents($f,$json,LOCK_EX)===strlen($json);@chmod($f,0640);try{add_history(null,'System update '.$status,null,['from'=>$from,'to'=>$to,'detail'=>$detail]+($updateId!==''?['update_id'=>$updateId]:[]));}catch(Throwable $e){}return $written;/* 1C.2: false when the entry was not persisted */}
+function update_history_add(string $status,string $from,string $to,string $detail='',string $updateId=''): bool { $detail=app_relative_path_text($detail);$f=update_history_file();$a=is_file($f)?json_decode((string)file_get_contents($f),true):[];if(!is_array($a))$a=[];$u=current_user();array_unshift($a,['at'=>date('c'),'status'=>$status,'from'=>$from,'to'=>$to,'user'=>$u['login']??'system','detail'=>$detail]+($updateId!==''?['update_id'=>$updateId]:[]));$a=array_slice($a,0,100);$json=json_encode($a,JSON_PRETTY_PRINT|JSON_UNESCAPED_SLASHES);if($json===false)return false;/* 1C.2: never truncate the history on an encoding failure */$written=@file_put_contents($f,$json,LOCK_EX)===strlen($json);@chmod($f,0640);/* UE-2026-11: append-only audit trail, never truncated */$audited=update_audit_append(['event'=>$status,'from'=>$from,'to'=>$to,'detail'=>$detail]+($updateId!==''?['update_id'=>$updateId]:[]));try{add_history(null,'System update '.$status,null,['from'=>$from,'to'=>$to,'detail'=>$detail]+($updateId!==''?['update_id'=>$updateId]:[]));}catch(Throwable $e){}return $written&&$audited;/* 1C.2: false when the entry was not persisted (UE-2026-11: in the history AND the audit log) */}
+/**
+ * UE-2026-11: append-only audit log (storage/updates/history/audit.log, one JSON object per line). Unlike updates.json
+ * (kept to the latest 100 entries for the page) it is never truncated by the application, so every update attempt,
+ * refusal and denied confirmation stays traceable. Returns false when the line could not be written completely.
+ * @param array<string,mixed> $entry
+ */
+function update_audit_append(array $entry): bool
+{
+    $user = function_exists('current_user') ? current_user() : null;
+    $line = json_encode(
+        ['at' => date('c'), 'user' => $user['login'] ?? 'system', 'user_id' => $user['id'] ?? null,
+            'ip' => PHP_SAPI === 'cli' ? 'cli' : (string)($_SERVER['REMOTE_ADDR'] ?? '')] + $entry,
+        JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE
+    );
+    if ($line === false) {
+        return false;
+    }
+    $dir = update_storage('history');
+    if (!is_dir($dir) && !@mkdir($dir, 0750, true) && !is_dir($dir)) {
+        return false;
+    }
+    $file = $dir . '/audit.log';
+    $line .= "\n";
+    $ok = @file_put_contents($file, $line, FILE_APPEND | LOCK_EX) === strlen($line);
+    @chmod($file, 0640);
+    return $ok;
+}
+
+/**
+ * UE-2026-11: checks the administrator's password for an update operation; a wrong password is recorded in the audit
+ * log (never the password itself) and stops the operation.
+ * @param array<string,mixed> $user
+ */
+function update_require_admin_password(array $user, string $password, string $operation): void
+{
+    $q = db()->prepare('SELECT password_hash FROM users WHERE id=?');
+    $q->execute([$user['id'] ?? 0]);
+    if (!password_verify($password, (string)$q->fetchColumn())) {
+        update_audit_append(['event' => 'denied', 'operation' => $operation, 'reason' => 'wrong administrator password']);
+        throw new RuntimeException(t('err_admin_password'));
+    }
+}
+
+/**
+ * UE-2026-11: a run that changes the installation must not be cut short by the PHP time limit or by the browser
+ * disconnecting (an interruption is recoverable, but avoiding it is better).
+ */
+function update_run_unbounded(): void
+{
+    @ignore_user_abort(true);
+    if (function_exists('set_time_limit')) {
+        @set_time_limit(0);
+    }
+}
+
+/** UE-2026-11: run state file. It exists only while an update run (or rollback) is in progress or unresolved. */
+function update_run_state_path(): string
+{
+    return update_storage('run-state.json');
+}
+
+/** @return list<string> phases in which a process is (or was, if interrupted) actively changing the installation */
+function update_running_phases(): array
+{
+    return ['prepare', 'backup', 'deploy', 'migrations', 'finalize', 'rollback'];
+}
+
+/**
+ * Reads the run state. Null when no run is in progress or unresolved; ['phase' => 'corrupt'] when the file exists but
+ * cannot be read or decoded (treated as unsafe everywhere).
+ * @return array<string,mixed>|null
+ */
+function update_run_state_read(): ?array
+{
+    $path = update_run_state_path();
+    clearstatcache(true, $path);
+    if (!file_exists($path)) {
+        return null;
+    }
+    $raw = @file_get_contents($path);
+    $state = $raw === false ? null : json_decode($raw, true);
+    if (!is_array($state) || !is_string($state['phase'] ?? null) || !is_string($state['update_id'] ?? null)) {
+        return ['phase' => 'corrupt', 'update_id' => '', 'from' => '', 'to' => ''];
+    }
+    return $state;
+}
+
+/**
+ * Writes the run state atomically (temporary file, fsync, rename). Throws when it cannot be written: without it an
+ * interruption could not be detected, so no application file may change.
+ * @param array<string,mixed> $state
+ */
+function update_run_state_write(array $state): void
+{
+    $state['updated_at'] = date('c');
+    $json = json_encode($state, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE);
+    if ($json === false || !update_write_atomic(update_run_state_path(), $json)) {
+        throw new RuntimeException(t('err_update_state_write'));
+    }
+    @chmod(update_run_state_path(), 0640);
+}
+
+/** @return array<string,mixed> run state fields of $ctx (without the phase) */
+function update_ctx_state(UpdateApplyContext $ctx): array
+{
+    return [
+        'format' => 1,
+        'kind' => 'apply',
+        'update_id' => $ctx->updateId,
+        'from' => $ctx->from,
+        'to' => $ctx->to,
+        'backup' => $ctx->backup,
+        'stage' => $ctx->stage,
+        'started_at' => $ctx->startedAt,
+        'previous_flag' => $ctx->previousFlag,
+        'previous_state' => $ctx->previousState,
+    ];
+}
+
+/** Sets the phase of the run state of $ctx (critical: throws when it cannot be written). */
+function update_run_state_phase(UpdateApplyContext $ctx, string $phase): void
+{
+    update_run_state_write(['phase' => $phase] + update_ctx_state($ctx));
+}
+
+/** Removes the run state; false when it still exists afterwards. */
+function update_run_state_clear(): bool
+{
+    $path = update_run_state_path();
+    if (is_file($path)) {
+        @unlink($path);
+    }
+    clearstatcache(true, $path);
+    return !file_exists($path);
+}
+
+/**
+ * Puts back the run state and maintenance flag that existed before a run started (verified rollback / recovery of a
+ * run that changed nothing): an earlier unresolved state and its maintenance stay exactly as they were, a manual
+ * maintenance flag is kept, and when nothing existed both are removed.
+ * @param array<string,mixed>|null $previousState
+ */
+function update_restore_previous(?string $previousFlag, ?array $previousState): void
+{
+    $flag = update_storage('maintenance.flag');
+    if ($previousState !== null) {
+        update_run_state_write($previousState);
+    } else {
+        update_run_state_clear();
+    }
+    if ($previousFlag !== null) {
+        if (@file_put_contents($flag, $previousFlag, LOCK_EX) !== strlen($previousFlag)) {
+            throw new RuntimeException(t('maintenance_flag_write_failed'));
+        }
+    } elseif (is_file($flag)) {
+        @unlink($flag); // if this fails, maintenance simply stays on (safe direction)
+    }
+}
+
+/** True when nobody holds the update lock (the lock is taken and released immediately). */
+function update_lock_is_free(): bool
+{
+    $h = @fopen(update_lock_path(), 'c');
+    if ($h === false) {
+        return false;
+    }
+    $free = flock($h, LOCK_EX | LOCK_NB);
+    if ($free) {
+        flock($h, LOCK_UN);
+    }
+    fclose($h);
+    return $free;
+}
+
+/**
+ * The state of an interrupted run: a running phase is recorded but no process holds the lock (the PHP process died,
+ * was killed or hit a time/memory limit). Null otherwise.
+ * @return array<string,mixed>|null
+ */
+function update_interrupted_state(): ?array
+{
+    $state = update_run_state_read();
+    if ($state === null || !in_array($state['phase'], update_running_phases(), true)) {
+        return null;
+    }
+    return update_lock_is_free() ? $state : null;
+}
+
+/** A maintenance flag written by the manual maintenance switch (plain text) and not by the updater (JSON object). */
+function update_flag_is_manual(string $content): bool
+{
+    return !str_starts_with(ltrim($content), '{');
+}
+
+/**
+ * Migrations present in sql/migrations/ and not recorded in schema_migrations (read-only).
+ * @return list<string>
+ */
+function update_pending_migrations(): array
+{
+    migration_table_ready();
+    $done = db()->query('SELECT version FROM schema_migrations')->fetchAll(PDO::FETCH_COLUMN);
+    $pending = [];
+    foreach (migration_files() as $file) {
+        if (!in_array(basename($file), $done, true)) {
+            $pending[] = basename($file);
+        }
+    }
+    return $pending;
+}
+
+/**
+ * UE-2026-11: reasons why maintenance mode must NOT be switched off now (empty = safe). Each item is
+ * [translation key, placeholders]. A failed or interrupted update after the migrations started can only be closed
+ * when no migration is pending and every deployed file still has its package hash; an interrupted run must be
+ * recovered first; an unverified rollback must be retried.
+ * @return list<array{0:string,1:array<string,string>}>
+ */
+function update_maintenance_exit_blockers(): array
+{
+    if (!update_lock_is_free()) {
+        return [['err_update_running', []]];
+    }
+    $state = update_run_state_read();
+    if ($state === null) {
+        return [];
+    }
+    $phase = (string)$state['phase'];
+    if ($phase === 'corrupt') {
+        return [['err_update_state_unreadable', []]];
+    }
+    if (in_array($phase, update_running_phases(), true)) {
+        return [['err_update_interrupted_recover', ['phase' => $phase]]];
+    }
+    if ($phase === 'rollback_incomplete') {
+        return [['err_maint_rollback_incomplete', []]];
+    }
+    if (!in_array($phase, ['migration_failed', 'finalize_failed'], true)) {
+        return [['err_update_state_unreadable', []]];
+    }
+    $blockers = [];
+    try {
+        $pending = update_pending_migrations();
+        if ($pending !== []) {
+            $blockers[] = ['err_maint_migrations_pending', ['count' => (string)count($pending)]];
+        }
+    } catch (Throwable $e) {
+        $blockers[] = ['err_maint_db_unverified', []];
+    }
+    $inv = update_read_inventory((string)($state['backup'] ?? ''), (string)$state['update_id'], (string)($state['to'] ?? ''));
+    if ($inv === null) {
+        $blockers[] = ['err_maint_files_mismatch', ['path' => 'inventory.json']];
+        return $blockers;
+    }
+    foreach ($inv['deployed'] as $rel => $sha) {
+        $expected = $rel === 'VERSION' ? hash('sha256', $inv['to'] . "\n") : $sha;
+        if (update_path_state(update_root() . '/' . $rel) !== $expected) {
+            $blockers[] = ['err_maint_files_mismatch', ['path' => (string)$rel]];
+            return $blockers;
+        }
+    }
+    foreach ($inv['deleted'] as $rel) {
+        if (update_path_state(update_root() . '/' . $rel) !== null) {
+            $blockers[] = ['err_maint_files_mismatch', ['path' => (string)$rel]];
+            return $blockers;
+        }
+    }
+    if ((string)@file_get_contents(update_root() . '/VERSION') !== $inv['to'] . "\n") {
+        $blockers[] = ['err_maint_files_mismatch', ['path' => 'VERSION']];
+    }
+    return $blockers;
+}
+
+/**
+ * UE-2026-11: verifies the database dump written by migration_backup() before anything else happens: the file exists
+ * in storage/backups (or at the absolute path given), is not empty, its gzip stream decompresses completely to the end
+ * marker (a truncated or corrupt dump fails) and holds at least one table section. Read-only.
+ * @return array{path:string,bytes:int,sha256:string,tables:int}
+ */
+function update_verify_db_backup(string $name): array
+{
+    $path = str_contains($name, '/') ? $name : update_root() . '/storage/backups/' . basename($name);
+    clearstatcache(true, $path);
+    if ($name === '' || !is_file($path) || (int)filesize($path) === 0) {
+        throw new RuntimeException(t('err_db_backup_invalid') . ' (missing or empty)');
+    }
+    $h = @fopen($path, 'rb');
+    $ctx = function_exists('inflate_init') ? inflate_init(ZLIB_ENCODING_GZIP) : false;
+    if ($h === false || $ctx === false) {
+        throw new RuntimeException(t('err_db_backup_invalid') . ' (unreadable)');
+    }
+    $tables = 0;
+    $carry = '';
+    $ended = false;
+    try {
+        while (!feof($h)) {
+            $chunk = fread($h, 1 << 16);
+            if ($chunk === false) {
+                throw new RuntimeException(t('err_db_backup_invalid') . ' (read error)');
+            }
+            $out = @inflate_add($ctx, $chunk, ZLIB_SYNC_FLUSH);
+            if ($out === false) {
+                throw new RuntimeException(t('err_db_backup_invalid') . ' (corrupt gzip stream)');
+            }
+            $text = $carry . $out;
+            $tables += substr_count($text, "-- Table ") - substr_count($carry, "-- Table ");
+            $carry = substr($text, -16);
+            if (inflate_get_status($ctx) === ZLIB_STREAM_END) {
+                $ended = true;
+            }
+        }
+    } finally {
+        fclose($h);
+    }
+    if (!$ended) {
+        throw new RuntimeException(t('err_db_backup_invalid') . ' (truncated gzip stream)');
+    }
+    if ($tables < 1) {
+        throw new RuntimeException(t('err_db_backup_invalid') . ' (no table in the dump)');
+    }
+    $sha = hash_file('sha256', $path);
+    return ['path' => $path, 'bytes' => (int)filesize($path), 'sha256' => (string)$sha, 'tables' => $tables];
+}
 function integrity_ignored(string $path): bool { $path=str_replace('\\','/',ltrim($path,'/')); return str_starts_with($path,'app/Lib/QR/cache/'); }
 /**
  * Writes the integrity baseline (CHECKSUMS-<version>.sha256 and CHECKSUMS.sha256). 1C.3a review: each file is written
@@ -139,6 +464,16 @@ final class UpdateApplyContext
     public string $dbBackup = '';
     /** 1C.3a: set the moment migration execution starts. From then on old application files are never restored. */
     public bool $migrationsStarted = false;
+    /** UE-2026-11: maintenance flag content and run state that existed before this run (null = none), restored when
+     * the run is rolled back or recovered without leaving changes. */
+    public ?string $previousFlag = null;
+    /** @var array<string,mixed>|null */
+    public ?array $previousState = null;
+    public string $startedAt = '';
+    /** UE-2026-11: true once the "deploy" phase is recorded (application files may change from then on). */
+    public bool $deployStarted = false;
+    /** UE-2026-11: verified database dump (path, bytes, sha256, tables). @var array<string,mixed> */
+    public array $dbBackupInfo = [];
 
     public function __construct(
         public readonly string $root,
@@ -201,15 +536,24 @@ function update_prepare_dirs(UpdateApplyContext $ctx): void
 
 function update_maintenance_begin(UpdateApplyContext $ctx): void
 {
-    file_put_contents($ctx->maintenance, json_encode(['from' => $ctx->from, 'to' => $ctx->to, 'started' => date('c')]));
+    // UE-2026-11: the write is checked. Without the flag users could work on a half-updated installation, so the update
+    // stops here, before any application file changes.
+    $data = (string)json_encode(['from' => $ctx->from, 'to' => $ctx->to, 'update_id' => $ctx->updateId, 'started' => date('c')]);
+    if (@file_put_contents($ctx->maintenance, $data, LOCK_EX) !== strlen($data)) {
+        throw new RuntimeException(t('maintenance_flag_write_failed'));
+    }
 }
 
 /** Database dump (migration_backup) plus the run's notes in the backup folder. */
 function update_backup_database(UpdateApplyContext $ctx, array $m): void
 {
     $ctx->dbBackup = migration_backup();
+    // UE-2026-11: the dump is proven readable and complete before any file changes; an unusable backup stops the update.
+    $ctx->dbBackupInfo = update_verify_db_backup($ctx->dbBackup);
+    @chmod($ctx->dbBackupInfo['path'], 0640);
     $notes = [
-        'DATABASE_BACKUP.txt' => $ctx->dbBackup,
+        'DATABASE_BACKUP.txt' => $ctx->dbBackup . "\nsha256 " . $ctx->dbBackupInfo['sha256'] . "\nbytes " . $ctx->dbBackupInfo['bytes']
+            . "\ntables " . $ctx->dbBackupInfo['tables'] . "\n",
         'manifest.json' => (string)json_encode($m, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES),
         'VERSION.before' => $ctx->versionBackup,
     ];
@@ -218,6 +562,7 @@ function update_backup_database(UpdateApplyContext $ctx, array $m): void
         if (file_put_contents($ctx->backup . '/' . $name, $content) !== strlen($content)) {
             throw new RuntimeException(t('err_backup_file', ['path' => $name]));
         }
+        @chmod($ctx->backup . '/' . $name, 0640);
     }
 }
 
@@ -239,6 +584,7 @@ function update_backup_copy_verified(string $src, string $dst, string $rel, stri
         @unlink($dst); // a bad copy must not stay in the backup folder looking like a valid one
         throw new RuntimeException(t('err_backup_file', ['path' => $rel]));
     }
+    @chmod($dst, 0640); // UE-2026-11: backups readable only by the owner and its group
 }
 
 /**
@@ -274,6 +620,7 @@ function update_backup_files(UpdateApplyContext $ctx, array $m): void
     if (!update_write_atomic($ctx->backup . '/inventory.json', (string)json_encode($inventory, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES))) {
         throw new RuntimeException(t('err_backup_file', ['path' => 'inventory.json']));
     }
+    @chmod($ctx->backup . '/inventory.json', 0640);
 }
 
 /** Extracts the package files to the staging folder, checking each hash again. */
@@ -298,6 +645,7 @@ function update_stage_files(UpdateApplyContext $ctx, string $zipPath, array $m):
             if (file_put_contents($tmp, $data, LOCK_EX) !== strlen($data)) {
                 throw new RuntimeException(t('err_backup_stage'));
             }
+            @chmod($tmp, 0640);
         }
     } finally {
         $z->close();
@@ -319,9 +667,11 @@ function update_swap_files(UpdateApplyContext $ctx, array $m): void
         }
         $tmp = $dest . '.fnupdate.tmp';
         if (!copy($ctx->stage . '/' . $rel, $tmp)) {
+            @unlink($tmp); // UE-2026-11: no partial temporary copy is left next to the application files
             throw new RuntimeException(t('err_dest_stage', ['path' => $rel]));
         }
         if (!rename($tmp, $dest)) {
+            @unlink($tmp);
             throw new RuntimeException(t('err_dest_replace', ['path' => $rel]));
         }
     }
@@ -380,11 +730,25 @@ function update_run_migrations(UpdateApplyContext $ctx): array
     // partly migrated schema, so update_apply() never rolls files back after this line.
     $ctx->migrationsStarted = true;
     try {
-        return run_pending_migrations();
+        $ran = run_pending_migrations();
     } catch (Throwable $e) {
+        // UE-2026-11: the run state records the unresolved failure, so maintenance cannot be switched off until the
+        // database is confirmed (no pending migration) and the deployed files still verify.
+        try {
+            update_run_state_phase($ctx, 'migration_failed');
+        } catch (Throwable) {
+            // The state stays "migrations", which is treated as an interrupted run after the boundary (same safety).
+        }
         update_history_add('migration_failed', $ctx->from, $ctx->to, 'Migration error; SQL was not rolled back; backup=' . $ctx->backup . '; ' . $e->getMessage(), $ctx->updateId);
         throw new UpdateMigrationFailure('Files were deployed, but a migration failed. SQL was not rolled back. Maintenance mode remains enabled. Database backup: ' . $ctx->dbBackup . '. Error: ' . $e->getMessage());
     }
+    // UE-2026-11: which migrations this update ran, for the manual Revert (old code on a migrated schema needs an
+    // explicit acknowledgement). A failed write is not fatal: a missing file is treated as "migrations may have run".
+    $json = (string)json_encode(['update_id' => $ctx->updateId, 'migrations' => array_values($ran)], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES);
+    if (update_write_atomic($ctx->backup . '/migrations.json', $json)) {
+        @chmod($ctx->backup . '/migrations.json', 0640);
+    }
+    return $ran;
 }
 
 /** Every package file must exist with its manifest hash. */
@@ -394,6 +758,12 @@ function update_verify_deployed(UpdateApplyContext $ctx, array $m): void
         $p = $ctx->root . '/' . $f['path'];
         if (!is_file($p) || !hash_equals($f['sha256'], hash_file('sha256', $p))) {
             throw new RuntimeException(t('err_post_integrity', ['path' => $f['path']]));
+        }
+    }
+    // UE-2026-11: every path the package deletes must really be gone.
+    foreach ($m['delete'] as $rel) {
+        if (update_path_state($ctx->root . '/' . $rel) !== null) {
+            throw new RuntimeException(t('err_post_integrity', ['path' => $rel]));
         }
     }
 }
@@ -429,7 +799,16 @@ function update_finalize(UpdateApplyContext $ctx, array $migrations): void
     if (!update_history_add('applied', $ctx->from, $ctx->to, $detail, $ctx->updateId)) {
         throw new UpdateAppliedHistoryFailure(t('err_update_history_write'));
     }
-    @unlink($ctx->maintenance);
+    // UE-2026-11: the run is complete: its state is removed (an earlier unresolved migration failure is resolved by
+    // this successful fix-forward update). A manual maintenance flag that existed before the update is put back.
+    if (!update_run_state_clear()) {
+        throw new UpdateAppliedHistoryFailure(t('err_update_state_write'));
+    }
+    if ($ctx->previousFlag !== null && update_flag_is_manual($ctx->previousFlag)) {
+        @file_put_contents($ctx->maintenance, $ctx->previousFlag, LOCK_EX);
+    } else {
+        @unlink($ctx->maintenance);
+    }
     $GLOBALS['LAST_UPDATE_BACKUP'] = $ctx->backup;
 }
 
@@ -708,7 +1087,14 @@ function update_rollback_keep_maintenance(string $flag, string $updateId): bool
 }
 
 /** 1C.2: history entry and maintenance flag after a rollback attempt; returns whether it was verified. */
-function update_rollback_conclude(array $run, string $from, string $to, string $updateId, string $flag, string $detail): bool
+/**
+ * UE-2026-11: $restore (when given) carries the run state of this rollback ('state') and what existed before the run
+ * ('previous_flag', 'previous_state'). A verified rollback puts those back instead of simply deleting the flag, so an
+ * earlier unresolved failure or a manual maintenance keeps its maintenance; an incomplete one records the
+ * "rollback_incomplete" run state, which blocks switching maintenance off.
+ * @param array<string,mixed>|null $restore
+ */
+function update_rollback_conclude(array $run, string $from, string $to, string $updateId, string $flag, string $detail, ?array $restore = null): bool
 {
     if ($run['verified']) {
         // The "rolled back" entry decides what the next Revert may do, so it must be persisted BEFORE maintenance ends.
@@ -716,10 +1102,26 @@ function update_rollback_conclude(array $run, string $from, string $to, string $
             update_rollback_keep_maintenance($flag, $updateId);
             throw new UpdateRollbackHistoryFailure(t('err_rollback_history_write'));
         }
+        if ($restore !== null) {
+            try {
+                update_restore_previous($restore['previous_flag'] ?? null, $restore['previous_state'] ?? null);
+            } catch (Throwable $e) {
+                update_rollback_keep_maintenance($flag, $updateId);
+                throw $e;
+            }
+            return true;
+        }
         if (is_file($flag)) {
             @unlink($flag); // if this fails, the Updates page keeps showing "update maintenance active" (1C.5)
         }
         return true;
+    }
+    if ($restore !== null) {
+        try {
+            update_run_state_write(['phase' => 'rollback_incomplete', 'report' => $run['report_path']] + (array)$restore['state']);
+        } catch (Throwable) {
+            // The state stays "rollback" and is reported as an interrupted rollback: maintenance stays on either way.
+        }
     }
     $kept = update_rollback_keep_maintenance($flag, $updateId);
     update_history_add('rollback_incomplete', $from, $to, $detail . '; ' . $run['summary'] . ($kept ? '; maintenance mode stays on' : '; WARNING: maintenance.flag could not be written'), $updateId);
@@ -737,9 +1139,24 @@ function update_rollback_files(UpdateApplyContext $ctx, Throwable $e): void
 {
     try {
         update_history_add('failed', $ctx->from, $ctx->to, 'File deployment failed: ' . $e->getMessage(), $ctx->updateId);
+        $restore = null;
+        if ($ctx->startedAt !== '') {
+            // UE-2026-11: run started through update_apply(): record the rollback phase (an interruption from here on is
+            // recovered from the inventory) and restore what existed before the run once the rollback is verified.
+            $restore = ['state' => update_ctx_state($ctx), 'previous_flag' => $ctx->previousFlag, 'previous_state' => $ctx->previousState];
+            // Before the deploy phase no application file changed: the recorded phase stays (prepare/backup), so an
+            // interruption of this rollback is recovered as "nothing changed" (VERSION checked).
+            if ($ctx->deployStarted) {
+                try {
+                    update_run_state_phase($ctx, 'rollback');
+                } catch (Throwable) {
+                    // Not fatal: the deploy phase stays recorded and is recovered the same way.
+                }
+            }
+        }
         // Roll back files only for file/deployment failures. SQL migrations are deliberately not reversed.
         $run = update_rollback_run('auto', $ctx->root, is_dir($ctx->backup) ? $ctx->backup : '', $ctx->stage, update_inventory_from_context($ctx), $e);
-        update_rollback_conclude($run, $ctx->from, $ctx->to, $ctx->updateId, $ctx->maintenance, $e->getMessage());
+        update_rollback_conclude($run, $ctx->from, $ctx->to, $ctx->updateId, $ctx->maintenance, $e->getMessage(), $restore);
     } catch (Throwable $secondary) {
         try {
             update_rollback_keep_maintenance($ctx->maintenance, $ctx->updateId);
@@ -757,21 +1174,59 @@ function update_rollback_files(UpdateApplyContext $ctx, Throwable $e): void
  */
 function update_apply(string $zipPath, array $m): void
 {
-    $lock = update_lock_acquire();
-    $ctx = update_apply_context($m);
+    try {
+        $lock = update_lock_acquire();
+    } catch (Throwable $e) {
+        update_audit_append(['event' => 'refused', 'operation' => 'apply', 'to' => (string)($m['version'] ?? ''), 'reason' => 'update lock held by another run']);
+        throw $e;
+    }
+    update_run_unbounded();
+    try {
+        $ctx = update_apply_context($m);
+        // UE-2026-11: no new run while an earlier one is interrupted, being rolled back or not verifiably rolled back.
+        // Only an unresolved migration failure may be followed by a (fix-forward) update. Checked BEFORE the try block
+        // below, so a refusal never triggers a rollback or touches the earlier run's maintenance flag.
+        $previous = update_run_state_read();
+        if ($previous !== null && !in_array($previous['phase'], ['migration_failed', 'finalize_failed'], true)) {
+            update_audit_append(['event' => 'refused', 'operation' => 'apply', 'to' => $ctx->to, 'reason' => 'unresolved run state ' . $previous['phase'], 'blocking_update_id' => $previous['update_id']]);
+            throw new RuntimeException(t('err_update_state_unresolved', ['phase' => (string)$previous['phase']]));
+        }
+        if ($previous !== null) {
+            unset($previous['previous_state'], $previous['previous_flag']);
+        }
+        $ctx->previousState = $previous;
+        $flagNow = is_file($ctx->maintenance) ? @file_get_contents($ctx->maintenance) : null;
+        $ctx->previousFlag = $flagNow === false ? '' : $flagNow;
+        $ctx->startedAt = date('c');
+        // UE-2026-11: "started" is recorded by the run itself, with its update_id, after the lock is held and before
+        // anything is created; an attempt that cannot be recorded does not start (nothing to roll back).
+        if (!update_history_add('started', $ctx->from, $ctx->to, 'Package validated; update ' . $ctx->updateId, $ctx->updateId)) {
+            throw new RuntimeException(t('err_update_history_start'));
+        }
+    } catch (Throwable $e) {
+        update_lock_release($lock);
+        throw $e;
+    }
     try {
         update_prepare_dirs($ctx);
+        update_run_state_phase($ctx, 'prepare');
         update_maintenance_begin($ctx);
+        update_run_state_phase($ctx, 'backup');
         update_backup_database($ctx, $m);
         update_backup_files($ctx, $m);
         update_stage_files($ctx, $zipPath, $m);
+        // UE-2026-11: from here on application files change; an interruption is recovered from inventory.json.
+        update_run_state_phase($ctx, 'deploy');
+        $ctx->deployStarted = true;
         update_swap_files($ctx, $m);
         update_delete_files($ctx, $m);
         update_remove_installer($ctx);
         update_write_version($ctx);
         // 1C.3a: the deployed files are verified BEFORE any migration; a mismatch is still a plain file rollback.
         update_verify_deployed($ctx, $m);
+        update_run_state_phase($ctx, 'migrations');
         $migrations = update_run_migrations($ctx);
+        update_run_state_phase($ctx, 'finalize');
         update_finalize($ctx, $migrations);
     } catch (Throwable $e) {
         if ($e instanceof UpdateMigrationFailure) {
@@ -780,6 +1235,11 @@ function update_apply(string $zipPath, array $m): void
         if ($ctx->migrationsStarted) {
             // After the boundary: never restore old files. Keep maintenance on and let the caller see the error.
             update_rollback_keep_maintenance($ctx->maintenance, $ctx->updateId);
+            try {
+                update_run_state_phase($ctx, 'finalize_failed');
+            } catch (Throwable) {
+                // The running phase stays recorded: treated as an interrupted run after the boundary (same safety).
+            }
             throw $e;
         }
         update_rollback_files($ctx, $e);
@@ -788,6 +1248,110 @@ function update_apply(string $zipPath, array $m): void
         update_lock_release($lock);
     }
 }
+
+/**
+ * UE-2026-11: recovery of an interrupted run (the process died while a running phase was recorded). Lock first; the
+ * decision depends only on the recorded phase:
+ * - prepare/backup: no application file had changed. VERSION must still be the old one; the earlier state and
+ *   maintenance flag are put back ("interrupted" + "recovered" in the history).
+ * - deploy/rollback: the files are rolled back from the verified inventory.json exactly like the automatic rollback
+ *   (read-only plan first, unexpected content never overwritten, verified, report written). Leftover temporary
+ *   copies of the run are removed first. Not verified = "rollback_incomplete", maintenance stays on.
+ * - migrations/finalize: the database may be partly migrated; nothing is restored. The state becomes
+ *   "migration_failed"/"finalize_failed", maintenance stays on and can only end once no migration is pending and
+ *   the deployed files verify (update_maintenance_exit_blockers()).
+ * @return string the outcome: recovered | rolled_back | rollback_incomplete | migration_failed | finalize_failed
+ */
+function update_recover_interrupted(): string
+{
+    try {
+        $lock = update_lock_acquire();
+    } catch (Throwable $e) {
+        update_audit_append(['event' => 'refused', 'operation' => 'recover', 'reason' => 'update lock held by another run']);
+        throw $e;
+    }
+    update_run_unbounded();
+    try {
+        return update_recover_interrupted_locked();
+    } finally {
+        update_lock_release($lock);
+    }
+}
+
+/** Body of update_recover_interrupted(); the caller holds the update lock. */
+function update_recover_interrupted_locked(): string
+{
+    $state = update_run_state_read();
+    if ($state === null || !in_array($state['phase'], update_running_phases(), true)) {
+        throw new RuntimeException(t('err_update_nothing_to_recover'));
+    }
+    $phase = (string)$state['phase'];
+    $id = (string)$state['update_id'];
+    $from = (string)($state['from'] ?? '');
+    $to = (string)($state['to'] ?? '');
+    $flag = update_storage('maintenance.flag');
+    update_rollback_keep_maintenance($flag, $id);
+    update_history_add('interrupted', $from, $to, 'Update run interrupted during phase ' . $phase . '; recovery started', $id);
+    $base = $state;
+    unset($base['phase'], $base['report']);
+    if (in_array($phase, ['prepare', 'backup'], true)) {
+        $versionBefore = (string)@file_get_contents((string)($state['backup'] ?? '') . '/VERSION.before');
+        $now = (string)@file_get_contents(update_root() . '/VERSION');
+        if (trim($now) !== $from || ($versionBefore !== '' && $now !== $versionBefore)) {
+            update_run_state_write(['phase' => 'rollback_incomplete'] + $base);
+            update_history_add('rollback_incomplete', $from, $to, 'Interrupted before deployment, but VERSION is not the previous version; nothing restored; maintenance mode stays on', $id);
+            return 'rollback_incomplete';
+        }
+        $previousState = is_array($state['previous_state'] ?? null) ? $state['previous_state'] : null;
+        $previousFlag = is_string($state['previous_flag'] ?? null) ? $state['previous_flag'] : null;
+        if (!update_history_add('recovered', $from, $to, 'Interrupted before any application file changed; previous state restored', $id)) {
+            throw new UpdateRollbackHistoryFailure(t('err_rollback_history_write'));
+        }
+        update_restore_previous($previousFlag, $previousState);
+        return 'recovered';
+    }
+    if (in_array($phase, ['migrations', 'finalize'], true)) {
+        $final = $phase === 'migrations' ? 'migration_failed' : 'finalize_failed';
+        update_run_state_write(['phase' => $final] + $base);
+        update_history_add('migration_failed', $from, $to, 'Update run interrupted during phase ' . $phase . '; the database may be partly migrated; files are NOT restored; maintenance mode stays on', $id);
+        return $final;
+    }
+    // deploy / rollback: restore the files from the verified inventory.
+    $backup = (string)($state['backup'] ?? '');
+    $inv = is_dir($backup) ? update_read_inventory($backup, $id, $to) : null;
+    if ($inv === null) {
+        update_run_state_write(['phase' => 'rollback_incomplete'] + $base);
+        update_history_add('rollback_incomplete', $from, $to, 'Interrupted run cannot be rolled back: no verified inventory.json; maintenance mode stays on', $id);
+        return 'rollback_incomplete';
+    }
+    update_run_state_write(['phase' => 'rollback'] + $base);
+    $root = update_root();
+    // Temporary copies of this run (regular files or anything else that is not a folder) are removed first.
+    $leftovers = [$root . '/VERSION.tmp'];
+    foreach (array_keys($inv['deployed']) as $rel) {
+        $leftovers[] = $root . '/' . $rel . '.fnupdate.tmp';
+        $leftovers[] = $root . '/' . $rel . '.rollback.tmp';
+    }
+    foreach ($leftovers as $tmp) {
+        clearstatcache(true, $tmp);
+        if ((file_exists($tmp) || is_link($tmp)) && !is_dir($tmp)) {
+            @unlink($tmp);
+        }
+    }
+    $run = update_rollback_run('recovery', $root, $backup, (string)($state['stage'] ?? ''), $inv, null);
+    $restore = [
+        'state' => $base,
+        'previous_flag' => is_string($state['previous_flag'] ?? null) ? $state['previous_flag'] : null,
+        'previous_state' => is_array($state['previous_state'] ?? null) ? $state['previous_state'] : null,
+    ];
+    if (($state['kind'] ?? 'apply') === 'manual') {
+        // A manual Revert never changes what existed before it except the flag it set itself.
+        $restore['previous_flag'] = null;
+    }
+    $ok = update_rollback_conclude($run, $from, $to, $id, $flag, 'Recovery of an interrupted run (phase ' . $phase . ')', $restore);
+    return $ok ? 'rolled_back' : 'rollback_incomplete';
+}
+
 /**
  * 1C.2: reads and checks the inventory.json of one update. Null when the backup is legacy or not trustworthy.
  * @return array<string,mixed>|null
@@ -877,24 +1441,38 @@ function update_read_inventory(string $backupDir, string $updateId, string $to):
  * anything changes, and the files are then restored like the automatic rollback, under maintenance.
  * @return string path of the rollback report
  */
-function update_revert_latest_files(): string
+function update_revert_latest_files(bool $schemaAcknowledged = false): string
 {
     // The lock is taken FIRST: history and inventory are read, and the decision is made, only while it is held.
-    $lock = update_lock_acquire();
     try {
-        return update_revert_latest_locked();
+        $lock = update_lock_acquire();
+    } catch (Throwable $e) {
+        update_audit_append(['event' => 'refused', 'operation' => 'revert', 'reason' => 'update lock held by another run']);
+        throw $e;
+    }
+    update_run_unbounded();
+    try {
+        return update_revert_latest_locked($schemaAcknowledged);
     } finally {
         update_lock_release($lock);
     }
 }
 
 /** Body of update_revert_latest_files(); the caller holds the update lock. */
-function update_revert_latest_locked(): string
+function update_revert_latest_locked(bool $schemaAcknowledged = false): string
 {
+    // UE-2026-11: no Revert while a run is in progress/interrupted or after a failure past the migration boundary.
+    // Only a "rollback_incomplete" state may be retried by the Revert.
+    $runState = update_run_state_read();
+    if ($runState !== null && $runState['phase'] !== 'rollback_incomplete') {
+        update_audit_append(['event' => 'refused', 'operation' => 'revert', 'reason' => 'unresolved run state ' . $runState['phase']]);
+        throw new RuntimeException(t('err_update_state_unresolved', ['phase' => (string)$runState['phase']]));
+    }
     $hist = json_decode((string)@file_get_contents(update_history_file()), true) ?: [];
     $failedIds = [];
     foreach ($hist as $h) {
-        if (($h['status'] ?? '') === 'failed' && (string)($h['update_id'] ?? '') !== '') {
+        // UE-2026-11: an interrupted run that was rolled back by the recovery counts like a failed attempt.
+        if (in_array($h['status'] ?? '', ['failed', 'interrupted'], true) && (string)($h['update_id'] ?? '') !== '') {
             $failedIds[(string)$h['update_id']] = true;
         }
     }
@@ -932,6 +1510,16 @@ function update_revert_latest_locked(): string
     if ($inv === null || $inv['from'] !== (string)($target['from'] ?? '')) {
         throw new RuntimeException(t('err_revert_legacy_backup'));
     }
+    if ($runState !== null && $runState['update_id'] !== $id) {
+        throw new RuntimeException(t('err_update_state_unresolved', ['phase' => (string)$runState['phase']]));
+    }
+    // UE-2026-11: database migrations are never reverted. When this update ran migrations, or when that cannot be
+    // confirmed (no migrations.json), the old code would run on the migrated schema: explicit acknowledgement needed.
+    $migrationsRan = update_backup_migrations_ran($backup);
+    if ($migrationsRan !== false && !$schemaAcknowledged) {
+        update_audit_append(['event' => 'refused', 'operation' => 'revert', 'update_id' => $id, 'reason' => 'schema acknowledgement missing (migrations ' . ($migrationsRan === null ? 'unknown' : 'ran') . ')']);
+        throw new RuntimeException(t('err_revert_schema_ack'));
+    }
     $root = update_root();
     $flag = update_storage('maintenance.flag');
     $plan = update_rollback_plan($root, $backup, $inv);
@@ -942,20 +1530,52 @@ function update_revert_latest_locked(): string
         ], $backup);
         throw new RuntimeException(t('err_revert_state_changed', ['path' => app_relative_path_text((string)$path)]));
     }
+    $flagBefore = is_file($flag) ? @file_get_contents($flag) : null;
     if (!update_rollback_keep_maintenance($flag, $id)) {
         throw new RuntimeException(t('maintenance_flag_write_failed'));
     }
-    $run = update_rollback_run('manual', $root, $backup, update_storage('staging/' . $to . '-' . $id), $inv, null, $plan);
-    $note = 'Manual revert. Database migrations are NOT reverted. Files restored from ' . $backup;
-    if (!update_rollback_conclude($run, $inv['from'], $to, $id, $flag, $note)) {
+    $stage = update_storage('staging/' . $to . '-' . $id);
+    $stateBase = ['format' => 1, 'kind' => 'manual', 'update_id' => $id, 'from' => $inv['from'], 'to' => $to, 'backup' => $backup,
+        'stage' => $stage, 'started_at' => date('c'), 'previous_flag' => null, 'previous_state' => null];
+    update_run_state_write(['phase' => 'rollback'] + $stateBase);
+    $run = update_rollback_run('manual', $root, $backup, $stage, $inv, null, $plan);
+    $note = 'Manual revert. Database migrations are NOT reverted' . ($migrationsRan === false ? ' (this update ran none)' : ' (acknowledged by the administrator)') . '. Files restored from ' . $backup;
+    // A manual maintenance flag that existed before the Revert stays; an updater flag ends with the verified Revert.
+    $restore = ['state' => $stateBase, 'previous_flag' => is_string($flagBefore) && update_flag_is_manual($flagBefore) ? $flagBefore : null, 'previous_state' => null];
+    if (!update_rollback_conclude($run, $inv['from'], $to, $id, $flag, $note, $restore)) {
         throw new RuntimeException(t('err_rollback_incomplete', ['path' => app_relative_path_text((string)$run['report_path'])]));
     }
     return (string)$run['report_path'];
 }
 
-/** Manual Revert: admin password check, then update_revert_latest_files() (1C.2). */
-function update_rollback_latest(string $password): void {
- $u=require_perm('admin.updates');$q=db()->prepare('SELECT password_hash FROM users WHERE id=?');$q->execute([$u['id']]);if(!password_verify($password,(string)$q->fetchColumn()))throw new RuntimeException(t('err_admin_password'));update_revert_latest_files(); }
+/**
+ * UE-2026-11: whether the update of this backup ran database migrations: true/false from migrations.json, null when
+ * that file is missing or unreadable (legacy backup, or the write failed): unknown is never treated as "none".
+ */
+function update_backup_migrations_ran(string $backupDir): ?bool
+{
+    $data = json_decode((string)@file_get_contents($backupDir . '/migrations.json'), true);
+    if (!is_array($data) || !is_array($data['migrations'] ?? null)) {
+        return null;
+    }
+    return $data['migrations'] !== [];
+}
+
+/** Manual Revert: admin password check, then update_revert_latest_files() (1C.2; UE-2026-11: audited, schema acknowledgement). */
+function update_rollback_latest(string $password, bool $schemaAcknowledged = false): void
+{
+    $u = require_perm('admin.updates');
+    update_require_admin_password($u, $password, 'revert');
+    update_revert_latest_files($schemaAcknowledged);
+}
+
+/** UE-2026-11: recovery of an interrupted run from the Updates page (admin password, audited). */
+function update_recover_latest(string $password): string
+{
+    $u = require_perm('admin.updates');
+    update_require_admin_password($u, $password, 'recover');
+    return update_recover_interrupted();
+}
 /**
  * 1C.2: true when a backup folder must be kept as evidence by the cleanup: its latest rollback report (in the folder or
  * the history/ fallback, matched by update_id) is not verified or unreadable, or the history shows that the latest
@@ -1005,10 +1625,12 @@ function update_backup_has_incomplete_rollback(string $dir): bool
             }
         }
         foreach ($hist as $h) { // newest first
-            if ((string)($h['update_id'] ?? '') !== $updateId || !in_array($h['status'] ?? '', ['failed', 'rolled back', 'rollback_incomplete'], true)) {
+            if ((string)($h['update_id'] ?? '') !== $updateId || !in_array($h['status'] ?? '', ['failed', 'interrupted', 'recovered', 'rolled back', 'rollback_incomplete'], true)) {
                 continue;
             }
-            return $h['status'] !== 'rolled back'; // a failure or incomplete rollback without a later verified one
+            // a failure or incomplete rollback without a later verified one (UE-2026-11: "recovered" = interrupted run
+            // that had changed nothing, verified by the recovery)
+            return !in_array($h['status'], ['rolled back', 'recovered'], true);
         }
     }
     return false;
@@ -1017,4 +1639,30 @@ function update_cleanup_old_backups(): int { $n=0;foreach(glob(update_storage('b
 
 function update_remove_incoming(string $zipPath): void { $base=realpath(update_storage('incoming'));$real=realpath($zipPath);if($base&&$real&&str_starts_with($real,$base.DIRECTORY_SEPARATOR)&&is_file($real))@unlink($real); }
 function update_cleanup_incoming(): int { $n=0;foreach(glob(update_storage('incoming').'/*.zip')?:[] as $f)if(is_file($f)&&filemtime($f)<time()-86400){@unlink($f);$n++;}return $n; }
-function update_exit_maintenance(string $password): void { $u=require_perm('admin.updates');$q=db()->prepare('SELECT password_hash FROM users WHERE id=?');$q->execute([$u['id']]);if(!password_verify($password,(string)$q->fetchColumn()))throw new RuntimeException(t('err_admin_password'));$f=update_storage('maintenance.flag');if(is_file($f))@unlink($f);update_history_add('maintenance_disabled',trim((string)@file_get_contents(update_root().'/VERSION')),trim((string)@file_get_contents(update_root().'/VERSION')),'Maintenance mode manually disabled by Admin.'); }
+/**
+ * Switches off the updater's maintenance mode. UE-2026-11: refused (and audited) while update_maintenance_exit_blockers()
+ * reports an unsafe state; when it closes an unresolved migration failure, the run state is resolved and recorded.
+ */
+function update_exit_maintenance(string $password): void
+{
+    $u = require_perm('admin.updates');
+    update_require_admin_password($u, $password, 'maintenance_off');
+    $version = trim((string)@file_get_contents(update_root() . '/VERSION'));
+    $blockers = update_maintenance_exit_blockers();
+    if ($blockers !== []) {
+        update_audit_append(['event' => 'refused', 'operation' => 'maintenance_off', 'reason' => implode(', ', array_column($blockers, 0))]);
+        throw new RuntimeException(t($blockers[0][0], $blockers[0][1]));
+    }
+    $state = update_run_state_read();
+    if ($state !== null) {
+        update_history_add('resolved', (string)($state['from'] ?? ''), (string)($state['to'] ?? ''), 'Unresolved ' . $state['phase'] . ' closed by the administrator: no pending migration, deployed files verified', (string)$state['update_id']);
+        if (!update_run_state_clear()) {
+            throw new RuntimeException(t('err_update_state_write'));
+        }
+    }
+    $f = update_storage('maintenance.flag');
+    if (is_file($f)) {
+        @unlink($f);
+    }
+    update_history_add('maintenance_disabled', $version, $version, 'Maintenance mode manually disabled by Admin.');
+}

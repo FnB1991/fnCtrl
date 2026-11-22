@@ -8,7 +8,7 @@ if (!empty($_SESSION['pending_2fa']) && empty($_SESSION['uid'])) { $pending=$_SE
 $p=(string)($_GET['p']??'dashboard');
 if($p==='label-test'){require_login();redirect(app_url('page-setup',['tab'=>'label']));}
 if($p==='user-dialog'){require_perm('admin.users');require dirname(__DIR__).'/app/views/user-dialog.php';return;}
-if ($p==='print-event') { require_post();csrf_check();require_perm('shipments.print');$sh=(string)($_POST['sh']??'');$kind=(string)($_POST['kind']??'');if(!get_shipment($sh)||!in_array($kind,['cmr','labels'],true)||($kind==='labels'&&!license_feature('labels'))){http_response_code(400);exit(h(t('err_invalid_print_event')));}add_print_history_once($sh,$kind==='cmr'?'CMR PDF prepared':'Labels generated');if((string)($_POST['ajax']??'')==='1'){header('Content-Type: application/json; charset=utf-8');echo json_encode(['ok'=>true]);exit;}header('Location: '.app_url($kind==='cmr'?'pdf-cmr':'pdf-labels',['sh'=>$sh]));exit; }
+if ($p==='print-event') { require_post();csrf_check();require_perm('shipments.print');$sh=(string)($_POST['sh']??'');$kind=(string)($_POST['kind']??'');$printShipment=get_shipment($sh);if(!$printShipment||!in_array($kind,['cmr','labels'],true)||($kind==='labels'&&!license_feature('labels'))){http_response_code(400);exit(h(t('err_invalid_print_event')));}if(($printShipment['cmr_status']??'')==='Cancelled'){http_response_code(409);exit(h(t('err_print_cancelled')));}add_print_history_once($sh,$kind==='cmr'?'CMR PDF prepared':'Labels generated');if((string)($_POST['ajax']??'')==='1'){header('Content-Type: application/json; charset=utf-8');echo json_encode(['ok'=>true]);exit;}header('Location: '.app_url($kind==='cmr'?'pdf-cmr':'pdf-labels',['sh'=>$sh]));exit; }
 if ($p==='keepalive') {
     require_post(); csrf_check(); require_login();
     $_SESSION['last_activity']=time();
@@ -76,9 +76,15 @@ if ($p==='loading-save') {
         $sh=trim((string)($_POST['sh']??''));
         $data=['loaded_carrier'=>$carrier,'truck_plate'=>trim((string)($_POST['truck_plate']??'')),'load_notes'=>trim((string)($_POST['load_notes']??'')),'loaded_at_local'=>trim((string)($_POST['loaded_at_local']??'')),'responsible'=>(string)($_POST['responsible']??'')];
         $data['confirm_incomplete']=(string)($_POST['confirm_incomplete']??'');
+        // Scan page: the loading time is the moment the server receives the confirmation (not when the page was opened,
+        // and not the handheld's own clock, which may drift past the 5-minute future limit of mark_loaded()).
+        if((string)($_POST['from_scan']??'')==='1')$data['loaded_at_local']=(new DateTimeImmutable('now',new DateTimeZone('Europe/Amsterdam')))->format('Y-m-d\TH:i');
         mark_loaded($sh,$data); flash('ok',t('shipment_marked_loaded'));
         echo json_encode(['ok'=>true]);
-    } catch(Throwable $e) { http_response_code(422); echo json_encode(['ok'=>false,'error'=>$e->getMessage()]); }
+    } catch(Throwable $e) {
+        // Business rule = 422 with its translated text; database/internal failure = 503 with a generic text (logged with a reference).
+        $userError=user_error_message($e,'loading-save'); http_response_code(($e instanceof PDOException || !($e instanceof RuntimeException))?503:422); echo json_encode(['ok'=>false,'error'=>$userError]);
+    }
     exit;
 }
 if($p==='customers-verify-batch'){

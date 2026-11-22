@@ -75,7 +75,24 @@ function migration_backup(): string
     } elseif ($scenario === 'version_write_fail') {
         mkdir($GLOBALS['UA_ROOT'] . '/VERSION.tmp');
     }
-    return $GLOBALS['UA_ROOT'] . '/storage/backups/cmr-before-migrations-TEST.sql.gz';
+    // UE-2026-11: update_apply() now verifies the dump (complete gzip stream with at least one table section), so the
+    // stub writes a real one. dbbackup_corrupt cuts the gzip stream short; dbbackup_empty writes an empty file;
+    // dbbackup_no_tables writes a valid gzip stream without any table section.
+    $dir = $GLOBALS['UA_ROOT'] . '/storage/backups';
+    if (!is_dir($dir)) {
+        mkdir($dir, 0750, true);
+    }
+    $path = $dir . '/cmr-before-migrations-TEST.sql.gz';
+    $gz = gzencode(str_repeat("-- Table shipments\nCREATE TABLE `shipments` (`sh` varchar(20));\nINSERT INTO `shipments` (`sh`) VALUES ('SH1');\n", 50));
+    if ($scenario === 'dbbackup_corrupt') {
+        $gz = substr($gz, 0, (int)(strlen($gz) / 2));
+    } elseif ($scenario === 'dbbackup_empty') {
+        $gz = '';
+    } elseif ($scenario === 'dbbackup_no_tables') {
+        $gz = gzencode("-- nothing\n");
+    }
+    file_put_contents($path, $gz);
+    return $path;
 }
 
 /** @return list<string> */
@@ -84,6 +101,13 @@ function run_pending_migrations(): array
     $GLOBALS['UA_CALLS']['run_pending_migrations']++;
     if ($GLOBALS['UA_SCENARIO'] === 'migration_fail') {
         throw new RuntimeException('simulated migration failure');
+    }
+    if ($GLOBALS['UA_SCENARIO'] === 'finalize_history_fail') {
+        // UE-2026-11: "started" must be recordable (otherwise the update stops before any change, see
+        // history_start_fail), so the history file is replaced by a folder only now, after the boundary.
+        $h = $GLOBALS['UA_ROOT'] . '/storage/updates/history/updates.json';
+        @unlink($h);
+        mkdir($h);
     }
     if ($GLOBALS['UA_SCENARIO'] === 'tamper_after_migration') {
         // 1C.3a: a deployed file changes AFTER the boundary (during the migrations). Files are never restored then.

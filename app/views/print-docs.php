@@ -5,6 +5,7 @@ declare(strict_types=1);
 require_perm('shipments.print');
 $sh=trim((string)($_GET['sh']??''));$s=get_shipment($sh);
 if(!$s){flash('error',t('err_shipment_not_found'));redirect(app_url('shipments'));}
+if(($s['cmr_status']??'')==='Cancelled'){flash('error',t('err_print_cancelled'));redirect(app_url('detail',['sh'=>$sh]));} // a cancelled CMR is never printed again
 $only=(string)($_GET['only']??'');if(!in_array($only,['cmr','labels'],true))$only='';if(!license_feature('labels'))$only='cmr'; // v1.4.0-pl6: plan without labels
 $auto=(string)($_GET['auto']??'')==='1';
 $docs=[];

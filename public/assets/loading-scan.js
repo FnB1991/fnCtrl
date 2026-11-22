@@ -46,6 +46,8 @@
    const r=await res.json().catch(()=>null);
    // Not JSON = the session ended and we were sent to the sign-in page: keep the queue, ask to sign in, keep retrying.
    if(!r){say(d.msgSession,'error');beep(false);setTimeout(async()=>{await renewToken();pump();},5000);return false;}
+   // Expired or revoked session answered as JSON (401): same as above, the scan stays queued until the user signs in again.
+   if(res.status===401||r.expired||r.session_revoked){say(d.msgSession,'error');beep(false);setTimeout(async()=>{await renewToken();pump();},5000);return false;}
    if(!res.ok||!r.ok){say(r.error||d.msgNetwork,'error');beep(false);const final=res.status>=400&&res.status<500;if(!final)setTimeout(pump,3000);return final;}
    const v={n:r.pallet_no??'',sh:r.sh_found??'',scanned:r.scanned,total:r.total};
    const map={ok:[d.msgOk,'ok'],duplicate:[d.msgDuplicate,'warn'],wrong_shipment:[d.msgWrong,'error'],invalid:[d.msgInvalid,'error'],invalid_token:[d.msgInvalidToken,'error'],unknown:[d.msgUnknown,'error'],void:[d.msgVoid,'error'],not_pending:[d.msgNotPending,'error']};
@@ -82,10 +84,18 @@
  const form=document.getElementById('scan-confirm-form'),err=document.getElementById('scan-confirm-error');
  const sel=form.elements.carrier_choice,otherWrap=form.querySelector('[data-other-carrier]'),other=form.elements.other_carrier;
  sel.addEventListener('change',()=>{const o=sel.value==='__other__';otherWrap.hidden=!o;other.disabled=!o;other.required=o;});
- form.addEventListener('submit',async e=>{e.preventDefault();err.hidden=true;if(!form.reportValidity())return;
-  try{const res=await fetch(d.save,{method:'POST',credentials:'same-origin',headers:{'Accept':'application/json'},body:new FormData(form)});const r=await res.json().catch(()=>null);
+ const wait=ms=>new Promise(res=>setTimeout(res,ms));
+ // Scans still queued or on their way are sent BEFORE the confirmation, so a pallet scanned last is never reported as missing.
+ async function flushQueue(){for(let i=0;i<30&&(queue.length||sending);i++){if(!sending)pump();await wait(500);}return !queue.length&&!sending;}
+ const submitBtn=form.querySelector('button[type="submit"]');let saving=false;
+ form.addEventListener('submit',async e=>{e.preventDefault();if(saving)return;err.hidden=true;saving=true;if(submitBtn)submitBtn.disabled=true;
+  try{
+   if(queue.length||sending){say(d.msgSending||d.msgNetwork,'warn');if(!(await flushQueue())){err.textContent=d.msgQueuePending||d.msgNetwork;err.hidden=false;return;}}
+   if(!form.reportValidity())return;
+   const res=await fetch(d.save,{method:'POST',credentials:'same-origin',headers:{'Accept':'application/json'},body:new FormData(form)});const r=await res.json().catch(()=>null);
    if(res.ok&&r&&r.ok){window.location.href=d.back;return;}err.textContent=(r&&r.error)||d.msgNetwork;err.hidden=false;}
-  catch(x){err.textContent=d.msgNetwork;err.hidden=false;}});
+  catch(x){err.textContent=d.msgNetwork;err.hidden=false;}
+  finally{saving=false;if(submitBtn)submitBtn.disabled=false;}});
  if(confirmBox.dataset.complete==='1')complete=true;
  // v1.3.0-pl3: cancel the scan session (pallets back to "not scanned") and return to the Loading list.
  const cancelBtn=document.getElementById('scan-cancel'),cancelDlg=document.getElementById('scan-cancel-dialog');

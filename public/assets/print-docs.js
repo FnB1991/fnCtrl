@@ -8,9 +8,13 @@
  function printStep(step){
   const btn=step.querySelector('[data-print-now]'),state=step.querySelector('.print-step-state');
   btn.disabled=true;state.textContent=d.msgLoading;
-  record(step.dataset.kind);
   let frame=step.querySelector('iframe');
-  const go=()=>{try{frame.contentWindow.focus();frame.contentWindow.print();state.textContent=d.msgDone;step.classList.add('printed');}
+  // The server answers a refused document (cancelled shipment, reprint window, pallet mismatch) as text, not PDF:
+  // show that message and never send it to the printer, and record the print only for a real PDF.
+  const refusal=()=>{try{const doc=frame.contentDocument;const type=doc?String(doc.contentType||''):'';if(type==='text/plain')return (doc.body&&doc.body.textContent||'').trim().slice(0,300)||d.msgError;if(type.startsWith('text/'))return d.msgError;}catch(e){}return '';};
+  const go=()=>{const refused=refusal();if(refused){state.textContent=refused;btn.disabled=false;return;}
+   record(step.dataset.kind);
+   try{frame.contentWindow.focus();frame.contentWindow.print();state.textContent=d.msgDone;step.classList.add('printed');}
    catch(e){state.textContent=d.msgError;}
    btn.disabled=false;
    const next=steps[steps.indexOf(step)+1];if(next){const b=next.querySelector('[data-print-now]');b.classList.add('primary');b.classList.remove('btn-secondary');b.focus();}};

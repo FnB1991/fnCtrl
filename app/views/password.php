@@ -33,10 +33,13 @@ if($_SERVER['REQUEST_METHOD']==='POST'){
    db()->prepare('DELETE FROM trusted_devices WHERE user_id=?')->execute([$u['id']]);totp_clear_trusted_cookie();add_history(null,'All trusted devices removed');flash('ok',t('totp_devices_removed'));
   }else{
    $cur=(string)($_POST['current']??'');$pw=(string)($_POST['new']??'');$repeat=(string)($_POST['repeat']??'');$q=db()->prepare('SELECT password_hash FROM users WHERE id=?');$q->execute([$u['id']]);$hash=(string)$q->fetchColumn();
-   if(!password_verify($cur,$hash))throw new RuntimeException('Current password is incorrect.');elseif($pw!==$repeat)throw new RuntimeException('Passwords do not match.');elseif($x=password_problem($pw))throw new RuntimeException($x);
-   else{db()->prepare('UPDATE users SET password_hash=?,must_change_pw=0 WHERE id=?')->execute([password_hash($pw,PASSWORD_DEFAULT),$u['id']]);db()->prepare('DELETE FROM trusted_devices WHERE user_id=?')->execute([$u['id']]);totp_clear_trusted_cookie();add_history(null,'Password changed');flash('ok','Password changed.');redirect('index.php');}
+   if(!password_verify($cur,$hash))throw new RuntimeException(t('totp_password_incorrect'));elseif($pw!==$repeat)throw new RuntimeException(t('err_passwords_mismatch'));elseif($x=password_problem($pw))throw new RuntimeException($x);
+   else{db()->prepare('UPDATE users SET password_hash=?,must_change_pw=0 WHERE id=?')->execute([password_hash($pw,PASSWORD_DEFAULT),$u['id']]);db()->prepare('DELETE FROM trusted_devices WHERE user_id=?')->execute([$u['id']]);
+    // A new password ends every other session of this user (another device may be the reason for the change); this one stays signed in.
+    db()->prepare('DELETE FROM user_sessions WHERE user_id=? AND session_hash<>?')->execute([$u['id'],hash('sha256',session_id())]);
+    totp_clear_trusted_cookie();add_history(null,'Password changed');flash('ok',t('password_changed_ok'));redirect('index.php');}
   }
- }catch(Throwable $e){flash('error',$e->getMessage());}
+ }catch(Throwable $e){flash('error',user_error_message($e,'password'));}
  redirect(app_url('password'));
 }
 $state=db()->prepare('SELECT totp_enabled_at,totp_secret_enc FROM users WHERE id=?');$state->execute([$u['id']]);$totpState=$state->fetch(PDO::FETCH_ASSOC)?:[];$totpEnabled=!empty($totpState['totp_enabled_at']);

@@ -253,8 +253,10 @@ foreach ($scenarios as $s) {
         if ($s === 'finalize_baseline_throws') {
             mkdir($root . '/app/sealed', 0755); // unreadable folder: the baseline scan throws
         }
-        if ($s === 'finalize_history_fail') {
-            mkdir($root . '/storage/updates/history/updates.json'); // a folder where the history file must go
+        if ($s === 'history_start_fail') {
+            // UE-2026-11: a folder where the history file must go, from the start: "started" cannot be recorded.
+            // (finalize_history_fail now breaks the history in the run_pending_migrations() stub, after the boundary.)
+            mkdir($root . '/storage/updates/history/updates.json');
         }
         $oldBaseline = "OLD BASELINE of 1.6.0\n";
         if ($s === 'baseline_hash_fail') {
@@ -388,11 +390,11 @@ foreach ($scenarios as $s) {
                 ua_check($s, 'deleted files removed', !file_exists($root . '/old.txt') && !file_exists($root . '/locked/old2.txt'));
                 ua_check($s, 'web installer removed', !file_exists($root . '/public/install/install.lock') && !is_dir($root . '/public/install'));
                 ua_check($s, 'maintenance.flag removed', !file_exists($flag));
-                ua_check($s, 'history = applied', $hist === ['applied'], implode(',', $hist));
+                ua_check($s, 'history = applied', $hist === ['started', 'applied'], implode(',', $hist));
                 ua_check($s, 'one backup folder', count($backups) === 1);
                 ua_check($s, 'backup holds old copies of replaced/deleted files', ua_read($bk . '/app/a.php') === 'old a' && ua_read($bk . '/public/index.php') === 'old index' && ua_read($bk . '/old.txt') === 'to delete' && ua_read($bk . '/locked/old2.txt') === 'to delete 2' && ua_read($bk . '/VERSION') === "1.6.0\n");
                 ua_check($s, 'backup has no copy of a new file', !file_exists($bk . '/app/new/b.php'));
-                ua_check($s, 'backup notes (DATABASE_BACKUP.txt, manifest.json, VERSION.before)', str_ends_with((string)ua_read($bk . '/DATABASE_BACKUP.txt'), $dbBackupName) && json_decode((string)ua_read($bk . '/manifest.json'), true) == $manifest && ua_read($bk . '/VERSION.before') === "1.6.0\n");
+                ua_check($s, 'backup notes (DATABASE_BACKUP.txt, manifest.json, VERSION.before)', str_ends_with(explode("\n", (string)ua_read($bk . '/DATABASE_BACKUP.txt'))[0], $dbBackupName) && str_contains((string)ua_read($bk . '/DATABASE_BACKUP.txt'), "\nsha256 " . hash_file('sha256', $root . '/storage/backups/' . $dbBackupName) . "\n") && json_decode((string)ua_read($bk . '/manifest.json'), true) == $manifest && ua_read($bk . '/VERSION.before') === "1.6.0\n");
                 ua_check($s, 'staging holds the package files (staging is not cleaned up)', count($stages) === 1 && ua_read($stages[0] . '/app/new/b.php') === 'new b');
                 $cs = (string)ua_read($root . '/storage/updates/CHECKSUMS.sha256');
                 ua_check($s, 'CHECKSUMS.sha256 and CHECKSUMS-1.6.1.sha256 written with real hashes', $checksums && is_file($root . '/storage/updates/CHECKSUMS-1.6.1.sha256') && str_contains($cs, hash('sha256', 'new a') . '  app/a.php') && str_contains($cs, hash('sha256', 'new b') . '  app/new/b.php'));
@@ -431,7 +433,7 @@ foreach ($scenarios as $s) {
             case 'baseline_partial':
             case 'baseline_hash_fail':
                 ua_check($s, 'no exception: the update is applied', $exc === null, json_encode($exc));
-                ua_check($s, 'history = applied, maintenance off', $hist === ['applied'] && !file_exists($flag), implode(',', $hist));
+                ua_check($s, 'history = applied, maintenance off', $hist === ['started', 'applied'] && !file_exists($flag), implode(',', $hist));
                 ua_check($s, 'SAFE: nothing restored (no report, new files stay)', ua_reports($root) === [] && ua_read($root . '/app/a.php') === 'new a' && ua_read($root . '/VERSION') === "1.6.1\n");
                 $rows = json_decode((string)ua_read($root . '/storage/updates/history/updates.json'), true);
                 $detail = (string)($rows[0]['detail'] ?? '');
@@ -472,7 +474,7 @@ foreach ($scenarios as $s) {
             case 'finalize_baseline_throws':
                 // 1C.3a / M2: after the boundary nothing is restored; non-critical finalisation problems are warnings.
                 ua_check($s, 'no exception: the update is applied', $exc === null, json_encode($exc));
-                ua_check($s, 'history = applied', $hist === ['applied'], implode(',', $hist));
+                ua_check($s, 'history = applied', $hist === ['started', 'applied'], implode(',', $hist));
                 ua_check($s, 'migrations ran once', $r['calls']['run_pending_migrations'] === 1);
                 ua_check($s, 'SAFE: no rollback after the boundary (no report, new files stay)', ua_reports($root) === [] && ua_read($root . '/app/new/b.php') === 'new b' && ua_read($root . '/public/index.php') === 'new index' && ua_read($root . '/VERSION') === "1.6.1\n");
                 ua_check($s, 'maintenance.flag removed (applied)', !file_exists($flag));
@@ -505,7 +507,7 @@ foreach ($scenarios as $s) {
                 ua_check($s, 'deleted files stay deleted, installer stays removed', !file_exists($root . '/old.txt') && !file_exists($root . '/public/install/install.lock'));
                 $flagData = json_decode((string)ua_read($flag), true);
                 ua_check($s, 'maintenance.flag stays on with from/to', is_array($flagData) && $flagData['from'] === '1.6.0' && $flagData['to'] === '1.6.1');
-                ua_check($s, 'history = migration_failed', $hist === ['migration_failed'], implode(',', $hist));
+                ua_check($s, 'history = migration_failed', $hist === ['started', 'migration_failed'], implode(',', $hist));
                 ua_check($s, 'no CHECKSUMS, no LAST_UPDATE_BACKUP', !$checksums && $r['last_backup'] === null);
                 break;
 
@@ -531,7 +533,7 @@ foreach ($scenarios as $s) {
                 $report = $reports[0] ?? [];
                 ua_check($s, '1C.2 exactly one rollback report written', count($reports) === 1);
                 ua_check($s, '1C.2 report names the original exception as trigger', ($report['trigger'] ?? null) === ['class' => $expected[0], 'message' => $expected[1]] && ($report['kind'] ?? '') === 'auto');
-                ua_check($s, 'history = failed, rolled back', $hist === ['failed', 'rolled back'], implode(',', $hist));
+                ua_check($s, 'history = failed, rolled back', $hist === ['started', 'failed', 'rolled back'], implode(',', $hist));
                 ua_check($s, '1C.2 report result verified', ($report['result'] ?? '') === 'verified' && ($report['problems'] ?? null) === []);
                 ua_check($s, 'maintenance.flag removed', !file_exists($flag));
                 ua_check($s, 'VERSION restored to 1.6.0', ua_read($root . '/VERSION') === "1.6.0\n");

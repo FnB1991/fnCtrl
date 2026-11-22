@@ -33,7 +33,7 @@ function validate_shipment(array $d, bool $editing=false): array {
     if($manual&&($d['manual_sh_kind']??'sequence')==='typed'){
       $sh=strtoupper(trim((string)($d['manual_sh']??'')));
       if(!preg_match('/^[A-Z0-9-]{3,20}$/',$sh))$errors[]=t('err_typed_sh');
-      if(preg_match('/^'.preg_quote($prefix,'/').'\d{5,}$/',$sh)||preg_match('/^'.preg_quote($prefix,'/').'\d{4}-\d{4,}$/',$sh))$errors[]=t('err_typed_auto');
+      if(preg_match('/^'.preg_quote($prefix,'/').'\d{5,}$/',$sh)||preg_match('/^'.preg_quote($prefix,'/').'\d{4}-\d{4,}$/',$sh)||preg_match('/^'.preg_quote($prefix,'/').'\d{4}M\d{4,}$/',$sh))$errors[]=t('err_typed_auto');
     }
     return [$errors,$refs,$sh,$amazon,$manual];
 }
@@ -142,6 +142,9 @@ function save_shipment(array $d, ?string $editSh=null): string {
         $legacy=$r['crn'];$pdo->prepare('INSERT INTO shipment_refs(sh,position,crn,crn_display,po,active,ref_type,ref_value) VALUES(?,?,?,?,?,1,?,?)')->execute([$sh,$r['position'],$legacy,$r['typed'],$r['po'],$r['ref_type'],$r['ref_value']]);
       }
       $digits=(int)$d['pallets']>99?3:2;
+      // A voided pallet that a correction brings back starts unscanned: its old scan belongs to the earlier pallet count
+      // and must not make the loading look complete (scan_events keep the audit trail of that old scan).
+      if($editSh!==null)$pdo->prepare("UPDATE pallets SET scanned_at=NULL,scanned_by=NULL,scan_seq=NULL,scan_source=NULL WHERE sh=? AND status='void' AND pallet_no<=?")->execute([$sh,(int)$d['pallets']]);
       $ins=$pdo->prepare("INSERT INTO pallets(sh,pallet_no,code,status) VALUES(?,?,?,'active') ON DUPLICATE KEY UPDATE status='active'");
       for($i=1;$i<=(int)$d['pallets'];$i++)$ins->execute([$sh,$i,$sh.'-P'.str_pad((string)$i,$digits,'0',STR_PAD_LEFT)]);
       if($editSh!==null){$pdo->prepare("UPDATE pallets SET status='void' WHERE sh=? AND pallet_no>?")->execute([$sh,(int)$d['pallets']]);$newSnapshot=array_merge($snapshot,['pallets'=>(int)$d['pallets'],'ctn'=>(int)$d['ctn'],'gross_kg'=>number_format((float)$d['gross_kg'],2,'.',''),'goods'=>(trim((string)($d['goods']??''))!==''?trim((string)$d['goods']):'Computer Parts'),'planned_carrier'=>trim((string)($d['planned_carrier']??''))]);
@@ -160,6 +163,10 @@ function get_shipment(string $sh): ?array {
 function mark_loaded(string $sh,array $d): void {
     if(trim((string)($d['loaded_carrier']??''))==='') throw new RuntimeException(t('err_actual_carrier'));
     require_perm('loading.confirm');
+    // Same limits for every entry point (scan page, legacy forms): the columns are VARCHAR(150)/(40)/(500) in strict mode.
+    if(mb_strlen(trim((string)$d['loaded_carrier']))>150) throw new RuntimeException(t('err_carrier_too_long'));
+    if(mb_strlen(trim((string)($d['truck_plate']??'')))>40) throw new RuntimeException(t('err_truck_plate_too_long'));
+    if(mb_strlen(trim((string)($d['load_notes']??'')))>500) throw new RuntimeException(t('err_load_notes_too_long'));
     $localInput=trim((string)($d['loaded_at_local']??''));
     $localZone=new DateTimeZone('Europe/Amsterdam');$utcZone=new DateTimeZone('UTC');
     $local=DateTimeImmutable::createFromFormat('!Y-m-d\\TH:i',$localInput,$localZone);
@@ -191,15 +198,21 @@ function mark_loaded(string $sh,array $d): void {
         $pdo->query('SELECT RELEASE_LOCK("cmr_shipment_write")');$pdo->commit();
     }catch(Throwable $e){if($pdo->inTransaction())$pdo->rollBack();try{$pdo->query('SELECT RELEASE_LOCK("cmr_shipment_write")');}catch(Throwable){}throw $e;}
 }
+/** B23 (2026-11-22): admin-only "Undo loading". Mandatory reason, pallet scans reset so the shipment can be scanned again, full history. */
 function revert_loaded(string $sh,string $reason): void {
     require_perm('loading.confirm');
-    if(trim($reason)==='')throw new RuntimeException(t('err_reason_required'));
+    if((current_user()['role']??'')!=='admin')throw new RuntimeException(t('err_admin_undo_loading'));
+    $reason=trim($reason);
+    if(mb_strlen($reason)<3||mb_strlen($reason)>500)throw new RuntimeException(t('err_undo_loading_reason'));
+    $clearRecordedBy=db_column_exists('shipments','loaded_recorded_by')?',loaded_recorded_by=NULL':'';
     $pdo=db();$pdo->beginTransaction();try{$lock=(int)$pdo->query('SELECT GET_LOCK("cmr_shipment_write",10)')->fetchColumn(); if($lock!==1) throw new RuntimeException(t('err_shipment_lock'));
         $q=$pdo->prepare('SELECT * FROM shipments WHERE sh=? FOR UPDATE');$q->execute([$sh]);$s=$q->fetch();
         if(!$s||$s['loading_status']!=='Loaded')throw new RuntimeException(t('err_not_loaded'));
         if(($s['cmr_status']??'')==='Cancelled')throw new RuntimeException(t('err_cancelled_pending'));
-        $pdo->prepare('UPDATE shipments SET loading_status="Pending",loaded_at=NULL,loaded_recorded_at=NULL,loaded_by=NULL,loaded_carrier=NULL,truck_plate=NULL,load_notes=NULL,loaded_source=NULL,loading_event_id=NULL WHERE sh=?')->execute([$sh]);
+        $pdo->prepare('UPDATE shipments SET loading_status="Pending",loaded_at=NULL,loaded_recorded_at=NULL'.$clearRecordedBy.',loaded_by=NULL,loaded_carrier=NULL,truck_plate=NULL,load_notes=NULL,loaded_source=NULL,loading_event_id=NULL WHERE sh=?')->execute([$sh]);
+        $reset=$pdo->prepare('UPDATE pallets SET scanned_at=NULL,scanned_by=NULL,scan_seq=NULL,scan_source=NULL WHERE sh=? AND scanned_at IS NOT NULL');$reset->execute([$sh]);$palletsReset=$reset->rowCount();
         add_history($sh,'Loading reverted','Loaded','Pending',(int)$s['rev'],$reason);
+        if($palletsReset>0)add_history($sh,'Loading scan cancelled',null,['pallets_reset'=>$palletsReset],(int)$s['rev'],'Pallet scans reset by loading undo');
         $pdo->query('SELECT RELEASE_LOCK("cmr_shipment_write")');$pdo->commit();
     }catch(Throwable $e){if($pdo->inTransaction())$pdo->rollBack();try{$pdo->query('SELECT RELEASE_LOCK("cmr_shipment_write")');}catch(Throwable){}throw $e;}
 }

@@ -9,7 +9,8 @@ if($_SERVER['REQUEST_METHOD']==='POST'){
    require_perm('shipments.print');$kind=(string)($_POST['kind']??'');$reason=trim((string)($_POST['reason']??''));
    if(!license_feature('labels')&&$kind!=='cmr')$kind='cmr'; // v1.4.0-pl6
    if(!in_array($kind,['cmr','labels','both'],true)||mb_strlen($reason)<3||mb_strlen($reason)>500)throw new RuntimeException(t('err_reprint_reason'));
-   if(!get_shipment($sh))throw new RuntimeException(t('err_shipment_not_found'));
+   $reprintShipment=get_shipment($sh);if(!$reprintShipment)throw new RuntimeException(t('err_shipment_not_found'));
+   if(($reprintShipment['cmr_status']??'')==='Cancelled')throw new RuntimeException(t('err_print_cancelled'));
    add_history($sh,'Reprint requested',null,['kind'=>$kind],null,$reason);
    $target='print-docs';
    if($ajax){flash('ok',t('action_completed'));header('Content-Type: application/json; charset=utf-8');echo json_encode(['ok'=>true,'message'=>t('action_completed'),'url'=>app_url($target,['sh'=>$sh,'only'=>$kind==='both'?'':$kind,'auto'=>'1'])]);exit;}
@@ -17,15 +18,16 @@ if($_SERVER['REQUEST_METHOD']==='POST'){
   }elseif($a==='cancel'){
    require_perm('shipments.cancel');$reason=trim((string)($_POST['reason']??''));if(mb_strlen($reason)<3||mb_strlen($reason)>500)throw new RuntimeException(t('err_cancel_reason'));cancel_shipment($sh,$reason);
   }elseif($a==='revert'){
-   require_perm('loading.confirm');revert_loaded($sh,(string)$_POST['reason']);
+   require_perm('loading.confirm');revert_loaded($sh,(string)($_POST['reason']??''));
   }elseif($a==='loaded'){
    require_perm('loading.confirm');mark_loaded($sh,$_POST);
   }else{throw new RuntimeException(t('err_invalid_action'));}
   flash('ok',t('action_completed'));
   if($ajax){header('Content-Type: application/json; charset=utf-8');echo json_encode(['ok'=>true,'message'=>t('action_completed')]);exit;}
  }catch(Throwable $e){
-  if($ajax){http_response_code(422);header('Content-Type: application/json; charset=utf-8');echo json_encode(['ok'=>false,'message'=>$e->getMessage()]);exit;}
-  flash('error',$e->getMessage());
+  $userError=user_error_message($e,'shipments');
+  if($ajax){http_response_code(422);header('Content-Type: application/json; charset=utf-8');echo json_encode(['ok'=>false,'message'=>$userError]);exit;}
+  flash('error',$userError);
  }
  redirect(app_url('shipments'));
 }
@@ -34,7 +36,7 @@ $tz=new DateTimeZone('Europe/Amsterdam');$utc=new DateTimeZone('UTC');$today=new
 $utcValue=static fn(DateTimeImmutable $d):string=>$d->setTimezone($utc)->format('Y-m-d H:i:s');
 $baseWindow=($period!==''||$dateFrom!==''||$dateTo!=='')?' WHERE 1=1':' WHERE s.printed_at>=UTC_TIMESTAMP()-INTERVAL '.(int)setting('reprint_search_days','90').' DAY';$sql='SELECT s.*,GROUP_CONCAT(COALESCE(NULLIF(r.crn_display,\'\'), r.ref_value) ORDER BY r.position SEPARATOR ", ") crns FROM shipments s LEFT JOIN shipment_refs r ON r.sh=s.sh AND r.active=1'.$baseWindow;$args=[];
 if($q!==''){$sql.=' AND (s.sh LIKE ? OR s.company LIKE ? OR s.planned_carrier LIKE ? OR s.loaded_carrier LIKE ? OR r.crn LIKE ? OR r.crn_display LIKE ? OR r.ref_value LIKE ? OR r.po LIKE ?)';$like='%'.$q.'%';$args=array_merge($args,[$like,$like,$like,$like,$like,$like,$like,$like]);}
-if(in_array($status,['Printed','Cancelled','Pending','Loaded'],true)){if(in_array($status,['Pending','Loaded'],true))$sql.=' AND s.loading_status=?';else $sql.=' AND s.cmr_status=?';$args[]=$status;}
+if(in_array($status,['Printed','Cancelled','Pending','Loaded'],true)){if(in_array($status,['Pending','Loaded'],true))$sql.=' AND s.cmr_status<>\'Cancelled\' AND s.loading_status=?';else $sql.=' AND s.cmr_status=?';$args[]=$status;}
 $activeFilterLabel='';
 if($period==='loaded_today'){$sql.=' AND s.cmr_status=\'Printed\' AND s.loading_status=\'Loaded\' AND s.loaded_at>=? AND s.loaded_at<?';$args[]=$utcValue($today);$args[]=$utcValue($tomorrow);$activeFilterLabel=t('dashboard_filter_loaded_today').' · '.$today->format('d-m-Y');}
 elseif($period==='created_today'){$sql.=' AND s.printed_at>=? AND s.printed_at<?';$args[]=$utcValue($today);$args[]=$utcValue($tomorrow);$activeFilterLabel=t('dashboard_filter_created_today').' · '.$today->format('d-m-Y');}

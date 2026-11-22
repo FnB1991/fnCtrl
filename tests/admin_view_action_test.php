@@ -123,6 +123,13 @@ function update_signing_enabled():bool{return false;}
 function fn_request_path_is_front_controller(string $uri,string $script):bool{return true;}
 function update_cleanup_old_backups():int{return 0;}
 function update_history_file():string{return $GLOBALS['admin_temp'].'/history/updates.json';}
+// UE-2026-11 (Update Engine): stubs for the run-state helpers now used by system-update.php and update-database.php.
+function update_run_state_read():?array{return null;}
+function update_running_phases():array{return ['prepare','backup','deploy','migrations','finalize','rollback'];}
+function update_interrupted_state():?array{return null;}
+function update_flag_is_manual(string $c):bool{return !str_starts_with(ltrim($c),'{');}
+function update_lock_acquire():mixed{return fopen('php://memory','r');}
+function update_lock_release(mixed $l):void{fclose($l);}
 function ini_bytes(string $s):int{return 100*1024*1024;}
 function migration_files():array{return array_map(fn($x)=>dirname(__DIR__).'/sql/migrations/'.$x,['013_roles_user_admin.sql','014_user_sessions_maintenance.sql']);}
 function migration_backup():string{return 'fixture-backup.sql.gz';}

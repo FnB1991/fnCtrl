@@ -12,8 +12,10 @@ final class ScanRequestException extends RuntimeException {}
 function pallet_scan_parse(string $raw): ?array {
     $raw=strtoupper(trim($raw));
     if($raw===''||strlen($raw)>120)return null;
-    if(preg_match('/^([A-Z0-9]{3,24}-P\d{2,3})\.([A-Z2-7]{6})$/',$raw,$m))return ['code'=>$m[1],'token'=>$m[2]];
-    if(preg_match('/^([A-Z0-9]{3,24}-P\d{2,3})$/',$raw,$m))return ['code'=>$m[1],'token'=>null];
+    // The SH part may contain "-" (sequential numbering "NL2611-0001", typed manual SH); the anchored "-Pnn" suffix keeps it unambiguous.
+    // Length: pallets.code and scan_events.pallet_code are VARCHAR(30); a longer code is not ours (and would fail the insert).
+    if(preg_match('/^([A-Z0-9][A-Z0-9-]{2,25}-P\d{2,3})\.([A-Z2-7]{6})$/',$raw,$m))return strlen($m[1])<=30?['code'=>$m[1],'token'=>$m[2]]:null;
+    if(preg_match('/^([A-Z0-9][A-Z0-9-]{2,25}-P\d{2,3})$/',$raw,$m))return strlen($m[1])<=30?['code'=>$m[1],'token'=>null]:null;
     return null;
 }
 

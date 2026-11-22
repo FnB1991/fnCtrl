@@ -119,7 +119,9 @@ function totp_verify_pending_login(string $code,bool $remember): bool {
         if($up->rowCount()!==1){$pdo->rollBack();return false;}
         $pdo->commit();
         if($remember)totp_issue_trusted_device((int)$u['id']);
-        $ip=client_ip()??'0.0.0.0';unset($_SESSION['pending_2fa']);totp_complete_login($u,$ip);return true;
+        $ip=client_ip()??'0.0.0.0';unset($_SESSION['pending_2fa']);
+        if(function_exists('login_failures_clear'))login_failures_clear($ip,(string)($pending['login']??$u['login']));
+        totp_complete_login($u,$ip);return true;
     } catch(Throwable $e){if($pdo->inTransaction())$pdo->rollBack();throw $e;}
 }
 /** Build a PNG data URI from the bundled QR matrix encoder without requiring GD. */

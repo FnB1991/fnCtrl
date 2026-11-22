@@ -10,13 +10,16 @@ function store_system_brand_upload(string $field,string $settingKey,string $pref
 }
 if($_SERVER['REQUEST_METHOD']==='POST'){
  csrf_check();try{
+  // Same rule as the setup wizard, checked before anything is saved: the prefix starts every SH and pallet code, and the
+  // scanner upper-cases what it reads, so a lowercase or odd prefix would make every label QR fail its signature check.
+  if(array_key_exists('sh_prefix',$_POST)){$_POST['sh_prefix']=strtoupper(trim((string)$_POST['sh_prefix']));if(!preg_match('/^[A-Z]{1,4}$/',$_POST['sh_prefix']))throw new RuntimeException(t('setup_err_sh_prefix'));}
   if(isset($_POST['remove_system_logo'])){$old=setting('system_logo_path','');if($old!==''&&str_starts_with($old,'storage/uploads/'))@unlink($root.'/'.$old);save_setting('system_logo_path','');}
   store_system_brand_upload('system_logo','system_logo_path','system-logo');
   $old2fa=setting('admin_2fa_required','1');$new2fa=isset($_POST['admin_2fa_required'])?'1':'0';save_setting('admin_2fa_required',$new2fa);if($old2fa!==$new2fa)add_history(null,'Security setting changed',$old2fa,$new2fa,null,'admin_2fa_required','web');
   $keys=['sender_name','sender_street','sender_postcode_city','sender_country','sh_prefix','session_idle_minutes','session_max_hours','trusted_proxies','reprint_search_days','verify_customers_online','customer_auto_normalize','customer_auto_reuse','customer_bulk_verify','customer_reverify_days'];
-  foreach($keys as $k){$oldValue=setting($k,match($k){'customer_auto_normalize','customer_auto_reuse','customer_bulk_verify'=>'1','customer_reverify_days'=>'365',default=>''});$v=trim((string)($_POST[$k]??''));if($k==='session_idle_minutes'&&((int)$v<5||(int)$v>480))continue;if($k==='session_max_hours'&&((int)$v<1||(int)$v>24))continue;if($k==='reprint_search_days'&&!ctype_digit($v))continue;if(in_array($k,['verify_customers_online','customer_auto_normalize','customer_auto_reuse','customer_bulk_verify'],true))$v=isset($_POST[$k])?'1':'0';if($k==='customer_reverify_days'&&(!ctype_digit($v)||(int)$v<1||(int)$v>3650))continue;save_setting($k,$v);if($oldValue!==$v)add_history(null,'Customer quality setting changed',$oldValue,$v,null,$k,'web');}
+  foreach($keys as $k){$oldValue=setting($k,match($k){'customer_auto_normalize','customer_auto_reuse','customer_bulk_verify'=>'1','customer_reverify_days'=>'365',default=>''});$v=trim((string)($_POST[$k]??''));if($k==='session_idle_minutes'&&((int)$v<5||(int)$v>480))continue;if($k==='session_max_hours'&&((int)$v<1||(int)$v>24))continue;if($k==='reprint_search_days'&&(!ctype_digit($v)||(int)$v<1))continue;if(in_array($k,['verify_customers_online','customer_auto_normalize','customer_auto_reuse','customer_bulk_verify'],true))$v=isset($_POST[$k])?'1':'0';if($k==='customer_reverify_days'&&(!ctype_digit($v)||(int)$v<1||(int)$v>3650))continue;save_setting($k,$v);if($oldValue!==$v)add_history(null,'Customer quality setting changed',$oldValue,$v,null,$k,'web');}
   add_history(null,'Settings changed',null,'System settings updated');flash('ok',t('settings_saved'));
- }catch(Throwable $e){flash('error',$e->getMessage());}redirect(app_url('settings'));
+ }catch(Throwable $e){flash('error',user_error_message($e,'settings'));}redirect(app_url('settings'));
 }
 page_header(t('admin_settings'));$system=setting('system_logo_path','');
 ?><form method="post" enctype="multipart/form-data" class="settings-form"><?=csrf_field()?>
