@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 $u=require_perm('loading.view');
-$rows=db()->query("SELECT s.sh,s.company,s.country_iso,s.pallets,s.ctn,s.planned_carrier,GROUP_CONCAT(COALESCE(NULLIF(r.crn_display,''), r.ref_value) ORDER BY r.position SEPARATOR ', ') crns FROM shipments s LEFT JOIN shipment_refs r ON r.sh=s.sh WHERE s.cmr_status='Printed' AND s.loading_status='Pending' GROUP BY s.sh ORDER BY s.cmr_date,s.sh")->fetchAll(PDO::FETCH_ASSOC);
+$rows=db()->query("SELECT s.sh,s.company,s.country_iso,s.pallets,s.ctn,s.planned_carrier,GROUP_CONCAT(CASE WHEN r.ref_type='po' THEN CONCAT('PO ', r.ref_value) ELSE COALESCE(NULLIF(r.crn_display,''), r.ref_value) END ORDER BY r.position SEPARATOR ', ') crns FROM shipments s LEFT JOIN shipment_refs r ON r.sh=s.sh WHERE s.cmr_status='Printed' AND s.loading_status='Pending' GROUP BY s.sh ORDER BY s.cmr_date,s.sh")->fetchAll(PDO::FETCH_ASSOC);
 $activeCarriers=db()->query('SELECT name FROM carriers WHERE active=1 ORDER BY name')->fetchAll(PDO::FETCH_COLUMN);$responsibilityUsers=(($u['role']??'')==='admin'&&function_exists('active_responsibility_users'))?active_responsibility_users():[];$loadedAtDefault=(new DateTimeImmutable('now',new DateTimeZone('Europe/Amsterdam')))->format('Y-m-d\\TH:i');
 page_header(t('loading'));
 ?>

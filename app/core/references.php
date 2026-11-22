@@ -363,3 +363,29 @@ function ref_setup_state_from_config(): array
     while (count($ex) < 3) $ex[] = '';
     return ['examples' => $ex, 'extra' => $c['extra'], 'extra_answered' => true, 'mode' => $c['mode'], 'test' => '', 'analysis' => null, 'error' => '', 'test_ok' => null];
 }
+
+/**
+ * CRN/PO model (stage 1): a PO-only line has ref_type 'po' and crn NULL. Screens and documents must read a line
+ * through these helpers, so that a PO is never shown as a CRN.
+ */
+function ref_is_po(array $r): bool {
+    return (string)($r['ref_type'] ?? '') === 'po';
+}
+/** CRN text of a line; '' for a PO-only line. */
+function ref_crn_text(array $r): string {
+    if (ref_is_po($r)) return '';
+    foreach ([$r['crn_display'] ?? '', $r['ref_value'] ?? '', $r['crn'] ?? ''] as $v) {
+        if ((string)$v !== '') return (string)$v;
+    }
+    return '';
+}
+/** PO text of a line: the PO of a CRN line, or the PO value of a PO-only line (stored in po and ref_value). */
+function ref_po_text(array $r): string {
+    $po = (string)($r['po'] ?? '');
+    if ($po === '' && ref_is_po($r)) $po = (string)($r['ref_value'] ?? '');
+    return $po;
+}
+/** Text that names a line on screen or on paper: "PO <value>" for a PO-only line, the CRN text otherwise. */
+function ref_label(array $r): string {
+    return ref_is_po($r) ? trim('PO ' . ref_po_text($r)) : ref_crn_text($r);
+}

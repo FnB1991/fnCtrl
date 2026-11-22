@@ -9,6 +9,10 @@
 -- ref_type 'po' = a PO that has no CRN on its own line (only when setting allow_po_without_crn = 1).
 ALTER TABLE shipment_refs MODIFY ref_type ENUM('crn','other','po') NOT NULL DEFAULT 'crn';
 
+-- crn is NULL only for a PO-only line (ref_type 'po'). No artificial CRN is written. Existing rows keep their CRN.
+-- crn_unique is IF(ref_type = 'crn', ref_value, NULL), so a PO-only line never takes part in the CRN unique key.
+ALTER TABLE shipment_refs MODIFY crn VARCHAR(60) NULL;
+
 -- po_key is derived from po, so it cannot drift from the value the user typed (normalized: trimmed, upper case).
 ALTER TABLE shipment_refs ADD COLUMN IF NOT EXISTS po_key VARCHAR(60)
   GENERATED ALWAYS AS (IF(po <> '', UPPER(TRIM(po)), NULL)) STORED;

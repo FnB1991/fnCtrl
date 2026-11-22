@@ -15,7 +15,7 @@ function validate_shipment(array $d, bool $editing=false): array {
     // v1.4.0-pl4: the installation's own reference format (ref_config(); learned once from existing shipments in pl5)
     $refCfg=ref_config();$refPattern=ref_describe($refCfg['segments']);$refExample=ref_example_text($refCfg);
     for($i=1;$i<=10;$i++){
-      $value=mb_strtoupper(trim((string)($d['crn'][$i]??'')),'UTF-8');$po=mb_strtoupper(trim((string)($d['po'][$i]??'')),'UTF-8');if($value===''){if($po==='')continue;if(!$poOnly){$errors[]=sprintf(t('err_po_no_ref'),$i);continue;}if(mb_strlen($po)>40)$errors[]=sprintf(t('err_ref_length'),$i);$refs[]=['position'=>$i,'ref_type'=>'po','ref_value'=>$po,'crn'=>'PO-'.$po,'typed'=>$po,'po'=>$po];continue;}
+      $value=mb_strtoupper(trim((string)($d['crn'][$i]??'')),'UTF-8');$po=mb_strtoupper(trim((string)($d['po'][$i]??'')),'UTF-8');if($value===''){if($po==='')continue;if(!$poOnly){$errors[]=sprintf(t('err_po_no_ref'),$i);continue;}if(mb_strlen($po)>40)$errors[]=sprintf(t('err_ref_length'),$i);$refs[]=['position'=>$i,'ref_type'=>'po','ref_value'=>$po,'crn'=>null,'typed'=>'','po'=>$po];continue;}
       $normal=normalize_crn($value);$isCrn=ref_match($value,$refCfg,false)!==null;
       if(!$isCrn&&!$refCfg['extra']&&$refCfg['segments']!==[])$errors[]=t('err_ref_pattern',['n'=>$i,'pattern'=>$refPattern,'example'=>$refExample]);
       if(mb_strlen($value)>40)$errors[]=sprintf(t('err_ref_length'),$i);

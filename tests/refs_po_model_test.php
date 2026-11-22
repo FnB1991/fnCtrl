@@ -23,7 +23,7 @@ $pdo = new PoModelSqlitePdo('sqlite::memory:', null, null, [PDO::ATTR_ERRMODE =>
 $pdo->exec('CREATE TABLE settings(setting_key TEXT PRIMARY KEY, setting_value TEXT, description TEXT)');
 $pdo->exec('CREATE TABLE history(event_id TEXT, ts TEXT, user_login TEXT, sh TEXT, event_type TEXT, previous_value TEXT, new_value TEXT, revision INT, source TEXT, details TEXT, ip_address TEXT)');
 $pdo->exec('CREATE TABLE shipments(sh TEXT PRIMARY KEY, sh_mode TEXT NOT NULL DEFAULT "auto")');
-$pdo->exec("CREATE TABLE shipment_refs(id INTEGER PRIMARY KEY AUTOINCREMENT, sh TEXT NOT NULL, position INT NOT NULL, crn TEXT NOT NULL, crn_display TEXT NOT NULL DEFAULT '', po TEXT NOT NULL DEFAULT '', active INT NOT NULL DEFAULT 1, ref_type TEXT NOT NULL DEFAULT 'crn' CHECK(ref_type IN ('crn','other','po')), ref_value TEXT NOT NULL, crn_unique TEXT GENERATED ALWAYS AS (CASE WHEN ref_type='crn' THEN ref_value END) STORED, po_key TEXT GENERATED ALWAYS AS (CASE WHEN po<>'' THEN UPPER(TRIM(po)) END) STORED)");
+$pdo->exec("CREATE TABLE shipment_refs(id INTEGER PRIMARY KEY AUTOINCREMENT, sh TEXT NOT NULL, position INT NOT NULL, crn TEXT NULL, crn_display TEXT NOT NULL DEFAULT '', po TEXT NOT NULL DEFAULT '', active INT NOT NULL DEFAULT 1, ref_type TEXT NOT NULL DEFAULT 'crn' CHECK(ref_type IN ('crn','other','po')), ref_value TEXT NOT NULL, crn_unique TEXT GENERATED ALWAYS AS (CASE WHEN ref_type='crn' THEN ref_value END) STORED, po_key TEXT GENERATED ALWAYS AS (CASE WHEN po<>'' THEN UPPER(TRIM(po)) END) STORED)");
 $pdo->exec('CREATE UNIQUE INDEX uq_crn_new ON shipment_refs(crn_unique)');
 $pdo->exec('CREATE UNIQUE INDEX uq_sh_position ON shipment_refs(sh, position)');
 $pdo->exec('CREATE UNIQUE INDEX uq_po_key ON shipment_refs(po_key)');
@@ -79,7 +79,7 @@ check('PO without CRN is rejected while allow_po_without_crn = 0 (default, uncha
 set_po_allowed(true);
 [$e, $refs] = validate_shipment(form('ACME BV', [1 => '2612NNR370105', 2 => ''], [2 => '4500002']));
 $poLine = $refs[1] ?? [];
-check('PO without CRN allowed: own line, ref_type po, ref_value = PO, crn = PO-<po>', $e === [] && ($poLine['ref_type'] ?? '') === 'po' && $poLine['ref_value'] === '4500002' && $poLine['crn'] === 'PO-4500002' && $poLine['po'] === '4500002');
+check('PO without CRN allowed: own line, ref_type po, crn NULL, no CRN text, ref_value and po = PO', $e === [] && ($poLine['ref_type'] ?? '') === 'po' && array_key_exists('crn', $poLine) && $poLine['crn'] === null && $poLine['typed'] === '' && $poLine['ref_value'] === '4500002' && $poLine['po'] === '4500002');
 
 [$e] = validate_shipment(form('ACME BV', [], [1 => '4500003']));
 check('PO alone as the first reference is rejected (it cannot define the SH)', in_array(t('err_po_first'), $e, true));
@@ -133,6 +133,53 @@ foreach (['LEGACY-A', 'LEGACY-B'] as $i => $v) {
 }
 check('legacy rows without PO do not collide on po_key (NULL is not unique)', $legacyOk && (int)$pdo->query("SELECT COUNT(*) FROM shipment_refs WHERE po_key IS NULL AND sh LIKE 'NL2000000%'")->fetchColumn() === 2);
 
+// --- 4b) CRN/PO model, adjustment: a PO-only line is crn NULL, never an artificial CRN ---
+set_po_allowed(true);
+[$e, $r2] = validate_shipment(form('Amazon EU', [1 => '2612NNR370180'], [1 => ' po-7001 ']));
+store_refs($pdo, 'NL2612370180', $r2);
+check('2. CRN and PO on the same line; PO normalized (trim, upper case)', $e === [] && $r2[0]['ref_type'] === 'crn' && $r2[0]['po'] === 'PO-7001' && $pdo->query("SELECT po_key FROM shipment_refs WHERE sh='NL2612370180'")->fetchColumn() === 'PO-7001');
+check('7. same PO written lower case or padded in another SH is refused by uq_po_key', insert_fails($pdo, fn() => store_refs($pdo, 'NL2612370181', refs_of(form('Amazon EU', [1 => '2612NNR370181'], [1 => 'po-7001 '])))));
+check('7. separators are kept: "PO 7001" is a different PO from "PO-7001" (normalization rule still pending)', insert_fails($pdo, fn() => store_refs($pdo, 'NL2612370181', refs_of(form('Amazon EU', [1 => '2612NNR370191'], [1 => 'PO 7001']))))  === false);
+
+[$e, $r3] = validate_shipment(form('ACME BV', [1 => '2612NNR370182', 2 => ''], [2 => 'PO-7002']));
+store_refs($pdo, 'NL2612370182', $r3);
+$poOnlyRow = $pdo->query("SELECT * FROM shipment_refs WHERE sh='NL2612370182' AND ref_type='po'")->fetch();
+check('1. PO-only line stored with crn NULL, crn_display empty, ref_value and po = PO', $e === [] && $poOnlyRow !== false && $poOnlyRow['crn'] === null && $poOnlyRow['crn_display'] === '' && $poOnlyRow['ref_value'] === 'PO-7002' && $poOnlyRow['po'] === 'PO-7002');
+check('1. no artificial identifier (PO-, NOCRN-, hash) exists on any PO-only line', (int)$pdo->query("SELECT COUNT(*) FROM shipment_refs WHERE ref_type='po' AND (crn IS NOT NULL OR crn_display <> '')")->fetchColumn() === 0);
+
+check('4. same PO as a PO-only line and as a CRN line (other SH) is refused', insert_fails($pdo, fn() => store_refs($pdo, 'NL2612370184', refs_of(form('Amazon EU', [1 => '2612NNR370184'], [1 => 'PO-7002'])))));
+check('4. same PO as a CRN line and as a PO-only line (other SH) is refused', insert_fails($pdo, fn() => store_refs($pdo, 'NL2612370183', refs_of(form('ACME BV', [1 => '2612NNR370183', 2 => ''], [2 => 'PO-7001'])))));
+
+[$e4, $r4] = validate_shipment(form('ACME BV', [1 => '2612NNR370185'], [1 => '']));
+[$e5, $r5] = validate_shipment(form('ACME BV', [1 => '2612NNR370186'], []));
+store_refs($pdo, 'NL2612370185', $r4);
+store_refs($pdo, 'NL2612370186', $r5);
+check('6. empty PO string and missing PO are both "no PO": no error, po empty', $e4 === [] && $e5 === [] && $r4[0]['po'] === '' && $r5[0]['po'] === '');
+check('6. two lines without PO do not collide (NULL po_key is not unique)', (int)$pdo->query("SELECT COUNT(*) FROM shipment_refs WHERE sh IN ('NL2612370185','NL2612370186') AND po_key IS NULL")->fetchColumn() === 2);
+check('6. NULL po is refused by the column; the application never writes NULL', insert_fails($pdo, fn() => $pdo->prepare('INSERT INTO shipment_refs(sh,position,crn,crn_display,po,active,ref_type,ref_value) VALUES(?,?,?,?,?,1,?,?)')->execute(['NL2612370187', 1, 'X-1', 'X-1', null, 'crn', 'X-1'])));
+
+check('8. editing a PO-only line keeps its PO (same SH is not a conflict)', thrown(fn() => shipment_refs_assert_available($pdo, refs_of(form('ACME BV', [1 => '2612NNR370182', 2 => ''], [2 => 'PO-7002'])), 'NL2612370182')) === null);
+
+$crnLine = ['ref_type' => 'crn', 'crn' => '2612NNR370180', 'crn_display' => '2612NNR370180', 'ref_value' => '2612NNR370180', 'po' => 'PO-7001'];
+$poLineRead = ['ref_type' => 'po', 'crn' => null, 'crn_display' => '', 'ref_value' => 'PO-7002', 'po' => 'PO-7002'];
+$legacyLine = ['ref_type' => 'crn', 'crn' => 'LEG-1', 'crn_display' => '', 'ref_value' => 'LEG-1', 'po' => ''];
+check('10. PO-only line: CRN text empty, label "PO <value>", PO text = value', ref_crn_text($poLineRead) === '' && ref_label($poLineRead) === 'PO PO-7002' && ref_po_text($poLineRead) === 'PO-7002');
+check('10. CRN line: CRN text, PO text and label kept apart', ref_crn_text($crnLine) === '2612NNR370180' && ref_po_text($crnLine) === 'PO-7001' && ref_label($crnLine) === '2612NNR370180');
+check('9. legacy line without display text falls back to the reference value', ref_crn_text($legacyLine) === 'LEG-1');
+check('9. legacy line with no crn value (NULL) gives empty text, not a warning', ref_crn_text(['ref_type' => 'crn', 'crn' => null, 'crn_display' => null, 'ref_value' => null]) === '');
+$loadingSrc = (string)file_get_contents($root . '/app/views/loading.php');
+$documentsSrc = (string)file_get_contents($root . '/app/core/documents.php');
+$detailSrc = (string)file_get_contents($root . '/app/views/detail.php');
+$newSrc = (string)file_get_contents($root . '/app/views/new.php');
+check('10. loading list shows a PO-only line as "PO <value>", not as a CRN', str_contains($loadingSrc, "CONCAT('PO ', r.ref_value)"));
+check('10. CMR and label read lines through the helpers (PO-only gives no CRN)', str_contains($documentsSrc, 'ref_crn_text($r)') && str_contains($documentsSrc, 'ref_label($r)') && str_contains($documentsSrc, 'ref_is_po($r)'));
+check('10. detail and the edit form read lines through the helpers', str_contains($detailSrc, 'ref_crn_text($r)') && str_contains($newSrc, 'ref_is_po($r)'));
+$artificial = [];
+foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator($root . '/app', FilesystemIterator::SKIP_DOTS)) as $file) {
+    if ($file->getExtension() === 'php' && preg_match("/'(PO|NOCRN)-'\s*\./", (string)file_get_contents($file->getPathname()))) $artificial[] = $file->getFilename();
+}
+check('no code builds an artificial PO- or NOCRN- identifier', $artificial === []);
+
 // --- 5) simultaneous registrations ---
 // Two writers pass the pre-check at the same time only if they skip GET_LOCK('cmr_shipment_write'); save_shipment() takes
 // that lock first and the UNIQUE keys above refuse the second insert. The concurrent behaviour is NOT exercised here.
@@ -140,7 +187,8 @@ check('legacy rows without PO do not collide on po_key (NULL is not unique)', $l
 // --- 6) static checks of migration 023 and its translations ---
 $sql = (string)file_get_contents($root . '/sql/migrations/023_crn_po_model.sql');
 $statements = sql_split_statements($sql, '', '023_crn_po_model.sql');
-check('migration 023 splits into 4 statements', count($statements) === 4);
+check('migration 023 splits into 5 statements', count($statements) === 5);
+check('crn is NULLable for PO-only lines (MODIFY crn VARCHAR(60) NULL)', str_contains($sql, 'MODIFY crn VARCHAR(60) NULL'));
 check('ADD COLUMN and ADD UNIQUE KEY use IF NOT EXISTS (re-execution safe)', str_contains($sql, 'ADD COLUMN IF NOT EXISTS po_key') && str_contains($sql, 'ADD UNIQUE KEY IF NOT EXISTS uq_po_key'));
 check("ENUM keeps 'crn' and 'other' and adds 'po'", str_contains($sql, "ENUM('crn','other','po')"));
 check('no CHECK constraint in the migration (IF NOT EXISTS for constraints is unconfirmed)', !preg_match('/\bCHECK\s*\(/i', $sql));

@@ -29,7 +29,7 @@ function cmr_pdf(string $sh): never {
     ];
     if (!empty($s['net_kg_manual'])) { $data['g_l4']='Net Weight'; $data['g_v4']=number_format((float)$s['net_kg_manual'],2,'.',''); $data['g_u4']='Kgs'; }
     $ins=array_values(array_filter(array_map('trim',explode("\n",(string)$s['instructions'])),static fn($v)=>$v!==''));$data['keepdry']=$ins[0]??'';for($i=1;$i<=3;$i++)$data['i13_'.$i]=$ins[$i]??'';
-    foreach($s['refs'] as $i=>$r){$n=$i;$data['ref'.$n]=$r['crn_display']?:($r['ref_value']??$r['crn']);$data['po'.$n]=$s['is_amazon']?$r['po']:'';}
+    foreach($s['refs'] as $i=>$r){$n=$i;$data['ref'.$n]=ref_crn_text($r);$data['po'.$n]=($s['is_amazon']||ref_is_po($r))?ref_po_text($r):'';}
     $cal=cmr_print_transform();
     foreach($pos as $key=>$r){
         if(!array_key_exists($key,$data)||$data[$key]==='')continue;
@@ -117,14 +117,15 @@ function render_labels_pdf(array $s, array $palletCodes, bool $isSample = false)
             label_pdf_text($pdf, 5, 70, $whole, $wholeSize, true);
             label_pdf_text($pdf, 5 + $wholeWidth, 70, $suffix, $suffixSize, true);
 
-            $refTitle = $amazon ? 'PURCHASE ORDER (' . count($refs) . ')' : 'CUSTOMER REFERENCE (CRN) (' . count($refs) . ')';
+            $hasPoOnly = (bool)array_filter($refs, 'ref_is_po');
+            $refTitle = $amazon ? 'PURCHASE ORDER (' . count($refs) . ')' : ($hasPoOnly ? 'CUSTOMER REFERENCE (CRN / PO) (' . count($refs) . ')' : 'CUSTOMER REFERENCE (CRN) (' . count($refs) . ')');
             label_pdf_text($pdf, 82, 45, $refTitle, 8, true);
             $limit = count($refs); $colCount = $limit > 5 ? 2 : 1;
             foreach ($refs as $i => $r) {
                 $col = $colCount === 2 ? ($i < 5 ? 0 : 1) : 0;
                 $row = $colCount === 2 ? $i % 5 : $i;
                 $x = 82 + $col * 32; $y = 52 + $row * 4.2;
-                $txt = $amazon ? (string)($r['po'] ?? '') : (string)(($r['crn_display'] ?? '') !== '' ? $r['crn_display'] : (($r['ref_value'] ?? '') !== '' ? $r['ref_value'] : ($r['crn'] ?? '')));
+                $txt = ref_is_po($r) ? ref_label($r) : ($amazon ? (string)($r['po'] ?? '') : ref_crn_text($r));
                 label_pdf_text($pdf, $x, $y, $txt, 11, true, 'L', 31);
             }
 
