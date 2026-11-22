@@ -26,7 +26,7 @@ if ($dsn === '') {
     exit(0);
 }
 $fail = 0;
-function check(string $name, bool $ok): void { global $fail; echo ($ok ? 'PASS' : 'FAIL') . " $name\n"; if (!$ok) $fail++; }
+function check(string $name, bool $ok, string $detail = ''): void { global $fail; echo ($ok ? 'PASS' : 'FAIL') . " $name\n"; if (!$ok) { $fail++; if ($detail !== '') echo "     detalhe: $detail\n"; } }
 
 $GLOBALS['T'] = require $root . '/lang/en.php';
 $T = $GLOBALS['T'];
@@ -172,24 +172,24 @@ try {
 
     // S6: a correction adds a reference after issue: operator allowed, new revision, no archive row
     as_user('joana', 'operator', $OPERATOR);
-    $s6 = attempt(fn() => save_shipment(base_form(['company' => 'Amazon EU', 'crn' => [1 => 'CRN900001', 2 => 'CRN900020'], 'po' => [1 => 'PO-S2-1', 2 => ''], 'correction_reason' => 'Adicionado CRN do cliente']), $s1['sh']));
-    check('S6 operator adds a CRN to an issued shipment (correction)', $s6['ok']);
+    $s6 = attempt(fn() => save_shipment(base_form(['company' => 'Amazon EU', 'crn' => [1 => 'CRN900001', 2 => 'CRN900020'], 'po' => [1 => 'PO-S2-1', 2 => 'PO-S2-20'], 'correction_reason' => 'Adicionado CRN do cliente']), $s1['sh']));
+    check('S6 operator adds a CRN to an issued shipment (correction)', $s6['ok'], $s6['err']);
     check('S6 that correction creates revision 2', (int)scalar($pdoA, 'SELECT rev FROM shipments WHERE sh=?', [$s1['sh']]) === 2);
     check('S6 adding a reference archives nothing', (int)scalar($pdoA, 'SELECT COUNT(*) FROM shipment_refs_archive WHERE sh=?', [$s1['sh']]) === 0);
 
     // S7: an operator with shipments.correct cannot replace or remove an issued reference
-    $s7 = attempt(fn() => save_shipment(base_form(['company' => 'Amazon EU', 'crn' => [1 => 'CRN900030', 2 => 'CRN900020'], 'po' => [1 => 'PO-S2-1', 2 => ''], 'correction_reason' => 'Trocar a referencia um']), $s1['sh']));
-    check('S7 operator cannot replace an issued reference', !$s7['ok'] && $s7['err'] === $T['err_ref_change_admin']);
+    $s7 = attempt(fn() => save_shipment(base_form(['company' => 'Amazon EU', 'crn' => [1 => 'CRN900030', 2 => 'CRN900020'], 'po' => [1 => 'PO-S2-1', 2 => 'PO-S2-20'], 'correction_reason' => 'Trocar a referencia um']), $s1['sh']));
+    check('S7 operator cannot replace an issued reference', !$s7['ok'] && $s7['err'] === $T['err_ref_change_admin'], $s7['err']);
     check('S7 the refused replacement changed nothing', refs_rows($pdoA, $s1['sh'])[0]['ref_value'] === 'CRN900001');
 
     // S8: admin replacement needs a justification of at least 10 characters
     as_user('admin.test', 'admin', $ADMIN);
-    $s8 = attempt(fn() => save_shipment(base_form(['company' => 'Amazon EU', 'crn' => [1 => 'CRN900030', 2 => 'CRN900020'], 'po' => [1 => 'PO-S2-1', 2 => ''], 'correction_reason' => 'curto']), $s1['sh']));
-    check('S8 admin replacement with a short reason refused', !$s8['ok'] && $s8['err'] === $T['err_ref_change_reason']);
+    $s8 = attempt(fn() => save_shipment(base_form(['company' => 'Amazon EU', 'crn' => [1 => 'CRN900030', 2 => 'CRN900020'], 'po' => [1 => 'PO-S2-1', 2 => 'PO-S2-20'], 'correction_reason' => 'curto']), $s1['sh']));
+    check('S8 admin replacement with a short reason refused', !$s8['ok'] && $s8['err'] === $T['err_ref_change_reason'], $s8['err']);
 
     // S9: admin replacement with a justification: the old line is archived with its revision and actor
-    $s9 = attempt(fn() => save_shipment(base_form(['company' => 'Amazon EU', 'crn' => [1 => 'CRN900030', 2 => 'CRN900020'], 'po' => [1 => 'PO-S2-30', 2 => ''], 'correction_reason' => 'Referencia trocada pelo cliente']), $s1['sh']));
-    check('S9 admin replaces an issued CRN with a justification', $s9['ok']);
+    $s9 = attempt(fn() => save_shipment(base_form(['company' => 'Amazon EU', 'crn' => [1 => 'CRN900030', 2 => 'CRN900020'], 'po' => [1 => 'PO-S2-30', 2 => 'PO-S2-20'], 'correction_reason' => 'Referencia trocada pelo cliente']), $s1['sh']));
+    check('S9 admin replaces an issued CRN with a justification', $s9['ok'], $s9['err']);
     $arch = $pdoA->prepare('SELECT ref_value,po,rev,archived_by,archive_reason FROM shipment_refs_archive WHERE sh=?');
     $arch->execute([$s1['sh']]); $archRows = $arch->fetchAll();
     check('S9 the replaced line is archived (old CRN and PO, revision 2, admin, reason)', count($archRows) === 1 && $archRows[0]['ref_value'] === 'CRN900001' && $archRows[0]['po'] === 'PO-S2-1' && (int)$archRows[0]['rev'] === 2 && $archRows[0]['archived_by'] === 'admin.test' && $archRows[0]['archive_reason'] === 'Referencia trocada pelo cliente');
