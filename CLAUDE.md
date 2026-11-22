@@ -207,7 +207,7 @@ o código tentar utilizá-las.
 - Séries são seriais: um ambiente de teste que recebe um pré-lançamento não aceita, depois, pacotes da série anterior pelo atualizador. Para voltar à série anterior, o ambiente de teste é recriado. Correções de produção da 1.6.x devem ser publicadas antes de a 1.7 entrar no ambiente de teste, ou o ambiente é recriado.
 
 **Política SemVer (a partir de 1.7.0)**
-- MAJOR: mudança incompatível ou transição arquitetural. Zera MINOR e PATCH.
+- MAJOR: mudança incompatível com versões anteriores, que justifique uma nova versão principal. Uma mudança arquitetural, isoladamente, não exige MAJOR se preservar a compatibilidade. Zera MINOR e PATCH.
 - MINOR: funcionalidade nova compatível. Zera PATCH.
 - PATCH: correção, segurança ou melhoria compatível.
 - Pré-lançamentos seguem a ordem `alpha.1` → `alpha.N` → `beta.1` → `beta.N` → `rc.1` → `rc.N` → versão final. Não se volta a uma fase anterior.
@@ -225,7 +225,12 @@ o código tentar utilizá-las.
 2. Nunca inventar número nem reutilizar versão já publicada.
 3. Versão de teste nunca é tratada como versão de produção.
 4. Declarar explicitamente mudanças incompatíveis e requisitos de migração.
-5. Consistência: `VERSION`, manifest, `PATCH_*` e documentação técnica devem usar o mesmo número. Essa regra não decide se uma mudança entra no changelog (ver "Changelog").
+5. Referências de versão, por papel:
+   - `manifest.version`: versão de destino do pacote.
+   - `manifest.requires`: versão exata instalada que o pacote exige como origem.
+   - `PATCH_*`: documentação técnica da versão de destino.
+   - `VERSION`: versão atualmente instalada. Após atualização bem-sucedida, deve corresponder ao `manifest.version` do pacote instalado.
+   Essa regra não decide se uma mudança entra no changelog (ver "Changelog").
 6. Discrepância entre referências de versão: investigar e reportar. Não ajustar para parecer consistente.
 7. Sem tag Git, release, push, merge ou deploy sem autorização explícita. Sem alterar `VERSION`, metadados de migração ou artefatos de release sem autorização específica.
 
