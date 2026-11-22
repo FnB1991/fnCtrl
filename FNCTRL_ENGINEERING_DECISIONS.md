@@ -1,6 +1,7 @@
 # fnControl — registro de decisões de engenharia
 Documento de contexto. **Não** é instrução operacional; para regras de
 código, consultar `CLAUDE.md`.
+> **Nota de transição (2026-11-22):** o `CLAUDE.md` atual é o FNCTRL Development Framework 3.0. Referências a "CLAUDE.md" neste documento, incluindo as seções numeradas (§4, §5, §7, §10, §12) citadas em notas técnicas e no histórico de decisões, são históricas e apontam para a Revisão 2.1 do CLAUDE.md anterior, removida nessa transição (último commit: `b8b7bdb`). Não são instruções operacionais atuais. As decisões aprovadas abaixo permanecem válidas, e as recomendações pendentes permanecem pendentes.
 > A aprovação deste documento não descongela o atualizador, não autoriza
 > alterações no banco e não inicia nenhuma implementação. É a aprovação
 > das regras de engenharia e governança do FNCTRL.

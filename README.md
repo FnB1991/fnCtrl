@@ -3,8 +3,9 @@
 Warehouse Dispatch Documentation & Loading Control: CMR, pallet labels, loading dock, lookup and history.
 *Precision in Every Operation.* Private repository, proprietary code.
 
-Before working on this code, read `CLAUDE.md`, `FNCTRL_PROJECT_CONTEXT.md`, `FNCTRL_ENGINEERING_DECISIONS.md`
-and `FNCTRL_DECISION_LOG.md`.
+Before working on this code, read `CLAUDE.md` (operational instructions, FNCTRL Development Framework 3.0).
+For history and reference only, `FNCTRL_ENGINEERING_DECISIONS.md` and `FNCTRL_DECISION_LOG.md`.
+The previous `FNCTRL_PROJECT_CONTEXT.md` was removed in the transition to Framework 3.0; its last version is in commit `8246bee`.
 
 ## Branches
 

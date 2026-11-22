@@ -1,6 +1,6 @@
 # fnctrl — Module Status
 Status of each functional area in the working copy, as of 2026-11-21.
-Context: `FNCTRL_PROJECT_CONTEXT.md`. Decisions: `FNCTRL_DECISION_LOG.md`.
+Context: `FNCTRL_PROJECT_CONTEXT.md` (removed in the transition to Framework 3.0; historical reference, last version in commit `8246bee`). Decisions: `FNCTRL_DECISION_LOG.md`.
 Current authorizations: "Current Project Status" in
 `FNCTRL_ENGINEERING_DECISIONS.md`.
 
@@ -155,7 +155,7 @@ Paths are relative to the repository root; tests are in `tests/`.
       `update_rollback_scenario.php`.
     - Frozen: section "Áreas congeladas" and the row "Update Engine
       (updater) | Frozen" in section "Current Project Status" of
-      `FNCTRL_ENGINEERING_DECISIONS.md`; `FNCTRL_PROJECT_CONTEXT.md` §7
+      `FNCTRL_ENGINEERING_DECISIONS.md`; `FNCTRL_PROJECT_CONTEXT.md` §7 (historical reference: that document was removed in the transition to Framework 3.0)
       ("Frozen … operational readiness is not approved") and §10. The code
       exists; its use and evolution remain frozen.
 12. **Dark mode CSS:**
