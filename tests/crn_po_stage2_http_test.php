@@ -216,7 +216,7 @@ $replaceCrn = static function (array $pageFields, string $reason, bool $withToke
     $form['sh'] = $sh;
     $form['edit'] = $sh;
     if (!$withToken) { unset($form['_csrf']); }
-    return $http('POST', 'new.php?edit=' . rawurlencode($sh), $form);
+    return $http('POST', 'index.php?p=new&edit=' . rawurlencode($sh), $form);
 };
 
 // ---------------------------------------------------------------- scenario 1: viewer is refused (no change)
@@ -256,7 +256,7 @@ $check('POST without _csrf is refused with 419', $noTokenPost['status'] === 419,
 $check('POST without _csrf leaves the database unchanged', $snapshot($pdo, $sh) === $before);
 
 // ---------------------------------------------------------------- scenario 5: create POST carrying edit= for an existing shipment
-$createPost = $http('POST', 'new.php', $adminFields + ['edit' => $sh, 'sh_mode' => 'new', 'submit_action' => 'both']);
+$createPost = $http('POST', 'index.php?p=new', $adminFields + ['edit' => $sh, 'sh_mode' => 'new', 'submit_action' => 'both']);
 $check('create POST with edit= pointing at an existing shipment does not alter it', $snapshot($pdo, $sh) === $before,
     'HTTP ' . $createPost['status']);
 
