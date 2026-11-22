@@ -85,15 +85,24 @@ $snapshot = static function (PDO $pdo, string $sh): string {
     return json_encode($out, JSON_THROW_ON_ERROR);
 };
 
-$cookieFile = tempnam(sys_get_temp_dir(), 'fnc-http-');
-chmod($cookieFile, 0600);
-register_shutdown_function(static function () use ($cookieFile): void { @unlink($cookieFile); });
+// One cookie jar per login. The application redirects a signed-in user away from login.php, so a second login in the
+// same jar would silently keep the first account. Each role therefore gets its own jar and every request uses the
+// jar of the role that last logged in.
+$jarFiles = [];
+$newJar = static function () use (&$jarFiles): string {
+    $f = tempnam(sys_get_temp_dir(), 'fnc-http-');
+    chmod($f, 0600);
+    $jarFiles[] = $f;
+    return $f;
+};
+$currentJar = $newJar();
+register_shutdown_function(static function () use (&$jarFiles): void { foreach ($jarFiles as $f) { @unlink($f); } });
 
-$http = static function (string $method, string $path, array $form = [], ?string $cookies = null) use ($base, $cookieFile): array {
+$http = static function (string $method, string $path, array $form = [], ?string $cookies = null) use ($base, &$currentJar): array {
     $ch = curl_init($base . ltrim($path, '/'));
     $opts = [
         CURLOPT_RETURNTRANSFER => true, CURLOPT_FOLLOWLOCATION => false, CURLOPT_TIMEOUT => 20,
-        CURLOPT_COOKIEFILE => $cookieFile, CURLOPT_COOKIEJAR => $cookieFile, CURLOPT_HEADER => true,
+        CURLOPT_COOKIEFILE => $currentJar, CURLOPT_COOKIEJAR => $currentJar, CURLOPT_HEADER => true,
         CURLOPT_PROTOCOLS => CURLPROTO_HTTP | CURLPROTO_HTTPS,
     ];
     if ($method === 'POST') { $opts[CURLOPT_POST] = true; $opts[CURLOPT_POSTFIELDS] = http_build_query($form); }
@@ -167,7 +176,8 @@ $totpCode = static function (string $b32, int $step) use ($b32Decode): string {
 };
 $lastTotpStep = null;
 
-$login = static function (string $user, string $pass, string $totpEnv) use ($http, $formFields, $env, $totpCode, &$lastTotpStep): array {
+$login = static function (string $user, string $pass, string $totpEnv) use ($http, $formFields, $env, $totpCode, $newJar, &$currentJar, &$lastTotpStep): array {
+    $currentJar = $newJar();
     $page = $http('GET', 'login.php');
     $form = $formFields($page['body'], ['login' => $user, 'password' => $pass]);
     $res = $http('POST', 'login.php', $form);
@@ -226,7 +236,11 @@ $check('viewer login reaches the application', $viewerLogin['status'] === 302 &&
 $before = $snapshot($pdo, $sh);
 $vGet = $http('GET', 'index.php?p=new&edit=' . rawurlencode($sh));
 $check('viewer GET of the correction page is refused (403)', $vGet['status'] === 403, 'HTTP ' . $vGet['status']);
-$vPost = $replaceCrn($editBase, 'HTTP viewer attempt, must be refused');
+// The token must come from the viewer's own session: a token from another session is refused with 419, not 403.
+$vToken = (static function (string $html): string {
+    return preg_match('/name="_csrf" value="([^"]+)"/', $html, $t) ? html_entity_decode($t[1], ENT_QUOTES) : '';
+})($http('GET', 'index.php')['body']);
+$vPost = $replaceCrn(['_csrf' => $vToken], 'HTTP viewer attempt, must be refused');
 $check('viewer POST replacing an issued CRN is refused (403)', $vPost['status'] === 403, 'HTTP ' . $vPost['status']);
 $check('viewer attempt leaves the database unchanged', $snapshot($pdo, $sh) === $before);
 
