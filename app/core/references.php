@@ -389,3 +389,14 @@ function ref_po_text(array $r): string {
 function ref_label(array $r): string {
     return ref_is_po($r) ? trim('PO ' . ref_po_text($r)) : ref_crn_text($r);
 }
+/**
+ * Text of one reference row on a pallet label. Amazon keeps the PO only (unchanged). Other customers show the CRN
+ * and, when the line has one, its PO ("CRN · PO ..."), so the PO is printed for every customer with a CRN + PO.
+ */
+function label_ref_text(array $r, bool $amazon): string {
+    if (ref_is_po($r)) return ref_label($r);
+    if ($amazon) return (string)($r['po'] ?? '');
+    $crn = ref_crn_text($r);
+    $po = ref_po_text($r);
+    return $po === '' ? $crn : trim($crn . ' · PO ' . $po);
+}

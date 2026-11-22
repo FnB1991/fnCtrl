@@ -139,6 +139,9 @@ $migSql = (string)preg_replace('/--[^\n]*/', '', $mig); // SQL only, without the
 check('7. migration 024 is re-runnable (CREATE TABLE IF NOT EXISTS), has no UNIQUE key and no data change', str_contains($migSql, 'CREATE TABLE IF NOT EXISTS shipment_refs_archive') && !preg_match('/UNIQUE|\b(DROP|UPDATE|ALTER|INSERT)\b|(?<!ON )\bDELETE\b/i', $migSql));
 $newSrc = (string)file_get_contents($root . '/app/views/new.php');
 check('7. correction screen shows the administrator notice (both wordings, by role)', str_contains($newSrc, 'correction-ref-hint') && str_contains($newSrc, "'correction_ref_admin_reason':'correction_ref_admin_only'"));
+$shipSrc = (string)file_get_contents($root . '/app/core/shipments.php');
+// review fix: the shipment lock is released after the commit, never before it (another writer could enter early)
+check('7. every lock release in shipments.php comes after the commit', substr_count($shipSrc, 'RELEASE_LOCK') === 8 /* 4 success paths + 4 error paths */ && substr_count($shipSrc, "\$pdo->commit();\$pdo->query('SELECT RELEASE_LOCK(\"cmr_shipment_write\")');") === 4 && !str_contains($shipSrc, "RELEASE_LOCK(\"cmr_shipment_write\")');\$pdo->commit()"));
 $docSrc = (string)file_get_contents($root . '/app/core/documents.php');
 check('7. CMR prints the PO of any line that has one (no Amazon-only condition left)', str_contains($docSrc, "\$data['po'.\$n]=ref_po_text(\$r);") && !str_contains($docSrc, "\$s['is_amazon']||ref_is_po"));
 foreach (['err_amazon_po_required', 'err_ref_change_admin', 'err_ref_change_reason', 'err_ref_in_use', 'correction_ref_admin_only', 'correction_ref_admin_reason'] as $k) {

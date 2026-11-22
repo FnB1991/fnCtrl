@@ -246,7 +246,7 @@ function save_shipment(array $d, ?string $editSh=null): string {
       }
       else {add_history($sh,'CMR created',null,array_merge($snapshot,['pallets'=>(int)$d['pallets'],'ctn'=>(int)$d['ctn'],'gross_kg'=>number_format((float)$d['gross_kg'],2,'.',''),'goods'=>(trim((string)($d['goods']??''))!==''?trim((string)$d['goods']):'Computer Parts'),'planned_carrier'=>trim((string)($d['planned_carrier']??''))]),1,'CMR created; '.$pallets=(int)$d['pallets'].' pallet records created'.($manual?'; SH Manual Created: '.trim((string)$d['manual_reason']):'').($responsible!==$recordedBy?'; '.'[responsibility:'.$responsible.'|recorded:'.$recordedBy.']':''));if($manual)add_history($sh,'SH Manual Created',null,$sh,1,trim((string)$d['manual_reason']));}
       $GLOBALS['FN_LAST_CUSTOMER_CREATED']=$createdCustomer;
-      $pdo->query('SELECT RELEASE_LOCK("cmr_shipment_write")');$pdo->commit();return $sh;
+      $pdo->commit();$pdo->query('SELECT RELEASE_LOCK("cmr_shipment_write")');return $sh;
     } catch(Throwable $e){if($pdo->inTransaction())$pdo->rollBack();try{$pdo->query('SELECT RELEASE_LOCK("cmr_shipment_write")');}catch(Throwable){}throw $e;}
 }
 function get_shipment(string $sh): ?array {
@@ -284,7 +284,7 @@ function mark_loaded(string $sh,array $d): void {
         $historyDetails='Loading registered; actual time and recorded time stored'.($responsible!==$recordedBy?'; '.'[responsibility:'.$responsible.'|recorded:'.$recordedBy.']':'');
         add_history($sh,'Loaded',['planned_carrier'=>(string)($s['planned_carrier']??'')],$historyAfter,(int)$s['rev'],$historyDetails,'web',$id);
         if($scanTotal>0&&$scanDone<$scanTotal)add_history($sh,'Loaded with unscanned pallets',null,['scanned'=>$scanDone,'total'=>$scanTotal],(int)$s['rev'],'Confirmed with '.$scanDone.' of '.$scanTotal.' pallets scanned','web');
-        $pdo->query('SELECT RELEASE_LOCK("cmr_shipment_write")');$pdo->commit();
+        $pdo->commit();$pdo->query('SELECT RELEASE_LOCK("cmr_shipment_write")');
     }catch(Throwable $e){if($pdo->inTransaction())$pdo->rollBack();try{$pdo->query('SELECT RELEASE_LOCK("cmr_shipment_write")');}catch(Throwable){}throw $e;}
 }
 function revert_loaded(string $sh,string $reason): void {
@@ -296,7 +296,7 @@ function revert_loaded(string $sh,string $reason): void {
         if(($s['cmr_status']??'')==='Cancelled')throw new RuntimeException(t('err_cancelled_pending'));
         $pdo->prepare('UPDATE shipments SET loading_status="Pending",loaded_at=NULL,loaded_recorded_at=NULL,loaded_by=NULL,loaded_carrier=NULL,truck_plate=NULL,load_notes=NULL,loaded_source=NULL,loading_event_id=NULL WHERE sh=?')->execute([$sh]);
         add_history($sh,'Loading reverted','Loaded','Pending',(int)$s['rev'],$reason);
-        $pdo->query('SELECT RELEASE_LOCK("cmr_shipment_write")');$pdo->commit();
+        $pdo->commit();$pdo->query('SELECT RELEASE_LOCK("cmr_shipment_write")');
     }catch(Throwable $e){if($pdo->inTransaction())$pdo->rollBack();try{$pdo->query('SELECT RELEASE_LOCK("cmr_shipment_write")');}catch(Throwable){}throw $e;}
 }
 function cancel_shipment(string $sh,string $reason): void {
@@ -308,6 +308,6 @@ function cancel_shipment(string $sh,string $reason): void {
         if($s['loading_status']==='Loaded'&&(current_user()['role']??'')!=='admin')throw new RuntimeException(t('err_admin_cancel_loaded'));
         $pdo->prepare('UPDATE shipments SET cmr_status="Cancelled",cancelled_at=UTC_TIMESTAMP(),cancelled_by=?,cancel_reason=? WHERE sh=?')->execute([current_user()['login'],$reason,$sh]);
         add_history($sh,$s['loading_status']==='Loaded'?'Cancelled After Loading':'Cancelled',$s['cmr_status'],'Cancelled',(int)$s['rev'],$reason);
-        $pdo->query('SELECT RELEASE_LOCK("cmr_shipment_write")');$pdo->commit();
+        $pdo->commit();$pdo->query('SELECT RELEASE_LOCK("cmr_shipment_write")');
     }catch(Throwable $e){if($pdo->inTransaction())$pdo->rollBack();try{$pdo->query('SELECT RELEASE_LOCK("cmr_shipment_write")');}catch(Throwable){}throw $e;}
 }

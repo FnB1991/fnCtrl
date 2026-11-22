@@ -132,16 +132,15 @@ function render_labels_pdf(array $s, array $palletCodes, bool $isSample = false)
             label_pdf_text($pdf, 5, 70, $whole, $wholeSize, true);
             label_pdf_text($pdf, 5 + $wholeWidth, 70, $suffix, $suffixSize, true);
 
-            $hasPoOnly = (bool)array_filter($refs, 'ref_is_po');
-            $refTitle = $amazon ? 'PURCHASE ORDER (' . count($refs) . ')' : ($hasPoOnly ? 'CUSTOMER REFERENCE (CRN / PO) (' . count($refs) . ')' : 'CUSTOMER REFERENCE (CRN) (' . count($refs) . ')');
+            $hasPo = (bool)array_filter($refs, static fn(array $r): bool => ref_is_po($r) || ref_po_text($r) !== '');
+            $refTitle = $amazon ? 'PURCHASE ORDER (' . count($refs) . ')' : ($hasPo ? 'CUSTOMER REFERENCE (CRN / PO) (' . count($refs) . ')' : 'CUSTOMER REFERENCE (CRN) (' . count($refs) . ')');
             label_pdf_text($pdf, 82, 45, $refTitle, 8, true);
             $limit = count($refs); $colCount = $limit > 5 ? 2 : 1;
             foreach ($refs as $i => $r) {
                 $col = $colCount === 2 ? ($i < 5 ? 0 : 1) : 0;
                 $row = $colCount === 2 ? $i % 5 : $i;
                 $x = 82 + $col * 32; $y = 52 + $row * 4.2;
-                $txt = ref_is_po($r) ? ref_label($r) : ($amazon ? (string)($r['po'] ?? '') : ref_crn_text($r));
-                label_pdf_text($pdf, $x, $y, $txt, 11, true, 'L', 31);
+                label_pdf_text($pdf, $x, $y, label_ref_text($r, $amazon), 11, true, 'L', 31);
             }
 
             $pcode = (string)($palletCodes[$p - 1] ?? ((string)$s['sh'] . '-P' . str_pad((string)$p, $n > 99 ? 3 : 2, '0', STR_PAD_LEFT)));

@@ -172,7 +172,8 @@ $documentsSrc = (string)file_get_contents($root . '/app/core/documents.php');
 $detailSrc = (string)file_get_contents($root . '/app/views/detail.php');
 $newSrc = (string)file_get_contents($root . '/app/views/new.php');
 check('10. loading list shows a PO-only line as "PO <value>", not as a CRN', str_contains($loadingSrc, "CONCAT('PO ', r.ref_value)"));
-check('10. CMR and label read lines through the helpers (PO-only gives no CRN)', str_contains($documentsSrc, 'ref_crn_text($r)') && str_contains($documentsSrc, 'ref_label($r)') && str_contains($documentsSrc, 'ref_is_po($r)'));
+$refsLabelSrc = (string)file_get_contents(dirname(__DIR__) . '/app/core/references.php');
+check('10. CMR and label read lines through the helpers (PO-only gives no CRN)', str_contains($documentsSrc, 'ref_crn_text($r)') && str_contains($documentsSrc, 'label_ref_text($r, $amazon)') && str_contains($documentsSrc, 'ref_is_po($r)') && (bool)preg_match('/function label_ref_text\(.*?ref_is_po\(\$r\)\).*?ref_label\(\$r\)/s', $refsLabelSrc));
 check('10. detail and the edit form read lines through the helpers', str_contains($detailSrc, 'ref_crn_text($r)') && str_contains($newSrc, 'ref_is_po($r)'));
 $artificial = [];
 foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator($root . '/app', FilesystemIterator::SKIP_DOTS)) as $file) {

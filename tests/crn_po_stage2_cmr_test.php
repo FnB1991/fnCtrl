@@ -64,9 +64,9 @@ function render(string $name, string $root): array {
     fclose($pipes[1]); fclose($pipes[2]); $code = proc_close($p);
     if ($code !== 0 || !str_starts_with($pdf, '%PDF')) throw new RuntimeException("render $name failed (exit $code): " . trim($err));
     // every text operator: "1 0 0 1 <x> <y> Tm (<text>) Tj" (strings are not compressed by MiniPDF)
-    preg_match_all('/1 0 0 1 ([\d.\-]+) ([\d.\-]+) Tm \((.*?)\) Tj/', $pdf, $m, PREG_SET_ORDER);
+    preg_match_all('/BT \/F\d ([\d.]+) Tf 1 0 0 1 ([\d.\-]+) ([\d.\-]+) Tm \((.*?)\) Tj/', $pdf, $m, PREG_SET_ORDER);
     $out = [];
-    foreach ($m as $t) $out[] = ['x' => (float)$t[1], 'y' => (float)$t[2], 'text' => $t[3]];
+    foreach ($m as $t) $out[] = ['size' => (float)$t[1], 'x' => (float)$t[2], 'y' => (float)$t[3], 'text' => $t[4]];
     return $out;
 }
 function texts(array $ops): array { return array_column($ops, 'text'); }
@@ -80,6 +80,9 @@ try {
     check('non-Amazon CRN with PO: the PO is printed now (stage 2 decision)', in_array('PO-B-1', texts($other), true) && in_array('CRN900002', texts($other), true));
     $po = at($other, 'PO-B-1'); $crn = at($other, 'CRN900002');
     check('non-Amazon: the PO sits in its own column box, to the right of the CRN and left of the next column', $po !== null && $crn !== null && $po['x'] > $crn['x'] && $po['x'] < 99.4 * 72 / 25.4);
+
+    check('non-Amazon: the PO is drawn at 10 pt (stage 2 decision, maximum)', $po !== null && $po['size'] === 10.0);
+    check('non-Amazon: the CRN keeps its 9 pt bold size (unchanged)', $crn !== null && $crn['size'] === 9.0);
 
     $crnOnly = render('other_crn_only', $root);
     check('non-Amazon CRN without PO: no PO text is drawn', !array_filter(texts($crnOnly), static fn(string $t): bool => str_starts_with($t, 'PO-')));
