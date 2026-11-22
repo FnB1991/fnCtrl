@@ -12,6 +12,7 @@ PHP (>= 8.3) + MariaDB 11.8 em CloudPanel. Sem framework e sem autoload.
 - Não propor Composer, PSR-4, DI container, ORM ou camada de abstração
   sem aprovação explícita.
 - Bibliotecas de terceiros vivem em `app/Lib/` (FPDF, QR).
+- Requisitos do ambiente PHP declarados em `composer.json` (`require`): `ext-pdo`, `ext-mbstring` e `ext-sodium`. Devem estar disponíveis para executar o projeto.
 ## 2. Estrutura
 Entradas web: `public/index.php` (roteador), `login.php`, `logout.php`,
 `privacy.php`, `image.php`.
@@ -174,7 +175,8 @@ o código tentar utilizá-las.
     e quais foram ignoradas por indisponibilidade**.
   - `ALL OK` **não** deve ser apresentado como evidência de execução de
     ferramenta ignorada.
-- **PHPStan:** `phpstan.neon`, `level: 4`. Paths: `app/core`, `app/views`,
+- **PHPStan:** dependência de desenvolvimento (`require-dev`: `phpstan/phpstan ^2.3`) já declarada em `composer.json`. Essa presença não autoriza instalar, atualizar nem executar a ferramenta; qualquer uso operacional depende de autorização específica do Product Owner. A dependência existente não deve ser removida.
+- **PHPStan (configuração):** `phpstan.neon`, `level: 4`. Paths: `app/core`, `app/views`,
   `app/data`, `public`, `bin`. `tests/` **não** é analisado. Sem baseline,
   sem `ignoreErrors`. `phpVersion: 80300`.
   - **Alvo nível 6 para código novo:** decisão pendente.
