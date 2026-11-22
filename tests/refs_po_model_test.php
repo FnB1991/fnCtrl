@@ -199,5 +199,22 @@ foreach (['en', 'pt', 'nl'] as $lang) {
     check("translations in $lang.php: " . ($missing ? 'missing ' . implode(',', $missing) : 'all keys present'), $missing === []);
 }
 
+// --- 7) interface: PO-only stays visible and editable in the form, and the CMR preview lists it as a PO
+// (static checks here; the browser run with Chromium is documented in the delivery, it is not part of this suite)
+$shipFormJs = (string)file_get_contents($root . '/public/assets/shipment-form.js');
+$appJs = (string)file_get_contents($root . '/public/assets/app.js');
+check('form: a PO-only line keeps its PO field (data-po-only on the row, read by both scripts)', str_contains($newSrc, 'data-po-only="1"') && str_contains($shipFormJs, "row.dataset.poOnly==='1'") && str_contains($appJs, "pr?.dataset.poOnly==='1'"));
+check('form: the allow_po_without_crn flag reaches both scripts', str_contains($newSrc, 'data-allow-po-only=') && str_contains($shipFormJs, 'cfg.allowPoOnly') && str_contains($appJs, '[data-allow-po-only]'));
+check('form: the CMR preview lists a PO-only line as "PO <value>", never as a CRN', str_contains($shipFormJs, "'PO '+poText"));
+$nodeCheck = trim((string)shell_exec('command -v node 2>/dev/null'));
+if ($nodeCheck === '') {
+    echo "SKIP node --check of the form scripts (node not available)\n";
+} else {
+    foreach (['shipment-form.js', 'app.js'] as $js) {
+        exec(escapeshellarg($nodeCheck) . ' --check ' . escapeshellarg($root . '/public/assets/' . $js) . ' 2>&1', $out, $code);
+        check("node --check public/assets/$js", $code === 0);
+    }
+}
+
 echo $fail === 0 ? "\nALL OK\n" : "\n$fail FAILING\n";
 exit($fail === 0 ? 0 : 1);
