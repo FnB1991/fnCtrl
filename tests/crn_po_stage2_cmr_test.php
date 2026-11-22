@@ -100,6 +100,7 @@ try {
     foreach (texts($long) as $t) if (str_starts_with($t, 'PO-LONG-')) $longText = $t;
     check('long PO (40 characters): shortened with "..." and not run into the next column', $longText !== '' && str_ends_with($longText, '...') && strlen($longText) < 40);
     $longPo = at($long, $longText);
+    check('long PO: never drawn below the 7 pt floor (DL-021 decision d)', $longPo !== null && $longPo['size'] === 7.0);
     check('long PO: the shortened text stays inside its box (starts inside the PO column)', $longPo !== null && $longPo['x'] >= 72.3 * 72 / 25.4 - 1 && $longPo['x'] < 99.4 * 72 / 25.4);
 } catch (Throwable $e) {
     $fail++; echo "FAIL unexpected: " . $e->getMessage() . "\n";

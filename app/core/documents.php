@@ -41,8 +41,10 @@ function cmr_pdf(string $sh): never {
         $align=str_contains(strtolower($font),'right aligned')?'right':(str_contains(strtolower($font),'centred')?'center':'left');
         $value=(string)$data[$key];
         // stage 2: a PO longer than its box is shortened with "..." so it never runs into the next column (the full value stays in the database)
-        if(preg_match('/^po\d$/',$key))$value=cmr_fit_text($value,$width,5.0);
-        $pdf->text($x,$y+$height*0.73,$value,$size,$bold,$align,$width);
+        // stage 2 (decision 4 of DL-021): a PO is never printed below 7 pt; a longer PO is shortened with "..."
+        $minSize=5.0;
+        if(preg_match('/^po\d$/',$key)){$minSize=CMR_PO_MIN_PT;$value=cmr_fit_text($value,$width,$minSize);}
+        $pdf->text($x,$y+$height*0.73,$value,$size,$bold,$align,$width,$minSize);
     }
     $copies=max(1,min(4,(int)setting('cmr_copies','1')));
     if($copies>1)$pdf->repeatCurrentPage($copies);
@@ -52,6 +54,7 @@ function cmr_pdf(string $sh): never {
  * Stage 2: shortens a value so that it fits in a box of $widthMm at the smallest font size MiniPDF::text() uses (5 pt).
  * Same width estimate as MiniPDF::text() (characters x size x 0.5). Returns the value unchanged when it already fits.
  */
+const CMR_PO_MIN_PT = 7.0;
 function cmr_fit_text(string $text, float $widthMm, float $minSize): string {
     $maxPt=$widthMm*72/25.4;
     if (strlen($text)*$minSize*0.5<=$maxPt) return $text;

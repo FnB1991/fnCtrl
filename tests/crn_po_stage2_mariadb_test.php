@@ -210,8 +210,16 @@ try {
     $s11b = attempt(fn() => save_shipment(base_form(['company' => 'Acme Test BV', 'crn' => [1 => 'CRN900002', 2 => ''], 'po' => [2 => 'PO-S2-2']]), $s2['sh']));
     check('S11 a loaded shipment cannot be corrected', !$s11b['ok'] && $s11b['err'] === $T['err_loaded_correct']);
     revert_loaded($s2['sh'], 'Motivo de teste da reversao');
+    $s2RefsBefore = refs_rows($pdoA, $s2['sh']);
     $s11c = attempt(fn() => save_shipment(base_form(['company' => 'Acme Test BV', 'crn' => [1 => 'CRN900002', 3 => 'CRN900021'], 'po' => [2 => 'PO-S2-2'], 'correction_reason' => 'Correcao apos reversao']), $s2['sh']));
-    check('S11 after a revert the shipment can be corrected again (adds a reference)', $s11c['ok']);
+    // decision (a) of DL-021, invariant I1: once loaded, a shipment is never corrected again, revert or not
+    check('S11 after a revert the shipment still cannot be corrected (first loading is kept)', !$s11c['ok'] && $s11c['err'] === $T['err_loaded_correct'], $s11c['err']);
+    $firstLoaded = scalar($pdoA, 'SELECT first_loaded_at FROM shipments WHERE sh=?', [$s2['sh']]);
+    check('S11 loading set first_loaded_at and the revert did not clear it', $firstLoaded !== null && $firstLoaded !== false);
+    as_user('admin.test', 'admin', $ADMIN);
+    $s11d = attempt(fn() => save_shipment(base_form(['company' => 'Acme Test BV', 'crn' => [1 => 'CRN900002', 3 => 'CRN900021'], 'po' => [2 => 'PO-S2-2'], 'correction_reason' => 'Correcao de admin apos reversao']), $s2['sh']));
+    check('S11 an administrator cannot correct a shipment that was loaded before either', !$s11d['ok'] && $s11d['err'] === $T['err_loaded_correct'], $s11d['err']);
+    check('S11 refused corrections changed no reference', refs_rows($pdoA, $s2['sh']) === $s2RefsBefore);
 
     // S12: a duplicate that gets past the pre-checks is a readable message, not a raw SQL error
     use_db($pdoA);

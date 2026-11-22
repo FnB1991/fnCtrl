@@ -214,7 +214,7 @@ function save_shipment(array $d, ?string $editSh=null): string {
       if($editSh===null && $reusedCustomer){add_history($sh,'Customer reused',null,['customer_id'=>$customerId],null,'cliente existente reutilizado (#'.$customerId.')','auto');}
       $net=trim((string)($d['net_kg_manual']??''));$netValue=$net===''?null:number_format((float)$net,2,'.','');
       if($editSh!==null){
-        $q=$pdo->prepare('SELECT * FROM shipments WHERE sh=? FOR UPDATE');$q->execute([$editSh]);$old=$q->fetch();if(!$old||$old['cmr_status']==='Cancelled')throw new RuntimeException(t('err_cancelled_correct'));if($old['loading_status']==='Loaded')throw new RuntimeException(t('err_loaded_correct'));
+        $q=$pdo->prepare('SELECT * FROM shipments WHERE sh=? FOR UPDATE');$q->execute([$editSh]);$old=$q->fetch();if(!$old||$old['cmr_status']==='Cancelled')throw new RuntimeException(t('err_cancelled_correct'));if($old['loading_status']==='Loaded'||!empty($old['first_loaded_at']))throw new RuntimeException(t('err_loaded_correct'));
         $rev=(int)$old['rev']+1;
         $oldRefsQ=$pdo->prepare('SELECT position,crn,crn_display,po,ref_type,ref_value FROM shipment_refs WHERE sh=? AND active=1 ORDER BY position FOR UPDATE');$oldRefsQ->execute([$editSh]);$oldRefs=$oldRefsQ->fetchAll(PDO::FETCH_ASSOC);
         // stage 2: removing or replacing an issued reference is admin-only and needs a justification; the old line is archived
@@ -279,6 +279,8 @@ function mark_loaded(string $sh,array $d): void {
         $params=[$loadedSql,$responsible,trim((string)$d['loaded_carrier']),trim((string)$d['truck_plate']),trim((string)$d['load_notes']),$id];
         if(db_column_exists('shipments','loaded_recorded_by')){$set.=',loaded_recorded_by=?';$params[]=$recordedBy;}
         $params[]=$sh;$pdo->prepare('UPDATE shipments SET '.$set.' WHERE sh=?')->execute($params);
+        // stage 2 (I1): the first confirmed loading is kept for ever; a later revert does not clear it
+        $pdo->prepare('UPDATE shipments SET first_loaded_at=COALESCE(first_loaded_at,?) WHERE sh=?')->execute([$loadedSql,$sh]);
         $recordedQ=$pdo->prepare('SELECT loaded_recorded_at FROM shipments WHERE sh=?');$recordedQ->execute([$sh]);$recordedAt=(string)$recordedQ->fetchColumn();
         $historyAfter=['loaded_at'=>$loadedSql,'loaded_recorded_at'=>$recordedAt,'loaded_at_local'=>$local->format('Y-m-d H:i'),'loaded_carrier'=>trim((string)$d['loaded_carrier']),'truck_plate'=>trim((string)($d['truck_plate']??'')),'load_notes'=>trim((string)($d['load_notes']??'')),'loaded_by'=>$responsible];
         $historyDetails='Loading registered; actual time and recorded time stored'.($responsible!==$recordedBy?'; '.'[responsibility:'.$responsible.'|recorded:'.$recordedBy.']':'');

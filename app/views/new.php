@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 $partial=(string)($_GET['partial']??'')==='1';$partialError='';$edit=(string)($_GET['edit']??'');$u=require_perm($edit!==''?'shipments.correct':'shipments.create');$old=$edit!==''?get_shipment($edit):null;
-if($edit!==''&&(!$old||$old['cmr_status']==='Cancelled'||$old['loading_status']==='Loaded')){$blockedMessage=(!$old||$old['cmr_status']==='Cancelled')?t('err_cancelled_correct'):t('err_loaded_correct');if($partial){http_response_code(409);header('Content-Type: text/plain; charset=utf-8');exit($blockedMessage);}flash('error',$blockedMessage);redirect(app_url('shipments'));}
+if($edit!==''&&(!$old||$old['cmr_status']==='Cancelled'||$old['loading_status']==='Loaded'||!empty($old['first_loaded_at']))){$blockedMessage=(!$old||$old['cmr_status']==='Cancelled')?t('err_cancelled_correct'):t('err_loaded_correct');if($partial){http_response_code(409);header('Content-Type: text/plain; charset=utf-8');exit($blockedMessage);}flash('error',$blockedMessage);redirect(app_url('shipments'));}
 $values=$old??['company'=>'','street'=>'','postcode_city'=>'','country'=>'','pallets'=>1,'ctn'=>'','gross_kg'=>'','net_kg_manual'=>'','goods'=>'Computer Parts','planned_carrier'=>'','cmr_date'=>date('Y-m-d'),'instructions'=>'Keep dry!','refs'=>[],'is_amazon'=>0];
 $newCustomerReview=null;
 if(isset($_SESSION['new_customer_verification']))$newCustomerReview=$_SESSION['new_customer_verification'];

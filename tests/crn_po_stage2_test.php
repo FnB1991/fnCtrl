@@ -142,6 +142,12 @@ check('7. correction screen shows the administrator notice (both wordings, by ro
 $shipSrc = (string)file_get_contents($root . '/app/core/shipments.php');
 // review fix: the shipment lock is released after the commit, never before it (another writer could enter early)
 check('7. every lock release in shipments.php comes after the commit', substr_count($shipSrc, 'RELEASE_LOCK') === 8 /* 4 success paths + 4 error paths */ && substr_count($shipSrc, "\$pdo->commit();\$pdo->query('SELECT RELEASE_LOCK(\"cmr_shipment_write\")');") === 4 && !str_contains($shipSrc, "RELEASE_LOCK(\"cmr_shipment_write\")');\$pdo->commit()"));
+// DL-021 (a), invariant I1: a shipment with a first loading is never corrected; mark_loaded keeps the first time
+$newViewSrc = (string)file_get_contents($root . '/app/views/new.php');
+check('8. first loading is kept (COALESCE in mark_loaded) and blocks correction in save_shipment and the form', str_contains($shipSrc, 'first_loaded_at=COALESCE(first_loaded_at,?)') && str_contains($shipSrc, "!empty(\$old['first_loaded_at'])") && str_contains($newViewSrc, "!empty(\$old['first_loaded_at'])") && !str_contains($shipSrc, 'first_loaded_at=NULL'));
+check('8. migration 025 adds first_loaded_at idempotently and only backfills NULL rows', (bool)preg_match('/ADD COLUMN IF NOT EXISTS first_loaded_at/', (string)file_get_contents($root . '/sql/migrations/025_shipment_first_loaded.sql')) && str_contains((string)file_get_contents($root . '/sql/migrations/025_shipment_first_loaded.sql'), 'WHERE s.first_loaded_at IS NULL'));
+// DL-021 (d): a PO is never drawn below 7 pt
+check('8. PO minimum is 7 pt in the CMR and MiniPDF takes the floor per call', str_contains((string)file_get_contents($root . '/app/core/documents.php'), 'const CMR_PO_MIN_PT = 7.0') && str_contains((string)file_get_contents($root . '/app/core/pdf.php'), 'float $minSize=5.0'));
 $docSrc = (string)file_get_contents($root . '/app/core/documents.php');
 check('7. CMR prints the PO of any line that has one (no Amazon-only condition left)', str_contains($docSrc, "\$data['po'.\$n]=ref_po_text(\$r);") && !str_contains($docSrc, "\$s['is_amazon']||ref_is_po"));
 foreach (['err_amazon_po_required', 'err_ref_change_admin', 'err_ref_change_reason', 'err_ref_in_use', 'correction_ref_admin_only', 'correction_ref_admin_reason'] as $k) {

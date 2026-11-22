@@ -10,7 +10,7 @@ final class FnSqlitePdo extends PDO{
   public function query(string $q,?int $m=null,mixed ...$a):PDOStatement|false{return parent::query(self::tr($q));}
 }
 $pdo=new FnSqlitePdo('sqlite::memory:');$pdo->setAttribute(PDO::ATTR_ERRMODE,PDO::ERRMODE_EXCEPTION);$pdo->setAttribute(PDO::ATTR_DEFAULT_FETCH_MODE,PDO::FETCH_ASSOC);
-$pdo->exec("CREATE TABLE shipments(sh TEXT PRIMARY KEY,rev INTEGER DEFAULT 1,cmr_status TEXT,loading_status TEXT,printed_at TEXT,planned_carrier TEXT,loaded_at TEXT,loaded_recorded_at TEXT,loaded_by TEXT,loaded_carrier TEXT,truck_plate TEXT,load_notes TEXT,loaded_source TEXT,loading_event_id TEXT)");
+$pdo->exec("CREATE TABLE shipments(sh TEXT PRIMARY KEY,rev INTEGER DEFAULT 1,cmr_status TEXT,loading_status TEXT,printed_at TEXT,planned_carrier TEXT,loaded_at TEXT,first_loaded_at TEXT,loaded_recorded_at TEXT,loaded_by TEXT,loaded_carrier TEXT,truck_plate TEXT,load_notes TEXT,loaded_source TEXT,loading_event_id TEXT)");
 $pdo->exec("CREATE TABLE pallets(id INTEGER PRIMARY KEY,sh TEXT,pallet_no INTEGER,code TEXT,status TEXT,scanned_at TEXT)");
 $pdo->exec("CREATE TABLE history(id INTEGER PRIMARY KEY AUTOINCREMENT,sh TEXT,event_type TEXT)");
 foreach(['S1','S2'] as $sh){$pdo->prepare("INSERT INTO shipments(sh,cmr_status,loading_status,printed_at) VALUES(?,'Printed','Pending',datetime('now','-1 hour'))")->execute([$sh]);

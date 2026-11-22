@@ -153,7 +153,7 @@ function sp_legacy_installer(string $sql): array
     return $out;
 }
 $sources = glob($repo . '/sql/migrations/*.sql') ?: [];
-sp_check('25 migration files found (stage 2 added 024)', count($sources) === 25, (string)count($sources));
+sp_check('26 migration files found (stage 2 added 024 and 025)', count($sources) === 26, (string)count($sources));
 $sources[] = $repo . '/sql/schema.sql';
 $counts = [];
 foreach ($sources as $file) {

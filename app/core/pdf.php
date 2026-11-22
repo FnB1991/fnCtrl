@@ -16,10 +16,11 @@ final class MiniPDF {
         $page=$this->content;
         for($i=1;$i<$copies;$i++) $this->pages[]=$page;
     }
-    public function text(float $x,float $y,string $text,float $size=9,bool $bold=false,string $align='left',float $maxWidth=0): void {
+    /** $minSize: the text is reduced to fit $maxWidth, but never below this size (default 5 pt). */
+    public function text(float $x,float $y,string $text,float $size=9,bool $bold=false,string $align='left',float $maxWidth=0,float $minSize=5.0): void {
         if ($text==='') return;
         $font=$bold?'F2':'F1'; $width=strlen($this->esc($text))*$size*0.50;
-        while ($maxWidth>0 && $width>$maxWidth*72/25.4 && $size>5) { $size-=0.3; $width=strlen($this->esc($text))*$size*0.50; }
+        while ($maxWidth>0 && $width>$maxWidth*72/25.4 && $size>$minSize) { $size=max($minSize,$size-0.3); $width=strlen($this->esc($text))*$size*0.50; }
         $px=$x*72/25.4; if ($align==='center') $px-=$width/2; elseif ($align==='right') $px-=$width;
         $py=($this->h-$y)*72/25.4;
         $this->content.="BT /$font ".$this->n($size)." Tf 1 0 0 1 ".$this->n($px)." ".$this->n($py)." Tm (".$this->esc($text).") Tj ET\n";
