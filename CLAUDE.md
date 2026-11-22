@@ -4,9 +4,10 @@ PHP (>= 8.3) + MariaDB 11.8 em CloudPanel. Sem framework e sem autoload.
 > A aprovação deste documento não descongela o atualizador, não autoriza
 > alterações no banco e não inicia nenhuma implementação. É a aprovação
 > das regras de engenharia e governança do FNCTRL.
-> Revisão 2.1 das instruções de trabalho (refatoração de 2026-11-22): pendente
-> de aprovação de Felipe. A versão 2.0 aprovada em `FNCTRL_ENGINEERING_DECISIONS.md`
-> continua sendo a referência até essa aprovação.
+> Revisão 2.1 das instruções de trabalho (refatoração de 2026-11-22): aprovada
+> formalmente pelo Product Owner (Felipe) com base no commit `5ba126a`.
+> A versão 2.0 aprovada em `FNCTRL_ENGINEERING_DECISIONS.md` permanece como
+> registro histórico da versão anterior.
 ## 1. Identidade e arquitetura
 - Sem framework e sem autoload — decisão deliberada, não dívida.
 - Não propor Composer, PSR-4, DI container, ORM ou camada de abstração
