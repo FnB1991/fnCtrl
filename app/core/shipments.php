@@ -10,10 +10,12 @@ function validate_shipment(array $d, bool $editing=false): array {
     $net=trim((string)($d['net_kg_manual']??''));if($net!==''&&(!is_numeric($net)||(float)$net<0))$errors[]=t('err_net');
     $lines=array_values(array_filter(array_map('trim',explode("\n",(string)($d['instructions']??'')))));if(count($lines)>4)$errors[]=t('err_instructions');
     $refs=[];$amazon=is_amazon_name($company);
+    // stage 1 (CRN/PO model): a PO without CRN is its own line only when the installation allows it (default: no)
+    $poOnly=setting('allow_po_without_crn','0')==='1';
     // v1.4.0-pl4: the installation's own reference format (ref_config(); learned once from existing shipments in pl5)
     $refCfg=ref_config();$refPattern=ref_describe($refCfg['segments']);$refExample=ref_example_text($refCfg);
     for($i=1;$i<=10;$i++){
-      $value=mb_strtoupper(trim((string)($d['crn'][$i]??'')),'UTF-8');$po=mb_strtoupper(trim((string)($d['po'][$i]??'')),'UTF-8');if($value===''){if($po!=='')$errors[]=sprintf(t('err_po_no_ref'),$i);continue;}
+      $value=mb_strtoupper(trim((string)($d['crn'][$i]??'')),'UTF-8');$po=mb_strtoupper(trim((string)($d['po'][$i]??'')),'UTF-8');if($value===''){if($po==='')continue;if(!$poOnly){$errors[]=sprintf(t('err_po_no_ref'),$i);continue;}if(mb_strlen($po)>40)$errors[]=sprintf(t('err_ref_length'),$i);$refs[]=['position'=>$i,'ref_type'=>'po','ref_value'=>$po,'crn'=>'PO-'.$po,'typed'=>$po,'po'=>$po];continue;}
       $normal=normalize_crn($value);$isCrn=ref_match($value,$refCfg,false)!==null;
       if(!$isCrn&&!$refCfg['extra']&&$refCfg['segments']!==[])$errors[]=t('err_ref_pattern',['n'=>$i,'pattern'=>$refPattern,'example'=>$refExample]);
       if(mb_strlen($value)>40)$errors[]=sprintf(t('err_ref_length'),$i);
@@ -23,7 +25,9 @@ function validate_shipment(array $d, bool $editing=false): array {
     $manual=($d['sh_mode']??'auto')==='manual';
     if(!$manual&&count($refs)===0)$errors[]=t('err_first_ref');
     if($manual){$reason=trim((string)($d['manual_reason']??''));if(mb_strlen($reason)<5||mb_strlen($reason)>200)$errors[]=t('err_manual_reason');}
-    $seen=[];foreach($refs as $r){if($r['ref_type']==='crn'){if(isset($seen[$r['ref_value']]))$errors[]=t('err_duplicate_crn');$seen[$r['ref_value']]=true;}}
+    $seen=[];$seenPo=[];foreach($refs as $r){if($r['ref_type']==='crn'){if(isset($seen[$r['ref_value']]))$errors[]=t('err_duplicate_crn');$seen[$r['ref_value']]=true;}if($r['po']!==''){if(isset($seenPo[$r['po']]))$errors[]=t('err_duplicate_po');$seenPo[$r['po']]=true;}}
+    // a PO-only line never defines the SH: the first reference must be a CRN or an other reference
+    if(($refs[0]['ref_type']??'')==='po')$errors[]=t('err_po_first');
     $prefix=setting('sh_prefix','NL');$first=$refs[0]['typed']??'';
     $firstOk=$first!==''&&ref_match($first,$refCfg,true)!==null;
     // v1.4.0-pl5: an existing shipment keeps its SH, so its (possibly older-format) first reference is not re-checked
@@ -84,6 +88,26 @@ function customer_insert_from_shipment(PDO $pdo,array $snapshot,array $d): int {
     }
     return $newId;
 }
+/**
+ * Stage 1 (CRN/PO model): a CRN or a PO belongs to one shipment only. Runs inside the save transaction, after
+ * GET_LOCK('cmr_shipment_write'). The UNIQUE keys uq_crn_new and uq_po_key are the final barrier; this check
+ * gives the user a message. On an edit, rows of the same SH are allowed (they are replaced by the save).
+ * @param list<array{ref_type:string,ref_value:string,po:string}> $refs
+ */
+function shipment_refs_assert_available(PDO $pdo, array $refs, ?string $editSh): void {
+    foreach($refs as $r){
+        if($r['ref_type']==='crn'){
+            $q=$pdo->prepare("SELECT sh FROM shipment_refs WHERE ref_value=? AND ref_type='crn' LIMIT 1 FOR UPDATE");
+            $q->execute([$r['ref_value']]);$owner=$q->fetchColumn();
+            if($owner&&$owner!==$editSh)throw new RuntimeException(str_replace('{sh}',(string)$owner,t('err_crn_owner')));
+        }
+        if($r['po']!==''){
+            $q=$pdo->prepare('SELECT sh FROM shipment_refs WHERE po_key=? LIMIT 1 FOR UPDATE');
+            $q->execute([strtoupper(trim($r['po']))]);$owner=$q->fetchColumn();
+            if($owner&&$owner!==$editSh)throw new RuntimeException(str_replace('{sh}',(string)$owner,t('err_po_owner')));
+        }
+    }
+}
 function save_shipment(array $d, ?string $editSh=null): string {
     $GLOBALS['FN_LAST_CUSTOMER_CREATED']=false;
     if($editSh!==null){$reason=trim((string)($d['correction_reason']??''));if(mb_strlen($reason)<3||mb_strlen($reason)>500)throw new RuntimeException(t('err_correction_reason'));$st=db()->prepare('SELECT sh_mode,manual_reason FROM shipments WHERE sh=?');$st->execute([$editSh]);$existing=$st->fetch();if($existing){$d['sh_mode']=$existing['sh_mode']==='manual'?'manual':'auto';if($existing['sh_mode']==='manual'){$d['manual_reason']=$d['manual_reason']??$existing['manual_reason']??'Existing manual shipment';$d['manual_sh_kind']='sequence';}}}
@@ -98,7 +122,7 @@ function save_shipment(array $d, ?string $editSh=null): string {
       if($needsManualSequence)$sh=sh_manual_next($pdo);
       if($needsAutoSequence)$sh=sh_sequence_next($pdo,'-');
       $responsible=$editSh===null?resolve_shipment_responsible($d,$actor):$recordedBy;
-      foreach($refs as $r){if($r['ref_type']!=='crn')continue;$q=$pdo->prepare('SELECT sh FROM shipment_refs WHERE ref_value=? AND ref_type="crn" LIMIT 1 FOR UPDATE');$q->execute([$r['ref_value']]);$owner=$q->fetchColumn();if($owner&&$owner!==$editSh)throw new RuntimeException(str_replace('{sh}',(string)$owner,t('err_crn_owner')));}
+      shipment_refs_assert_available($pdo,$refs,$editSh);
       if($sh==='') throw new RuntimeException(t('err_sh_missing'));
       $exists=$pdo->prepare('SELECT 1 FROM shipments WHERE sh=? LIMIT 1 FOR UPDATE');$exists->execute([$sh]);if($editSh===null&&$exists->fetchColumn())throw new RuntimeException(str_replace('{sh}',$sh,t('err_sh_exists')));
       $snapshot=customer_snapshot($d);$customerId=find_matching_customer($snapshot,$pdo);$createdCustomer=false;$updatedCustomer=false;$reusedCustomer=$customerId!==null;

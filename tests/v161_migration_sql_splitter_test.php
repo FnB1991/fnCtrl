@@ -5,7 +5,7 @@ declare(strict_types=1);
 /*
  * v1.6.1 (Entrega 1C.3b) — shared SQL splitter (app/core/sql_statements.php) and its use by the migration runner.
  *
- * Part 1: equivalence. For the 23 migrations and sql/schema.sql the new splitter returns exactly (byte for byte) the
+ * Part 1: equivalence. For the 24 migrations and sql/schema.sql the new splitter returns exactly (byte for byte) the
  *         statements of the two former regex splitters (frozen copies below), in the default sql_mode and with
  *         NO_BACKSLASH_ESCAPES; only ordinary leading comments differ (the runner used to send them to the server).
  * Part 2: adversarial SQL: strings, escapes per sql_mode, ANSI_QUOTES and the modes that imply it, comments, "--"
@@ -153,7 +153,7 @@ function sp_legacy_installer(string $sql): array
     return $out;
 }
 $sources = glob($repo . '/sql/migrations/*.sql') ?: [];
-sp_check('23 migration files found', count($sources) === 23, (string)count($sources));
+sp_check('24 migration files found', count($sources) === 24, (string)count($sources));
 $sources[] = $repo . '/sql/schema.sql';
 $counts = [];
 foreach ($sources as $file) {
