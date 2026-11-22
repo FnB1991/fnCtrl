@@ -164,6 +164,7 @@ o código tentar utilizá-las.
 ## 8. Testes e qualidade
 - **Antes de concluir:** `composer test` (igual a `php bin/run-tests.php`).
   Só concluir com `RESULT: ALL OK`.
+  Composer may be used for existing project scripts and development tooling. Adding, removing or updating dependencies requires explicit approval. Running existing Composer scripts does not constitute authorization to change dependencies.
 - O runner (`bin/run-tests.php`): `php -l` em todo PHP, roda `tests/*.php`,
   e roda PHPStan/Pest **se instalados**.
 - **`RESULT: ALL OK` não garante execução de todas as ferramentas.** O
@@ -240,7 +241,10 @@ o código tentar utilizá-las.
 - O atualizador não distingue canais (aceita qualquer pacote assinado de versão superior). A separação depende deste processo e da configuração do fnAdmin, que ficam fora deste repositório.
 
 **Changelog**
-- Registrar somente versões estáveis. Pré-lançamentos não recebem cards.
+- Stable releases include conventional versions (X.Y.Z) and historical patch releases (X.Y.Z-plN). Pre-releases (alpha, beta, rc) are excluded from the user-facing changelog.
+  - `1.6.0-pl11`: estável, pode receber card.
+  - `1.7.0-alpha.1`: pré-lançamento, sem card.
+  - `1.7.0`: estável, pode receber card.
 - Entram no changelog somente mudanças visíveis ao usuário. Regra histórica da v1.4.0-pl1: versão sem mudança visível não tem card. A ausência de cards das versões 1.4 a 1.6 é intencional.
 - Arquivo: `app/data/changelog.php`, em EN/PT/NL.
 
