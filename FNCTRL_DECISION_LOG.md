@@ -256,6 +256,33 @@ not cancel the decisions it implemented.
 - Approved by: Felipe
 - Status: Approved
 
+### DL-019 — CRN/PO stage 2 business rules
+- Date: 2026-11-22
+- Decision Type: Approval
+- Decision: the following rules are approved for stage 2 of the CRN/PO model:
+  1. The PO of a reference line is printed on the CMR whenever the line has a
+     PO, for any customer (Amazon and non-Amazon), provided the existing CMR
+     layout keeps the other fields intact.
+  2. Shop Orders: no new workflow is created. The term has no definition in
+     the repository; it is an open gap and is not implemented.
+  3. PO normalization is unchanged (trim and upper case). Separators are not
+     removed and the uniqueness model is not changed.
+  4. A cancelled shipment keeps its CRN and PO reserved. References are not
+     released automatically on cancellation.
+  5. A correction that replaces or removes an issued reference needs a
+     justification of at least 10 characters.
+  6. The existing `admin` role is the authority for replacing or removing an
+     issued reference. No new permission is created.
+- Scope: the business rules of stage 2 only. Stage 2 is not declared complete
+  by this entry; that depends on the MariaDB 11.8 validation. Stage 3 is not
+  approved. Migration 024 (archive table) is governed by the stage 2 work.
+- Rationale: recorded by Felipe in the stage 2 instruction of 2026-11-22.
+  Rationale for each item beyond that is not recorded.
+- Approved by: Felipe
+- Evidence: the stage 2 instruction message of 2026-11-22; commit `4b580b0`
+  and the commit that follows it on branch `feat/crn-po-model-stage2`.
+- Status: Approved
+
 ## Not recorded on purpose
 - The 14 pending decisions in `FNCTRL_ENGINEERING_DECISIONS.md`: no formal approval.
 - Update Engine 1C.x work: no evidence of owner approval. Code comments are

@@ -780,6 +780,8 @@ return [
     'err_ref_change_admin' => 'Only an administrator can replace or remove a reference that was already issued.',
     'err_ref_change_reason' => 'Replacing or removing an issued reference needs a justification of at least 10 characters.',
     'err_ref_in_use' => 'This CRN or PO is already in use by another shipment.',
+    'correction_ref_admin_only' => 'Replacing or removing an issued CRN or PO requires administrator authorization. Adding a reference or a PO to an existing line does not.',
+    'correction_ref_admin_reason' => 'As an administrator you may replace or remove an issued CRN or PO. Write a justification of at least 10 characters.',
     'err_reprint_reason' => 'Select a document and enter a reason for reprinting.',
     'confirm_cancel' => 'Confirm cancellation',
     'continue' => 'Continue',

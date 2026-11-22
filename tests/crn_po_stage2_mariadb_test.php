@@ -149,11 +149,12 @@ try {
 
     // S3: duplicate CRN and duplicate PO across shipments are refused, and the refused save leaves nothing behind
     $shCount = (int)scalar($pdoA, "SELECT COUNT(*) FROM shipments");
+    $palletCount = (int)scalar($pdoA, "SELECT COUNT(*) FROM pallets");
     $s3crn = attempt(fn() => save_shipment(base_form(['company' => 'Other BV', 'crn' => [1 => 'CRN900001']])));
     check('S3 duplicate CRN in another SH refused with the owner', !$s3crn['ok'] && $s3crn['err'] === str_replace('{sh}', $s1['sh'], $T['err_crn_owner']));
     $s3po = attempt(fn() => save_shipment(base_form(['company' => 'Other BV', 'crn' => [1 => 'CRN900003'], 'po' => [1 => 'PO-S2-1']])));
     check('S3 duplicate PO (CRN line) in another SH refused with the owner', !$s3po['ok'] && $s3po['err'] === str_replace('{sh}', $s1['sh'], $T['err_po_owner']));
-    check('S3 refused saves leave no shipment, reference or pallet behind', (int)scalar($pdoA, "SELECT COUNT(*) FROM shipments") === $shCount && (int)scalar($pdoA, "SELECT COUNT(*) FROM shipment_refs WHERE crn_unique='CRN900003'") === 0);
+    check('S3 refused saves leave no shipment, reference or pallet behind', (int)scalar($pdoA, "SELECT COUNT(*) FROM shipments") === $shCount && (int)scalar($pdoA, "SELECT COUNT(*) FROM pallets") === $palletCount && (int)scalar($pdoA, "SELECT COUNT(*) FROM shipment_refs WHERE crn_unique='CRN900003'") === 0);
     check('S3 the shipment lock is released after a refused save', (int)scalar($pdoA, "SELECT IS_FREE_LOCK('cmr_shipment_write')") === 1);
 
     // S4: Amazon orders require a PO (per line, and a manual Amazon shipment with no reference at all)

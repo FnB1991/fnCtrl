@@ -29,7 +29,8 @@ function cmr_pdf(string $sh): never {
     ];
     if (!empty($s['net_kg_manual'])) { $data['g_l4']='Net Weight'; $data['g_v4']=number_format((float)$s['net_kg_manual'],2,'.',''); $data['g_u4']='Kgs'; }
     $ins=array_values(array_filter(array_map('trim',explode("\n",(string)$s['instructions'])),static fn($v)=>$v!==''));$data['keepdry']=$ins[0]??'';for($i=1;$i<=3;$i++)$data['i13_'.$i]=$ins[$i]??'';
-    foreach($s['refs'] as $i=>$r){$n=$i;$data['ref'.$n]=ref_crn_text($r);$data['po'.$n]=($s['is_amazon']||ref_is_po($r))?ref_po_text($r):'';}
+    // stage 2: the PO of a line is printed whenever the line has one (Amazon, other customers and PO-only lines alike)
+    foreach($s['refs'] as $i=>$r){$n=$i;$data['ref'.$n]=ref_crn_text($r);$data['po'.$n]=ref_po_text($r);}
     $cal=cmr_print_transform();
     foreach($pos as $key=>$r){
         if(!array_key_exists($key,$data)||$data[$key]==='')continue;
@@ -38,11 +39,25 @@ function cmr_pdf(string $sh): never {
         preg_match('/(\d+(?:\.\d+)?)pt/i',$font,$m);$size=isset($m[1])?(float)$m[1]:9;
         $bold=str_contains(strtolower($font),'bold');
         $align=str_contains(strtolower($font),'right aligned')?'right':(str_contains(strtolower($font),'centred')?'center':'left');
-        $pdf->text($x,$y+$height*0.73,(string)$data[$key],$size,$bold,$align,$width);
+        $value=(string)$data[$key];
+        // stage 2: a PO longer than its box is shortened with "..." so it never runs into the next column (the full value stays in the database)
+        if(preg_match('/^po\d$/',$key))$value=cmr_fit_text($value,$width,5.0);
+        $pdf->text($x,$y+$height*0.73,$value,$size,$bold,$align,$width);
     }
     $copies=max(1,min(4,(int)setting('cmr_copies','1')));
     if($copies>1)$pdf->repeatCurrentPage($copies);
     $pdf->output('CMR-'.$sh.'.pdf');
+}
+/**
+ * Stage 2: shortens a value so that it fits in a box of $widthMm at the smallest font size MiniPDF::text() uses (5 pt).
+ * Same width estimate as MiniPDF::text() (characters x size x 0.5). Returns the value unchanged when it already fits.
+ */
+function cmr_fit_text(string $text, float $widthMm, float $minSize): string {
+    $maxPt=$widthMm*72/25.4;
+    if (strlen($text)*$minSize*0.5<=$maxPt) return $text;
+    $out=$text;
+    while ($out!=='' && strlen($out.'...')*$minSize*0.5>$maxPt) $out=substr($out,0,-1);
+    return rtrim($out).'...';
 }
 function label_pdf_text(FPDF $pdf, float $x, float $y, string $text, float $size = 7, bool $bold = false, string $align = 'L', float $width = 0): void {
     $text = iconv('UTF-8', 'windows-1252//TRANSLIT//IGNORE', $text) ?: $text;

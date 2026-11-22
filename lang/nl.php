@@ -780,6 +780,8 @@ return [
     'err_ref_change_admin' => 'Alleen een beheerder kan een al uitgegeven referentie vervangen of verwijderen.',
     'err_ref_change_reason' => 'Het vervangen of verwijderen van een uitgegeven referentie vereist een motivering van minstens 10 tekens.',
     'err_ref_in_use' => 'Deze CRN of PO is al in gebruik bij een andere zending.',
+    'correction_ref_admin_only' => 'Een al uitgegeven CRN of PO vervangen of verwijderen vereist toestemming van een beheerder. Een referentie of PO aan een bestaande regel toevoegen niet.',
+    'correction_ref_admin_reason' => 'Als beheerder mag u een al uitgegeven CRN of PO vervangen of verwijderen. Geef een motivering van minstens 10 tekens.',
     'err_reprint_reason' => 'Selecteer het document en geef een reden voor opnieuw afdrukken.',
     'confirm_cancel' => 'Annulering bevestigen',
     'continue' => 'Doorgaan',

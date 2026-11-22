@@ -170,3 +170,12 @@ authorization.
   SQLWARNING handling is conservative (a warning in an `ok` statement is recorded as FAIL).
 - Not done: Stage 2 not started. No push, merge, tag, release or deploy.
 - Approved by: Felipe.
+
+### 2026-11-22 — CRN/PO stage 2 — business rules approved (DL-019)
+- Approved by Felipe: CMR prints the PO of any line that has one; Shop Orders
+  stays undefined (gap, not implemented); PO normalization unchanged; cancelled
+  shipments keep references reserved; justification minimum 10 characters; the
+  `admin` role is the authority. Details: `FNCTRL_DECISION_LOG.md`, DL-019.
+- Status of stage 2: implemented and tested locally (SQLite and PHP suite).
+  MariaDB 11.8 validation is pending on Felipe's WSL server. Stage 2 is not
+  closed until that validation passes.

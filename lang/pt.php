@@ -780,6 +780,8 @@ return [
     'err_ref_change_admin' => 'Só um administrador pode substituir ou remover uma referência já emitida.',
     'err_ref_change_reason' => 'Substituir ou remover uma referência emitida exige uma justificativa de pelo menos 10 caracteres.',
     'err_ref_in_use' => 'Este CRN ou PO já está em uso em outro envio.',
+    'correction_ref_admin_only' => 'Substituir ou remover um CRN ou PO já emitido exige autorização de administrador. Adicionar uma referência ou um PO a uma linha existente não exige.',
+    'correction_ref_admin_reason' => 'Como administrador, você pode substituir ou remover um CRN ou PO já emitido. Informe uma justificativa de pelo menos 10 caracteres.',
     'err_reprint_reason' => 'Selecione o documento e informe o motivo da reimpressão.',
     'confirm_cancel' => 'Confirmar cancelamento',
     'continue' => 'Continuar',
