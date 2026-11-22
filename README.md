@@ -3,8 +3,24 @@
 Warehouse Dispatch Documentation & Loading Control: CMR, pallet labels, loading dock, lookup and history.
 *Precision in Every Operation.* Private repository, proprietary code.
 
-Before working on this code, read `CLAUDE.md`, `FNCTRL_PROJECT_CONTEXT.md`, `FNCTRL_ENGINEERING_DECISIONS.md`
-and `FNCTRL_DECISION_LOG.md`.
+Before working on this code, read `CLAUDE.md` first. It contains the
+operational engineering rules and workflow.
+
+Read the other project documents only when the task needs them:
+- `FNCTRL_PROJECT_CONTEXT.md`: architecture, current system facts and known divergences.
+- `FNCTRL_ENGINEERING_DECISIONS.md`: pending decisions, frozen areas and current authorization status.
+- `FNCTRL_DECISION_LOG.md`: verify whether a decision was formally approved.
+
+Do not repeatedly load all context documents for a small, localized task.
+Never infer approval from a recommendation, code comment or historical note.
+
+## Browser debugging
+
+For UI and runtime tasks, Claude Code should use Claude in Chrome when the
+user has connected it. This allows it to reproduce problems in the running
+application, inspect browser errors and verify fixes in the actual interface.
+The user enables the integration with `/chrome`; project settings must not
+force browser access.
 
 ## Branches
 
@@ -22,6 +38,6 @@ The empty `storage/` folders are kept with `.gitkeep`.
 
 ## Tests
 
-    php bin/run-tests.php
+    composer test
 
 This repository does not authorize any release or deployment. Production is never touched from here.
