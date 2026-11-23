@@ -72,10 +72,35 @@ A recomendação padrão do plano é a coluna "padrão". Quando a decisão de Fe
 | §10 Testes e critérios | Vigente | 10.4 (MariaDB 11.8) foi executado no WSL. |
 | §11 Riscos e limitações | Vigente | Principalmente R-18, R-19 e R-20. |
 | §12 Decisões do PO | Consolidada na seção 2 deste documento | — |
-| Revisão Técnica Independente (anexo) | **Não reconciliada** com a implementação | Os achados CRÍTICO e ALTO precisam ser conferidos contra o código antes de excluir o plano. |
+| Revisão Técnica Independente (anexo) | Verificada contra o código (seção 7) | Restam decisões de produto e uma migração legada. Ver seção 7. |
 
 ## 6. Condições para excluir o plano original
 
 - Felipe autoriza a exclusão.
 - Nenhum item de §8, §11 e dos achados da revisão independente fica sem destino (seção 5 deste documento).
 - As pendências da seção 4 continuam registradas aqui ou no `FNCTRL_DECISION_LOG.md`.
+
+## 7. Verificação dos achados CRÍTICO e ALTO (RV-01 a RV-14)
+
+Verificação feita em 2026-11-23 sobre o commit `66a3662`, em duas fontes: o código atual e o texto do próprio plano. Onde o plano descreve um desenho que a implementação não adotou, o achado é marcado como não aplicável ao código, sem ser dado como resolvido.
+
+Legenda: **Resolvido** = corrigido e coberto por teste. **Mitigado** = risco reduzido, falta decisão ou dado. **Confirmado** = continua aberto. **Não se confirma** = o código não faz o que o plano afirma. **Não aplicável** = descreve desenho não adotado.
+
+| Achado | Situação | Evidência no código | Pendência |
+|---|---|---|---|
+| RV-01 operador remove ou troca referência emitida | Resolvido | `save_shipment()` exige `role=admin` para remover ou substituir referência emitida (`shipments.php:220-223`), inclusive em POST direto. | Nenhuma. Teste: HTTP (operador recusado com `err_ref_change_admin`) e MariaDB S7/S8. |
+| RV-02 migration 002 apaga dados sem transação | Confirmado (legado) | `002_shipment_refs.sql:18` executa `DELETE ... WHERE active=0`. O splitter recusa `START TRANSACTION`. Existe `migration_backup()` antes das pendentes (`migrations.php:13`, `system_updates.php:210`). | Não executar em legado sem dump verificado e Q1 a Q3. Decisão de Felipe. Sem teste: a migração não roda no sandbox. |
+| RV-03 retenção de IP × `history` append-only | Confirmado (conflito) | `history_ip_cleanup()` faz `UPDATE history` (`helpers.php:292`). `schema.sql:82-83` cria triggers que bloqueiam `UPDATE` e `DELETE`. O erro é engolido pelo `try/catch`, então a retenção de 90 dias não roda em ambiente criado pelo schema. Não há decisão aprovada sobre retenção de IP nos registros. | Decisão de Felipe (D14): qual regra prevalece. Não alterar triggers sem essa decisão, pois `history` é trilha de auditoria. MariaDB: NOT EXECUTED (cliente `mariadb` ausente no sandbox). |
+| RV-04 limites de coluna | Mitigado (PO) | CRN limitado a 40 caracteres (`shipments.php:84`), cabe em `ref_value VARCHAR(40)`. PO não tem limite no servidor e `po` é `VARCHAR(60)` (`schema.sql:39`). PO acima de 60 falha em modo estrito ou trunca. A concatenação `PO-`+`po_key` do plano não foi adotada: em linha só-PO, `crn` é NULL (migration 023). | Decisão de Felipe: tamanho máximo do PO. O DL-020 fixa "10 pt" como tamanho de fonte, não de caracteres. Teste de banco: NOT EXECUTED. |
+| RV-05 contradições plano × schema | Não aplicável (código) | `po_key` é coluna gerada (`023:17-18`) e vale NULL sem PO, então não conflita com `UNIQUE`. Não há `CHECK` de consistência entre `po` e `ref_value`. | Verificar consistência com teste de banco. Não há teste nesta etapa. |
+| RV-06 cancelamento de `Printed` por operador | Mitigado | `cancel_shipment()` não altera `shipment_refs`: a reserva continua (DL-021). O plano afirmava arquivamento, que o código não faz. Operador ainda pode cancelar embarque `Printed`. | Decisão de Felipe (D13): exigir admin para cancelar embarque emitido. |
+| RV-07 sem recuperação para erro em embarque carregado | Confirmado (desenho) | I1 bloqueia correção (`new.php:4`). `revert_loaded()` não limpa `first_loaded_at` (migration 025). Após cancelamento, a reversão é recusada (`err_cancelled_pending`). | Decisão de Felipe (D12): caminho de retificação auditável. Pendente. |
+| RV-08 cancelar carregado libera CRN | Não se confirma | `cancel_shipment()` não libera referências: o CRN continua reservado. | Risco residual de negócio: mercadoria que saiu sem registro. Decisão D13. |
+| RV-09 backfill de `first_loaded_at` | Mitigado | Migration 025: sem evidência fica NULL (conservador). Cobre `loaded_at` atual e eventos `Loaded` e `Loading reverted`. | Inventário de `event_type` em dados legados (Q6) e marco de corte (D14). Dados reais: NOT EXECUTED. |
+| RV-10 M4 como migration | Não aplicável (código) | A implementação não tem M4 como migration. | Corrigir o plano, se ele for mantido. |
+| RV-11 `RELEASE_LOCK` antes do `COMMIT` | Resolvido | As quatro funções liberam o lock depois do `commit()` (`shipments.php:249, 289, 301, 313`). | Nenhuma. Teste: `tests/rv_review_regression_test.php` (RV-11). |
+| RV-12 permissão por usuário sobrepõe o papel | Mitigado | `can()` consulta `user_permissions` antes de `role_permissions` (`auth.php:226-228`). A substituição de referência usa o papel (`shipments.php:223`), então uma concessão individual não a libera. A chave `shipments.reference_replace` não existe. | Decisão de Felipe (D15): bloquear concessão individual de `shipments.correct` e `shipments.cancel`, ou aceitar. |
+| RV-13 nova chave na lista de escrita da licença | Resolvido (parte aplicável) | `FN_LICENSE_WRITE_PERMS` (`license.php:26`) inclui `shipments.correct`, `shipments.cancel` e `loading.confirm`. Permissões `loading.*` exigem o módulo `dock` (`license.php:173`), o que o plano não mencionava. | Regra de manutenção: toda chave de escrita nova entra na lista. |
+| RV-14 impressão fiel ao valor armazenado | Mitigado | Corrigido: quando `iconv` falhava, o PDF recebia bytes UTF-8 crus. Agora vira `?` (`pdf.php`, commit `66a3662`). Teste: `tests/rv_review_regression_test.php`. Não corrigido: caractere fora de cp1252 no PO continua virando `?`, e não há regra de charset para CRN e PO. | Decisão de Felipe: aceitar apenas ASCII em CRN e PO, ou aceitar `?` na impressão. Teste de equivalência impressão × banco: NOT EXECUTED. |
+
+Resumo: 3 resolvidos (RV-01, RV-11, RV-13), 6 mitigados ou confirmados com decisão pendente (RV-02, RV-03, RV-04, RV-06, RV-07, RV-12), 2 mitigados com pendência menor (RV-09 e RV-14), 1 não se confirma (RV-08) e 2 não aplicáveis ao código (RV-05, RV-10). Nenhuma correção nesta etapa mudou comportamento de produto. Os itens de decisão (D12 a D15, D14 para RV-03 e RV-09) aguardam Felipe.
