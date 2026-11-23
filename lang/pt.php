@@ -1495,6 +1495,7 @@ A senha do banco é digitada sem aparecer ou lida de FNCONTROL_DB_PASS; ela nunc
 'license_err_install'=>'Esta licença foi gerada para outra instalação (código da instalação).',
 'license_err_domain'=>'Esta licença não é válida para este domínio.',
 'license_err_sodium'=>'A extensão PHP sodium é necessária para conferir licenças.',
+'license_err_check_failed'=>'Não foi possível verificar a licença agora; o acesso fica bloqueado até isso ser resolvido.',
 'totp_key_missing'=>'A chave do 2FA (storage/secrets/totp.key) sumiu, mas ainda há usuários com 2FA. Restaure-a do backup ou rode php bin/fncontrol-2fa-reset.php <login> e configure o 2FA de novo.',
 'license_busy'=>'Outra alteração de usuário está em andamento. Tente de novo em instantes.',
 'license_base_url_missing'=>'Nenhuma URL base configurada no config.php (\'app\' => \'base_url\'). Só é possível instalar uma licença depois de informar o endereço deste site (o pedido do navegador nunca vale como domínio). O teste grátis continua funcionando.',

@@ -1495,6 +1495,7 @@ Het databasewachtwoord wordt onzichtbaar ingetypt of gelezen uit FNCONTROL_DB_PA
 'license_err_install'=>'Deze licentie is gemaakt voor een andere installatie (installatiecode).',
 'license_err_domain'=>'Deze licentie is niet geldig voor dit domein.',
 'license_err_sodium'=>'De PHP-extensie sodium is nodig om licenties te controleren.',
+'license_err_check_failed'=>'De licentie kon nu niet worden gecontroleerd; toegang is geblokkeerd totdat dit is opgelost.',
 'totp_key_missing'=>'De 2FA-sleutel (storage/secrets/totp.key) ontbreekt terwijl gebruikers nog 2FA hebben. Zet hem terug uit de back-up, of voer php bin/fncontrol-2fa-reset.php <login> uit en stel 2FA opnieuw in.',
 'license_busy'=>'Er wordt al een andere gebruiker gewijzigd. Probeer het zo opnieuw.',
 'license_base_url_missing'=>'Er is geen basis-URL ingesteld in config.php (\'app\' => \'base_url\'). Een licentie kan pas worden geïnstalleerd als het adres van deze site is ingevuld (het verzoek van de browser telt nooit als domein). De proefperiode blijft werken.',

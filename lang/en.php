@@ -1495,6 +1495,7 @@ The database password is typed without echo or read from FNCONTROL_DB_PASS; it i
 'license_err_install'=>'This licence was made for another installation (installation code).',
 'license_err_domain'=>'This licence is not valid for this domain.',
 'license_err_sodium'=>'The PHP sodium extension is required to check licences.',
+'license_err_check_failed'=>'The licence could not be checked right now; access is blocked until this is resolved.',
 'totp_key_missing'=>'The 2FA key (storage/secrets/totp.key) is missing while users still have 2FA. Restore it from the backup, or run php bin/fncontrol-2fa-reset.php <login> and set up 2FA again.',
 'license_busy'=>'Another user change is in progress. Try again in a moment.',
 'license_base_url_missing'=>'No base URL is configured in config.php (\'app\' => \'base_url\'). A licence can only be installed once it is set to this site\'s address (the browser\'s request is never trusted for the domain). The free trial keeps working.',

@@ -155,15 +155,39 @@ function license_state(): array
         $state = license_compute_state($lic, $start, time(), $today) + ['install_code' => $code, 'error' => $error];
         if ($lic !== null) $state = license_apply_online($state, license_online_stored(), time()); // v1.5.0
     } catch (Throwable $e) {
-        // database not ready (installer, update screens): do not get in the way
-        $state = ['status' => 'unknown', 'licensed' => false, 'writable' => true, 'features' => ['cmr' => true, 'labels' => true, 'dock' => true, 'verification' => true],
-            'max_users' => PHP_INT_MAX, 'days_left' => 0, 'until' => '', 'data' => null, 'install_code' => '', 'error' => ''];
+        // A-09 (owner decision: block immediately on licence-check failure). Only one failure here is
+        // legitimate and harmless: the settings table itself does not exist yet because the installer
+        // or an update-database screen is running before migrations have applied (SQLSTATE 42S02 /
+        // driver code 1146) — that case keeps the old permissive "do not get in the way" state, or the
+        // installer and the update screens could never run at all. Any other failure (DB connection
+        // lost, a deadlock, a corrupt trial-start value, ...) is NOT a "not configured yet" situation;
+        // it is a real licence-check failure, so it must fail CLOSED like every other licence problem,
+        // never silently grant unlimited, unlicensed access.
+        $sqlstate = ($e instanceof PDOException && is_array($e->errorInfo)) ? ($e->errorInfo[0] ?? null) : null;
+        $driverCode = ($e instanceof PDOException && is_array($e->errorInfo)) ? ($e->errorInfo[1] ?? null) : null;
+        $notConfiguredYet = $sqlstate === '42S02' || $driverCode === 1146;
+        if ($notConfiguredYet) {
+            $state = ['status' => 'unknown', 'licensed' => false, 'writable' => true, 'features' => ['cmr' => true, 'labels' => true, 'dock' => true, 'verification' => true],
+                'max_users' => PHP_INT_MAX, 'days_left' => 0, 'until' => '', 'data' => null, 'install_code' => '', 'error' => ''];
+        } else {
+            error_log('[fnControl][license] state check failed, blocking immediately: ' . get_class($e) . ': ' . $e->getMessage());
+            $state = ['status' => 'readonly', 'licensed' => false, 'writable' => false, 'features' => ['cmr' => false, 'labels' => false, 'dock' => false, 'verification' => false],
+                'max_users' => 0, 'days_left' => 0, 'until' => '', 'data' => null, 'install_code' => '', 'error' => 'license_err_check_failed'];
+        }
     }
     return $GLOBALS['_license_state'] = $state;
 }
 function license_reset_cache(): void { unset($GLOBALS['_license_state']); }
-function license_feature(string $feature): bool { return (bool)(license_state()['features'][$feature] ?? false); }
-function license_writable(): bool { return (bool)license_state()['writable']; }
+// Guarded (unlike most functions in this file) so a test harness that has no real database can define
+// its own license_feature()/license_writable() before requiring a file that pulls this one in, and
+// exercise that file's logic without going through the real DB-backed license_state() at all.
+// Production never pre-declares these, so the real implementations always load there.
+if (!function_exists('license_feature')) {
+    function license_feature(string $feature): bool { return (bool)(license_state()['features'][$feature] ?? false); }
+}
+if (!function_exists('license_writable')) {
+    function license_writable(): bool { return (bool)license_state()['writable']; }
+}
 
 /** Called by can(): the licence can only take permissions away, never add them. */
 function license_perm_allowed(string $perm): bool

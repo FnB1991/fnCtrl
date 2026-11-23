@@ -7,6 +7,10 @@ function t(string $key,array $vars=[]):string{return $key;}
 function add_history(?string $sh,string $type,mixed $before=null,mixed $after=null,?int $rev=null,string $details='',string $source='web',?string $eventId=null):string{return 'evt';}
 function country_iso(string $country):string{return strtoupper($country)==='NETHERLANDS'?'NL':strtoupper($country);}
 function country_name_from_iso(string $iso):string{return strtoupper($iso)==='NL'?'Netherlands':'';}
+// A-09: license_feature() is now guarded with function_exists() in license.php specifically so a
+// DB-less test harness like this one can pre-declare it and skip the real (DB-backed) license check
+// entirely -- this test is about customer-verification logic, not licensing.
+if (!function_exists('license_feature')) { function license_feature(string $feature): bool { return true; } }
 require dirname(__DIR__).'/app/core/customer_verification.php';
 $checks=[];$calls=[];$GLOBALS['FN_CUSTOMER_RATE_PATH']=sys_get_temp_dir().'/fnctrl-pl3-rate-'.bin2hex(random_bytes(4));
 $GLOBALS['FN_CUSTOMER_HTTP_MOCK']=function(string $url,array $headers,int $timeout)use(&$calls):array{$calls[]=[$url,$headers,$timeout];return ['ok'=>true,'status'=>200,'body'=>json_encode([['address'=>['road'=>'Boezemweg','postcode'=>'2641 KG','city'=>'Pijnacker','country_code'=>'nl']]])];};

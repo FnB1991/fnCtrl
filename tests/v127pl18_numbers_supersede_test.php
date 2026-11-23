@@ -26,6 +26,11 @@ function add_history(?string $sh,string $type,mixed $before=null,mixed $after=nu
 function audit_party_change(string $kind,int $id,array $before,array $after,string $type,?string $sh=null,string $context=''):void{}
 function country_iso(string $c):string{return strtoupper($c);}
 function country_name_from_iso(string $iso):string{return ['NL'=>'Netherlands','GB'=>'United Kingdom','FR'=>'France'][strtoupper($iso)]??'';}
+// A-09: license_feature() is now guarded with function_exists() in license.php specifically so a
+// DB-less test harness like this one can pre-declare it and skip the real (DB-backed) license check
+// entirely -- this test is about customer-verification logic, not licensing.
+if (!function_exists('license_feature')) { function license_feature(string $feature): bool { return true; } }
+if (!function_exists('license_writable')) { function license_writable(): bool { return true; } }
 require "$root/app/core/customer_verification.php";
 require "$root/app/core/customer_quality.php";
 $GLOBALS['FN_CUSTOMER_RATE_PATH']=sys_get_temp_dir().'/fnctrl-pl18-rate-'.bin2hex(random_bytes(4));
