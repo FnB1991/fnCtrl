@@ -53,7 +53,7 @@ a database or a server setting that could not be run here, it says so.
 - Update packages: the signing key is held by the supplier and is never on the server or in the repository.
 - The repository contains no credentials. Check with `git grep` before any release (CI does a package check).
 
-## 4. Known risks that remain (see PRODUCTION_AUDIT_v1.6.1.md)
+## 4. Known risks that remain
 
 | ID | Risk | Mitigation until fixed |
 |---|---|---|

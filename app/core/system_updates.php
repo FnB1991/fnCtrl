@@ -52,6 +52,9 @@ function update_manifest(string $zipPath): array {
   $m=json_decode($raw,true,32,JSON_THROW_ON_ERROR);
   if(is_array($m)){ if(!array_key_exists('delete',$m))$m['delete']=[]; if(!array_key_exists('migrations',$m))$m['migrations']=[]; }
   if(!is_array($m)||($m['app']??'')!=='fnControl'||!preg_match('/^\d+\.\d+\.\d+(?:-[A-Za-z0-9.-]+)?$/',(string)($m['version']??''))||!preg_match('/^\d+\.\d+\.\d+(?:-[A-Za-z0-9.-]+)?$/',(string)($m['requires']??''))||!is_array($m['files']??null)||!is_array($m['delete'])||!is_array($m['migrations']))throw new RuntimeException(t('err_manifest_structure'));
+  // 2.0 (A-03): only format 2 packages are accepted. They declare the SHA-256 that every replaced or deleted file must have.
+  if(($m['format']??0)!==2||!is_array($m['base']??null))throw new RuntimeException(t('err_manifest_format'));
+  foreach($m['base'] as $bpath=>$bsha){if(!is_string($bpath)||!update_safe_path($bpath)||!is_string($bsha)||!preg_match('/^[a-f0-9]{64}$/',$bsha))throw new RuntimeException(t('err_manifest_base'));}
   $listed=[];$all=['manifest.json'];
   for($i=0;$i<$z->numFiles;$i++){$st=$z->statIndex($i);$name=(string)$st['name'];$all[]=$name;$checkedName=rtrim($name,'/');if($checkedName!==''&&!update_safe_path($checkedName))throw new RuntimeException(t('err_zip_path',['path'=>$name]));$opsys=0;$attr=0;if($z->getExternalAttributesIndex($i,$opsys,$attr) && $opsys===ZipArchive::OPSYS_UNIX && (($attr>>16)&0170000)===0120000)throw new RuntimeException(t('err_zip_symlink',['path'=>$name]));if(str_ends_with($name,'/'))continue;if($name!=='manifest.json'&&!update_safe_path($name))throw new RuntimeException(t('err_zip_path',['path'=>$name]));}
   foreach($m['files'] as $f){if(!is_array($f)||!update_safe_path((string)($f['path']??''))||!preg_match('/^[a-f0-9]{64}$/',(string)($f['sha256']??'')))throw new RuntimeException(t('err_manifest_file'));$path=$f['path'];if(isset($listed[$path]))throw new RuntimeException(t('err_manifest_duplicate',['path'=>$path]));$listed[$path]=$f['sha256'];$data=$z->getFromName($path);if($data===false)throw new RuntimeException(t('err_manifest_missing_file',['path'=>$path]));if(!hash_equals($f['sha256'],hash('sha256',$data)))throw new RuntimeException(t('err_manifest_hash',['path'=>$path]));}
@@ -63,6 +66,7 @@ function update_manifest(string $zipPath): array {
 }
 function update_validate(string $zipPath): array {
  update_dirs();if(PHP_VERSION_ID<80300)throw new RuntimeException(t('err_php_required'));if(!is_file($zipPath)||filesize($zipPath)>min(ini_bytes('upload_max_filesize'),ini_bytes('post_max_size')))throw new RuntimeException(t('err_zip_size'));$m=update_manifest($zipPath);$current=trim((string)file_get_contents(update_root().'/VERSION'));if(($m['requires']??'')!==$current)throw new RuntimeException(t('err_version_requires',['requires'=>$m['requires'],'current'=>$current]));if(version_compare($m['version'],$current,'<=') && $m['version']!==$current.'-test')throw new RuntimeException(t('err_version_higher'));
+ update_check_base($m,update_root());
  $needed=0;foreach($m['files'] as $f){$dest=update_root().'/'.$f['path'];$needed+=strlen((string)file_get_contents_from_zip($zipPath,$f['path']));$dir=dirname($dest);while(!is_dir($dir)&&$dir!==update_root())$dir=dirname($dir);if(!is_writable($dir))throw new RuntimeException(t('err_dest_write',['path'=>dirname($f['path'])]));}foreach($m['delete'] as $f){$dest=update_root().'/'.$f;if(is_file($dest))$needed+=filesize($dest);}
  if(disk_free_space(update_root())<$needed*3+5*1024*1024)throw new RuntimeException(t('err_disk_space'));return $m;
 }
@@ -755,8 +759,38 @@ function update_rollback_files(UpdateApplyContext $ctx, Throwable $e): void
  * deletions, installer removal, VERSION, integrity check, migrations, finalisation. Before the migrations any failure
  * rolls the files back (verifiably, 1C.2); from the start of the migrations on (1C.3a) no failure restores files.
  */
+/**
+ * 2.0 (A-03): the package must be built from the files that are installed. For every existing file the package
+ * replaces or deletes, the manifest declares the SHA-256 that file must have now; a new file must not exist yet.
+ * Any other state means this installation is not the one the package was built for, so nothing is changed.
+ */
+function update_check_base(array $m, string $root): void {
+    $base = $m['base'] ?? null;
+    if (!is_array($base)) throw new RuntimeException(t('err_manifest_format'));
+    $declared = [];
+    foreach ($m['files'] as $f) $declared[(string)$f['path']] = true;
+    foreach ($m['delete'] as $p) $declared[(string)$p] = true;
+    foreach ($base as $path => $sha) {
+        if (!isset($declared[(string)$path])) throw new RuntimeException(t('err_manifest_base'));
+        $file = $root . '/' . $path;
+        if (!is_file($file) || !hash_equals((string)$sha, (string)hash_file('sha256', $file))) {
+            throw new RuntimeException(t('err_base_mismatch', ['path' => (string)$path]));
+        }
+    }
+    foreach ($m['files'] as $f) {
+        $path = (string)$f['path'];
+        if (!array_key_exists($path, $base) && file_exists($root . '/' . $path)) {
+            throw new RuntimeException(t('err_base_missing', ['path' => $path]));
+        }
+    }
+    foreach ($m['delete'] as $p) {
+        if (!array_key_exists((string)$p, $base)) throw new RuntimeException(t('err_base_missing', ['path' => (string)$p]));
+    }
+}
 function update_apply(string $zipPath, array $m): void
 {
+    // Checked before the lock and before any file is touched, so a mismatch needs no rollback.
+    update_check_base($m, update_root());
     $lock = update_lock_acquire();
     $ctx = update_apply_context($m);
     try {

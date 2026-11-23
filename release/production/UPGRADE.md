@@ -14,7 +14,7 @@ audit), which protects future runs. Pending migrations are therefore expected to
 3. Copy `config.php`, the whole `storage/secrets/` folder (especially `totp.key`), and `storage/uploads/` to an
    offline location. Treat these copies as secrets.
 4. Record the current version (Admin, footer shows "fnControl v1.6.0") and the SHA-256 of the package you will
-   install (listed in `RELEASE_NOTES.md`).
+   install (listed in `CHANGELOG.md`).
 5. Tell users that the system will be in maintenance mode.
 
 ## Method A — signed update from the admin screens (recommended)
@@ -35,7 +35,7 @@ The built-in updater (System update page) accepts a ZIP only when its manifest i
 
 ## Method B — manual copy (only if Method A cannot run)
 
-Use this only with a package whose SHA-256 matches `RELEASE_NOTES.md`, and only after you have made the backups above.
+Use this only with a package whose SHA-256 matches the value published with the release, and only after you have made the backups above.
 A manual copy **skips the updater's signature check and its file-level backup**, so be careful.
 
     cd /home/<site-user>/htdocs/<site>

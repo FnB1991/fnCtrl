@@ -16,7 +16,7 @@ require_once "$root/app/core/system_updates.php";
 $tmp=sys_get_temp_dir().'/fnc-pl22-'.bin2hex(random_bytes(4));mkdir($tmp);
 $makeZip=function(string $name,?string $sig,bool $tamper=false)use($tmp):array{
  $file="app/data/x.txt";$data="hello\n";
- $manifest=json_encode(['app'=>'fnControl','version'=>'1.2.7-pl99','requires'=>'1.2.7-pl98','files'=>[['path'=>$file,'sha256'=>hash('sha256',$data)]],'delete'=>[],'migrations'=>[]],JSON_PRETTY_PRINT);
+ $manifest=json_encode(['app'=>'fnControl','version'=>'1.2.7-pl99','requires'=>'1.2.7-pl98','files'=>[['path'=>$file,'sha256'=>hash('sha256',$data)]],'delete'=>[],'migrations'=>[],'format'=>2,'base'=>[]],JSON_PRETTY_PRINT);
  $z=new ZipArchive();$path="$tmp/$name.zip";$z->open($path,ZipArchive::CREATE|ZipArchive::OVERWRITE);$z->addFromString('manifest.json',$tamper?str_replace('pl99','pl97',$manifest):$manifest);$z->addFromString($file,$data);if($sig!==null)$z->addFromString('manifest.sig',$sig);$z->close();
  return [$path,$manifest];
 };

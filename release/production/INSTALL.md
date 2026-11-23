@@ -4,7 +4,7 @@ This document is for a **new** installation only. To update an installation that
 `UPGRADE.md`. The installer refuses to run over an existing installation (it stops if `config.php` exists or if the
 database already has tables), so a mistake here cannot overwrite live data.
 
-Read `PRODUCTION_AUDIT_v1.6.1.md` for open risks, and `SECURITY.md` for the configuration checklist.
+Read `SECURITY.md` for the configuration checklist and the known risks.
 
 ## 1. Requirements
 
@@ -15,7 +15,7 @@ Read `PRODUCTION_AUDIT_v1.6.1.md` for open risks, and `SECURITY.md` for the conf
 | Database | **MariaDB 11.8** (the version the project targets). MySQL is not supported: the migrations use MariaDB-only syntax. |
 | Web server | Nginx (or Apache) with PHP-FPM. The document root must be the project's `public/` folder. See `nginx-example.conf`. |
 | TLS | HTTPS only. Users log in with passwords and TOTP codes; the session cookie is `Secure`. |
-| Outbound network | HTTPS to `licence.fnsolutions.online` (licence check, every minute). See `PRODUCTION_AUDIT_v1.6.1.md` F-10. |
+| Outbound network | HTTPS to `licence.fnsolutions.online` (licence check, every minute). See `SECURITY.md`. |
 | Operating system user | A dedicated site user (not root, not the web server user). The installer refuses to run as root. |
 
 Check PHP's extensions before you begin:

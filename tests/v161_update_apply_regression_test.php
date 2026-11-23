@@ -292,7 +292,13 @@ foreach ($scenarios as $s) {
         if ($s === 'stage_hash_fail') {
             $files[2]['sha256'] = str_repeat('0', 64);
         }
-        $manifest = ['version' => '1.6.1', 'files' => $files, 'delete' => ['old.txt', 'locked/old2.txt']];
+        // 2.0 (A-03): format 2 declares the SHA-256 that every existing replaced or deleted file has in this installation.
+        $deletes = ['old.txt', 'locked/old2.txt'];
+        $baseHashes = [];
+        foreach (array_merge(array_column($files, 'path'), $deletes) as $rel) {
+            if (is_file($root . '/' . $rel)) { $baseHashes[$rel] = hash_file('sha256', $root . '/' . $rel); }
+        }
+        $manifest = ['app' => 'fnControl', 'version' => '1.6.1', 'requires' => '1.6.0', 'format' => 2, 'files' => $files, 'delete' => $deletes, 'base' => $baseHashes];
         file_put_contents($base . '/manifest.json', json_encode($manifest));
 
         if ($dropToNobody) {
@@ -526,6 +532,25 @@ foreach ($scenarios as $s) {
                     'version_write_fail' => ['RuntimeException', ua_t('err_version_write')],
                     'existing_dir_path' => ['RuntimeException', ua_t('err_backup_file', ['path' => 'app/conflict'])],
                 ][$s];
+                if (in_array($s, ['backup_copy_fail', 'existing_dir_path'], true)) {
+                    // 2.0 (A-03): the base check runs before the lock and before any file is touched. These two
+                    // installation-state problems (an unreadable file, a folder where a file must go) are refused with
+                    // no backup, no rollback report and no history change.
+                    $early = $s === 'backup_copy_fail'
+                        ? ua_t('err_base_mismatch', ['path' => 'app/a.php'])
+                        : ua_t('err_base_missing', ['path' => 'app/conflict']);
+                    ua_check($s, "refused before any change: {$early}", $exc !== null && $exc['class'] === 'RuntimeException' && $exc['message'] === $early, json_encode($exc));
+                    ua_check($s, 'no rollback report (nothing was started)', ua_reports($root) === []);
+                    ua_check($s, 'no backup folder created', $backups === []);
+                    ua_check($s, 'database dump not called', $r['calls']['migration_backup'] === 0);
+                    if ($s === 'existing_dir_path') {
+                        ua_check($s, 'SAFE: the folder that blocked the update is untouched', ua_read($root . '/app/conflict/inner.php') === 'inner');
+                    } else {
+                        ua_check($s, 'SAFE: original app/a.php preserved with its content', ua_read($root . '/app/a.php') === 'old a');
+                    }
+                    echo "PASS [{$s}] SAFE (2.0): refused by the base check before any change\n";
+                    break;
+                }
                 ua_check($s, "exception {$expected[1]}", $exc !== null && $exc['class'] === $expected[0] && $exc['message'] === $expected[1] && $exc['previous'] === null, json_encode($exc));
                 $reports = ua_reports($root);
                 $report = $reports[0] ?? [];
