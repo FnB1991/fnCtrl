@@ -3,7 +3,7 @@ declare(strict_types=1);
 // v1.4.0-pl1: installer recipe (app/core/install.php) and command (bin/fncontrol-install.php).
 // Part 1: pure functions (checks, validation, temporary password, config.php, SQL splitting, atomic config write).
 // Part 2: install_run() order and refusals against a recording fake database (no MariaDB here; the real run is done
-//         on the server in a throwaway folder and database, see PATCH_v1.4.0-pl1.md).
+//         on the server in a throwaway folder and database, see the release notes).
 // Part 3: the command refuses the password as an option and running as root; all texts exist in en/pt/nl.
 $root = dirname(__DIR__);
 $fail = 0;

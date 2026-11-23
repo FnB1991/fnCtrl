@@ -8,7 +8,3 @@ $assert((bool)preg_match('/UPDATE\s+customers\s+SET\s+company\s*=\s*REGEXP_REPLA
 $assert((bool)preg_match('/WHERE\s+company\s+REGEXP\s+/i',$sql),'customer company UPDATE has a WHERE guard');
 $assert(substr_count(trim($sql),';')===3,'migration has exactly three executable statements');
 
-$patch=(string)file_get_contents($root.'/PATCH_v1.2.5.md');
-$expression="REGEXP_REPLACE(REGEXP_REPLACE(company,'\\\\s+,',','),',(?=\\\\S)',', ')";
-$assert(substr_count($patch,$expression)>=2,'PATCH contains the same regex expression in migration and read-only preview query');
-$assert((bool)preg_match('/SELECT[\s\S]*company_atual[\s\S]*company_nova[\s\S]*WHERE company REGEXP/i',$patch),'PATCH contains the read-only company preview query');
