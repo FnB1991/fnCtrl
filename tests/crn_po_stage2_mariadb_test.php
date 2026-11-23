@@ -67,10 +67,21 @@ require $root . '/app/core/shipments.php';
 require $root . '/app/core/sql_statements.php';
 
 // ---------------------------------------------------------------- disposable installations
-/** Creates a disposable database with the repository schema and the migrations of this checkout (010 and later). */
-function create_test_install(string $name): PDO {
+/** The only database names this test may create or drop. */
+function is_test_install_name(string $name): bool {
+    return preg_match('/^fnctrl_test_s2[ab]_[0-9a-f]{8}$/', $name) === 1;
+}
+/**
+ * Creates a disposable database with the repository schema and the migrations of this checkout (010 and later).
+ * The name is registered in $registry as soon as CREATE DATABASE succeeds, before the schema or any migration runs,
+ * so a failure halfway through still leaves the database on the cleanup list.
+ * @param array<string,true> $registry
+ */
+function create_test_install(string $name, array &$registry): PDO {
+    if (!is_test_install_name($name)) throw new LogicException('refusing to create ' . $name);
     $admin = test_pdo('');
     $admin->exec("CREATE DATABASE `$name` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci");
+    $registry[$name] = true;
     $pdo = test_pdo($name);
     $mode = sql_session_mode($pdo);
     foreach (sql_split_statements((string)file_get_contents(dirname(__DIR__) . '/sql/schema.sql'), $mode, 'schema.sql') as $st) $pdo->exec($st->sql);
@@ -84,8 +95,28 @@ function create_test_install(string $name): PDO {
     return $pdo;
 }
 function drop_test_install(string $name): void {
-    if (!preg_match('/^fnctrl_test_s2[ab]_[0-9a-f]{8}$/', $name)) throw new LogicException('refusing to drop ' . $name);
+    if (!is_test_install_name($name)) throw new LogicException('refusing to drop ' . $name);
     test_pdo('')->exec("DROP DATABASE IF EXISTS `$name`");
+}
+/**
+ * One cleanup pass over a copy of the registry taken at the start: each database is tried once, a name leaves the
+ * registry only after drop_test_install() returned without an exception, and one failure does not stop the others.
+ * @param array<string,true> $registry
+ * @return int number of databases that could not be dropped (they stay registered for the next pass)
+ */
+function cleanup_test_installs(array &$registry, string $phase): int {
+    $failures = 0;
+    foreach (array_keys($registry) as $name) {
+        try {
+            drop_test_install($name);
+            unset($registry[$name]);
+            echo "cleanup ($phase): dropped $name\n";
+        } catch (Throwable $e) {
+            $failures++;
+            echo "FAIL cleanup ($phase) of $name: " . $e->getMessage() . "\n";
+        }
+    }
+    return $failures;
 }
 
 /** A complete form for save_shipment(); $over replaces fields. */
@@ -118,13 +149,21 @@ if ($GLOBALS['__worker']) {
     exit(0);
 }
 
+// ---------------------------------------------------------------- cleanup registry (main process only)
+// Registered after the worker block, so the workers never run it. It retries every database still registered: one
+// whose DROP failed in the finally below, or any left behind when a fatal error skips the finally.
+/** @var array<string,true> $created */
+$created = [];
+register_shutdown_function(static function () use (&$created): void {
+    if ($created !== []) cleanup_test_installs($created, 'shutdown');
+});
+
 // ---------------------------------------------------------------- scenarios
 $dbA = 'fnctrl_test_s2a_' . bin2hex(random_bytes(4));
 $dbB = 'fnctrl_test_s2b_' . bin2hex(random_bytes(4));
-$created = [];
 try {
-    $pdoA = create_test_install($dbA); $created[] = $dbA;
-    $pdoB = create_test_install($dbB); $created[] = $dbB;
+    $pdoA = create_test_install($dbA, $created);
+    $pdoB = create_test_install($dbB, $created);
     foreach ([$pdoA, $pdoB] as $p) {
         use_db($p);
         save_setting('ref_config', (string)json_encode(['mode' => 'sequential', 'segments' => [['t' => 'lit', 'v' => 'CRN'], ['t' => 'num', 'min' => 1, 'max' => null]], 'extra' => true, 'examples' => []]));
@@ -274,10 +313,7 @@ try {
     $fail++;
     echo "FAIL unexpected error: " . $e->getMessage() . "\n" . $e->getTraceAsString() . "\n";
 } finally {
-    foreach ($created as $name) {
-        try { drop_test_install($name); echo "cleanup: dropped $name\n"; }
-        catch (Throwable $e) { $fail++; echo "FAIL cleanup of $name: " . $e->getMessage() . "\n"; }
-    }
+    $fail += cleanup_test_installs($created, 'finally');
 }
 
 echo $fail === 0 ? "\nALL OK\n" : "\n$fail FAILING\n";
