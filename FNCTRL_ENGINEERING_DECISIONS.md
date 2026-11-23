@@ -295,3 +295,29 @@ commit that adds the partial-install and MariaDB checks.
 - **Not done.** Web setup page (`app/views/setup.php`) does not call the installer functions; it is not covered by the
   new checks. Dump-based backup before a fresh install is not implemented (the installer creates an empty database
   only).
+
+### 2026-11-23 — Quality review, priority 3 (static pass)
+
+Method: static checks over `app/`, `public/` and `bin/`, plus the existing test suite. No behaviour change was made
+in this pass; the findings below are recorded for decision.
+
+Checked, no defect found:
+- Translation keys used in code exist in `en`; `pt` and `nl` have the same key set as `en` and no empty values
+  (1368 keys each). The 17 unresolved patterns are dynamic prefixes (`status_`, `perm_`, `license_*`), not missing keys.
+- Every POST page calls `csrf_check()`. `auth.php` answers a JSON session-status request and changes no state.
+- Every `<?=` in views is escaped or outputs a boolean or constant.
+- SQL built by string concatenation uses only integers (`(int)` casts or `max`/`min`) or constants. Pagination and
+  the bulk-verification batch are covered.
+- Migrations: every `ADD COLUMN`, `CREATE TABLE`, `ADD UNIQUE KEY` and `INSERT` is guarded for re-execution; the one
+  unguarded-looking statement (013) is dynamic SQL guarded by a condition.
+- All 56 redirects take their target from application code, not from request data.
+
+Observations for decision (not changed):
+- `role_permission_default()` and `can()` (`auth.php:210-228`): on a database error the permission lookup falls back
+  to `permission_default()` instead of denying. This is a fail-open default; changing it is an access-policy decision.
+- `customer_verification.php:69`: `add_history()` failures are swallowed, so a verification can happen without an audit
+  row. The history logic is the audit trail (CLAUDE.md §4) and needs a decision before any change.
+- RV-04 (PO length and character set) and RV-14 (characters outside Windows-1252 print as `?`) are unchanged; see
+  `FNCTRL_REFERENCIAS_STATUS_CONSOLIDADO.md` section 7.
+- Empty `catch` blocks (24 in total): 4 release the write lock after a rollback, and the rest are optional reads,
+  cleanup or housekeeping that is deliberately non-blocking. None of them hides a failed write of business data.
