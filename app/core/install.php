@@ -14,7 +14,10 @@ require_once __DIR__ . '/sql_statements.php';
  */
 
 const FN_INSTALL_MIN_PHP = '8.3.0';
-const FN_INSTALL_EXTENSIONS = ['pdo_mysql', 'sodium', 'mbstring', 'gd', 'zlib', 'json', 'posix'];
+// zip: ZipArchive (system updates, backups). curl: licence activation and customer verification. iconv: PDF text.
+// fileinfo: finfo for uploads (validation by real content, never by extension). A missing one used to pass the
+// preflight and fail only later, in use.
+const FN_INSTALL_EXTENSIONS = ['pdo_mysql', 'sodium', 'mbstring', 'gd', 'zlib', 'json', 'posix', 'zip', 'curl', 'iconv', 'fileinfo'];
 const FN_INSTALL_STORAGE = ['backups', 'migrations', 'secrets', 'updates', 'uploads', 'verification'];
 /** Data parts of 001..009 that schema.sql and data/cmr_field_positions_mm.csv do not contain (all idempotent). */
 const FN_INSTALL_DATA_MIGRATIONS = ['009_cmr_carton_unit.sql'];
@@ -65,7 +68,9 @@ function install_validate(array $in): array
     if (!preg_match('/^[A-Za-z0-9_]{1,64}$/', (string)($in['db_name'] ?? ''))) $e[] = 'install_err_db_name';
     if (!preg_match('/^[A-Za-z0-9_.-]{1,80}$/', (string)($in['db_user'] ?? ''))) $e[] = 'install_err_db_user';
     $url = (string)($in['base_url'] ?? '');
-    if (!preg_match('#^https://[a-z0-9.-]+(:\d{2,5})?(/[A-Za-z0-9._~/-]*)?$#i', $url)) $e[] = 'install_err_base_url';
+    // HTTPS for every host. Plain HTTP only for the loopback addresses, so a test installation on the same machine
+    // works without a certificate; a public address without HTTPS is refused.
+    if (!preg_match('#^(https://[a-z0-9.-]+|http://(127\.0\.0\.1|localhost))(:\d{2,5})?(/[A-Za-z0-9._~/-]*)?$#i', $url)) $e[] = 'install_err_base_url';
     if (!in_array((string)($in['timezone'] ?? ''), timezone_identifiers_list(), true)) $e[] = 'install_err_timezone';
     if (!in_array((string)($in['lang'] ?? ''), ['en', 'pt', 'nl'], true)) $e[] = 'install_err_lang';
     if (!preg_match('/^[a-z0-9._-]{2,64}$/', (string)($in['admin_login'] ?? ''))) $e[] = 'install_err_admin_login';
