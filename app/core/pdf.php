@@ -9,7 +9,12 @@ final class MiniPDF {
     private array $pages=[]; private string $content=''; private float $w; private float $h; private array $images=[];
     public function __construct(float $w=210,float $h=297) { $this->w=$w; $this->h=$h; $this->addPage(); }
     private function n(float $v): string { return rtrim(rtrim(number_format($v,3,'.',''),'0'),'.'); }
-    private function esc(string $s): string { $s=str_replace('≈','__APPROX__',$s); $s=iconv('UTF-8','Windows-1252//TRANSLIT//IGNORE',$s) ?: $s; $s=str_replace('__APPROX__',chr(0x88),$s); return str_replace(['\\','(',')',"\r","\n"],['\\\\','\\(','\\)',' ',' '],$s); }
+    /**
+     * Converts UTF-8 text to the Windows-1252 bytes the PDF core fonts use. When iconv cannot convert the text, the
+     * original UTF-8 bytes must not reach the PDF: every byte outside printable ASCII becomes "?" instead.
+     */
+    public static function latin1_fallback(string $s): string { return (string)preg_replace('/[^\x20-\x7E\r\n]/', '?', $s); }
+    private function esc(string $s): string { $s=str_replace('≈','__APPROX__',$s); $converted=iconv('UTF-8','Windows-1252//TRANSLIT//IGNORE',$s); $s=$converted===false?self::latin1_fallback($s):$converted; $s=str_replace('__APPROX__',chr(0x88),$s); return str_replace(['\\','(',')',"\r","\n"],['\\\\','\\(','\\)',' ',' '],$s); }
     public function addPage(): void { if ($this->content!=='') $this->pages[]=$this->content; $this->content=''; }
     public function repeatCurrentPage(int $copies): void {
         if ($copies < 2 || $this->content === '') return;
