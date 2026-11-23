@@ -64,8 +64,22 @@ function update_manifest(string $zipPath): array {
   return $m;
  } finally {$z->close();}
 }
+/* A-12: same extension list the installer checks (install.php's FN_INSTALL_EXTENSIONS), kept here as its own
+ * local copy rather than a require_once of install.php -- test harnesses and some deployment layouts stage
+ * only the files an update actually touches alongside system_updates.php, and install.php is not one of them.
+ * Keep this list in sync with FN_INSTALL_EXTENSIONS in install.php by hand; both are covered by tests. Reused
+ * so an update can never leave a running system mid-upgrade because a required PHP extension (zip, sodium,
+ * pdo_mysql, ...) turned out to be missing partway through -- it is caught up front, before any file is
+ * touched, with a clear message instead of an opaque fatal error (e.g. "Class ZipArchive not found")
+ * surfacing from deep inside the update code. */
+const FN_UPDATE_REQUIRED_EXTENSIONS = ['pdo_mysql', 'sodium', 'mbstring', 'gd', 'zlib', 'json', 'posix', 'zip', 'fileinfo'];
+function update_extension_preflight(): void {
+    $missing = [];
+    foreach (FN_UPDATE_REQUIRED_EXTENSIONS as $ext) { if (!extension_loaded($ext)) $missing[] = $ext; }
+    if ($missing !== []) throw new RuntimeException(t('err_update_extensions_missing', ['extensions' => implode(', ', $missing)]));
+}
 function update_validate(string $zipPath): array {
- update_dirs();if(PHP_VERSION_ID<80300)throw new RuntimeException(t('err_php_required'));if(!is_file($zipPath)||filesize($zipPath)>min(ini_bytes('upload_max_filesize'),ini_bytes('post_max_size')))throw new RuntimeException(t('err_zip_size'));$m=update_manifest($zipPath);$current=trim((string)file_get_contents(update_root().'/VERSION'));if(($m['requires']??'')!==$current)throw new RuntimeException(t('err_version_requires',['requires'=>$m['requires'],'current'=>$current]));if(version_compare($m['version'],$current,'<=') && $m['version']!==$current.'-test')throw new RuntimeException(t('err_version_higher'));
+ update_dirs();if(PHP_VERSION_ID<80300)throw new RuntimeException(t('err_php_required'));update_extension_preflight();if(!is_file($zipPath)||filesize($zipPath)>min(ini_bytes('upload_max_filesize'),ini_bytes('post_max_size')))throw new RuntimeException(t('err_zip_size'));$m=update_manifest($zipPath);$current=trim((string)file_get_contents(update_root().'/VERSION'));if(($m['requires']??'')!==$current)throw new RuntimeException(t('err_version_requires',['requires'=>$m['requires'],'current'=>$current]));if(version_compare($m['version'],$current,'<=') && $m['version']!==$current.'-test')throw new RuntimeException(t('err_version_higher'));
  update_check_base($m,update_root());
  $needed=0;foreach($m['files'] as $f){$dest=update_root().'/'.$f['path'];$needed+=strlen((string)file_get_contents_from_zip($zipPath,$f['path']));$dir=dirname($dest);while(!is_dir($dir)&&$dir!==update_root())$dir=dirname($dir);if(!is_writable($dir))throw new RuntimeException(t('err_dest_write',['path'=>dirname($f['path'])]));}foreach($m['delete'] as $f){$dest=update_root().'/'.$f;if(is_file($dest))$needed+=filesize($dest);}
  if(disk_free_space(update_root())<$needed*3+5*1024*1024)throw new RuntimeException(t('err_disk_space'));return $m;

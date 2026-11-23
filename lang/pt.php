@@ -691,6 +691,7 @@ return [
     'err_manifest_migration' => 'Declaração de migração inválida ou ausente: {migration}.',
     'err_zip_undeclared' => 'O ZIP contém arquivo não declarado no manifest: {path}.',
     'err_php_required' => 'É necessário PHP 8.3 ou superior.',
+    'err_update_extensions_missing' => 'Esta atualização não pode ser aplicada: faltam as seguintes extensões PHP obrigatórias: {extensions}.',
     'err_zip_size' => 'ZIP ausente ou maior que 50 MB.',
     'err_version_requires' => 'Versão incompatível. O pacote exige {requires}; a versão instalada é {current}.',
     'err_manifest_format' => 'O pacote não está em um formato suportado (é necessário o manifesto formato 2 com a lista de hashes de base).',

@@ -33,6 +33,16 @@ $sendSecurityHeaders = static function (bool $enforce) use ($cspPolicy): void {
     // web server (see release/production/nginx-example.conf) because only the HTTPS vhost may send it.
     header('X-Content-Type-Options: nosniff');
     header('Referrer-Policy: same-origin');
+    // A-10: HSTS is normally set by the web server (release/production/nginx-example.conf), since only the
+    // HTTPS vhost may send it -- sending it over a plain HTTP connection would be a lie the browser then
+    // enforces. This is a defense-in-depth second layer for when the vhost config drifts or is misapplied:
+    // PHP only adds the header when the request itself arrived over HTTPS ($_SERVER['HTTPS'], which the
+    // example nginx config explicitly passes through via fastcgi_param HTTPS on). An HTTP-only install
+    // (local dev, a misconfigured vhost) is therefore never told to pin to HTTPS by this line.
+    $https = (string)($_SERVER['HTTPS'] ?? '');
+    if ($https !== '' && strtolower($https) !== 'off') {
+        header('Strict-Transport-Security: max-age=31536000');
+    }
 };
 $ROOT = dirname(__DIR__, 2);
 $configFile = $ROOT . '/config.php';

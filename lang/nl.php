@@ -691,6 +691,7 @@ return [
     'err_manifest_migration' => 'Ongeldige of ontbrekende migratieverklaring: {migration}.',
     'err_zip_undeclared' => 'ZIP bevat een bestand dat niet in manifest staat: {path}.',
     'err_php_required' => 'PHP 8.3 of hoger is vereist.',
+    'err_update_extensions_missing' => 'Deze update kan niet worden toegepast: de volgende vereiste PHP-extensies ontbreken: {extensions}.',
     'err_zip_size' => 'ZIP ontbreekt of is groter dan 50 MB.',
     'err_version_requires' => 'Versievereiste komt niet overeen. Pakket vereist {requires}; geïnstalleerde versie is {current}.',
     'err_manifest_format' => 'Het pakket heeft geen ondersteund formaat (manifest-formaat 2 met een lijst met basis-hashes is vereist).',

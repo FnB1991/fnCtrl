@@ -691,6 +691,7 @@ return [
     'err_manifest_migration' => 'Invalid or missing migration declaration: {migration}.',
     'err_zip_undeclared' => 'ZIP contains a file not declared in manifest: {path}.',
     'err_php_required' => 'PHP 8.3 or newer is required.',
+    'err_update_extensions_missing' => 'This update cannot be applied: the following required PHP extensions are missing: {extensions}.',
     'err_zip_size' => 'ZIP missing or larger than 50 MB.',
     'err_version_requires' => 'Version requirement mismatch. Package requires {requires}; installed version is {current}.',
     'err_manifest_format' => 'The package is not a supported format (manifest format 2 with a base hash list is required).',
