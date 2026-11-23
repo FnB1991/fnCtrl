@@ -255,3 +255,43 @@ authorization.
   not built in, or accept it as an environment pendency in the test environment until
   that build is available. Any change to the test's expectations needs a separate decision.
 - Owner: Felipe decides whether the pendency is accepted for closing stage 2 (DL-022, item 3).
+
+### 2026-11-23 — Installer hardening: extensions, loopback HTTP, partial installs, MariaDB check
+
+Scope: `bin/fncontrol-install.php`, `app/core/install.php`, `lang/{en,pt,nl}.php`, `tests/installer_*`. No
+business rule and no product behaviour changed. Commits: `24a0c32` (extensions and loopback HTTP) and the follow-up
+commit that adds the partial-install and MariaDB checks.
+
+- **Extensions (24a0c32).** `FN_INSTALL_EXTENSIONS` now includes `zip`, `curl`, `iconv` and `fileinfo`, because the
+  application uses them at run time (system updates and backups, licence activation and customer verification, PDF
+  text, upload validation by real content). Before, a missing one passed the preflight and failed later.
+- **Site address (24a0c32).** `base_url` accepts plain `http://` only for `127.0.0.1` and `localhost`, for
+  development and tests. Any other host must use `https://`.
+- **Refuses a configured site first.** The CLI checks for `config.php` before any database work and fails with
+  `install_err_config_exists`. The header of the script already promised this; the code only refused indirectly.
+- **MariaDB server check.** `install_mariadb_error()` runs after connecting and reads `SELECT VERSION()`. It accepts
+  MariaDB 10.6 and newer. 10.6 is the oldest LTS line that the schema supports (ADD COLUMN IF NOT EXISTS, generated
+  columns, ADD UNIQUE KEY IF NOT EXISTS). 11.8 is the tested target. MySQL and other vendors are refused, because the
+  project has not been run against them. Changing the minimum or accepting MySQL is a support decision, not a code
+  fix.
+- **Partial install.** `install_is_partial()` detects tables without `config.php`: an earlier run stopped before the
+  last step, or the database belongs to another system. The CLI refuses with `install_err_db_partial`, which reports
+  the database name and the table count and says the installer never drops data. Recovery is manual: empty the
+  database, then run the installer again. The installer does not drop tables automatically, on purpose.
+- **Failure during install.** `install_run()` executes DDL, which MariaDB auto-commits, so the run is not atomic. A
+  failure in the middle leaves tables and no `config.php`. The CLI then prints `install_err_cleanup`. The partial-install
+  check above makes the next run refuse with a clear message. A transactional or resumable installer would need a new
+  design and is not planned.
+- **Licence and installation are decoupled.** The installer writes no licence file, key or setting, and calls no
+  `license_*` function. The 3-day trial starts at the first licence check after installation (`license_trial_started`
+  is written then, by `license_state()`). A licence is bound to the host of `base_url`, so changing the domain after
+  installation invalidates it. A test guards the decoupling so that any change to it is a decision.
+- **Tests.** `tests/installer_recovery_test.php`: pure checks (MariaDB version rules, partial detection, message
+  placeholders in en/pt/nl, CLI order of checks, licence decoupling). The integration part (clean install, repeated
+  install, partial install, temporary database dropped) runs only with `FN_TEST_MARIADB_DSN` on a disposable MariaDB
+  test server. It refuses root, as the installer does, and it runs in a temporary copy of the repository, so no
+  `config.php` is written into the working tree. **Status: NOT EXECUTED in this session** (sandbox runs as root and has
+  no MariaDB server).
+- **Not done.** Web setup page (`app/views/setup.php`) does not call the installer functions; it is not covered by the
+  new checks. Dump-based backup before a fresh install is not implemented (the installer creates an empty database
+  only).

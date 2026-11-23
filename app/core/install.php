@@ -161,6 +161,29 @@ function install_existing_tables(PDO $pdo): array
     return array_map('strval', $pdo->query('SHOW TABLES')->fetchAll(PDO::FETCH_COLUMN));
 }
 
+/**
+ * Minimum MariaDB server the schema needs: ADD COLUMN IF NOT EXISTS, ADD UNIQUE KEY IF NOT EXISTS and generated
+ * columns are all available from 10.2. 10.6 is the oldest LTS line; 11.8 is the version the application is tested on.
+ * MySQL and other vendors are refused, because nothing in this project has been run against them.
+ * @return ?string translation key of the refusal, or null when the server is accepted
+ */
+function install_mariadb_error(string $serverVersion): ?string
+{
+    if (stripos($serverVersion, 'mariadb') === false) return 'install_err_db_vendor';
+    if (!preg_match('/^(\d+)\.(\d+)/', $serverVersion, $m)) return 'install_err_db_version';
+    if ((int)$m[1] * 100 + (int)$m[2] < 1006) return 'install_err_db_version';
+    return null;
+}
+
+/**
+ * Tables exist but config.php does not: a previous install stopped before config.php was written, or the database
+ * belongs to another system. The installer never drops tables, so the caller refuses and explains.
+ */
+function install_is_partial(array $tables, bool $configExists): bool
+{
+    return $tables !== [] && !$configExists;
+}
+
 /** Creates storage folders with the same permissions the application expects. @return list<string> created paths */
 function install_prepare_storage(string $root): array
 {

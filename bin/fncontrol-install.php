@@ -91,13 +91,23 @@ if ($dbPass === '') $fail(t('install_err_db_pass'));
 $GLOBALS['CONFIG'] = ['db' => ['host' => $in['db_host'], 'port' => (int)$in['db_port'], 'name' => $in['db_name'], 'user' => $in['db_user'], 'pass' => $dbPass, 'charset' => 'utf8mb4'],
     'app' => ['timezone' => $in['timezone'], 'base_url' => rtrim($in['base_url'], '/')]];
 date_default_timezone_set($in['timezone']);
+// Refuses before any database work when the site is already configured (the header promises this).
+$configExists = file_exists($root . '/config.php') || is_link($root . '/config.php');
+if ($configExists) $fail(t('install_err_config_exists'));
 $tables = [];
+$serverVersion = '';
 try {
     $tables = install_existing_tables(db());
+    $serverVersion = (string)db()->query('SELECT VERSION()')->fetchColumn();
 } catch (Throwable $e) {
     $fail(t('install_err_db_connect') . ' ' . $e->getMessage());
 }
 $out('✓ ' . t('install_check_db_connect'));
+$versionError = install_mariadb_error($serverVersion);
+if ($versionError !== null) $fail(t($versionError, ['version' => $serverVersion]));
+$out('✓ ' . t('install_check_db_version', ['version' => $serverVersion]));
+// Tables without config.php: a stopped earlier install or another system's database. Never dropped automatically.
+if (install_is_partial($tables, $configExists)) $fail(t('install_err_db_partial', ['db' => $in['db_name'], 'count' => (string)count($tables)]));
 if ($tables !== []) $fail(t('install_err_db_not_empty') . ' (' . count($tables) . ')');
 $out('✓ ' . t('install_check_db_empty'));
 
