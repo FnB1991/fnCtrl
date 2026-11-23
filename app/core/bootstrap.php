@@ -5,6 +5,13 @@ declare(strict_types=1);
    would leak to the browser). config.php 'app' => ['debug' => true] turns the display back on for diagnosis only. */
 ini_set('display_errors', '0');
 ini_set('log_errors', '1');
+
+/* A-04: a database outage (or any other uncaught error) must end in a plain "temporarily unavailable"
+ * response, never a stack trace or PHP's own blank fatal-error page. See error_handling.php for the
+ * handler itself; it is loaded first, before anything below touches the database. */
+require_once __DIR__ . '/error_handling.php';
+fn_install_global_error_handlers();
+
 $GLOBALS['CSP_NONCE'] = base64_encode(random_bytes(16));
 if (!function_exists('csp_nonce')) {
     function csp_nonce(): string { return (string)($GLOBALS['CSP_NONCE'] ?? ''); }

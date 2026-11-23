@@ -56,7 +56,22 @@ function enforce_session_registration(): void {
     $stale=!$row || (int)$row['user_id']!==(int)$u['id'] || ($u['role']!=='admin' && (int)$row['session_version']!==$version);
     if($stale){$lang=(string)($_SESSION['lang']??'en');destroy_user_session(false);$jsonRequest=str_contains((string)($_SERVER['HTTP_ACCEPT']??''),'application/json')||!empty($_SERVER['HTTP_X_REQUESTED_WITH']);if(maintenance_active()&&$jsonRequest){http_response_code(503);header('Retry-After: 60');header('Content-Type: application/json; charset=utf-8');echo json_encode(['ok'=>false,'error'=>t('maintenance_unavailable')]);exit;}if($jsonRequest){http_response_code(401);header('Content-Type: application/json');echo json_encode(['ok'=>false,'session_revoked'=>true]);exit;}redirect('login.php?session_revoked=1&lang='.rawurlencode($lang));}
     db()->prepare('UPDATE user_sessions SET last_seen_at=UTC_TIMESTAMP() WHERE session_hash=?')->execute([$hash]);
-    } catch(PDOException $e) { /* the 1.1.1 session migration may still be pending */ }
+    } catch(PDOException $e) {
+        // A-05: fail closed. The 1.1.1 session migration may still be pending on an older install (the
+        // user_sessions table itself does not exist yet: SQLSTATE 42S02 / driver code 1146) — that one
+        // case is expected and harmless, so the request proceeds without session-revocation checking,
+        // same as before. Any other PDOException (lost connection, deadlock, DB fully down, ...) must
+        // NOT be swallowed into "the session is fine": fnControl can no longer prove this session has
+        // not been revoked, so it is treated as unverifiable and the request is refused rather than let
+        // through on trust. fn_unavailable_response() never includes the exception's own message/trace.
+        $sqlstate = is_array($e->errorInfo) && is_string($e->errorInfo[0] ?? null) ? $e->errorInfo[0] : null;
+        $driverCode = is_array($e->errorInfo) ? ($e->errorInfo[1] ?? null) : null;
+        $migrationPending = $sqlstate === '42S02' || $driverCode === 1146;
+        if (!$migrationPending) {
+            if (function_exists('fn_unavailable_response')) { fn_unavailable_response($e, 'session-check'); exit; }
+            throw $e; // no global handler available (e.g. a unit test driving this function directly)
+        }
+    }
 }
 function require_login(): array {
     enforce_session_lifetime();
