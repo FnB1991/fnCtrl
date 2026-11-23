@@ -284,29 +284,33 @@ function client_ip(?array $server = null, ?array $trustedProxies = null): ?strin
 }
 
 /**
- * GDPR data minimisation (v1.2.7-pl22): the activity log keeps who/what/when, but the IP address only for 90 days,
- * both in the ip_address column and in older "Login blocked" details texts that still contain "IP=...".
+ * GDPR data minimisation (v1.7.0, A-01): the history table is append-only (history_no_update /
+ * history_no_delete triggers reject any UPDATE or DELETE), so an IP address once written to it can
+ * never be scrubbed later. Earlier versions tried to NULL it out after 90 days with an UPDATE; against
+ * a database that actually has the append-only triggers (as production does) that UPDATE always threw
+ * and was silently swallowed, so the IP was never really removed. The fix is to never write more than
+ * the network portion to begin with: history_ip_for_storage() truncates every IP before it reaches
+ * add_history()/login_security_history()/totp_complete_login(), so there is nothing left to clean up
+ * after the fact. privacy_housekeeping() keeps the other time-based deletes (login_attempts,
+ * trusted_devices), which are ordinary mutable tables, not append-only ones.
  */
-function history_ip_cleanup(int $batch=500): void {
-    try {
-        db()->exec("UPDATE history SET ip_address=NULL WHERE ip_address IS NOT NULL AND ts < UTC_TIMESTAMP() - INTERVAL 90 DAY");
-        // Walk all matching rows in id order, in batches, until none are left (no fixed 500-row ceiling).
-        $batch=max(1,$batch);$lastId=0;$up=db()->prepare('UPDATE history SET details=? WHERE id=?');
-        $q=db()->prepare("SELECT id,details FROM history WHERE id > ? AND details LIKE ? AND ts < UTC_TIMESTAMP() - INTERVAL 90 DAY ORDER BY id LIMIT ".$batch);
-        do {
-            $q->execute([$lastId,'%IP=%']);$rows=$q->fetchAll(PDO::FETCH_ASSOC);
-            foreach($rows as $row){$lastId=(int)$row['id'];$clean=history_strip_ip((string)$row['details']);if($clean!==(string)$row['details'])$up->execute([$clean,$row['id']]);}
-        } while(count($rows)===$batch);
-    } catch (Throwable $e) { /* never block sign-in on housekeeping */ }
+function history_ip_for_storage(?string $ip): ?string {
+    if ($ip === null || $ip === '') return null;
+    $bin = @inet_pton($ip);
+    if ($bin === false) return null;
+    if (strlen($bin) === 4) { // IPv4: zero the last octet (keep /24)
+        $bin[3] = "\0";
+    } else { // IPv6: keep only the first 64 bits (/64), zero the rest
+        for ($i = 8; $i < 16; $i++) $bin[$i] = "\0";
+    }
+    $truncated = @inet_ntop($bin);
+    return $truncated === false ? null : $truncated;
 }
-function history_strip_ip(string $details): string {
-    return trim((string)preg_replace('/[;,]?\s*IP=[0-9A-Fa-f:.]+/','',$details));
-}
-/** All retention rules in one place: login attempts 30 days, expired trusted devices, history IPs 90 days. */
+/** All retention rules in one place: login attempts 30 days, expired trusted devices. History IPs are
+ *  truncated at write time (history_ip_for_storage()) and need no later cleanup; see the note above. */
 function privacy_housekeeping(): void {
     try { db()->exec("DELETE FROM login_attempts WHERE created_at < UTC_TIMESTAMP() - INTERVAL 30 DAY"); } catch (Throwable $e) {}
     try { db()->exec("DELETE FROM trusted_devices WHERE expires_at < UTC_TIMESTAMP()"); } catch (Throwable $e) { /* migration 015 may not have run yet */ }
-    history_ip_cleanup();
 }
 /** Runs privacy_housekeeping() at most once a day from normal traffic; bin/fncontrol-housekeeping.php covers idle days via cron. */
 function privacy_housekeeping_daily(): void {
@@ -323,7 +327,7 @@ function add_history(?string $sh, string $type, mixed $before = null, mixed $aft
         ->execute([$eventId, gmdate('Y-m-d H:i:s'), $u['login'] ?? 'system', $sh, $type,
             is_scalar($before) ? (string)$before : ($before === null ? null : json_encode($before,JSON_UNESCAPED_UNICODE)),
             is_scalar($after) ? (string)$after : ($after === null ? null : json_encode($after,JSON_UNESCAPED_UNICODE)),
-            $rev, $source, $details, client_ip()]);
+            $rev, $source, $details, history_ip_for_storage(client_ip())]);
     return $eventId;
 }
 

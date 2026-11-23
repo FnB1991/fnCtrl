@@ -104,7 +104,7 @@ function totp_complete_login(array $u,string $ip): void {
     db()->prepare('INSERT INTO user_sessions(session_hash,user_id,session_version,created_at,last_seen_at) VALUES(?,?,?,?,UTC_TIMESTAMP()) ON DUPLICATE KEY UPDATE user_id=VALUES(user_id),session_version=VALUES(session_version),last_seen_at=UTC_TIMESTAMP()')
         ->execute([hash('sha256',session_id()),(int)$u['id'],session_global_version(),gmdate('Y-m-d H:i:s')]);
     db()->prepare("INSERT INTO history(event_id,ts,user_login,sh,event_type,source,details,ip_address) VALUES(?,UTC_TIMESTAMP(),?,NULL,'Login','web',?,?)")
-        ->execute([uuidv4(),$u['login'],'Successful login',$ip]);
+        ->execute([uuidv4(),$u['login'],'Successful login',history_ip_for_storage($ip)]);
 }
 function totp_verify_pending_login(string $code,bool $remember): bool {
     $pending=$_SESSION['pending_2fa']??null;

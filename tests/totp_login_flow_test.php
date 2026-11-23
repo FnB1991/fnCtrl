@@ -40,6 +40,15 @@ function db():PDO{return $GLOBALS['totp_flow_db'];}
 function t(string $key,array $vars=[]):string{$a=require dirname(__DIR__).'/lang/en.php';$v=(string)($a[$key]??$key);foreach($vars as $k=>$x)$v=str_replace('{'.$k.'}',(string)$x,$v);return $v;}
 function client_ip():?string{return '192.0.2.44';}
 function uuidv4():string{return bin2hex(random_bytes(16));}
+// Mirrors app/core/helpers.php::history_ip_for_storage() (not required here: this test stubs db()
+// on purpose, so helpers.php is not loaded). Kept in sync by v127pl22_security_integration_test.php,
+// which does load the real helpers.php and exercises the real function.
+function history_ip_for_storage(?string $ip):?string{
+    if($ip===null||$ip==='')return null;
+    $bin=@inet_pton($ip);if($bin===false)return null;
+    if(strlen($bin)===4){$bin[3]="\0";}else{for($i=8;$i<16;$i++)$bin[$i]="\0";}
+    $t=@inet_ntop($bin);return $t===false?null:$t;
+}
 function setting(string $key,string $default=''):string{return $default;}
 if(!function_exists('mb_strtolower')){function mb_strtolower(string $s):string{return strtolower($s);}}
 if(!function_exists('mb_strlen')){function mb_strlen(string $s):int{return strlen($s);}}

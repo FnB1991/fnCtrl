@@ -118,7 +118,7 @@ function login_attempt_record(string $ip, string $login, bool $success): void {
 }
 function login_security_history(string $login, string $event, string $details, string $ip): void {
     db()->prepare("INSERT INTO history(event_id,ts,user_login,sh,event_type,source,details,ip_address) VALUES(?,UTC_TIMESTAMP(),?,NULL,?,'web',?,?)")
-        ->execute([uuidv4(),$login,$event,$details,$ip]);
+        ->execute([uuidv4(),$login,$event,$details,history_ip_for_storage($ip)]);
 }
 function login_account_delay_seconds(int $failures): int {
     return min(5, max(1, $failures - 29));

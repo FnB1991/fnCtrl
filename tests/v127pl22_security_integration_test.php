@@ -19,7 +19,7 @@ final class FnSqlitePdo extends PDO{
 $pdo=new FnSqlitePdo('sqlite::memory:');$pdo->setAttribute(PDO::ATTR_ERRMODE,PDO::ERRMODE_EXCEPTION);
 $pdo->exec("CREATE TABLE settings(setting_key TEXT PRIMARY KEY,setting_value TEXT,description TEXT DEFAULT '')");
 $pdo->exec("CREATE TABLE sh_counters(period TEXT PRIMARY KEY,last_no INTEGER NOT NULL)");
-$pdo->exec("CREATE TABLE history(id INTEGER PRIMARY KEY AUTOINCREMENT,ts TEXT,user_login TEXT,event_type TEXT,details TEXT,ip_address TEXT)");
+$pdo->exec("CREATE TABLE history(id INTEGER PRIMARY KEY AUTOINCREMENT,event_id TEXT,ts TEXT,user_login TEXT,sh TEXT,event_type TEXT,previous_value TEXT,new_value TEXT,revision INTEGER,source TEXT,details TEXT,ip_address TEXT)");
 $pdo->exec("CREATE TABLE login_attempts(id INTEGER PRIMARY KEY,created_at TEXT)");
 $pdo->exec("CREATE TABLE trusted_devices(id INTEGER PRIMARY KEY,expires_at TEXT)");
 $pdo->exec("CREATE TABLE users(id INTEGER PRIMARY KEY,role TEXT,totp_enabled_at TEXT)");
@@ -42,40 +42,34 @@ $lockPos=strpos($ship,'GET_LOCK("cmr_shipment_write"');$callPos=strpos($ship,'sh
 check('save_shipment numbers the SH after beginTransaction and GET_LOCK',$lockPos!==false&&$callPos!==false&&$beginPos!==false&&$beginPos<$lockPos&&$lockPos<$callPos);
 check('no other caller uses the old signature',!preg_match('/sh_manual_next\(\s*\)\s*;/',$ship.file_get_contents("$root/app/core/helpers.php")));
 
-// --- IP removed after 90 days ---
-$pdo->exec("INSERT INTO history(ts,user_login,event_type,ip_address) VALUES(datetime('now','-91 days'),'a','Login','10.0.0.1'),(datetime('now','-89 days'),'b','Login','10.0.0.2'),(datetime('now'),'c','Login','10.0.0.3')");
-login_attempt_cleanup();
-$ips=$pdo->query("SELECT user_login,ip_address FROM history ORDER BY id")->fetchAll(PDO::FETCH_KEY_PAIR);
-check('IP older than 90 days is removed',$ips['a']===null);
-check('IP younger than 90 days is kept',$ips['b']==='10.0.0.2'&&$ips['c']==='10.0.0.3');
-check('the log line itself is kept',count($ips)===3);
-$pdo->exec("INSERT INTO history(ts,user_login,event_type,details,ip_address) VALUES(datetime('now','-100 days'),'d','Login blocked','IP threshold reached (20 failures in 15 minutes); IP=2001:db8::1',NULL),(datetime('now','-10 days'),'e','Login blocked','IP/login threshold reached (5 failures in 15 minutes); IP=10.1.2.3','10.1.2.3')");
-history_ip_cleanup();
-$det=$pdo->query("SELECT user_login,details FROM history WHERE user_login IN ('d','e')")->fetchAll(PDO::FETCH_KEY_PAIR);
-check('old "IP=" text inside details is removed after 90 days',$det['d']==='IP threshold reached (20 failures in 15 minutes)');
-check('recent details keep their text until day 90',str_contains($det['e'],'IP=10.1.2.3'));
-check('new "Login blocked" lines no longer copy the IP into details',!str_contains(file_get_contents("$root/app/core/auth.php"),'IP=\'.$ip'));
-// daily housekeeping without any sign-in
-$pdo->exec("INSERT INTO history(ts,user_login,event_type,ip_address) VALUES(datetime('now','-120 days'),'f','Login','10.9.9.9')");
-$GLOBALS['_settings_cache']['privacy_housekeeping_at']=(string)(time()-3600);
-privacy_housekeeping_daily();
-check('daily housekeeping waits 24 h between runs',$pdo->query("SELECT ip_address FROM history WHERE user_login='f'")->fetchColumn()==='10.9.9.9');
+// --- A-01: IP truncated at write time, not cleaned up later (history is append-only; a later UPDATE
+// would hit the history_no_update trigger in production, so it can never actually happen) ---
+check('IPv4 is truncated to its /24 network at write time',history_ip_for_storage('10.1.2.3')==='10.1.2.0');
+check('IPv6 is truncated to its /64 network at write time',history_ip_for_storage('2001:db8::1')==='2001:db8::');
+check('IPv6 already on a /64 boundary is unchanged',history_ip_for_storage('2001:db8::')==='2001:db8::');
+check('no IP (null) stays null',history_ip_for_storage(null)===null);
+check('empty string stays null',history_ip_for_storage('')===null);
+check('a value that is not a parseable IP becomes null rather than being stored raw',history_ip_for_storage('not-an-ip')===null);
+check('history_ip_cleanup no longer exists: there is nothing left to UPDATE after 90 days',!function_exists('history_ip_cleanup'));
+login_security_history('h','Login blocked','IP/login threshold reached (5 failures in 15 minutes)','10.1.2.3');
+check('login_security_history stores the truncated IP, never the full one',$pdo->query("SELECT ip_address FROM history WHERE user_login='h'")->fetchColumn()==='10.1.2.0');
+check('auth.php truncates the IP before writing it to history',str_contains(file_get_contents("$root/app/core/auth.php"),'history_ip_for_storage($ip)'));
+// daily/manual housekeeping still cleans the ordinary (mutable) tables, but never touches history
+$pdo->exec("INSERT INTO history(ts,user_login,event_type,ip_address) VALUES(datetime('now','-120 days'),'f','Login','10.9.9.0')");
+$pdo->exec("INSERT INTO login_attempts(created_at) VALUES(datetime('now','-40 days'))");
+$pdo->exec("INSERT INTO trusted_devices(id,expires_at) VALUES(99,datetime('now','-1 days'))");
 $GLOBALS['_settings_cache']['privacy_housekeeping_at']=(string)(time()-90000);
 privacy_housekeeping_daily();
-check('daily housekeeping runs from normal traffic (no sign-in needed)',$pdo->query("SELECT ip_address FROM history WHERE user_login='f'")->fetchColumn()===null&&(int)setting('privacy_housekeeping_at')>time()-60);
+check('privacy_housekeeping never issues an UPDATE/DELETE against history (old row untouched)',$pdo->query("SELECT ip_address FROM history WHERE user_login='f'")->fetchColumn()==='10.9.9.0');
+check('privacy_housekeeping still deletes 30-day-old login attempts',(int)$pdo->query("SELECT COUNT(*) FROM login_attempts WHERE created_at < datetime('now','-30 days')")->fetchColumn()===0);
+check('privacy_housekeeping still deletes expired trusted devices',(int)$pdo->query("SELECT COUNT(*) FROM trusted_devices WHERE id=99")->fetchColumn()===0);
 check('require_login triggers the daily housekeeping',str_contains(file_get_contents("$root/app/core/auth.php"),'privacy_housekeeping_daily();'));
-// more than one batch of old "IP=" texts: all are cleaned in one run
-$ins=$pdo->prepare("INSERT INTO history(ts,user_login,event_type,details) VALUES(datetime('now','-200 days'),'bulk','Login blocked',?)");
-for($k=0;$k<1203;$k++)$ins->execute(['IP threshold reached; IP=10.0.'.intdiv($k,250).'.'.($k%250)]);
-history_ip_cleanup(500);
-check('all old IP texts cleaned in one run, past the 500-row batch',(int)$pdo->query("SELECT COUNT(*) FROM history WHERE user_login='bulk' AND details LIKE '%IP=%'")->fetchColumn()===0);
-// login path: history clean-up only once a day
-$pdo->exec("INSERT INTO history(ts,user_login,event_type,ip_address) VALUES(datetime('now','-120 days'),'g','Login','10.8.8.8')");
+check('cron script exists for idle days and does not reference the removed cleanup',is_file("$root/bin/fncontrol-housekeeping.php")&&str_contains(file_get_contents("$root/bin/fncontrol-housekeeping.php"),'privacy_housekeeping();')&&!str_contains(file_get_contents("$root/bin/fncontrol-housekeeping.php"),'history_ip_cleanup'));
+check('nothing in the app still calls the removed history_ip_cleanup()',!str_contains(file_get_contents("$root/app/core/helpers.php"),'history_ip_cleanup('));
+// login path: attempts cleanup still runs every time
 $pdo->exec("INSERT INTO login_attempts(created_at) VALUES(datetime('now','-40 days'))");
-$GLOBALS['_settings_cache']['privacy_housekeeping_at']=(string)(time()-3600);
 login_attempt_cleanup();
 check('login path still deletes 30-day-old attempts every time',(int)$pdo->query("SELECT COUNT(*) FROM login_attempts WHERE created_at < datetime('now','-30 days')")->fetchColumn()===0);
-check('login path does not rescan history more than once a day',$pdo->query("SELECT ip_address FROM history WHERE user_login='g'")->fetchColumn()==='10.8.8.8');
 $login=file_get_contents("$root/public/login.php");
 check('2FA key unavailable at sign-in: recovery message instead of "wrong code"',str_contains($login,"t('totp_key_unavailable_login')")&&str_contains($login,'$keyProblem'));
 check('key-problem history line is rate limited (once per sign-in, once per 5 minutes per login)',str_contains($login,'empty($pending[\'key_problem_logged\'])')&&str_contains($login,"event_type='2FA key unavailable' AND ts>=UTC_TIMESTAMP()-INTERVAL 5 MINUTE"));
