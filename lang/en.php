@@ -694,7 +694,7 @@ return [
     'err_zip_size' => 'ZIP missing or larger than 50 MB.',
     'err_version_requires' => 'Version requirement mismatch. Package requires {requires}; installed version is {current}.',
     'err_manifest_format' => 'The package is not a supported format (manifest format 2 with a base hash list is required).',
-    'err_manifest_base' => 'The package base list is invalid or refers to a file that the package does not change.',
+    'err_manifest_base' => 'The package base list is invalid.',
     'err_base_mismatch' => 'This installation does not match the package. File {path} differs from the version the package was built for.',
     'err_base_missing' => 'This installation does not match the package. File {path} exists but the package does not declare it as a base file.',
     'err_version_higher' => 'New version must be higher than installed version.',

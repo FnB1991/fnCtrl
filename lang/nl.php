@@ -694,7 +694,7 @@ return [
     'err_zip_size' => 'ZIP ontbreekt of is groter dan 50 MB.',
     'err_version_requires' => 'Versievereiste komt niet overeen. Pakket vereist {requires}; geïnstalleerde versie is {current}.',
     'err_manifest_format' => 'Het pakket heeft geen ondersteund formaat (manifest-formaat 2 met een lijst met basis-hashes is vereist).',
-    'err_manifest_base' => 'De basislijst van het pakket is ongeldig of verwijst naar een bestand dat het pakket niet wijzigt.',
+    'err_manifest_base' => 'De basislijst van het pakket is ongeldig.',
     'err_base_mismatch' => 'Deze installatie komt niet overeen met het pakket. Bestand {path} wijkt af van de versie waarvoor het pakket is gemaakt.',
     'err_base_missing' => 'Deze installatie komt niet overeen met het pakket. Bestand {path} bestaat, maar het pakket noemt het niet als basisbestand.',
     'err_version_higher' => 'Nieuwe versie moet hoger zijn dan de geïnstalleerde versie.',

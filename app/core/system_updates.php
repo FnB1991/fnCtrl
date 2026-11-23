@@ -760,18 +760,14 @@ function update_rollback_files(UpdateApplyContext $ctx, Throwable $e): void
  * rolls the files back (verifiably, 1C.2); from the start of the migrations on (1C.3a) no failure restores files.
  */
 /**
- * 2.0 (A-03): the package must be built from the files that are installed. For every existing file the package
- * replaces or deletes, the manifest declares the SHA-256 that file must have now; a new file must not exist yet.
- * Any other state means this installation is not the one the package was built for, so nothing is changed.
+ * 2.0 (A-03): the installation must be the release the package was built from. "base" lists the SHA-256 of every
+ * file of that release: each one must be present with exactly that hash, including files the package does not touch.
+ * A new file of the package must not already exist. Any other state changes nothing.
  */
 function update_check_base(array $m, string $root): void {
     $base = $m['base'] ?? null;
     if (!is_array($base)) throw new RuntimeException(t('err_manifest_format'));
-    $declared = [];
-    foreach ($m['files'] as $f) $declared[(string)$f['path']] = true;
-    foreach ($m['delete'] as $p) $declared[(string)$p] = true;
     foreach ($base as $path => $sha) {
-        if (!isset($declared[(string)$path])) throw new RuntimeException(t('err_manifest_base'));
         $file = $root . '/' . $path;
         if (!is_file($file) || !hash_equals((string)$sha, (string)hash_file('sha256', $file))) {
             throw new RuntimeException(t('err_base_mismatch', ['path' => (string)$path]));

@@ -2,8 +2,9 @@
 declare(strict_types=1);
 
 /*
- * 2.0 (A-03): update_check_base() refuses a package unless the installed files are exactly the ones the package was
- * built for. Each case builds a disposable installation in the system temporary directory.
+ * 2.0 (A-03): update_check_base() refuses a package unless the installation is exactly the release the package was
+ * built from: every base file present with its hash (including files the package does not touch). Each case builds a
+ * disposable installation in the system temporary directory.
  */
 
 if (!function_exists('t')) {
@@ -15,6 +16,8 @@ $tmp = sys_get_temp_dir() . '/fn_base_' . bin2hex(random_bytes(4));
 mkdir($tmp . '/app', 0777, true);
 file_put_contents($tmp . '/app/a.php', "<?php // A\n");
 file_put_contents($tmp . '/app/gone.php', "<?php // gone\n");
+file_put_contents($tmp . '/app/keep.php', "<?php // untouched by the package\n");
+$shaKeep = hash_file('sha256', $tmp . '/app/keep.php');
 $shaA = hash_file('sha256', $tmp . '/app/a.php');
 $shaGone = hash_file('sha256', $tmp . '/app/gone.php');
 
@@ -32,8 +35,8 @@ $expectRejected = static function (string $label, callable $fn, string $prefix):
     throw new RuntimeException("FAIL $label: package was accepted");
 };
 
-// 1. exact base: accepted
-$good = $manifest(['app/a.php' => $shaA, 'app/gone.php' => $shaGone],
+// 1. exact base (replaced, deleted and untouched files): accepted
+$good = $manifest(['app/a.php' => $shaA, 'app/gone.php' => $shaGone, 'app/keep.php' => $shaKeep],
     [['path' => 'app/a.php', 'sha256' => str_repeat('0', 64)]], ['app/gone.php']);
 update_check_base($good, $tmp);
 echo "ok base_exact_accepted\n";
@@ -53,9 +56,12 @@ unlink($tmp . '/app/new.php');
 $noBaseDelete = $manifest([], [], ['app/gone.php']);
 $expectRejected('delete_without_base_refused', static fn() => update_check_base($noBaseDelete, $tmp), 'err_base_missing');
 
-// 5. a base entry that the package neither replaces nor deletes is malformed
-$orphan = $manifest(['app/a.php' => $shaA, 'app/gone.php' => $shaGone]);
-$expectRejected('orphan_base_refused', static fn() => update_check_base($orphan, $tmp), 'err_manifest_base');
+// 5. a file the package does NOT touch was changed on the server: refused (a hotfix is not hidden)
+file_put_contents($tmp . '/app/keep.php', "<?php // hotfix on the server\n");
+$expectRejected('untouched_file_changed_refused', static fn() => update_check_base($good, $tmp), 'err_base_mismatch');
+file_put_contents($tmp . '/app/keep.php', "<?php // untouched by the package\n");
+update_check_base($good, $tmp);
+echo "ok untouched_file_restored_accepted\n";
 
 // 6. a base file that is missing on the server is refused
 unlink($tmp . '/app/gone.php');

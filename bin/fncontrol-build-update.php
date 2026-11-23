@@ -10,8 +10,9 @@ declare(strict_types=1);
  * <release-tree>  the tree to ship (for example a clean export of the new release commit). Its VERSION is the new version.
  * <out.zip>       the unsigned package. Sign it afterwards with bin/fncontrol-update-sign.php sign.
  *
- * The manifest is format 2: every file the package replaces or deletes is listed in "base" with the SHA-256 it has in
- * <base-tree>. The server refuses the package unless the installed files have exactly those hashes (A-03).
+ * The manifest is format 2: "base" lists the SHA-256 of EVERY file of <base-tree>. The server refuses the package
+ * unless each of those files is present with exactly that hash (A-03), so a change made on the server to any file
+ * of the release is caught, even in a file the package does not touch.
  * Runtime data (storage/, config.php, .git/) is never part of a package.
  */
 if (PHP_SAPI !== 'cli') { http_response_code(404); exit("Not found\n"); }
@@ -63,7 +64,7 @@ $base = fn_build_tree($baseDir);
 $new = fn_build_tree($newDir);
 
 $files = [];
-$base_hashes = [];
+$base_hashes = $base;
 $delete = [];
 $migrations = [];
 foreach ($new as $path => $sha) {
@@ -76,16 +77,13 @@ foreach ($new as $path => $sha) {
     }
     if ($base[$path] !== $sha) {
         $files[] = ['path' => $path, 'sha256' => $sha];
-        $base_hashes[$path] = $base[$path];
     }
 }
 foreach ($base as $path => $sha) {
     if (!array_key_exists($path, $new)) {
         $delete[] = $path;
-        $base_hashes[$path] = $sha;
     }
 }
-ksort($base_hashes);
 sort($migrations);
 
 $manifest = [
@@ -113,6 +111,6 @@ if (!$z->close()) { fwrite(STDERR, "Cannot write $out\n"); exit(3); }
 echo "Built $out\n";
 echo "  requires $requires -> version $version\n";
 echo "  files: " . count($files) . ", deleted: " . count($delete) . ", migrations: " . count($migrations) . "\n";
-echo "  base hashes declared: " . count($base_hashes) . "\n";
+echo "  base files declared: " . count($base_hashes) . "\n";
 echo "Next: php bin/fncontrol-update-sign.php sign $out <secret-key-file>\n";
 exit(0);

@@ -22,6 +22,7 @@ file_put_contents($new . '/app/keep.php', "<?php // same\n");
 file_put_contents($base . '/app/change.php', "<?php // old\n");
 file_put_contents($new . '/app/change.php', "<?php // new\n");
 file_put_contents($base . '/app/removed.php', "<?php // removed\n");
+file_put_contents($base . '/app/keep.php', "<?php // same\n");
 file_put_contents($new . '/sql/migrations/030_example.sql', "SELECT 1;\n");
 file_put_contents($base . '/storage/runtime.txt', "not part of a package\n");
 file_put_contents($base . '/config.php', "<?php // server only\n");
@@ -48,8 +49,8 @@ sort($paths);
 $check($paths === ['VERSION', 'app/change.php', 'sql/migrations/030_example.sql'], 'builder_ships_only_changed_and_new_files');
 $check($manifest['delete'] === ['app/removed.php'], 'builder_deletes_removed_file');
 $check($manifest['migrations'] === ['030_example.sql'], 'builder_lists_new_migration');
-$check(array_keys($manifest['base']) === ['VERSION', 'app/change.php', 'app/removed.php'], 'builder_base_covers_only_replaced_and_deleted');
-$check(!str_contains(implode(' ', array_keys($manifest['base'])), 'storage') && !isset($manifest['base']['config.php']), 'builder_never_touches_storage_or_config');
+$check(array_keys($manifest['base']) === ['VERSION', 'app/change.php', 'app/keep.php', 'app/removed.php'], 'builder_base_covers_the_whole_release_tree');
+$check(!isset($manifest['base']['config.php']) && !str_contains(implode(' ', array_keys($manifest['base'])), 'storage'), 'builder_base_excludes_storage_and_config');
 
 // The server accepts it on the base tree and refuses it on any other installation.
 update_check_base($manifest, $base);
@@ -60,6 +61,14 @@ try {
     throw new RuntimeException('FAIL server accepted a changed base');
 } catch (RuntimeException $e) {
     $check(str_starts_with($e->getMessage(), 'err_base_mismatch'), 'server_refuses_changed_base');
+}
+file_put_contents($base . '/app/change.php', "<?php // old\n");
+file_put_contents($base . '/app/keep.php', "<?php // hotfix in a file the package does not touch\n");
+try {
+    update_check_base($manifest, $base);
+    throw new RuntimeException('FAIL server accepted a change in an untouched file');
+} catch (RuntimeException $e) {
+    $check(str_starts_with($e->getMessage(), 'err_base_mismatch'), 'server_refuses_changed_untouched_file');
 }
 
 // A package with the same or a lower version is not built.

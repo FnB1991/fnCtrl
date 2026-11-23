@@ -694,7 +694,7 @@ return [
     'err_zip_size' => 'ZIP ausente ou maior que 50 MB.',
     'err_version_requires' => 'Versão incompatível. O pacote exige {requires}; a versão instalada é {current}.',
     'err_manifest_format' => 'O pacote não está em um formato suportado (é necessário o manifesto formato 2 com a lista de hashes de base).',
-    'err_manifest_base' => 'A lista de base do pacote é inválida ou refere-se a um arquivo que o pacote não altera.',
+    'err_manifest_base' => 'A lista de base do pacote é inválida.',
     'err_base_mismatch' => 'Esta instalação não corresponde ao pacote. O arquivo {path} difere da versão para a qual o pacote foi montado.',
     'err_base_missing' => 'Esta instalação não corresponde ao pacote. O arquivo {path} existe, mas o pacote não o declara como arquivo de base.',
     'err_version_higher' => 'A nova versão deve ser superior à versão instalada.',
