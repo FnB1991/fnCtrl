@@ -321,3 +321,88 @@ Observations for decision (not changed):
   `FNCTRL_REFERENCIAS_STATUS_CONSOLIDADO.md` section 7.
 - Empty `catch` blocks (24 in total): 4 release the write lock after a rollback, and the rest are optional reads,
   cleanup or housekeeping that is deliberately non-blocking. None of them hides a failed write of business data.
+
+### 2026-11-23 — Migration 002 analysis, functional coverage and risk register (priorities 2–4)
+
+Scope: analysis and tests only. No historical migration, no production data and no existing database was changed.
+Environment for this pass: the sandbox has no MariaDB and no WSL test server reachable (see "Execution status").
+
+**Migration 002 (`002_shipment_refs.sql`), answered by code reading**
+
+1. *Re-executable?* Each statement is idempotent or fails safely: `ADD COLUMN IF NOT EXISTS`, `UPDATE ... WHERE
+   ref_value IS NULL`, `MODIFY ref_value ... NOT NULL` (passes once the update has run), `ADD COLUMN IF NOT EXISTS
+   crn_unique`, `DELETE ... WHERE active=0` (no-op after the first success, since nothing writes `active=0` today) and two
+   `ADD UNIQUE KEY IF NOT EXISTS`. The runner records `schema_migrations` only after every statement succeeds
+   (`migrations.php`), so a failed run is retried from 002. **Yes, with one condition: the unique keys must not collide.**
+2. *Interrupted after the DELETE and before the index?* Each statement auto-commits (DDL and autocommit DML). The
+   inactive rows are gone from the live database, and the columns and normalisation are in place. The next run completes
+   the index without deleting anything else, so no further loss happens. The deleted rows can only be recovered from the
+   pre-migration dump.
+3. *Index already exists?* `IF NOT EXISTS` skips it without error. **Risk:** the check is by name, not by definition. A
+   legacy index named `uq_crn_new` or `uq_sh_position` with other columns would be kept silently, and the migration would
+   report success. This must be checked on a copy (`SHOW CREATE TABLE shipment_refs`) before running. It is an
+   assumption about MariaDB's `IF NOT EXISTS` on indexes and is **not verified** on 11.8 here.
+4. *Data loss?* Yes, for legacy inactive lines. `shipment_refs_archive` (migration 024) does not exist when 002 runs, so the
+   deleted lines are not archived anywhere except the dump. The dump is taken by both production paths before any
+   migration runs: the updater (`update_backup_database`, `system_updates.php:210`) and the manual "migrate" action
+   (`update-database.php`, which needs confirmation). The dump is a PHP export of every base table; it is not verified
+   afterwards (no row counts, no checksum) and no restore has been tested. A run started outside these two paths has no
+   backup.
+5. *Safe on MariaDB 11.8?* The constructs are the same as migration 023, which was validated on MariaDB 11.8.6 in stage
+   1. Migration 002 itself has not been run on 11.8 against legacy-shaped data. DDL is not transactional in MariaDB, so the
+   safety of 002 is "resumable", not "atomic".
+6. *Safer without silently changing history?* Options, none applied:
+   - **A. Preflight gate in the runner (no migration file change).** Before running 002, refuse if `shipment_refs` has
+     `active=0` rows or duplicate normalised CRNs among active lines, and report the counts. This changes the executor used
+     by the updater, so it needs your authorisation (CLAUDE.md §2).
+   - **B. New migration after 024 that archives inactive rows.** Does not help: 002 runs first on legacy databases, and
+     renumbering a historical migration is not allowed.
+   - **C. Edit 002 to copy inactive rows into a new table before the DELETE** (`CREATE TABLE IF NOT EXISTS ... SELECT`, then
+     `INSERT IGNORE`). This is the only option that stops the loss on its own. It changes an applied migration file, so it
+     needs your explicit decision and a risk assessment (CLAUDE.md §4).
+   - **D. Keep the inactive rows and make the unique keys cover only active lines.** Changes the schema meaning of
+     `crn_unique`. Needs a product decision.
+
+   **Read-only diagnostic for you to run on a copy of a legacy database (not production):**
+   ```sql
+   SELECT COUNT(*) AS inactive_rows FROM shipment_refs WHERE active = 0;
+   SELECT UPPER(REGEXP_REPLACE(TRIM(COALESCE(crn_display, crn)), '[[:space:]\\-_./]', '')) AS k, COUNT(*) AS c
+     FROM shipment_refs WHERE active = 1 GROUP BY k HAVING c > 1;   -- non-empty result = 002 will fail on uq_crn_new
+   SELECT version FROM schema_migrations WHERE version LIKE '002%' OR version LIKE '023%' OR version LIKE '024%';
+   ```
+
+**Functional coverage (prioritised flows)**
+
+- `tests/crn_po_stage2_mariadb_test.php` (needs MariaDB): create with CRN and PO (S1), PO-only (S2), reservation and
+  uniqueness across shipments and installations (S3, S5, S10, S12, S14), corrections and revisions (S6–S9), loaded, revert
+  and "loaded is never corrected" (S11), authorisation inside `save_shipment()` (S7, S8, S13). **New, S15:** cancelling keeps
+  the CRN and PO reserved, archives nothing, writes one `Cancelled` history event, refuses reuse of the CRN, and history rows
+  cannot be updated (append-only trigger).
+- `tests/crn_po_stage2_cmr_test.php` (no database): the CMR prints the PO of every line, long POs are shortened in their box.
+- Not covered by an automated test: printing the physical label after a database change, and the scanner flow. Both are
+  outside this pass.
+
+**Risk register (priority 4), current behaviour and recommendation. Items already in section 7 of the status document are
+referenced, not repeated.**
+
+- *Fail-open permission fallback (`auth.php:210-228`).* Behaviour: if the `role_permissions` or `user_permissions` read
+  fails, `role_permission_default()` is consulted, then `permission_default()`, which can grant a permission to a role.
+  Impact: only during a database error, and a request that cannot read the database usually fails anyway. Risk scenario: a
+  transient read error during a session where the default would grant a permission the role no longer has. Recommendation:
+  deny on read failure for every role except admin. **Not changed: access policy, needs your approval.**
+- *Swallowed failure to log a failed verification (`customer_verification.php:69`).* Behaviour:
+  `customer_verification_log_failure()` catches any error from `add_history()`. Impact: only the audit row of a failed
+  external request is lost; successful verifications are recorded by a path that is not wrapped. Risk scenario: a
+  recurring external outage that cannot be counted from the history. Recommendation: keep the request non-blocking, but
+  count failed writes in a log file or in the settings. **Not changed: touches the audit trail (CLAUDE.md §4).**
+- *RV-03, RV-04, D12, D13, D15.* Current behaviour and decision owners are in section 7 of
+  `FNCTRL_REFERENCIAS_STATUS_CONSOLIDADO.md`. No change in this pass, as instructed.
+
+**Execution status (honest)**
+
+- `tests/installer_recovery_test.php`, part 2 (integration): **NOT EXECUTED.** The sandbox runs as root, which the installer
+  refuses by design, and there is no MariaDB server. The scenario "recovery after the operator empties the database" (D)
+  was added in this pass and is also not executed.
+- `tests/crn_po_stage2_mariadb_test.php` including S15: **NOT EXECUTED** (same reason). It is syntax-checked only.
+- Priority 1 step "run on the WSL test server": **blocked**. The computer connected to this session is a Windows gaming PC
+  whose Linux VM has no PHP and no MariaDB, and the warehouse PC's WSL is not reachable from here.

@@ -254,6 +254,22 @@ try {
     check('S14 four concurrent creations of one CRN: exactly one is saved', count($procs) === 4 && $wins === 1);
     check('S14 every other attempt got a readable message', count(array_filter($results, static fn(string $r): bool => str_starts_with($r, 'ERR:'))) === 3);
     check('S14 the CRN exists once in the installation', (int)scalar($pdoA, "SELECT COUNT(*) FROM shipment_refs WHERE crn_unique='CRN900077' AND active=1") === 1);
+    // S15: cancelling keeps the CRN and PO reserved, archives nothing, and the history stays append-only
+    as_user("carla", "operator", [...$OPERATOR, "shipments.cancel"]);
+    $s15 = attempt(fn() => save_shipment(base_form(["company" => "Acme Test BV", "crn" => [1 => "CRN900088"], "po" => [1 => "PO-S15-1"]])));
+    check("S15 shipment with CRN and PO created", $s15["ok"], $s15["err"]);
+    $archiveBefore = (int)scalar($pdoA, "SELECT COUNT(*) FROM shipment_refs_archive");
+    $c15 = attempt(fn() => cancel_shipment($s15["sh"], "Motivo de teste do cancelamento"));
+    check("S15 cancel accepted", $c15["ok"], $c15["err"]);
+    check("S15 the cancelled shipment is marked Cancelled", scalar($pdoA, "SELECT cmr_status FROM shipments WHERE sh=?", [$s15["sh"]]) === "Cancelled");
+    check("S15 the CRN and the PO stay reserved (active line kept)", (int)scalar($pdoA, "SELECT COUNT(*) FROM shipment_refs WHERE sh=? AND active=1 AND crn_unique=? AND po_key=?", [$s15["sh"], "CRN900088", "PO-S15-1"]) === 1);
+    check("S15 cancelling archives nothing", (int)scalar($pdoA, "SELECT COUNT(*) FROM shipment_refs_archive") === $archiveBefore);
+    check("S15 one Cancelled history event", (int)scalar($pdoA, "SELECT COUNT(*) FROM history WHERE sh=? AND event_type=\x27Cancelled\x27", [$s15["sh"]]) === 1);
+    $reuse = attempt(fn() => save_shipment(base_form(["company" => "Acme Test BV", "crn" => [1 => "CRN900088"]])));
+    check("S15 a new shipment cannot take the reserved CRN", !$reuse["ok"], $reuse["sh"]);
+    check("S15 the refused reuse left only the cancelled owner on that CRN", (int)scalar($pdoA, "SELECT COUNT(*) FROM shipment_refs WHERE crn_unique=? AND sh<>?", ["CRN900088", $s15["sh"]]) === 0);
+    $tamper = attempt(fn() => $pdoA->prepare("UPDATE history SET details=\x27x\x27 WHERE sh=?")->execute([$s15["sh"]]));
+    check("S15 history rows cannot be updated (append-only trigger)", !$tamper["ok"]);
 } catch (Throwable $e) {
     $fail++;
     echo "FAIL unexpected error: " . $e->getMessage() . "\n" . $e->getTraceAsString() . "\n";

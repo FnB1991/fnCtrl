@@ -109,6 +109,11 @@ if ($dsn === '') {
         check('C partial install exits 1', $codeC === 1, substr($outC, -300));
         check('C partial install explains the leftover tables', str_contains($outC, 'already has 1 table') && str_contains($outC, 'config.php'));
         check('C partial install drops nothing (probe table kept)', (int)$partialPdo->query("SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = '$partialDb' AND table_name = 'interrupted_probe'")->fetchColumn() === 1);
+        // D. recovery: the operator empties the interrupted database by hand, then the installer runs to the end
+        $partialPdo->exec("DROP TABLE interrupted_probe");
+        [$codeD, $outD] = $run($partialDb);
+        check("D after manual cleanup the installer completes (exit 0)", $codeD === 0, substr($outD, -300));
+        check("D recovery writes config.php in the copy", is_file($configCopy));
         $admin->exec("DROP DATABASE `$partialDb`");
     } finally {
         $admin->exec("DROP DATABASE IF EXISTS `$db`");
