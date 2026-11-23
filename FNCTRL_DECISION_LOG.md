@@ -336,6 +336,35 @@ not cancel the decisions it implemented.
 - Status: Approved (a, b, c, d). Implementation of (a) and (d) in this commit; (c) pending
   physical validation.
 
+### DL-022 — CRN/PO stage 2: technical closure with recorded operational pendencies
+- Date: 2026-11-23
+- Decision Type: Approval
+- Decision:
+  1. Stage 2 is closed technically on commit `d2c4d9a` of `feat/crn-po-model-stage2`,
+     on the evidence listed below.
+  2. Physical validation of labels with CRN and PO on one line (DL-021, item c) stays
+     pending as an operational validation. It is not recorded as physically approved.
+  3. The failure of `tests/v161_update_apply_regression_test.php` in the WSL test
+     environment is accepted as an environment pendency (see FNCTRL_ENGINEERING_DECISIONS,
+     2026-11-23). It is not classified as a pass. The test is not weakened.
+  4. `FNCTRL_PLANO_TECNICO_REFERENCIAS.md` is not deleted. Its status is in
+     `FNCTRL_REFERENCIAS_STATUS_CONSOLIDADO.md`. Deleting the original needs Felipe's
+     authorization.
+  5. Stage 3 and Dark Mode are neither approved nor started.
+- Scope: closure of stage 2 only. No new business rule.
+- Rationale: Felipe's closure instruction of 2026-11-23.
+- Approved by: Felipe
+- Evidence:
+  - HTTP test `tests/crn_po_stage2_http_test.php` against the local test server on WSL:
+    18 passed, 0 failed, on `d2c4d9a`.
+  - MariaDB 11.8.6 test `tests/crn_po_stage2_mariadb_test.php`: ALL OK, scenarios S1 to
+    S14, on `d2c4d9a`.
+  - Full suite `php bin/run-tests.php` on `d2c4d9a`: lint 215/215; tests 130/131. The
+    failing test is `v161_update_apply_regression_test.php`. PHPStan and Pest not installed.
+  - The same three checks of `v161` fail on `8246bee`, the base of the branch. No commit
+    of the branch changes `app/core/system_updates.php` or that test.
+- Status: Approved. Stage 2 is closed technically. Items 2, 3 and 4 stay open.
+
 ## Not recorded on purpose
 - The 14 pending decisions in `FNCTRL_ENGINEERING_DECISIONS.md`: no formal approval.
 - Update Engine 1C.x work: no evidence of owner approval. Code comments are

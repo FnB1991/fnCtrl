@@ -209,3 +209,49 @@ authorization.
   takes a per-call minimum size.
 - Pending: MariaDB run of the new commit (S11 changed); HTTP test; physical check of
   labels (decision c).
+
+### 2026-11-23 — CRN/PO stage 2: technical closure and environment pendency (DL-022)
+- Closed technically on `d2c4d9a`. Evidence and scope: DL-022.
+- HTTP test (`tests/crn_po_stage2_http_test.php`): 18 passed, 0 failed, on the WSL test
+  server, with a fresh test installation, real logins with cookie jars per role, a
+  shipment with a CRN reference, and database snapshots before and after each request.
+- MariaDB 11.8.6 test (`tests/crn_po_stage2_mariadb_test.php`): ALL OK, S1 to S14, on
+  WSL, with the test users of `fnctrl_test_*`. Its temporary databases were dropped.
+- Full suite on WSL: lint 215/215; tests 130/131. Pending: one test, see below.
+
+#### Environment pendency: `v161_update_apply_regression_test.php`
+- Observed: on WSL (Ubuntu, PHP 8.6.0 from the Sury repository, MariaDB 11.8.6), the
+  test reports `update_apply regression: 29 scenarios, 0 skipped, 3 failed checks`.
+  The three failing checks are:
+  - `[opcache_false] child really ran without OPcache (replaced function used)`
+  - `[opcache_throws] WARNING for opcache_reset() throwing ...`
+  - `[opcache_true] control: no OPcache warning when the reset succeeds`
+- Why it is about OPcache: the three checks are the only ones that depend on the
+  state of OPcache in the CLI. The test itself documents that it runs its children with
+  `php -n -d extension=zip`, so that OPcache is not loaded, and that normal runs expect
+  `opcache.enable_cli=0`. On this WSL, the child still reports the OPcache function
+  as active, and the control run prints the "reset returned false" warning. The test's
+  assumption about OPcache does not hold on this PHP build. This is a diagnosis from the
+  test output, not a root cause confirmed by inspecting the PHP build.
+- Not a regression of stage 2: on `8246bee` (the base of `feat/crn-po-model-stage2`,
+  which is `main`), the same test gives the same three failed checks. No commit of the
+  branch changes `app/core/system_updates.php`, the test or the update flow.
+- Tests that passed in the same run: the other 130 tests of the suite, including the
+  stage 2 static, CMR, labels and changelog tests, and the whole MariaDB and HTTP runs
+  above. The 29 update scenarios were run, none skipped; the three failed checks are the
+  only failures.
+- Not weakened: the test was not changed, and its checks were not reclassified as passes.
+- Reproduce (read only, on WSL):
+  ```
+  php -n -m | grep -i opcache
+  php -n -r 'var_dump(function_exists("opcache_reset"), ini_get("opcache.enable_cli"));'
+  php -m | grep -i opcache
+  php -i | grep -i "opcache.enable_cli"
+  php tests/v161_update_apply_regression_test.php | tail -3
+  ```
+  If `php -n -m` still lists opcache, OPcache is built into this PHP binary and cannot be
+  unloaded with `-n`. That would confirm the cause above.
+- Resolution options, no change to the test: run this test on a PHP build where OPcache is
+  not built in, or accept it as an environment pendency in the test environment until
+  that build is available. Any change to the test's expectations needs a separate decision.
+- Owner: Felipe decides whether the pendency is accepted for closing stage 2 (DL-022, item 3).
