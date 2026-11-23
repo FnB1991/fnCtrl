@@ -33,8 +33,25 @@ function migration_backup(): string {
  */
 function run_pending_migrations(): array
 {
+    // v1.6.1 (production readiness): two runs at the same time (two admins, or the web and the command line) could both
+    // read the same "pending" list and apply the same DDL twice. One named lock, held for the whole run, prevents that.
+    // The session sql_mode is still read first (before anything else touches the database); then the lock is taken
+    // without waiting, so a second run is refused with a clear message instead of queueing up.
     $pdo = db();
     $sqlMode = sql_session_mode($pdo);
+    $got = $pdo->query("SELECT GET_LOCK('fncontrol_migrations', 0)")->fetchColumn();
+    if ((int)$got !== 1) {
+        throw new RuntimeException('Database update already running in another session; wait for it to finish and try again.');
+    }
+    try {
+        return run_pending_migrations_locked($pdo, $sqlMode);
+    } finally {
+        try { $pdo->query("SELECT RELEASE_LOCK('fncontrol_migrations')"); } catch (Throwable $e) { /* connection gone: the lock ends with it */ }
+    }
+}
+
+function run_pending_migrations_locked(PDO $pdo, string $sqlMode): array
+{
     migration_table_ready();
     $done = $pdo->query('SELECT version FROM schema_migrations')->fetchAll(PDO::FETCH_COLUMN);
     $plan = [];

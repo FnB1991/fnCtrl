@@ -1,0 +1,142 @@
+# fnControl 1.6.1 — fresh installation
+
+This document is for a **new** installation only. To update an installation that already runs fnControl, use
+`UPGRADE.md`. The installer refuses to run over an existing installation (it stops if `config.php` exists or if the
+database already has tables), so a mistake here cannot overwrite live data.
+
+Read `PRODUCTION_AUDIT_v1.6.1.md` for open risks, and `SECURITY.md` for the configuration checklist.
+
+## 1. Requirements
+
+| Item | Requirement |
+|---|---|
+| PHP | 8.3 or newer (installer minimum: 8.3.0) |
+| PHP extensions | `pdo_mysql`, `sodium`, `mbstring`, `gd`, `zlib`, `json`, `posix`, `zip`, `fileinfo` |
+| Database | **MariaDB 11.8** (the version the project targets). MySQL is not supported: the migrations use MariaDB-only syntax. |
+| Web server | Nginx (or Apache) with PHP-FPM. The document root must be the project's `public/` folder. See `nginx-example.conf`. |
+| TLS | HTTPS only. Users log in with passwords and TOTP codes; the session cookie is `Secure`. |
+| Outbound network | HTTPS to `licence.fnsolutions.online` (licence check, every minute). See `PRODUCTION_AUDIT_v1.6.1.md` F-10. |
+| Operating system user | A dedicated site user (not root, not the web server user). The installer refuses to run as root. |
+
+Check PHP's extensions before you begin:
+
+    php -m | grep -Ei 'pdo_mysql|sodium|mbstring|gd|zlib|json|posix|zip|fileinfo'
+
+## 2. Create the database
+
+Run this as a database administrator. Choose your own names and a long random password. Do not commit the password
+to any file.
+
+    CREATE DATABASE fncontrol CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+    CREATE USER 'fncontrol'@'localhost' IDENTIFIED BY '<long random password>';
+    GRANT ALL PRIVILEGES ON fncontrol.* TO 'fncontrol'@'localhost';
+    FLUSH PRIVILEGES;
+
+The grant needs the TRIGGER privilege, which `ALL PRIVILEGES` includes. The schema creates triggers.
+
+Make sure the database server runs with `sql_mode` that does not include `ORACLE` or `MSSQL`; the migration runner
+refuses those modes.
+
+## 3. Put the files on the server
+
+Upload the release ZIP and extract it into the site folder, for example `/home/<site-user>/htdocs/<site>/`.
+The folder should look like this:
+
+    <site>/
+      app/  bin/  data/  lang/  sql/  public/  storage/  docs/
+      composer.json  config.sample.php  VERSION  README.md  CHANGELOG.md  LICENSES.md
+      release/production/ (this documentation)
+
+There is no `config.php` in the package. The installer writes it. The package contains no secrets, no database
+dumps, and no test files.
+
+## 4. Permissions
+
+Run these as root, replacing the names. `<php-user>` is the user PHP-FPM runs as (for CloudPanel it is usually the
+site user).
+
+    chown -R <site-user>:<site-user> /home/<site-user>/htdocs/<site>
+    find /home/<site-user>/htdocs/<site> -type d -exec chmod 750 {} \;
+    find /home/<site-user>/htdocs/<site> -type f -exec chmod 640 {} \;
+    chmod 700 /home/<site-user>/htdocs/<site>/storage/secrets
+    chmod 750 /home/<site-user>/htdocs/<site>/storage/backups   # created by the installer if missing
+    chmod 750 /home/<site-user>/htdocs/<site>/storage/uploads /home/<site-user>/htdocs/<site>/storage/updates \
+              /home/<site-user>/htdocs/<site>/storage/verification /home/<site-user>/htdocs/<site>/storage/migrations
+
+`storage/` must be writable by the PHP user and must **not** be inside the document root. The application creates the
+TOTP key in `storage/secrets/totp.key` with mode 0600.
+
+## 5. Run the installer (command line, as the site user)
+
+First the checks only. This changes nothing:
+
+    cd /home/<site-user>/htdocs/<site>
+    sudo -u <site-user> -H php bin/fncontrol-install.php --check
+
+Then the installation. Without options it asks everything:
+
+    sudo -u <site-user> -H php bin/fncontrol-install.php
+
+Non-interactive form (the database password is read from the environment, never from the command line):
+
+    export FNCONTROL_DB_PASS='<database password>'
+    sudo -u <site-user> -H env FNCONTROL_DB_PASS="$FNCONTROL_DB_PASS" php bin/fncontrol-install.php \
+      --lang=en --db-host=127.0.0.1 --db-port=3306 --db-name=fncontrol --db-user=fncontrol \
+      --base-url=https://<your-domain> --timezone=Europe/Amsterdam \
+      --admin-login=<admin-login> --admin-name="<Admin Name>" --yes
+    unset FNCONTROL_DB_PASS
+
+Do **not** add `--demo` in production. It loads sample shipments.
+
+The installer runs in this order: checks, storage folders, `schema.sql`, migrations 001 to 009 recorded as applied,
+CMR field positions, migrations 010 and later, settings, the first admin account, the TOTP key, and finally
+`config.php`. `config.php` is written last, so a failed run never leaves a half-configured system.
+
+At the end it prints the first admin's **temporary password** once. Save it in your password manager. The first
+login forces a password change, and admins must set up two-step verification (TOTP) before they can use the system.
+
+## 6. Web server
+
+Use `release/production/nginx-example.conf` as the starting point. Key points:
+- `root` points to `<site>/public`, not to `<site>`.
+- HTTPS only, with a redirect from port 80.
+- `Strict-Transport-Security` is sent by the HTTPS vhost only.
+- Deny direct access to `*.env`, `*.sql`, `*.log`, `*.md`, `*.csv`, `*.zip`, and to dot-files.
+- No caching of `index.php`, `login.php`, PDF endpoints, or authenticated pages.
+
+Reload the web server after changes.
+
+## 7. Scheduled jobs (cron, as the site user)
+
+    # Privacy housekeeping: login attempts after 30 days, history IPs after 90 days (see F-01 for the IP caveat)
+    17 3 * * * php /home/<site-user>/htdocs/<site>/bin/fncontrol-housekeeping.php >/dev/null 2>&1
+    # Online licence check (required). Runs every minute.
+    * * * * * php /home/<site-user>/htdocs/<site>/bin/fncontrol-license-check.php >/dev/null 2>&1
+
+Install both. Without the licence check, the installation's licence state is not refreshed.
+
+## 8. Verify the installation
+
+1. `php bin/fncontrol-install.php --check` reports all items OK.
+2. Open `https://<your-domain>/`. You are redirected to the login page with a valid certificate and no PHP error text.
+3. Log in as the admin with the temporary password. You are asked to change it.
+4. Set up two-step verification (TOTP) when asked.
+5. Open the licence page (route `license`). It should show an active licence, or a clear state if the licence is trial or not included.
+6. Open the update-database page (route `update-database`). It should show "no pending migrations".
+7. Check the response headers (for example with `curl -sI https://<your-domain>/login.php`): `Content-Security-Policy`,
+   `X-Content-Type-Options: nosniff`, `Referrer-Policy: same-origin`, and `Strict-Transport-Security` (from Nginx).
+8. Create one test shipment, print its CMR, and delete it only if your process allows deletion. (Shipments are
+   cancelled, not deleted, in normal use.)
+9. Confirm `storage/secrets/totp.key` exists with mode 0600, and back it up separately (see `SECURITY.md`).
+
+## 9. Troubleshooting
+
+| Symptom | Cause and fix |
+|---|---|
+| "fnControl is not configured" (503) | `config.php` is missing. Run the installer again on a fresh database, or restore `config.php` from backup. |
+| Installer says "database already has tables" | You are pointing at an existing database. Use a new database name, or follow `UPGRADE.md`. |
+| Installer says an extension is missing | Install the PHP package (for Debian/Ubuntu, `php8.3-zip`, `php8.3-gd`, and so on) and check with `php -m`. |
+| "Database update already running in another session" | Another migration run is active. Wait and retry. If no run is active, the lock is held by a dead connection and will clear when MariaDB closes it. |
+| TOTP error "key missing" | `storage/secrets/totp.key` is gone but 2FA secrets exist. Restore the key from backup. Do not create a new key. |
+| Blank page or 500 | Read the PHP error log (`display_errors` is off in production by design). |
+| Licence blocks the system | Check outbound HTTPS to `licence.fnsolutions.online` and the cron job. Contact the supplier. |

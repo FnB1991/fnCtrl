@@ -1,6 +1,10 @@
 <?php
 declare(strict_types=1);
 
+/* v1.6.1: production mode by default. PHP errors go to the server log, never into the page (stack traces and paths
+   would leak to the browser). config.php 'app' => ['debug' => true] turns the display back on for diagnosis only. */
+ini_set('display_errors', '0');
+ini_set('log_errors', '1');
 $GLOBALS['CSP_NONCE'] = base64_encode(random_bytes(16));
 if (!function_exists('csp_nonce')) {
     function csp_nonce(): string { return (string)($GLOBALS['CSP_NONCE'] ?? ''); }
@@ -17,6 +21,11 @@ $sendSecurityHeaders = static function (bool $enforce) use ($cspPolicy): void {
     header('Cross-Origin-Opener-Policy: same-origin');
     header('X-Robots-Tag: noindex, nofollow');
     header('X-XSS-Protection: 0');
+    // v1.6.1: stop browsers from sniffing a response into another content type (uploaded logos, PDFs, JSON), and do not
+    // leak full document URLs (which carry shipment numbers) to other sites. Strict-Transport-Security is set by the
+    // web server (see release/production/nginx-example.conf) because only the HTTPS vhost may send it.
+    header('X-Content-Type-Options: nosniff');
+    header('Referrer-Policy: same-origin');
 };
 $ROOT = dirname(__DIR__, 2);
 $configFile = $ROOT . '/config.php';
@@ -28,6 +37,7 @@ if (!is_file($configFile)) {
     exit('fnControl is not configured. Contact the system administrator.');
 }
 $GLOBALS['CONFIG'] = require $configFile;
+if (!empty($GLOBALS['CONFIG']['app']['debug'])) { ini_set('display_errors', '1'); }
 $enforce = (bool)($GLOBALS['CONFIG']['csp_enforce'] ?? true);
 $sendSecurityHeaders($enforce);
 /* v1.4.0-pl1: the installation's own time zone (config app.timezone), Amsterdam when missing or invalid */

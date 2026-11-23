@@ -1,6 +1,6 @@
 {
     "name": "fnb/fncontrol",
-    "description": "fnControl — CMR, pallet labels and loading dock (PHP 8.5 + MariaDB)",
+    "description": "fnControl — CMR, pallet labels and loading dock (PHP 8.3+ + MariaDB)",
     "type": "project",
     "license": "proprietary",
     "require": {

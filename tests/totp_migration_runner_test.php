@@ -13,7 +13,7 @@ class TotpMigrationPDO extends PDO {
     public function __construct(){}
     public function exec(string $statement):int|false{$this->execs[]=$statement;return 0;}
     public function prepare(string $query,array $options=[]):PDOStatement|false{return new TotpMigrationStatement($this,$query);}
-    public function query(string $query,?int $fetchMode=null,mixed ...$fetchModeArgs):PDOStatement|false{$s=new TotpMigrationStatement($this,$query);if($query==='SELECT @@SESSION.sql_mode')$s->column='STRICT_TRANS_TABLES,NO_ENGINE_SUBSTITUTION';/* v1.6.1 1C.3b: the runner reads the session sql_mode first */if(str_starts_with($query,'SELECT version FROM schema_migrations')){$done=[];foreach(glob(dirname(__DIR__).'/sql/migrations/*.sql')?:[] as $f)if(basename($f)!=='015_totp_2fa.sql')$done[]=basename($f);$s->rows=$done;}return $s;}
+    public function query(string $query,?int $fetchMode=null,mixed ...$fetchModeArgs):PDOStatement|false{$s=new TotpMigrationStatement($this,$query);if(str_starts_with($query,'SELECT GET_LOCK(')||str_starts_with($query,'SELECT RELEASE_LOCK('))$s->column=1;/* v1.6.1: named migration lock is free */if($query==='SELECT @@SESSION.sql_mode')$s->column='STRICT_TRANS_TABLES,NO_ENGINE_SUBSTITUTION';/* v1.6.1 1C.3b: the runner reads the session sql_mode first */if(str_starts_with($query,'SELECT version FROM schema_migrations')){$done=[];foreach(glob(dirname(__DIR__).'/sql/migrations/*.sql')?:[] as $f)if(basename($f)!=='015_totp_2fa.sql')$done[]=basename($f);$s->rows=$done;}return $s;}
 }
 $GLOBALS['totp_migration_pdo']=new TotpMigrationPDO();
 function db():PDO{return $GLOBALS['totp_migration_pdo'];}

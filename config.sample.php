@@ -20,6 +20,7 @@ return [
         'base_url' => '',
         'installed' => true,
         'app_secret' => 'GENERATE_A_RANDOM_64_CHARACTER_SECRET',
+        // 'debug' => false, // v1.6.1: true only while diagnosing a problem: PHP errors would then appear in the page.
     ],
     // Optional (v1.2.7-pl22): require signed update packages. Create the key pair on your own computer with
     // php bin/fncontrol-update-sign.php keygen <secret-key-file>, then paste the printed public key here.

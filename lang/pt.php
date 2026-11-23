@@ -1345,6 +1345,8 @@ A senha do banco é digitada sem aparecer ou lida de FNCONTROL_DB_PASS; ela nunc
 'setup_err_place_city'=>'Preencha o local de emissão (máx. 80 caracteres).',
 'install_err_posix'=>'Falta a extensão posix do PHP, então o instalador não consegue confirmar que não está rodando como root. Ative a posix no PHP de linha de comando e tente de novo.',
 'install_check_ext_posix'=>'Extensão do PHP',
+'install_check_ext_zip'=>'Extensão do PHP',
+'install_check_ext_fileinfo'=>'Extensão do PHP',
 'install_err_config_link'=>'Este sistema de arquivos não aceita hard links, então o config.php não pode ser criado de forma atômica. Nada foi publicado. Instale num sistema de arquivos Linux comum (por exemplo ext4).',
 'ref_title'=>'Formato das referências',
 'ref_step'=>'Referências',

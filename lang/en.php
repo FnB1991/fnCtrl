@@ -1345,6 +1345,8 @@ The database password is typed without echo or read from FNCONTROL_DB_PASS; it i
 'setup_err_place_city'=>'Fill in the place of issue (max. 80 characters).',
 'install_err_posix'=>'The PHP extension posix is missing, so the installer cannot confirm it is not running as root. Enable posix for PHP on the command line and try again.',
 'install_check_ext_posix'=>'PHP extension',
+'install_check_ext_zip'=>'PHP extension',
+'install_check_ext_fileinfo'=>'PHP extension',
 'install_err_config_link'=>'This filesystem does not allow hard links, so config.php cannot be created atomically. Nothing was published. Install on a regular Linux filesystem (for example ext4).',
 'ref_title'=>'Reference format',
 'ref_step'=>'References',

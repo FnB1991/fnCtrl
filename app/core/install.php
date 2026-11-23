@@ -14,7 +14,7 @@ require_once __DIR__ . '/sql_statements.php';
  */
 
 const FN_INSTALL_MIN_PHP = '8.3.0';
-const FN_INSTALL_EXTENSIONS = ['pdo_mysql', 'sodium', 'mbstring', 'gd', 'zlib', 'json', 'posix'];
+const FN_INSTALL_EXTENSIONS = ['pdo_mysql', 'sodium', 'mbstring', 'gd', 'zlib', 'json', 'posix', 'zip', 'fileinfo'];
 const FN_INSTALL_STORAGE = ['backups', 'migrations', 'secrets', 'updates', 'uploads', 'verification'];
 /** Data parts of 001..009 that schema.sql and data/cmr_field_positions_mm.csv do not contain (all idempotent). */
 const FN_INSTALL_DATA_MIGRATIONS = ['009_cmr_carton_unit.sql'];

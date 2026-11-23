@@ -68,6 +68,7 @@ final class SpRecordingPdo extends PDO
     {
         $this->log[] = 'query:' . $query;
         $value = $query === 'SELECT @@SESSION.sql_mode' ? $this->sqlMode : false;
+        if (str_starts_with($query, 'SELECT GET_LOCK(') || str_starts_with($query, 'SELECT RELEASE_LOCK(')) { $value = 1; } /* v1.6.1: named migration lock is free */
         $rows = str_starts_with($query, 'SELECT version FROM schema_migrations') ? $this->done : [];
         return new class ($value, $rows) extends PDOStatement {
             public function __construct(private mixed $value, private array $rows)
@@ -293,6 +294,9 @@ $run = static function (array $files, mixed $sqlMode = 'STRICT_TRANS_TABLES') us
 };
 $onlyInfra = static function (array $log): bool {
     foreach ($log as $entry) {
+        if (str_starts_with($entry, 'query:SELECT GET_LOCK(') || str_starts_with($entry, 'query:SELECT RELEASE_LOCK(')) {
+            continue; // v1.6.1: the named migration lock is infrastructure, not a migration statement
+        }
         if (str_starts_with($entry, 'exec:') && !str_contains($entry, 'CREATE TABLE IF NOT EXISTS schema_migrations')) {
             return false; // a migration statement
         }

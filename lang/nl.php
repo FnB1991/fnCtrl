@@ -1345,6 +1345,8 @@ Het databasewachtwoord wordt onzichtbaar ingetypt of gelezen uit FNCONTROL_DB_PA
 'setup_err_place_city'=>'Vul de plaats van opmaak in (max. 80 tekens).',
 'install_err_posix'=>'De PHP-extensie posix ontbreekt, dus de installatie kan niet controleren dat deze niet als root draait. Schakel posix in voor PHP op de opdrachtregel en probeer opnieuw.',
 'install_check_ext_posix'=>'PHP-extensie',
+'install_check_ext_zip'=>'PHP-extensie',
+'install_check_ext_fileinfo'=>'PHP-extensie',
 'install_err_config_link'=>'Dit bestandssysteem staat geen hard links toe, dus config.php kan niet atomair worden aangemaakt. Er is niets gepubliceerd. Installeer op een gewoon Linux-bestandssysteem (bijvoorbeeld ext4).',
 'ref_title'=>'Referentieformaat',
 'ref_step'=>'Referenties',

@@ -1,0 +1,37 @@
+name: CI
+
+# Runs on every push and pull request. A failing step fails the workflow, so a release
+# branch cannot be marked green while lint or tests are failing.
+on:
+  push:
+    branches: [main, 'release/**', 'integration/**']
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up PHP 8.3
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: pdo_mysql, sodium, mbstring, gd, zlib, zip, fileinfo, posix
+          tools: none
+
+      - name: Lint, test suite (run-tests.php)
+        run: php bin/run-tests.php
+
+      - name: Release package integrity (built from tracked files)
+        run: |
+          set -e
+          git archive --format=zip --prefix=fnctrl/ HEAD -o /tmp/fnctrl-ci.zip
+          unzip -tq /tmp/fnctrl-ci.zip
+          # Secrets and local data must never be part of a release archive.
+          if unzip -l /tmp/fnctrl-ci.zip | grep -E 'fnctrl/(config\.php|\.env|storage/(secrets|backups)/[^.]|.*\.sql\.gz$)'; then
+            echo "Forbidden file found in archive" >&2; exit 1
+          fi
