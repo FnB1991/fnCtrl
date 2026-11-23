@@ -146,8 +146,8 @@ if ($dsn === '') {
         if ($tmpBase === false || !is_dir($tmpBase)) throw new RuntimeException('temporary directory unavailable');
         $copyRoot = $tmpBase . '/fn-inst-' . bin2hex(random_bytes(4));
         if (!mkdir($copyRoot, 0700)) throw new RuntimeException("cannot create $copyRoot");
+        $copy = $copyRoot; // set before the checks below, so the finally block removes it even if a check fails
         if (is_link($copyRoot) || !is_dir($copyRoot) || realpath($copyRoot) !== $copyRoot) throw new RuntimeException("$copyRoot is not a real directory");
-        $copy = $copyRoot;
 
         $stats = ['excluded' => 0, 'links' => 0, 'special' => 0];
         inst_test_copy_tree($root, $copy, $stats);
