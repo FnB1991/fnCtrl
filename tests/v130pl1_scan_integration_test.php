@@ -73,6 +73,8 @@ check('JS: no double start; stream discarded if hidden/complete after the permis
 check('scripts are external (CSP script-src self)',str_contains($view,"asset_url('assets/vendor/jsQR.js')")&&!preg_match('/<script>(?!<)/',$view));
 check('jsQR vendored unchanged (v1.4.0 build)',hash_file('sha256',"$root/public/assets/vendor/jsQR.js")==='bc40c8a15196236b2314db0856f72ca0b49980cd5413b8c852a7349f5fee0859');
 check('camera stops when the page is hidden',str_contains($js,"visibilitychange")&&str_contains($js,'getTracks().forEach(t=>t.stop())'));
-check('confirmation reuses loading-save (same rules as the dialog)',str_contains($view,"app_url('loading-save')"));
+// 2026-11-24 (issue #3, "Camada 2"): a single-shipment session still posts to loading-save, exactly as before -- only
+// a combined (2+ shipments) session now posts to loading-save-batch instead (see v170_scan_group_wiring_test.php).
+check('confirmation reuses loading-save for a single shipment (same rules as the dialog), loading-save-batch for a group',str_contains($view,"app_url(\$group?'loading-save-batch':'loading-save')"));
 foreach(['en','pt','nl'] as $l){$L=require "$root/lang/$l.php";$miss=array_filter(['scan_pallets','scan_title','scan_start_camera','scan_stop_camera','scan_ready','scan_manual_label','scan_manual_add','scan_ok','scan_duplicate','scan_wrong_shipment','scan_invalid','scan_invalid_token','scan_unknown','scan_void','scan_not_pending','scan_network_error','scan_camera_denied','scan_camera_unavailable','scan_complete','scan_state_done','scan_state_missing','scan_back_to_list','pallet_n'],fn($k)=>empty($L[$k]));check("$l has the scan texts",!$miss);}
 exit($fail===0?0:1);

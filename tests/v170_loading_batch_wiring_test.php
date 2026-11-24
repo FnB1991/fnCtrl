@@ -21,13 +21,19 @@ check('shipments.php: mark_loaded_batch() refuses an incomplete member before to
 check('shipments.php: every shipment in a batch shares one loading_event_id',str_contains($shipments,'$eventId=uuidv4();$loaded=[];')&&str_contains($shipments,'mark_loaded($sh,$d,$eventId);'));
 
 check('view: batch-select column only rendered for users who can confirm loading',substr_count($view,"can('loading.confirm')")>=3);
-check('view: a row\'s checkbox is disabled unless the shipment is fully scanned (or has no pallets)',str_contains($view,'$scannable=(int)$r[\'pallet_total\']===0||(int)$r[\'pallet_scanned\']>=(int)$r[\'pallet_total\'];')&&str_contains($view,"<?=\$scannable?'':'disabled'?>"));
+// 2026-11-24 (issue #3, "Camada 2"): the checkbox is no longer disabled when a shipment isn't fully scanned -- it now
+// also drives the new "Escanear selecionadas" button, which doesn't need the shipment scanned yet. Scannability is
+// still computed and carried as data-batch-scannable, which gates only the CONFIRM button (see v170_scan_group_wiring_test.php).
+check('view: a row\'s checkbox is always selectable; scannability is carried as data-batch-scannable, not a disabled attribute',str_contains($view,'$scannable=(int)$r[\'pallet_total\']===0||(int)$r[\'pallet_scanned\']>=(int)$r[\'pallet_total\'];')&&!preg_match('/loading-batch-check[^>]*\bdisabled\b/',$view));
 check('view: the batch dialog posts every selected SH and reuses the real confirm fields',str_contains($view,'id="loading-batch-sh-list"')&&str_contains($view,'name="carrier_choice"')&&str_contains($view,'name="loaded_at_local"'));
 
 check('loading-data JSON now exposes pallet_total/pallet_scanned for the batch checkbox',str_contains($idx,"pallet_total,(SELECT COUNT(*) FROM pallets p WHERE p.sh=s.sh AND p.status='active' AND p.scanned_at IS NOT NULL) pallet_scanned"));
 
 check('JS: refreshLoadingTable() rebuilds the batch checkbox column on every poll, not just on first load',str_contains($js,'loadingBatchScannable(x)')&&str_contains($js,"cb.className='loading-batch-check'"));
-check('JS: a checked-but-now-incomplete row is never silently re-checked after a refresh',str_contains($js,'if(prevChecked.has(x.sh)&&scannable)cb.checked=true;'));
+// 2026-11-24 (issue #3, "Camada 2"): a refresh now restores a checked row regardless of scannability -- the checkbox
+// also drives the scan-together button, which a not-yet-scanned shipment can still use. The CONFIRM button is what
+// stays gated by scannability (see app.js's updateLoadingBatchBar(), covered in v170_scan_group_wiring_test.php).
+check('JS: a checked row survives a refresh (selection now also drives the scan-together button, not just confirm)',str_contains($js,'if(prevChecked.has(x.sh))cb.checked=true;'));
 check('JS: live polling pauses while the batch dialog is open, same as the single-shipment one',substr_count($js,"document.getElementById('loading-batch-dialog')?.open")>=2);
 check('JS: the batch dialog posts to loading-save-batch and reloads only once it is marked ok',str_contains($js,"fetch('index.php?p=loading-save-batch'"));
 

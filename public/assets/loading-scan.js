@@ -23,10 +23,15 @@
  function say(text,kind){status.textContent=text;status.className='scan-status scan-'+kind;}
  function fill(t,v){return String(t||'').replace(/\{(\w+)\}/g,(m,k)=>v[k]!==undefined?v[k]:m);}
  function render(r){page.querySelector('[data-scan-count]').textContent=r.scanned;page.querySelector('[data-scan-total]').textContent=r.total;
-  (r.pallets||[]).forEach(p=>{const li=list.querySelector('[data-pallet-no="'+p.no+'"]');if(!li)return;li.classList.toggle('scanned',!!p.scanned);const st=li.querySelector('.scan-pallet-state');if(st)st.textContent=p.scanned?d.stateDone:d.stateMissing;});
+  // 2026-11-24 (issue #3, Camada 2): a combined session's response items carry their own 'sh' (a single-shipment
+  // session's items do not -- there is only one shipment, d.sh), so data-scan-key disambiguates "pallet 1 of A" from
+  // "pallet 1 of B" when both are on screen together; data-pallet-no alone would match the first one it found.
+  (r.pallets||[]).forEach(p=>{const key=(p.sh||d.sh)+'|'+p.no;const li=list.querySelector('[data-scan-key="'+CSS.escape(key)+'"]')||list.querySelector('[data-pallet-no="'+p.no+'"]');if(!li)return;li.classList.toggle('scanned',!!p.scanned);const st=li.querySelector('.scan-pallet-state');if(st)st.textContent=p.scanned?d.stateDone:d.stateMissing;});
   // Complete whatever the result of this particular scan (e.g. a retried last scan answers "duplicate"): stop the camera.
   const inc=document.getElementById('scan-incomplete');
   if(inc){const missing=Math.max(0,r.total-r.scanned);const cb=inc.querySelector('input');inc.hidden=missing===0;cb.disabled=missing===0;cb.required=missing>0;const t=inc.querySelector('[data-incomplete-text]');if(t)t.textContent=fill(d.msgIncomplete,{missing});}
+  // A combined session has no "load anyway" -- keep the confirm button disabled until the whole group is scanned.
+  if(confirmBox.dataset.group==='1'){const submitBtn=document.querySelector('#scan-confirm-form button[type="submit"]');if(submitBtn)submitBtn.disabled=!(r.total>0&&r.scanned>=r.total);}
   if(r.total>0&&r.scanned>=r.total&&!complete){complete=true;stop();confirmBox.scrollIntoView({behavior:'smooth',block:'start'});}}
  function enqueue(code,source){if(cancelling)return;if(source==='camera'&&queue.some(q=>q.code===code))return;queue.push({code,source,id:uuid(),user:d.user});saveQueue();pump();}
  async function pump(){

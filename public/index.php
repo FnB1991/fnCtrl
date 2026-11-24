@@ -45,7 +45,15 @@ if ($p==='loading-scan-api') {
     header('Content-Type: application/json; charset=utf-8'); header('Cache-Control: no-store');
     // A queued scan belongs to the user who made it: never record it under a different signed-in user (409, kept queued).
     if((string)($_POST['expected_user']??'')!==(string)($scanUser['login']??'')){http_response_code(409);echo json_encode(['ok'=>false,'user_mismatch'=>true,'error'=>t('scan_other_user')]);exit;}
-    try { echo json_encode(pallet_scan_record(db(),trim((string)($_POST['sh']??'')),(string)($_POST['code']??''),(string)($_POST['source']??'camera'),(string)($_POST['client_event_id']??''),(string)($scanUser['login']??'')),JSON_UNESCAPED_UNICODE); }
+    // 2026-11-24 (issue #3): 'sh' may be a single SH (unchanged path, exactly as before) or a comma-separated list
+    // from a combined scan session (Camada 2) -- only the >1 case uses the new group function.
+    $scanShList=array_values(array_filter(array_map('trim',explode(',',trim((string)($_POST['sh']??'')))),static fn($v)=>$v!==''));
+    try {
+        $scanResult=count($scanShList)>1
+            ?pallet_scan_record_group(db(),$scanShList,(string)($_POST['code']??''),(string)($_POST['source']??'camera'),(string)($_POST['client_event_id']??''),(string)($scanUser['login']??''))
+            :pallet_scan_record(db(),trim((string)($_POST['sh']??'')),(string)($_POST['code']??''),(string)($_POST['source']??'camera'),(string)($_POST['client_event_id']??''),(string)($scanUser['login']??''));
+        echo json_encode($scanResult,JSON_UNESCAPED_UNICODE);
+    }
     // 422 only for a bad request (the client drops it); any other failure (deadlock, DB down…) is 503 so the
     // queued scan is retried with the same client_event_id and is never lost.
     catch(ScanRequestException $e) { error_log('[fnControl][scan] rejected: '.$e->getMessage()); http_response_code(422); echo json_encode(['ok'=>false,'error'=>t('scan_network_error')]); }
@@ -56,7 +64,11 @@ if ($p==='loading-scan-reset') {
     // v1.3.0-pl3: cancel a scan session: the shipment's pallets go back to "not scanned" (scan_events keep the audit trail).
     require_post(); $resetUser=require_perm('loading.confirm'); csrf_check();
     header('Content-Type: application/json; charset=utf-8'); header('Cache-Control: no-store');
-    try { $n=pallet_scan_reset(db(),trim((string)($_POST['sh']??'')),(string)($resetUser['login']??'')); echo json_encode(['ok'=>true,'reset'=>$n]); }
+    $resetShList=array_values(array_filter(array_map('trim',explode(',',trim((string)($_POST['sh']??'')))),static fn($v)=>$v!==''));
+    try {
+        $n=count($resetShList)>1?pallet_scan_reset_group(db(),$resetShList,(string)($resetUser['login']??'')):pallet_scan_reset(db(),trim((string)($_POST['sh']??'')),(string)($resetUser['login']??''));
+        echo json_encode(['ok'=>true,'reset'=>$n]);
+    }
     catch(ScanRequestException $e) { http_response_code(422); echo json_encode(['ok'=>false,'error'=>t('err_unavailable_loading')]); }
     catch(Throwable $e) { error_log('[fnControl][scan-reset] '.$e->getMessage()); http_response_code(503); echo json_encode(['ok'=>false,'error'=>t('scan_network_error')]); }
     exit;

@@ -98,3 +98,95 @@ function pallet_scan_reset(PDO $pdo,string $sh,string $user): int {
     }catch(Throwable $e){if($pdo->inTransaction())$pdo->rollBack();throw $e;}
 }
 
+// 2026-11-24 (issue #3, "Camada 2"): a combined scan session covering several shipments at once, opened from the
+// Loading list's "Escanear selecionadas" button. The single-shipment functions above are untouched -- a session of
+// exactly 1 SH still goes through them (see the dispatch in public/index.php), so none of their existing behaviour
+// or tests change. These are only used once there are 2+ shipments in the session.
+
+/** Pallets of several shipments together, each item carrying its own 'sh' (the flat version has none, since a
+ *  single-shipment session has only one). Built from the already-tested pallet_scan_state(), not duplicated SQL. */
+function pallet_scan_state_group(PDO $pdo,array $shList): array {
+    $pallets=[];$scanned=0;
+    foreach($shList as $sh){
+        $s=pallet_scan_state($pdo,$sh);
+        foreach($s['pallets'] as $p){$p['sh']=$sh;$pallets[]=$p;}
+        $scanned+=$s['scanned'];
+    }
+    return ['pallets'=>$pallets,'scanned'=>$scanned,'total'=>count($pallets)];
+}
+
+/**
+ * Like pallet_scan_record() but for a combined session: which shipment a scanned pallet belongs to is read from the
+ * pallet's own record (pallets.sh), not declared by the caller -- a scan for a pallet outside $shList is still
+ * "wrong_shipment", just checked against the whole group instead of one SH. If ANY shipment in the group is no
+ * longer pending (someone else loaded or cancelled it mid-session), the whole session is refused as not_pending --
+ * same "nothing partially applied" rule as mark_loaded_batch(). Results: ok, duplicate, wrong_shipment, invalid,
+ * invalid_token, unknown, void, not_pending.
+ */
+function pallet_scan_record_group(PDO $pdo,array $shList,string $raw,string $source,string $clientEventId,string $user): array {
+    if(!in_array($source,['camera','manual'],true))$source='camera';
+    if(!preg_match('/^[0-9a-f-]{36}$/i',$clientEventId))throw new ScanRequestException('Invalid scan id');
+    $shList=array_values(array_unique(array_filter(array_map(static fn($v)=>trim((string)$v),$shList),static fn($v)=>$v!=='')));
+    if(!$shList)throw new ScanRequestException('No shipments in this scan session');
+    sort($shList);$scope=implode(',',$shList);
+    $raw=trim($raw);
+    $pdo->beginTransaction();
+    try{
+        $seen=$pdo->prepare('SELECT result,pallet_code,sh_found,sh_expected,user_login,raw_code,device_id FROM scan_events WHERE client_event_id=?');$seen->execute([$clientEventId]);
+        if($prev=$seen->fetch(PDO::FETCH_ASSOC)){
+            $same=(string)$prev['sh_expected']===$scope&&(string)$prev['user_login']===$user&&(string)$prev['device_id']===$source&&(string)$prev['raw_code']===mb_substr($raw,0,120);
+            if(!$same){$pdo->rollBack();throw new ScanRequestException('Scan id reused with different data');}
+            $pdo->commit();return pallet_scan_group_response($pdo,$shList,(string)$prev['result'],$prev['pallet_code'],$prev['sh_found'],true);
+        }
+        $placeholders=implode(',',array_fill(0,count($shList),'?'));
+        $s=$pdo->prepare("SELECT sh,cmr_status,loading_status FROM shipments WHERE sh IN ($placeholders) FOR UPDATE");$s->execute($shList);
+        $shipMap=[];foreach($s->fetchAll(PDO::FETCH_ASSOC) as $row)$shipMap[$row['sh']]=$row;
+        $result='invalid';$palletCode=null;$shFound=null;
+        $anyNotPending=false;
+        foreach($shList as $sh){$row=$shipMap[$sh]??null;if(!$row||$row['cmr_status']==='Cancelled'||$row['loading_status']!=='Pending'){$anyNotPending=true;break;}}
+        if($anyNotPending){$result='not_pending';}
+        else{
+            $parsed=pallet_scan_parse($raw);
+            if($parsed!==null){
+                $palletCode=$parsed['code'];
+                if($parsed['token']===null&&$source!=='manual')$result='invalid_token';
+                elseif($parsed['token']!==null&&!hash_equals(pallet_token($parsed['code']),$parsed['token']))$result='invalid_token';
+                else{
+                    $p=$pdo->prepare('SELECT sh,pallet_no,status,scanned_at FROM pallets WHERE code=? FOR UPDATE');$p->execute([$parsed['code']]);$pal=$p->fetch(PDO::FETCH_ASSOC);
+                    if(!$pal)$result='unknown';
+                    elseif(!in_array((string)$pal['sh'],$shList,true)){$result='wrong_shipment';$shFound=(string)$pal['sh'];}
+                    elseif($pal['status']!=='active')$result='void';
+                    elseif($pal['scanned_at']!==null)$result='duplicate';
+                    else{
+                        $seqQ=$pdo->prepare('SELECT COALESCE(MAX(scan_seq),0)+1 FROM pallets WHERE sh=?');$seqQ->execute([$pal['sh']]);$seq=(int)$seqQ->fetchColumn();
+                        $pdo->prepare('UPDATE pallets SET scanned_at=UTC_TIMESTAMP(),scanned_by=?,scan_seq=?,scan_source=? WHERE code=? AND scanned_at IS NULL')->execute([$user,$seq,$source,$parsed['code']]);
+                        $result='ok';
+                    }
+                }
+            }
+        }
+        $pdo->prepare('INSERT INTO scan_events(client_event_id,ts,user_login,device_id,raw_code,result,sh_expected,sh_found,pallet_code) VALUES(?,UTC_TIMESTAMP(),?,?,?,?,?,?,?)')
+            ->execute([$clientEventId,$user,$source,mb_substr($raw,0,120),$result,$scope,$shFound,$palletCode]);
+        $pdo->commit();
+    }catch(Throwable $e){if($pdo->inTransaction())$pdo->rollBack();throw $e;}
+    return pallet_scan_group_response($pdo,$shList,$result,$palletCode,$shFound,false);
+}
+
+function pallet_scan_group_response(PDO $pdo,array $shList,string $result,?string $palletCode,?string $shFound,bool $replayed): array {
+    $state=pallet_scan_state_group($pdo,$shList);
+    $no=null;$sh=null;
+    if($palletCode!==null&&preg_match('/-P(\d{2,3})$/',$palletCode,$m)){$no=(int)$m[1];foreach($state['pallets'] as $p)if($p['code']===$palletCode){$sh=$p['sh'];break;}}
+    return ['ok'=>true,'result'=>$result,'pallet_no'=>$no,'pallet_sh'=>$sh,'pallet_code'=>$palletCode,'sh_found'=>$shFound,'replayed'=>$replayed,'scanned'=>$state['scanned'],'total'=>$state['total'],
+        'pallets'=>array_map(static fn($r)=>['sh'=>$r['sh'],'no'=>(int)$r['pallet_no'],'scanned'=>$r['scanned_at']!==null,'source'=>$r['scan_source']],$state['pallets'])];
+}
+
+/** Cancels a combined scan session: resets every shipment in the group, reusing the already-tested
+ *  pallet_scan_reset() per shipment (same "shipment not pending" refusal rule for each). Returns the total reset. */
+function pallet_scan_reset_group(PDO $pdo,array $shList,string $user): int {
+    $shList=array_values(array_unique(array_filter(array_map(static fn($v)=>trim((string)$v),$shList),static fn($v)=>$v!=='')));
+    if(!$shList)throw new ScanRequestException('No shipments in this scan session');
+    $total=0;
+    foreach($shList as $sh)$total+=pallet_scan_reset($pdo,$sh,$user);
+    return $total;
+}
+
