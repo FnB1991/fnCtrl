@@ -4,11 +4,11 @@ Rollback is never automatic against production data. Every step below is run by 
 
 ## What can be rolled back, and how
 
-| Layer | Rollback available in 1.6.1 | How |
+| Layer | Rollback available in 1.7.1 | How |
 |---|---|---|
 | Application files | Yes, from the built-in updater | System update page (route `system-update`): "rollback latest files", with the admin password. It restores the files the last update replaced, from the verified copies it made. |
-| Application files (manual upgrade) | Yes, if you kept the old tree | Method B in `UPGRADE.md` made `<site>-backup-1.6.0`. Stop the site, move the new tree aside, put the old one back. |
-| Database schema | **No schema change in 1.6.1**, so nothing to roll back | Nothing to do. |
+| Application files (manual upgrade) | Yes, if you kept the old tree | Method B in `UPGRADE.md` made `<site>-backup-<previous-version>`. Stop the site, move the new tree aside, put the old one back. |
+| Database schema | **No schema change in 1.7.1**, so nothing to roll back | Nothing to do. |
 | Database data | Only by restoring a backup | See "Database restore" below. This loses every change made after the backup. |
 | `config.php` | Not changed by an update | Keep the copy you made before upgrading. |
 | TOTP key (`storage/secrets/totp.key`) | Not changed by an update | Restore only together with the database that holds the matching secrets. |
@@ -27,12 +27,12 @@ in `storage/updates/` before you change anything. Contact the supplier with that
 ## 2. Roll back the application files (manual path)
 
     # Maintenance mode on. Fresh database backup first.
-    mv /home/<site-user>/htdocs/<site> /home/<site-user>/htdocs/<site>-failed-1.6.1
-    mv /home/<site-user>/htdocs/<site>-backup-1.6.0 /home/<site-user>/htdocs/<site>
+    mv /home/<site-user>/htdocs/<site> /home/<site-user>/htdocs/<site>-failed-<new-version>
+    mv /home/<site-user>/htdocs/<site>-backup-<previous-version> /home/<site-user>/htdocs/<site>
     # Restore config.php and storage/ from the copies you took before the upgrade if they were touched.
     # Check the version, then leave maintenance mode.
 
-Keep `<site>-failed-1.6.1` until the rollback is confirmed. Delete it only after a successful run.
+Keep `<site>-failed-<new-version>` until the rollback is confirmed. Delete it only after a successful run.
 
 ## 3. Database restore (last resort)
 
@@ -62,8 +62,10 @@ The updater writes a gzip SQL dump before it applies migrations, and so does the
 - Everything entered after the backup is lost, including shipments, customer changes, and history events.
 - The history table is append-only by trigger (`history_no_update`, `history_no_delete`). The dump does not carry
   triggers, so they must be re-created (step 5). Without them, history could be edited after the restore.
-- The IP-removal job cannot run (F-01 in the audit). Restored history may still contain IP addresses older than
-  90 days, so handle the restored database under the privacy rules that apply to you.
+- History IP addresses are stored truncated (IPv4 /24, IPv6 /64) at write time since 1.7.1, so a restored dump
+  carries whatever precision was in effect when each row was written. A dump taken from a pre-1.7.1 database may
+  still contain full IP addresses with no later cleanup (F-01, fixed going forward but not retroactively); handle
+  the restored database under the privacy rules that apply to you.
 - A backup contains personal data and password hashes. Treat the dump as confidential, and delete any copy you no
   longer need.
 

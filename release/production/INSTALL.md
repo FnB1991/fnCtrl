@@ -1,4 +1,4 @@
-# fnControl 1.6.1 — fresh installation
+# fnControl 1.7.1 — fresh installation
 
 This document is for a **new** installation only. To update an installation that already runs fnControl, use
 `UPGRADE.md`. The installer refuses to run over an existing installation (it stops if `config.php` exists or if the
@@ -108,7 +108,9 @@ Reload the web server after changes.
 
 ## 7. Scheduled jobs (cron, as the site user)
 
-    # Privacy housekeeping: login attempts after 30 days, history IPs after 90 days (see F-01 for the IP caveat)
+    # Privacy housekeeping: login attempts and expired trusted-device cookies after 30 days. History IPs are
+    # stored truncated at write time (since 1.7.1) rather than scrubbed later, so there is nothing for this job
+    # to do to the history table itself.
     17 3 * * * php /home/<site-user>/htdocs/<site>/bin/fncontrol-housekeeping.php >/dev/null 2>&1
     # Online licence check (required). Runs every minute.
     * * * * * php /home/<site-user>/htdocs/<site>/bin/fncontrol-license-check.php >/dev/null 2>&1
