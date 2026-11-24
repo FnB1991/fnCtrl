@@ -53,6 +53,23 @@ function fn_build_version(string $root): string
     return $v;
 }
 
+/**
+ * Best-effort: if <root> is a git working tree, returns its exact commit and whether it has uncommitted changes.
+ * Returns null when git is unavailable or <root> is not a git tree (e.g. a tree exported without .git/) — the
+ * package still builds, it just ships without this metadata. Two commits can carry the same VERSION (a version was
+ * bumped before the release commit was finalised); recording the exact commit removes that ambiguity.
+ */
+function fn_build_git_info(string $root): ?array
+{
+    $dir = escapeshellarg($root);
+    exec("git -C $dir rev-parse --is-inside-work-tree 2>/dev/null", $o, $rc);
+    if ($rc !== 0 || trim(implode('', $o)) !== 'true') { return null; }
+    $commit = trim((string)shell_exec("git -C $dir rev-parse HEAD 2>/dev/null"));
+    if (!preg_match('/^[0-9a-f]{40}$/', $commit)) { return null; }
+    $dirty = trim((string)shell_exec("git -C $dir status --porcelain 2>/dev/null")) !== '';
+    return ['commit' => $commit, 'dirty' => $dirty];
+}
+
 $requires = fn_build_version($baseDir);
 $version = fn_build_version($newDir);
 if (version_compare($version, $requires, '<=')) {
@@ -62,6 +79,15 @@ if (version_compare($version, $requires, '<=')) {
 
 $base = fn_build_tree($baseDir);
 $new = fn_build_tree($newDir);
+
+$baseGit = fn_build_git_info($baseDir);
+$releaseGit = fn_build_git_info($newDir);
+if ($baseGit !== null && $baseGit['dirty']) {
+    fwrite(STDERR, "WARNING: base-tree ($baseDir) has uncommitted git changes — the recorded commit will not exactly match its contents.\n");
+}
+if ($releaseGit !== null && $releaseGit['dirty']) {
+    fwrite(STDERR, "WARNING: release-tree ($newDir) has uncommitted git changes — the recorded commit will not exactly match its contents.\n");
+}
 
 $files = [];
 $base_hashes = $base;
@@ -96,6 +122,15 @@ $manifest = [
     'migrations' => $migrations,
     'base' => $base_hashes,
 ];
+if ($baseGit !== null || $releaseGit !== null) {
+    // Informational only — nothing in update_check_base() or the apply path reads this. It exists so a future
+    // mismatch (e.g. two commits sharing one VERSION) can be traced back to the exact commits a package was built
+    // from, instead of re-deriving them from file hashes by hand.
+    $manifest['source'] = [
+        'base_commit' => $baseGit['commit'] ?? null,
+        'release_commit' => $releaseGit['commit'] ?? null,
+    ];
+}
 $json = json_encode($manifest, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES);
 if ($json === false) { fwrite(STDERR, "Cannot encode the manifest.\n"); exit(3); }
 
@@ -112,5 +147,9 @@ echo "Built $out\n";
 echo "  requires $requires -> version $version\n";
 echo "  files: " . count($files) . ", deleted: " . count($delete) . ", migrations: " . count($migrations) . "\n";
 echo "  base files declared: " . count($base_hashes) . "\n";
+if (isset($manifest['source'])) {
+    echo "  source: base=" . (($manifest['source']['base_commit'] !== null) ? substr($manifest['source']['base_commit'], 0, 12) : 'unknown')
+        . " release=" . (($manifest['source']['release_commit'] !== null) ? substr($manifest['source']['release_commit'], 0, 12) : 'unknown') . "\n";
+}
 echo "Next: php bin/fncontrol-update-sign.php sign $out <secret-key-file>\n";
 exit(0);

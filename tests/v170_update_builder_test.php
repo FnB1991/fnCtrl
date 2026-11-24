@@ -71,6 +71,44 @@ try {
     $check(str_starts_with($e->getMessage(), 'err_base_mismatch'), 'server_refuses_changed_untouched_file');
 }
 
+// 2026-11-24 remediation follow-up: a package built from a real git tree records which exact commit it came from,
+// so two commits that happen to share one VERSION (a version bumped before the release commit was finalised, the
+// root cause of the 2026-11-24 production base mismatch) can be told apart without re-deriving them from file
+// hashes by hand. A package built from a plain, non-git tree (as above) simply omits this — already covered by
+// builder_format_2 not failing on the non-git $base/$new trees.
+$gitWork = sys_get_temp_dir() . '/fn_build_git_' . bin2hex(random_bytes(4));
+$gitBase = $gitWork . '/base';
+$gitNew = $gitWork . '/new';
+$mkRepo = static function (string $dir, string $version): string {
+    mkdir($dir, 0777, true);
+    file_put_contents($dir . '/VERSION', "$version\n");
+    $run = static function (string $cmd) use ($dir): void {
+        exec('cd ' . escapeshellarg($dir) . ' && ' . $cmd . ' 2>&1', $o, $rc);
+        if ($rc !== 0) { throw new RuntimeException('FAIL git setup: ' . $cmd . ' -> ' . implode("\n", $o)); }
+    };
+    $run('git init -q');
+    $run('git config user.email t@example.com');
+    $run('git config user.name Test');
+    $run('git add -A');
+    $run('git commit -q -m init');
+    $hash = trim((string)shell_exec('cd ' . escapeshellarg($dir) . ' && git rev-parse HEAD'));
+    return $hash;
+};
+$gitBaseCommit = $mkRepo($gitBase, '1.7.0');
+$gitNewCommit = $mkRepo($gitNew, '1.7.1');
+$gitOut = $gitWork . '/package.zip';
+$gitCmd = escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg(dirname(__DIR__) . '/bin/fncontrol-build-update.php') . ' '
+    . escapeshellarg($gitBase) . ' ' . escapeshellarg($gitNew) . ' ' . escapeshellarg($gitOut) . ' 2>&1';
+exec($gitCmd, $gitLines, $gitRc);
+if ($gitRc !== 0) { throw new RuntimeException("FAIL git builder exited $gitRc: " . implode("\n", $gitLines)); }
+$zg = new ZipArchive();
+if ($zg->open($gitOut) !== true) { throw new RuntimeException('FAIL cannot open git package'); }
+$gitManifest = json_decode((string)$zg->getFromName('manifest.json'), true, 32, JSON_THROW_ON_ERROR);
+$zg->close();
+$check(($gitManifest['source']['base_commit'] ?? null) === $gitBaseCommit, 'builder_records_base_commit');
+$check(($gitManifest['source']['release_commit'] ?? null) === $gitNewCommit, 'builder_records_release_commit');
+exec('rm -rf ' . escapeshellarg($gitWork));
+
 // A package with the same or a lower version is not built.
 file_put_contents($new . '/VERSION', "1.7.0\n");
 exec($cmd, $lines2, $rc2);

@@ -75,7 +75,42 @@ The staging-MariaDB-validation condition from the original audit is **closed**. 
 mechanisms this branch touches or depends on (row locking, group-lock ordering, named-lock serialization,
 collation) were exercised against the real engine and version, not just simulated.
 
-## 3. Open items (not part of this branch, tracked separately)
+## 3. Deploy-readiness: production base mismatch and fix (2026-11-24)
+
+Before building the 1.7.0 → 1.7.1 update package, fnAdmin's dashboard reported production (`cmr.fnsolutions.online`)
+as running `1.7.0`. Building the package straight from the commit that carries `VERSION=1.7.0` in this repo
+(`f2b3530`) produced a package that production's own `update_check_base()` (A-03) correctly rejected:
+`app/core/system_updates.php` did not match the declared base hash.
+
+**Root cause:** two commits on 2026-11-23, two minutes apart, both carry `VERSION=1.7.0`:
+
+- `52b1f51` — "Update base covers the whole release tree, not only the replaced files"
+- `f2b3530` — "Update engine 2.0: verify installed files against package base hashes; release 1.7.0"
+
+`52b1f51` is the one that was actually built, signed and applied — confirmed on 2026-11-24 by SHA-256 of two files
+read directly off production (`app/core/system_updates.php`, `lang/en.php`), both matching `52b1f51` exactly and
+neither matching `f2b3530`. There was no code drift or manual hotfix in production; the ambiguity was entirely
+in the repo — `VERSION` was bumped before the release commit for that version was finalised, so "1.7.0" named two
+different trees.
+
+**Fix shipped on this branch:**
+
+1. `bin/fncontrol-build-update.php` now records the exact git commit(s) a package was built from — a `source`
+   object in `manifest.json` (`base_commit`, `release_commit`), informational only, read by nothing in the apply
+   path. A future base mismatch can be traced to the exact commits without re-deriving them from file hashes by
+   hand. It also warns on stderr if either tree has uncommitted changes when built. Covered by
+   `tests/v170_update_builder_test.php` (`builder_records_base_commit`, `builder_records_release_commit`).
+2. Annotated git tags `v1.7.0` (→ `52b1f51`, the commit actually running in production) and `v1.7.1` (→ this
+   branch's merge commit) were added and pushed, so "the Nth release" is a fixed point in history from now on.
+3. Practice going forward: bump `VERSION` only on the commit intended to be built and signed — not earlier in the
+   same work. When in doubt about what a running instance is actually built from, fnAdmin's dashboard version
+   string is self-reported by the app and only as reliable as `VERSION`; the hash-comparison method in this
+   section is the fallback of record.
+
+The corrected package (base `52b1f51`, release this branch's HEAD) was rebuilt and handed to Felipe to sign in
+fnAdmin.
+
+## 4. Open items (not part of this branch, tracked separately)
 
 - F-08 (TOTP key and database backups must be kept apart) — operational, see `release/production/SECURITY.md`
   section 2/3/4. Not a code change; must be confirmed by whoever owns the production backup job.
