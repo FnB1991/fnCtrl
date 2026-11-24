@@ -39,13 +39,16 @@ $reuse=function(callable $f){try{$f();return 'accepted';}catch(ScanRequestExcept
 check('same id reused for another shipment is rejected (no false "ok")',$reuse(fn()=>pallet_scan_record($pdo,'NL2611M0002',$qr('NL2611M0002-P01'),'camera',$eid,'joao'))==='rejected');
 check('same id reused with another code is rejected',$reuse(fn()=>pallet_scan_record($pdo,'NL2611M0001',$qr('NL2611M0001-P03'),'camera',$eid,'joao'))==='rejected');
 check('same id reused by another user is rejected',$reuse(fn()=>pallet_scan_record($pdo,'NL2611M0001',$qr('NL2611M0001-P02'),'camera',$eid,'maria'))==='rejected');
-$r=$scan('3','manual');check('typed pallet number: ok, marked manual, 3 of 3',$r['result']==='ok'&&$r['scanned']===3&&$pdo->query("SELECT scan_source FROM pallets WHERE code='NL2611M0001-P03'")->fetchColumn()==='manual');
-$r=$scan('9','manual');check('typed number that does not exist: unknown',$r['result']==='unknown');
+// 2026-11-24 (issue #1, option A): the bare pallet-number shortcut was removed -- a manual entry must now be the
+// full pallet code (no token required for 'manual', same as before), verified the same way a camera scan is.
+$r=$scan('3','manual');check('bare pallet number no longer accepted: invalid, nothing scanned',$r['result']==='invalid'&&$r['scanned']===2);
+$r=$scan('nl2611m0001-p03','manual');check('full code typed manually (no token needed): ok, marked manual, 3 of 3',$r['result']==='ok'&&$r['scanned']===3&&$pdo->query("SELECT scan_source FROM pallets WHERE code='NL2611M0001-P03'")->fetchColumn()==='manual');
+$r=$scan('9','manual');check('typed garbage that is not a real code: invalid (no longer reaches a pallet_no lookup)',$r['result']==='invalid');
 $seq=$pdo->query("SELECT group_concat(scan_seq) FROM (SELECT scan_seq FROM pallets WHERE sh='NL2611M0001' AND status='active' ORDER BY pallet_no)")->fetchColumn();
 check('scan order recorded 1,2,3',$seq==='1,2,3');
 check('scanned_by recorded',$pdo->query("SELECT COUNT(*) FROM pallets WHERE scanned_by='joao'")->fetchColumn()==3);
 $r=$scan($qr('NL2611M0003-P01'),'camera',null,'NL2611M0003');check('already-loaded shipment: not_pending',$r['result']==='not_pending');
-check('every attempt is logged once (11 attempts, the network retry not doubled)',(int)$pdo->query('SELECT COUNT(*) FROM scan_events')->fetchColumn()===11);
+check('every attempt is logged once (12 attempts, the network retry not doubled)',(int)$pdo->query('SELECT COUNT(*) FROM scan_events')->fetchColumn()===12);
 $bad=false;try{$scan($qr('NL2611M0001-P01'),'camera','not-a-uuid');}catch(ScanRequestException $e){$bad=true;}check('invalid client id rejected',$bad);
 
 $idx=file_get_contents("$root/public/index.php");$boot=file_get_contents("$root/app/core/bootstrap.php");$view=file_get_contents("$root/app/views/loading-scan.php");$js=file_get_contents("$root/public/assets/loading-scan.js");

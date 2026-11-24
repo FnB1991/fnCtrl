@@ -1205,7 +1205,7 @@ return [
 'scan_start_camera'=>'Start camera',
 'scan_stop_camera'=>'Stop camera',
 'scan_ready'=>'Point the camera at a pallet label QR code.',
-'scan_manual_label'=>'Damaged label? Type the pallet number',
+'scan_manual_label'=>'Damaged label? Type the full pallet code',
 'scan_manual_add'=>'Add',
 'scan_ok'=>'✓ Pallet {n} OK · {scanned} of {total}',
 'scan_duplicate'=>'Pallet {n} was already scanned.',

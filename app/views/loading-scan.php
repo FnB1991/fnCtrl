@@ -23,7 +23,7 @@ page_header(t('scan_title',['sh'=>$sh]));
   <button type="button" class="primary scan-start" id="scan-start"><?=h(t('scan_start_camera'))?></button>
   <button type="button" class="btn-secondary scan-stop" id="scan-stop" hidden><?=h(t('scan_stop_camera'))?></button>
  </div>
- <form id="scan-manual" class="scan-manual" method="post" autocomplete="off"><label><?=h(t('scan_manual_label'))?><input name="code" inputmode="text" autocapitalize="characters" spellcheck="false" placeholder="3 · <?=h($sh)?>-P03"></label><button type="submit" class="btn-secondary"><?=h(t('scan_manual_add'))?></button></form>
+ <form id="scan-manual" class="scan-manual" method="post" autocomplete="off"><label><?=h(t('scan_manual_label'))?><input name="code" inputmode="text" autocapitalize="characters" spellcheck="false" placeholder="<?=h($sh)?>-P03"></label><button type="submit" class="btn-secondary"><?=h(t('scan_manual_add'))?></button></form>
  <ol class="scan-pallets" id="scan-pallets"><?php foreach($state['pallets'] as $p):?><li data-pallet-no="<?=(int)$p['pallet_no']?>" class="<?=$p['scanned_at']!==null?'scanned':''?>"><span class="scan-pallet-no"><?=h(t('pallet_n',['n'=>(string)(int)$p['pallet_no']]))?></span><span class="scan-pallet-state"><?=h($p['scanned_at']!==null?t('scan_state_done'):t('scan_state_missing'))?></span></li><?php endforeach;?></ol>
 </section>
 <section class="card scan-confirm" id="scan-confirm" data-complete="<?=$state['scanned']>=$state['total']?'1':'0'?>">

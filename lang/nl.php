@@ -1205,7 +1205,7 @@ return [
 'scan_start_camera'=>'Camera starten',
 'scan_stop_camera'=>'Camera stoppen',
 'scan_ready'=>'Richt de camera op de QR-code van het palletlabel.',
-'scan_manual_label'=>'Beschadigd label? Typ het palletnummer',
+'scan_manual_label'=>'Beschadigd label? Typ de volledige palletcode',
 'scan_manual_add'=>'Toevoegen',
 'scan_ok'=>'✓ Pallet {n} OK · {scanned} van {total}',
 'scan_duplicate'=>'Pallet {n} is al gescand.',

@@ -48,11 +48,12 @@ function pallet_scan_record(PDO $pdo,string $sh,string $raw,string $source,strin
         $result='invalid';$palletCode=null;$shFound=null;
         if(!$ship||$ship['cmr_status']==='Cancelled'||$ship['loading_status']!=='Pending'){$result='not_pending';}
         else{
-            $parsed=null;
-            if($source==='manual'&&preg_match('/^\d{1,3}$/',$raw)){
-                $n=$pdo->prepare("SELECT code FROM pallets WHERE sh=? AND pallet_no=? AND status='active'");$n->execute([$sh,(int)$raw]);
-                $c=$n->fetchColumn();if($c!==false)$parsed=['code'=>(string)$c,'token'=>null];else $result='unknown';
-            } else $parsed=pallet_scan_parse($raw);
+            // 2026-11-24 (issue #1, option A): the bare pallet-number shortcut ("3" -> look up by pallet_no with
+            // zero code verification) was removed -- any operator could type any number and have it accepted as
+            // scanned regardless of which pallet was actually in front of them. Manual entry now always goes through
+            // pallet_scan_parse(), same as before for a full code; a manual entry still needs no HMAC token (see the
+            // token===null check below), only the real pallet code, e.g. "SH2611-P03".
+            $parsed=pallet_scan_parse($raw);
             if($parsed!==null){
                 $palletCode=$parsed['code'];
                 if($parsed['token']===null&&$source!=='manual')$result='invalid_token';

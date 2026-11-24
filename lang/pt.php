@@ -1205,7 +1205,7 @@ return [
 'scan_start_camera'=>'Ligar câmera',
 'scan_stop_camera'=>'Desligar câmera',
 'scan_ready'=>'Aponte a câmera para o QR da etiqueta do palete.',
-'scan_manual_label'=>'Etiqueta danificada? Digite o número do palete',
+'scan_manual_label'=>'Etiqueta danificada? Digite o código completo do palete',
 'scan_manual_add'=>'Adicionar',
 'scan_ok'=>'✓ Palete {n} OK · {scanned} de {total}',
 'scan_duplicate'=>'O palete {n} já foi lido.',

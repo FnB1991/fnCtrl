@@ -26,10 +26,21 @@ function validate_shipment(array $d, bool $editing=false): array {
     $seen=[];foreach($refs as $r){if($r['ref_type']==='crn'){if(isset($seen[$r['ref_value']]))$errors[]=t('err_duplicate_crn');$seen[$r['ref_value']]=true;}}
     $prefix=setting('sh_prefix','NL');$first=$refs[0]['typed']??'';
     $firstOk=$first!==''&&ref_match($first,$refCfg,true)!==null;
+    // 2026-11-24: a first reference that follows the installation's format in shape (same block lengths/classes, same
+    // date position) but not in the exact text of a literal block -- e.g. the wizard's 3 examples happened to learn a
+    // letter block as fixed text that turns out to vary in practice -- is no longer a hard error. The SH is built from
+    // its own tail (sh_from_reference_tail()) instead of refusing the shipment or falling through to the disconnected
+    // sh_counters sequence. A reference that does not even match the shape (wrong structure entirely) is still refused.
+    $firstShape=$first!==''&&ref_shape_match($first,$refCfg);
     // v1.4.0-pl5: an existing shipment keeps its SH, so its (possibly older-format) first reference is not re-checked
-    if(!$editing&&!$manual&&$refCfg['mode']==='reference'&&$first!==''&&!$firstOk)$errors[]=t('err_sh_format',['pattern'=>$refPattern,'example'=>$refExample]);
-    // mode "reference": SH from the first reference; mode "sequential": numbered in save_shipment() inside the transaction
-    $sh=$manual||$refCfg['mode']!=='reference'?'':($firstOk?sh_from_reference($first,$refCfg,$prefix):'');
+    if(!$editing&&!$manual&&$refCfg['mode']==='reference'&&$first!==''&&!$firstOk&&!$firstShape)$errors[]=t('err_sh_format',['pattern'=>$refPattern,'example'=>$refExample]);
+    // mode "reference": SH from the first reference (exact match, or tail fallback when the shape matches but a
+    // literal block's text does not); mode "sequential": numbered in save_shipment() inside the transaction
+    $sh='';
+    if(!$manual&&$refCfg['mode']==='reference'&&$first!==''){
+        if($firstOk)$sh=sh_from_reference($first,$refCfg,$prefix);
+        elseif($firstShape)$sh=sh_from_reference_tail($first,$prefix);
+    }
     if($manual&&($d['manual_sh_kind']??'sequence')==='typed'){
       $sh=strtoupper(trim((string)($d['manual_sh']??'')));
       if(!preg_match('/^[A-Z0-9-]{3,20}$/',$sh))$errors[]=t('err_typed_sh');

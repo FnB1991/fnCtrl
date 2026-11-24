@@ -145,7 +145,7 @@ function ref_can_build_sh(array $segments): bool
  * Named groups: yy, mm (date) and num (the LAST number after the date: the counter used for the SH).
  * $strictDate: month must be 01-12 (the old rule for the first reference); loose = any 2 digits (old "is a CRN" rule).
  */
-function ref_regex(array $segments, bool $strictDate = true): string
+function ref_regex(array $segments, bool $strictDate = true, bool $relaxLiterals = false): string
 {
     if ($segments === []) return '';
     $lastNum = -1; $seenDate = false;
@@ -155,12 +155,32 @@ function ref_regex(array $segments, bool $strictDate = true): string
         $q = static fn(int $min, ?int $max): string => $max === null ? '{' . $min . ',}' : ($min === $max ? '{' . $min . '}' : '{' . $min . ',' . $max . '}');
         switch ($s['t']) {
             case 'date': $re .= $strictDate ? '(?<yy>\d{2})(?<mm>0[1-9]|1[0-2])' : '(?<yy>\d{2})(?<mm>\d{2})'; break;
-            case 'lit': $re .= preg_quote((string)$s['v'], '/'); break;
+            case 'lit':
+                // 2026-11-24, $relaxLiterals: same length and character class as the learned literal, but any value --
+                // used by ref_shape_match() to recognize a reference that otherwise follows the installation's format
+                // exactly, when a block the wizard's 3 examples happened to learn as fixed text turns out to vary.
+                $v = (string)$s['v'];
+                $re .= $relaxLiterals ? (ctype_digit($v) ? '\d' : '[A-Z]') . '{' . strlen($v) . '}' : preg_quote($v, '/');
+                break;
             case 'num': $re .= ($i === $lastNum ? '(?<num>\d' : '(?:\d') . $q((int)$s['min'], $s['max'] === null ? null : (int)$s['max']) . ')'; break;
             case 'alpha': $re .= '[A-Z]' . $q((int)$s['min'], $s['max'] === null ? null : (int)$s['max']); break;
         }
     }
     return '^' . $re . '$';
+}
+
+/**
+ * 2026-11-24: true when $reference follows $cfg's segments in shape (same block lengths and character classes, same
+ * date position) even if a literal block's exact text differs -- see ref_regex()'s $relaxLiterals. Used to decide
+ * whether a reference that fails ref_match() strictly is still "the same format" and can get an SH via
+ * sh_from_reference_tail(), rather than being refused outright or pushed into the disconnected sh_counters sequence.
+ */
+function ref_shape_match(string $reference, array $cfg): bool
+{
+    $re = ref_regex($cfg['segments'], false, true);
+    if ($re === '') return false;
+    $n = normalize_crn($reference);
+    return $n !== '' && (bool)preg_match('/' . $re . '/', $n);
 }
 
 /** @return array<string,string>|null the named groups when the reference follows the pattern */
@@ -179,6 +199,33 @@ function sh_from_reference(string $reference, array $cfg, string $prefix): strin
     $m = ref_match($reference, $cfg, true);
     if ($m === null || !isset($m['yy'], $m['mm'], $m['num'])) throw new RuntimeException(t('err_invalid_crn', ['example' => ref_example_text($cfg)]));
     return $prefix . $m['yy'] . $m['mm'] . $m['num'];
+}
+
+/**
+ * 2026-11-24: SH for a reference that looks like a real reference but does not match the installation's learned
+ * segments exactly (e.g. a letter block the wizard's 3 examples happened to learn as fixed text turns out to vary
+ * in practice). Used only as a fallback when sh_from_reference() would otherwise refuse the reference outright --
+ * it keeps the SH in the same prefix+YYMM+6-char family instead of falling through to the unrelated, disconnected
+ * sh_counters sequence (sh_sequence_next()/sh_manual_next()), which is what produced the "wrong sequence" symptom.
+ * YYMM is always today's date (Europe/Amsterdam) -- same as sh_sequence_next() -- not read from the reference, so
+ * this works even for a reference with no date of its own. The last 6 characters of the reference (after the
+ * reference's own leading YYMM-looking date is stripped, if there is one) become the suffix, letters included.
+ */
+function sh_from_reference_tail(string $reference, string $prefix): string
+{
+    $n = normalize_crn($reference);
+    if ($n === '') throw new RuntimeException(t('err_invalid_crn', ['example' => 'ABC2611001']));
+    $yyNow = (int)((new DateTimeImmutable('now', new DateTimeZone('Europe/Amsterdam')))->format('y'));
+    if (preg_match('/^(\d{2})(0[1-9]|1[0-2])(.*)$/', $n, $m) && (int)$m[1] >= $yyNow - 5 && (int)$m[1] <= $yyNow + 1) {
+        $rest = $m[3];
+    } else {
+        $rest = $n;
+    }
+    $tail = mb_substr($rest, -6);
+    if ($tail === '') $tail = mb_substr($n, -6);
+    if (mb_strlen($tail) < 6) $tail = str_pad($tail, 6, '0', STR_PAD_LEFT);
+    $period = (new DateTimeImmutable('now', new DateTimeZone('Europe/Amsterdam')))->format('ym');
+    return $prefix . $period . $tail;
 }
 
 /** Next number of the shared monthly counter: prefix + YYMM + marker + 4 digits ("M" manual, "-" sequential mode). */
