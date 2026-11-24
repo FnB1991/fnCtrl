@@ -114,7 +114,9 @@ check('PO-12345: "PO" + number, no date, so numbering must be sequential', $po['
 check('mixed examples refused', !ref_infer(['2611NNR370011', 'PO-12345', 'ABC'], 2026)['ok']);
 check('symbols other than separators refused', ref_infer(['TR#55', 'TR#56', 'TR#57'], 2026)['error'] === 'ref_err_symbols');
 // review fix: what ref_infer() accepts must also be accepted by ref_config(), or it would be saved and then ignored
-$tooMany = ref_infer(['A1A1A1A1A1A1A1', 'A2A2A2A2A2A2A2', 'A3A3A3A3A3A3A3'], 2026);
+// 2026-11-24: two-letter blocks (not one) between the digits, so the new alnum tokenizer -- which only folds a
+// single embedded letter between two digit runs into one token -- doesn't collapse this into fewer than 13 blocks.
+$tooMany = ref_infer(['AA1AA1AA1AA1AA1AA1AA1', 'AA2AA2AA2AA2AA2AA2AA2', 'AA3AA3AA3AA3AA3AA3AA3'], 2026);
 check('more than 12 blocks refused with a specific message (not saved and then silently ignored)', !$tooMany['ok'] && $tooMany['error'] === 'ref_err_complex');
 $long = ref_infer([str_repeat('1', 39) . '1', str_repeat('1', 39) . '2', str_repeat('1', 39) . '3'], 2026);
 check('a 40-digit counter keeps its growth room inside the 40-digit limit and stays valid', $long['ok'] && ref_segments_valid($long['segments']) && ($long['segments'][0]['max'] ?? 0) === 40);

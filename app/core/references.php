@@ -34,7 +34,7 @@ function ref_segments_valid($segments): bool
         $t = $s['t'] ?? '';
         if ($t === 'date') continue;
         if ($t === 'lit') { if (!is_string($s['v'] ?? null) || !preg_match('/^[A-Z0-9]{1,20}$/', $s['v'])) return false; continue; }
-        if ($t === 'num' || $t === 'alpha') {
+        if ($t === 'num' || $t === 'alpha' || $t === 'alnum') {
             $min = $s['min'] ?? null; $max = $s['max'] ?? null;
             if (!is_int($min) || $min < 1 || $min > 40) return false;
             if ($max !== null && (!is_int($max) || $max < $min || $max > 40)) return false;
@@ -135,7 +135,9 @@ function ref_can_build_sh(array $segments): bool
     $seenDate = false;
     foreach ($segments as $s) {
         if (($s['t'] ?? '') === 'date') $seenDate = true;
-        elseif (($s['t'] ?? '') === 'num' && $seenDate) return true;
+        // 2026-11-24: 'alnum' (a digit run with one embedded letter, e.g. "3C0009") works as the counter too -- the
+        // SH simply carries that letter along, same as it already carries whatever digits the reference has.
+        elseif (in_array($s['t'] ?? '', ['num', 'alnum'], true) && $seenDate) return true;
     }
     return false;
 }
@@ -149,7 +151,7 @@ function ref_regex(array $segments, bool $strictDate = true, bool $relaxLiterals
 {
     if ($segments === []) return '';
     $lastNum = -1; $seenDate = false;
-    foreach ($segments as $i => $s) { if (($s['t'] ?? '') === 'date') $seenDate = true; if (($s['t'] ?? '') === 'num' && $seenDate) $lastNum = $i; }
+    foreach ($segments as $i => $s) { if (($s['t'] ?? '') === 'date') $seenDate = true; if (in_array($s['t'] ?? '', ['num', 'alnum'], true) && $seenDate) $lastNum = $i; }
     $re = '';
     foreach ($segments as $i => $s) {
         $q = static fn(int $min, ?int $max): string => $max === null ? '{' . $min . ',}' : ($min === $max ? '{' . $min . '}' : '{' . $min . ',' . $max . '}');
@@ -164,6 +166,10 @@ function ref_regex(array $segments, bool $strictDate = true, bool $relaxLiterals
                 break;
             case 'num': $re .= ($i === $lastNum ? '(?<num>\d' : '(?:\d') . $q((int)$s['min'], $s['max'] === null ? null : (int)$s['max']) . ')'; break;
             case 'alpha': $re .= '[A-Z]' . $q((int)$s['min'], $s['max'] === null ? null : (int)$s['max']); break;
+            // 2026-11-24: a digit run with exactly one embedded letter (e.g. "3C0009") -- [A-Z0-9] is loose (it would
+            // also accept an all-digit or all-letter value of the same length), which is fine: this segment only
+            // ever appears where the 3 learned examples actually needed that flexibility.
+            case 'alnum': $re .= ($i === $lastNum ? '(?<num>[A-Z0-9]' : '(?:[A-Z0-9]') . $q((int)$s['min'], $s['max'] === null ? null : (int)$s['max']) . ')'; break;
         }
     }
     return '^' . $re . '$';
@@ -257,17 +263,27 @@ function ref_infer(array $examples, ?int $currentYear = null): array
         $norm[] = $n;
     }
     if (count($norm) !== 3) return ['ok' => false, 'error' => 'ref_err_three'];
+    // 2026-11-24 (post-release review): a real reference can embed a single letter inside what is otherwise one
+    // digit run (e.g. "3C0009", "3D0035" -- seen in production). Matched as ONE token (the first alternative,
+    // tried before the plain digit/letter alternatives) so a reference like "2610xyz3D0035" tokenizes with the
+    // same shape (date, lit, counter) as "2611xyz700120" instead of splitting into 5 tokens and failing as
+    // "inconsistent". A run of several letters never matches here, only a lone letter directly between two digit
+    // runs.
     $tokens = [];
     foreach ($norm as $n) {
-        preg_match_all('/[A-Z]+|[0-9]+|[^A-Z0-9]+/u', $n, $m);
-        $tokens[] = array_map(static fn(string $tk): array => ['k' => ctype_digit($tk) ? 'd' : (ctype_alpha($tk) ? 'a' : 's'), 'v' => $tk], $m[0]);
+        preg_match_all('/[0-9]+[A-Z][0-9]+|[A-Z]+|[0-9]+|[^A-Z0-9]+/u', $n, $m);
+        $tokens[] = array_map(static fn(string $tk): array => ['k' => ctype_digit($tk) ? 'd' : (ctype_alpha($tk) ? 'a' : (ctype_alnum($tk) ? 'm' : 's')), 'v' => $tk], $m[0]);
     }
-    $shape = static fn(array $t): string => implode('', array_column($t, 'k'));
+    // 2026-11-24: for the shape check (and for deciding "is this a digit-ish position"), a plain digit run ('d')
+    // and a digit run with one embedded letter ('m') count as the same kind -- one example can read "700120" while
+    // another reads "3D0035" at the same position, and that's still a consistent shape, not a mismatch.
+    $canon = static fn(string $k): string => $k === 'm' ? 'd' : $k;
+    $shape = static fn(array $t): string => implode('', array_map(static fn(array $tok) => $canon($tok['k']), $t));
     if ($shape($tokens[0]) !== $shape($tokens[1]) || $shape($tokens[0]) !== $shape($tokens[2])) return ['ok' => false, 'error' => 'ref_err_inconsistent'];
     $yy = ($currentYear ?? (int)date('Y')) % 100;
     $count = count($tokens[0]);
     $digitPositions = [];
-    for ($i = 0; $i < $count; $i++) if ($tokens[0][$i]['k'] === 'd') $digitPositions[] = $i;
+    for ($i = 0; $i < $count; $i++) if (in_array($canon($tokens[0][$i]['k']), ['d'], true)) $digitPositions[] = $i;
     $lastDigit = $digitPositions === [] ? -1 : end($digitPositions);
     $segments = [];
     $dateUsed = false;
@@ -275,7 +291,10 @@ function ref_infer(array $examples, ?int $currentYear = null): array
         $vals = [$tokens[0][$i]['v'], $tokens[1][$i]['v'], $tokens[2][$i]['v']];
         $lens = array_map('strlen', $vals);
         $same = count(array_unique($vals)) === 1;
-        $kind = $tokens[0][$i]['k'];
+        // the position's real kind is 'm' if ANY of the 3 examples has an embedded letter there (e.g. only the
+        // third example read "3D0035"), otherwise it's whatever the (now-identical-canonical) kind is.
+        $kinds = [$tokens[0][$i]['k'], $tokens[1][$i]['k'], $tokens[2][$i]['k']];
+        $kind = in_array('m', $kinds, true) ? 'm' : $tokens[0][$i]['k'];
         if ($kind === 's') {
             if (!$same) return ['ok' => false, 'error' => 'ref_err_inconsistent'];
             return ['ok' => false, 'error' => 'ref_err_symbols'];
@@ -284,8 +303,9 @@ function ref_infer(array $examples, ?int $currentYear = null): array
             $segments[] = $same ? ['t' => 'lit', 'v' => $vals[0]] : ['t' => 'alpha', 'min' => min($lens), 'max' => max($lens)];
             continue;
         }
-        // digits: the first digit block may start with a date (YYMM, year close to today, month 01-12)
-        if (!$dateUsed && min($lens) >= 4) {
+        // digits (or a digit run with one embedded letter, kind 'm'): the first PURE-digit block may start with a
+        // date (YYMM, year close to today, month 01-12). A mixed block is never a date.
+        if ($kind === 'd' && !$dateUsed && min($lens) >= 4) {
             $isDate = true;
             foreach ($vals as $v) {
                 $y = (int)substr($v, 0, 2); $mo = (int)substr($v, 2, 2);
@@ -303,8 +323,8 @@ function ref_infer(array $examples, ?int $currentYear = null): array
             }
         }
         if ($same && $i !== $lastDigit) { $segments[] = ['t' => 'lit', 'v' => $vals[0]]; continue; }
-        // the last number is a counter: allow it to grow by 2 digits
-        $segments[] = ['t' => 'num', 'min' => min($lens), 'max' => $i === $lastDigit ? min(40, max($lens) + 2) : max($lens)];
+        // the last number (or mixed digit+single-letter block, kind 'm') is a counter: allow it to grow by 2 chars.
+        $segments[] = ['t' => $kind === 'm' ? 'alnum' : 'num', 'min' => min($lens), 'max' => $i === $lastDigit ? min(40, max($lens) + 2) : max($lens)];
     }
     if (!ref_segments_valid($segments)) return ['ok' => false, 'error' => 'ref_err_complex'];
     foreach ($norm as $n) if (!preg_match('/' . ref_regex($segments, true) . '/', $n)) return ['ok' => false, 'error' => 'ref_err_inconsistent'];
@@ -320,9 +340,9 @@ function ref_describe(array $segments): string
         switch ($s['t']) {
             case 'date': $parts[] = t('ref_seg_date'); break;
             case 'lit': $parts[] = '“' . $s['v'] . '”'; break;
-            case 'num': case 'alpha':
+            case 'num': case 'alpha': case 'alnum':
                 $min = (int)$s['min']; $max = $s['max'];
-                $what = $s['t'] === 'num' ? 'ref_seg_num' : 'ref_seg_alpha';
+                $what = $s['t'] === 'num' ? 'ref_seg_num' : ($s['t'] === 'alpha' ? 'ref_seg_alpha' : 'ref_seg_alnum');
                 if ($max === null) $parts[] = t($what . '_min', ['min' => $min]);
                 elseif ($min === (int)$max) $parts[] = t($what . '_exact', ['n' => $min]);
                 else $parts[] = t($what . '_range', ['min' => $min, 'max' => (int)$max]);
@@ -343,6 +363,7 @@ function ref_example_text(array $cfg): string
             case 'lit': $out .= (string)$s['v']; break;
             case 'num': $out .= str_pad('1', max(1, (int)$s['min']), '0', STR_PAD_LEFT); break;
             case 'alpha': $out .= str_repeat('A', max(1, (int)$s['min'])); break;
+            case 'alnum': $out .= str_pad('1', max(1, (int)$s['min']), '0', STR_PAD_LEFT); break;
         }
     }
     return $out;

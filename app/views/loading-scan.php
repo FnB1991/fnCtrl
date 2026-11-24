@@ -51,7 +51,7 @@ page_header($pageTitle);
   <button type="button" class="primary scan-start" id="scan-start"><?=h(t('scan_start_camera'))?></button>
   <button type="button" class="btn-secondary scan-stop" id="scan-stop" hidden><?=h(t('scan_stop_camera'))?></button>
  </div>
- <form id="scan-manual" class="scan-manual" method="post" autocomplete="off"><label><?=h(t('scan_manual_label'))?><input name="code" inputmode="text" autocapitalize="characters" spellcheck="false" placeholder="<?=h($group?$shList[0]:$sh)?>-P03"></label><button type="submit" class="btn-secondary"><?=h(t('scan_manual_add'))?></button></form>
+ <form id="scan-manual" class="scan-manual" method="post" autocomplete="off"><label><?=h(t('scan_manual_label'))?><input name="code" inputmode="text" autocapitalize="characters" spellcheck="false" placeholder="<?=h($group?$shList[0]:$sh)?>-P01"></label><button type="submit" class="btn-secondary"><?=h(t('scan_manual_add'))?></button></form>
  <?php if(!$group):?>
  <ol class="scan-pallets" id="scan-pallets"><?php foreach($state['pallets'] as $p):?><li data-pallet-no="<?=(int)$p['pallet_no']?>" data-scan-key="<?=h($sh)?>|<?=(int)$p['pallet_no']?>" class="<?=$p['scanned_at']!==null?'scanned':''?>"><span class="scan-pallet-no"><?=h(t('pallet_n',['n'=>(string)(int)$p['pallet_no']]))?></span><span class="scan-pallet-state"><?=h($p['scanned_at']!==null?t('scan_state_done'):t('scan_state_missing'))?></span></li><?php endforeach;?></ol>
  <?php else:?>

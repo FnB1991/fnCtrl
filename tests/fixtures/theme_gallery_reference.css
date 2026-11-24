@@ -978,6 +978,10 @@ body.login .loginbox.privacybox{width:min(720px,100%);max-width:720px}
 .field-error{display:block;color:#B42318;font-size:12px;font-weight:500;margin-top:4px}
 .loading-refresh-bar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin:0 0 10px}
 .loading-refresh-bar .btn-compact{min-height:32px;padding:4px 12px;font-size:13px}
+/* 2026-11-24 (post-release review): always reserves its height (visibility, not display) so checking the first row
+   in the Loading table never shifts the rows below it -- see updateLoadingBatchBar() in app.js. */
+.loading-batch-bar{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:0 0 10px;min-height:32px}
+.loading-batch-bar.is-empty{visibility:hidden}
 .chart-data{margin-top:10px}
 .chart-data>summary{cursor:pointer;font-size:13px;color:var(--brand-teal,#087F8C);min-height:24px;display:inline-flex;align-items:center}
 .chart-data-table{margin-top:8px;font-size:13px}

@@ -9,10 +9,12 @@ page_header(t('loading'));
 ?>
 <div class="loading-refresh-bar"><div role="status" aria-live="polite" data-refresh data-loading-refresh class="muted" data-running-text="<?=h(t('server_refresh'))?>" data-paused-text="<?=h(t('loading_refresh_paused'))?>"><?=h(t('server_refresh'))?></div><button type="button" class="btn-secondary btn-compact" data-loading-pause aria-pressed="false" data-pause-label="<?=h(t('loading_refresh_pause'))?>" data-resume-label="<?=h(t('loading_refresh_resume'))?>"><?=h(t('loading_refresh_pause'))?></button></div>
 <?php if(can('loading.confirm')):?>
-<!-- 2026-11-24 (issue #3): batch bar. Hidden while nothing is selected. A row's checkbox is always selectable --
-     "Escanear selecionadas" works on any pending shipment, scanned or not; "Confirmar carregamento selecionado"
-     stays disabled unless every CHECKED row is fully scanned (or has no pallets) -- "só se estiverem escaneadas". -->
-<div class="loading-batch-bar" id="loading-batch-bar" hidden><span data-batch-count></span><button type="button" class="btn-secondary btn-compact" id="loading-batch-scan-open"><?=h(t('loading_batch_scan_button'))?></button><button type="button" class="btn primary btn-compact" id="loading-batch-open" disabled><?=h(t('loading_batch_confirm_button'))?></button></div>
+<!-- 2026-11-24 (issue #3): batch bar. Invisible (not display:none) while nothing is selected, so it always reserves
+     its own space and the table below it never reflows when the first row is checked (post-release review finding).
+     A row's checkbox is always selectable -- "Escanear selecionadas" works on any pending shipment, scanned or not;
+     "Confirmar carregamento selecionado" stays disabled unless every CHECKED row is fully scanned (or has no pallets)
+     -- "só se estiverem escaneadas". -->
+<div class="loading-batch-bar is-empty" id="loading-batch-bar" aria-hidden="true"><span data-batch-count></span><button type="button" class="btn-secondary btn-compact" id="loading-batch-scan-open"><?=h(t('loading_batch_scan_button'))?></button><button type="button" class="btn primary btn-compact" id="loading-batch-open" disabled><?=h(t('loading_batch_confirm_button'))?></button></div>
 <?php endif;?>
 <div class="tablewrap loading-table-wrap"><table class="grid" id="loading-table"><caption class="sr-only"><?=h(t('loading'))?></caption><thead><tr>
 <?php if(can('loading.confirm')):?><th class="loading-batch-col"><span class="sr-only"><?=h(t('loading_batch_select'))?></span></th><?php endif;?>

@@ -39,7 +39,9 @@ function dm2_check(string $label, bool $ok, string $detail = ''): void
     }
 }
 
-const DM2_DM1_APP_CSS_SHA256 = '96fcea93fd9da756d9961b6bee87b94c405a12dc61b4923cb11b8eca1472ca12';
+// 2026-11-24 (post-release review): re-pinned after adding .loading-batch-bar/.is-empty to app.css -- a colourless
+// layout fix before the DM-2 block, not a dark-theme change. See the matching comment in app.css.
+const DM2_DM1_APP_CSS_SHA256 = '4300e3ed6e70fc388873feb8e0ee224f20a8f5ab41c9433a2667d7333f00634e';
 const DM2_BEGIN = '/* 1.7.0 DM-2 dark theme: BEGIN.';
 const DM2_ROOT = ':root[data-theme="dark"]';
 const DM2_PAPER = ':root[data-theme="dark"] :is(.live-label,.cmr-preview-paper,.totp-qr)';

@@ -1,7 +1,13 @@
 document.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&!e.altKey&&e.key.toLowerCase()==='k'){const search=document.getElementById('global-search-input');if(!search)return;e.preventDefault();search.focus();search.select();}});
 
 function loadingBatchScannable(x){return (Number(x.pallet_total)||0)===0||(Number(x.pallet_scanned)||0)>=(Number(x.pallet_total)||0);}
-function updateLoadingBatchBar(){const bar=document.getElementById('loading-batch-bar');if(!bar)return;const checked=[...document.querySelectorAll('.loading-batch-check:checked')];const openBtn=document.getElementById('loading-batch-open');const scanBtn=document.getElementById('loading-batch-scan-open');const countEl=bar.querySelector('[data-batch-count]');bar.hidden=checked.length===0;
+function updateLoadingBatchBar(){const bar=document.getElementById('loading-batch-bar');if(!bar)return;const checked=[...document.querySelectorAll('.loading-batch-check:checked')];const openBtn=document.getElementById('loading-batch-open');const scanBtn=document.getElementById('loading-batch-scan-open');const countEl=bar.querySelector('[data-batch-count]');
+ // 2026-11-24 (post-release review): the bar used to be removed from the layout (bar.hidden=...), which shifted every
+ // row below it the instant the first checkbox was checked -- a fast double-click on two different rows could miss
+ // the second one because its checkbox moved out from under the pointer between the two clicks. The bar now always
+ // occupies its space (see .loading-batch-bar/.is-empty in app.css); only its visibility and interactivity toggle.
+ bar.classList.toggle('is-empty',checked.length===0);
+ bar.setAttribute('aria-hidden',checked.length===0?'true':'false');
  // 2026-11-24 (issue #3, Camada 2): "Escanear selecionadas" works on any selection (scanned or not); "Confirmar
  // carregamento selecionado" stays disabled unless EVERY checked row is already fully scanned.
  if(scanBtn)scanBtn.disabled=checked.length===0;

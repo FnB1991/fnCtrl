@@ -110,7 +110,47 @@ different trees.
 The corrected package (base `52b1f51`, release this branch's HEAD) was rebuilt and handed to Felipe to sign in
 fnAdmin.
 
-## 4. Open items (not part of this branch, tracked separately)
+## 4. Post-release review fixes (2026-11-24)
+
+After 1.7.1 was live, Felipe did a full functional/design pass on production and reported four issues, fixed as
+follows:
+
+1. **Loading page ("Camada 1") layout shift.** Checking the first shipment row revealed the batch-action bar
+   (`#loading-batch-bar`), which was previously toggled with the `hidden` attribute — this changed the row's
+   `display`, so every row below it jumped up, and a fast second click could land on the wrong row. Fixed by
+   reserving the bar's height at all times and toggling only `visibility` (`.loading-batch-bar.is-empty{visibility:
+   hidden}` in `public/assets/app.css`, `classList.toggle('is-empty', …)` + `aria-hidden` in `app.js`'s
+   `updateLoadingBatchBar()`). Because this app's CSP has no `'unsafe-inline'` (F-14), the fix had to go through
+   `app.css`, not an inline `style=`. Required re-pinning the two dark-mode byte-exact snapshot tests
+   (`tests/v170_dm1_theme_tokens_test.php`, `tests/v170_dm2_dark_theme_test.php`) after mirroring the new rule into
+   `tests/fixtures/theme_gallery_reference.css`, per the project's established process for that test pair.
+2. **Loading-scan manual-entry placeholder** showed `-P03` instead of `-P01` as its example pallet suffix — cosmetic
+   only, not tied to any test assertion. Fixed in `app/views/loading-scan.php`.
+3. **Reference/CRN format wizard rejected a valid, consistent set of examples.** Reported sequence `2611NNR700120`,
+   `2512NNR370016`, `2610NNR3D0035` failed analysis with "inconsistent", because the third example embeds a single
+   letter inside what is otherwise the trailing digit counter (`3D0035`), which the tokenizer in `ref_infer()`
+   (`app/core/references.php`) split into 5 tokens instead of 3, giving it a different shape from the other two.
+   Fixed by adding a new segment type, `alnum` — a digit run with one embedded letter (e.g. `3C0009`, `3D0035`),
+   already present in real production reference data. The tokenizer now reads `[0-9]+[A-Z][0-9]+` as a single
+   token, and the shape-consistency check treats a plain digit run and an embedded-letter digit run as the same
+   class (so one example reading `700120` and another reading `3D0035` at the same position is still one
+   consistent pattern), while the per-position segment is only built as `alnum` (rather than `num`) when at least
+   one of the three examples actually has the embedded letter there. Threaded through `ref_segments_valid()`,
+   `ref_can_build_sh()`, `ref_regex()`, `ref_describe()`, `ref_example_text()`, and `lang/{en,pt,nl}.php`
+   (`ref_seg_alnum_min/_exact/_range`). Covered by the new `tests/v170_ref_alnum_test.php` (reproduces the exact
+   reported sequence end to end through `validate_shipment()`), plus two existing `tests/v140pl4_references_test.php`
+   assertions adjusted to keep testing their original invariants (a literal customer reference string had leaked
+   into a code comment and tripped the "no format hardcoded in app code" check; the "too many blocks" fixture
+   needed two-letter blocks instead of one-letter blocks so the new tokenizer wouldn't legitimately fold it under
+   the 12-segment limit).
+4. **"Free format" SH numbers look like `NL2611-0002`.** Not a bug — this is the existing, intentional sequential
+   numbering path (`sh_sequence_next($pdo, '-')` in `app/core/shipments.php`), used whenever an installation has no
+   learned reference format (or a reference doesn't match one). The dash marks "no reference was used, this number
+   came from the plain counter" as opposed to a reference-derived SH. With the `alnum` fix above, an installation
+   whose references mix plain-digit and letter-embedded counters (like Felipe's) can now have its format learned
+   directly, so switching to free format is no longer needed to accept the `…3D0035`-style references.
+
+## 5. Open items (not part of this branch, tracked separately)
 
 - F-08 (TOTP key and database backups must be kept apart) — operational, see `release/production/SECURITY.md`
   section 2/3/4. Not a code change; must be confirmed by whoever owns the production backup job.

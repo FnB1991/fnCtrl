@@ -33,7 +33,10 @@ function dm1_check(string $label, bool $ok, string $detail = ''): void
     }
 }
 
-const DM1_REFERENCE_SHA256 = '878ee5cc41c2a85d4053ff12a0121ec58f4c397f133d47915eaea40b9ba6bef2';
+// 2026-11-24 (post-release review): re-pinned after adding .loading-batch-bar/.is-empty to app.css (and the
+// identical rule to the reference fixture) -- a colourless layout fix, not a DM-1/DM-2 change. See the matching
+// comment in public/assets/app.css and tests/fixtures/theme_gallery_reference.css.
+const DM1_REFERENCE_SHA256 = '56c6e4adc7c2a945b36d7db7e197c35a379e5d7e36f7b2f3f02d369269a8dba2';
 const DM1_BEGIN = '/* 1.7.0 DM-1 colour tokens: BEGIN.';
 const DM1_END = "/* 1.7.0 DM-1 colour tokens: END */\n";
 const DM1_FIRST_RULE = "[hidden]{display:none!important}\n";
