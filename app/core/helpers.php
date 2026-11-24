@@ -348,9 +348,26 @@ function audit_party_change(string $kind, int $id, ?array $before, ?array $after
     add_history($sh,$event,$b,$a,null,$details,$source);
 }
 
+/* F-09: a short blocklist of the most common weak passwords that would otherwise still pass the length/letters-
+ * and-numbers rule above (e.g. "password123" is 11 characters with both letters and digits). This is a floor,
+ * not a full breached-password check (that would need an external list/API this installer cannot depend on) --
+ * it only catches the handful of passwords an attacker tries first against every account. Compared
+ * case-insensitively, with common separators/leet substitutions stripped first. */
+const FN_WEAK_PASSWORDS = [
+    'password','password1','password123','letmein','letmein123','qwerty','qwerty123','admin','admin123',
+    'welcome','welcome123','changeme','iloveyou','123456789','12345678','111111','000000','abc123','abcd1234',
+];
+/** Lowercases, strips common separators, and folds a handful of leet substitutions, so "P@ssw0rd_123" and
+ * "password123" compare equal against FN_WEAK_PASSWORDS. Applied to both sides of the comparison. */
+function password_fold_for_weak_check(string $pw): string {
+    $folded = strtolower(str_replace(['_','-','.',' '],'',$pw));
+    return strtr($folded, ['0'=>'o','1'=>'i','3'=>'e','4'=>'a','5'=>'s','7'=>'t','@'=>'a','$'=>'s']);
+}
 function password_problem(string $pw): ?string {
     if (strlen($pw) < 10) return t('password_too_short');
     if (!preg_match('/[A-Za-z]/',$pw) || !preg_match('/[0-9]/',$pw)) return t('password_letters_numbers');
+    $folded = password_fold_for_weak_check($pw);
+    foreach (FN_WEAK_PASSWORDS as $weak) { if ($folded === password_fold_for_weak_check($weak)) return t('password_too_common'); }
     return null;
 }
 function parse_csv_rows(string $file): array {

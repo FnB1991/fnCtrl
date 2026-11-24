@@ -550,6 +550,7 @@ return [
 'settings_saved'=>'Settings saved.',
 'password_too_short'=>'Password must have at least 10 characters.',
 'password_letters_numbers'=>'Password must contain letters and numbers.',
+'password_too_common'=>'This password is too common; choose a less predictable one.',
     'system_update' => 'System update',
     'integrity' => 'Integrity',
     'upload_update' => 'Upload update package',

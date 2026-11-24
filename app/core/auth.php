@@ -94,7 +94,21 @@ function require_login(): array {
  * Only enforced when this server can actually store TOTP secrets, so an admin is never locked out.
  */
 function admin_2fa_policy_active(): bool {
-    return setting('admin_2fa_required','1')==='1' && totp_storage_available();
+    $required = setting('admin_2fa_required','1')==='1';
+    $storageOk = totp_storage_available();
+    // F-07: the on-screen "2FA unavailable" warning only reaches whoever happens to be looking at an admin
+    // screen at that moment. Also put this in the server log (throttled to at most once an hour) so it shows
+    // up in monitoring/alerting even when no admin is logged in to see it.
+    if ($required && !$storageOk) {
+        try {
+            $last = (int)setting('admin_2fa_unavailable_logged_at','0');
+            if ($last <= time()-3600) {
+                save_setting('admin_2fa_unavailable_logged_at',(string)time());
+                error_log('[fnControl][security] admin 2FA is required by policy but cannot be enforced right now (sodium or the TOTP key storage is unavailable) -- admin logins are proceeding WITHOUT 2FA until this is fixed');
+            }
+        } catch (Throwable $e) { /* logging this must never block login */ }
+    }
+    return $required && $storageOk;
 }
 /** True when this server can create/read the TOTP encryption key (sodium + storage/secrets usable). Cached per request. */
 function totp_storage_available(): bool {
@@ -149,6 +163,8 @@ function login_record_threshold_events(string $ip,string $login): void {
     if($pair===5)login_security_history($login,'Login blocked','IP/login threshold reached (5 failures in 15 minutes)',$ip);
     $ipCount=login_attempt_count('ip=?',[$ip]);
     if($ipCount===20)login_security_history($login,'Login blocked','IP threshold reached (20 failures in 15 minutes)',$ip);
+    $accountCount=login_attempt_count('login=?',[$login]);
+    if($accountCount===50)login_security_history($login,'Login blocked','Account threshold reached (50 failures in 15 minutes, across IPs -- possible distributed credential-stuffing attempt)',$ip);
 }
 function attempt_login(string $login,string $password,bool $adminOnly=false): ?string {
     $login=mb_strtolower(trim($login));
@@ -161,6 +177,11 @@ function attempt_login(string $login,string $password,bool $adminOnly=false): ?s
     $blockedSeconds=0;
     if ($pairFails>=5) $blockedSeconds=login_block_remaining('ip=? AND login=?',[$ip,$login]);
     if ($ipFails>=20) $blockedSeconds=max($blockedSeconds,login_block_remaining('ip=?',[$ip]));
+    // F-09: the per-IP/per-pair blocks above don't stop a credential-stuffing attack spread across many IPs
+    // against a single account -- before this, that case only ever got a soft delay capped at 5 seconds
+    // (login_account_delay_seconds), however many thousands of attempts came in. A high account-wide failure
+    // count, regardless of source IP, now gets the same 15-minute hard block the IP-based cases get.
+    if ($accountFails>=50) $blockedSeconds=max($blockedSeconds,login_block_remaining('login=?',[$login]));
     if ($blockedSeconds>0) {
         return t('login_rate_blocked',['minutes'=>(string)max(1,(int)ceil($blockedSeconds/60))]);
     }

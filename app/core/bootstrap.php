@@ -16,7 +16,9 @@ $GLOBALS['CSP_NONCE'] = base64_encode(random_bytes(16));
 if (!function_exists('csp_nonce')) {
     function csp_nonce(): string { return (string)($GLOBALS['CSP_NONCE'] ?? ''); }
 }
-$cspPolicy = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; frame-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'";
+// F-14: every inline style="..." attribute in the app was converted to a CSS class or (for the one genuinely
+// data-driven case, the CMR label preview) a nonced <style> block, so style-src no longer needs 'unsafe-inline'.
+$cspPolicy = "default-src 'self'; script-src 'self'; style-src 'self' 'nonce-" . $GLOBALS['CSP_NONCE'] . "'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; frame-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'";
 $sendSecurityHeaders = static function (bool $enforce) use ($cspPolicy): void {
     if ($enforce) {
         header('Content-Security-Policy: ' . $cspPolicy);

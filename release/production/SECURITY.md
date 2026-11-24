@@ -10,11 +10,11 @@ depends on a database or a server setting that could not be run here, it says so
 | Area | Control | Where |
 |---|---|---|
 | SQL | PDO prepared statements, `ATTR_EMULATE_PREPARES=false`, exceptions on error. Dynamic `WHERE` fragments are built only from fixed strings. | `app/core/db.php`, `app/views/search.php`, `app/core/auth.php` |
-| Output encoding | `h()` / `e()` on output, Content-Security-Policy without `script-src 'unsafe-inline'`. | `app/core/helpers.php`, `app/core/bootstrap.php` |
+| Output encoding | `h()` / `e()` on output, Content-Security-Policy without `script-src 'unsafe-inline'` or (since 1.7.1) `style-src 'unsafe-inline'` — `style-src` uses `'self'` plus a per-request nonce instead (F-14). | `app/core/helpers.php`, `app/core/bootstrap.php` |
 | CSRF | Every POST route checks a per-session token with `hash_equals`. Logout is POST-only. | `csrf_check()` in `app/core/helpers.php`; 17 POST handler files |
 | Sessions | Name `__Host-fnc`, `Secure`, `HttpOnly`, `SameSite=Lax`, strict mode, `session_regenerate_id` at login and after the second factor. Idle timeout (5–480 min) and absolute timeout (1–24 h). Sessions are listed in `user_sessions` and can be revoked by a global version. | `app/core/bootstrap.php`, `app/core/auth.php` |
-| Passwords | `password_hash` / `password_verify` (PASSWORD_DEFAULT). Timing-equal dummy hash for unknown users. | `app/core/auth.php` |
-| Login throttling | Per IP+login: 5 failures in 15 min blocks 15 min. Per IP: 20 failures in 15 min. Per login: delay after 30 failures (see F-09). Failures logged. | `app/core/auth.php` |
+| Passwords | `password_hash` / `password_verify` (PASSWORD_DEFAULT). Timing-equal dummy hash for unknown users. 10+ characters, letters and digits required, and (since 1.7.1) a common-weak-password blocklist checked after folding case/separators/leetspeak. | `app/core/auth.php`, `app/core/helpers.php` |
+| Login throttling | Per IP+login: 5 failures in 15 min blocks 15 min. Per IP: 20 failures in 15 min. Per login: delay after 30 failures. Per account across any source IP (since 1.7.1): hard 15-min block after 50 failures in 15 min, closing the distributed-credential-stuffing gap described under F-09. Failures logged. | `app/core/auth.php` |
 | Two-step login | TOTP (RFC 6238) for users who enabled it. Admins are required to enable it when the server can store secrets. Trusted-device cookie for 30 days. Replay protection with `totp_last_step`. | `app/core/totp.php` |
 | TOTP secrets | Encrypted with libsodium `secretbox`. Key 32 random bytes in `storage/secrets/totp.key` (mode 0600). Symlinks refused. | `app/core/totp.php` |
 | Authorisation | Server-side `can()` and `require_perm()` on every page and endpoint. Per-user and per-role permissions with dependencies. Licence can only remove permissions. | `app/core/auth.php` |
@@ -55,6 +55,18 @@ depends on a database or a server setting that could not be run here, it says so
 - TOTP key: `storage/secrets/totp.key`. Losing it makes every stored 2FA secret unreadable. Keep an offline copy.
 - Backups under `storage/backups/` contain the full database, including password hashes and encrypted 2FA secrets.
   Treat them as confidential and delete old ones.
+- **F-08 in practice:** `storage/secrets/totp.key` and `storage/backups/*.sql.gz` sit under the same `storage/`
+  tree. A backup job that simply archives the whole site directory (or the whole of `storage/`) into one tarball
+  puts the key and the data it unlocks in the same place — whoever gets that tarball gets both. Point your
+  off-site backup job at the two separately instead of archiving `storage/` as a unit:
+    ```
+    # database dump(s) -> one destination
+    rsync storage/backups/ user@backup-host:/path/db-backups/
+    # TOTP key -> a different destination (and ideally a different off-site account/provider)
+    rsync storage/secrets/totp.key user@backup-host-2:/path/key-backup/
+    ```
+  Encrypt both legs, but especially the key leg — it is small, rarely changes, and is the one piece that, combined
+  with a database dump, decrypts every user's 2FA secret.
 - Update packages: the signing key is held by the supplier and is never on the server or in the repository.
 - The repository contains no credentials. Check with `git grep` before any release (CI does a package check).
 
@@ -62,11 +74,9 @@ depends on a database or a server setting that could not be run here, it says so
 
 | ID | Risk | Mitigation until fixed |
 |---|---|---|
-| F-07 | Admin 2FA is silently not enforced if the TOTP key or sodium is unavailable (a deliberate trade-off: this avoids locking out every admin if the extension goes missing). An "admin 2FA unavailable" warning is shown to the admin when this happens — it is not silent to them, only to anyone not reading the warning. | Check the "admin 2FA unavailable" warning after every change. |
+| F-07 | Admin 2FA is silently not enforced if the TOTP key or sodium is unavailable (a deliberate trade-off: this avoids locking out every admin if the extension goes missing). An "admin 2FA unavailable" warning is shown to the admin when this happens — it is not silent to them, only to anyone not reading the warning. As of 1.7.1, this condition is also written to the server error log (throttled to at most once an hour) so it surfaces in monitoring/alerting even when no admin happens to be looking at an admin screen at the time. | Check the "admin 2FA unavailable" warning after every change, and watch the server log for `[fnControl][security] admin 2FA is required by policy but cannot be enforced`. |
 | F-08 | The TOTP key and the database can be lost or copied together. | Separate backups, as in section 3. |
-| F-09 | Password policy is 10+ characters with letters and digits. Login throttling per account is light. | TOTP for every user. Long, unique passwords. |
-| F-10 | Production depends on the supplier's licence server. Since 1.7.1 a licence-check failure (not just an expired/invalid licence) blocks access immediately instead of falling back to full access (A-09) — this removes the "silent full access on error" failure mode, but the external dependency itself remains. | Confirm grace period and offline behaviour with the supplier before go-live. |
-| F-14 | `style-src 'unsafe-inline'` in the CSP. | Accepted for now. |
+| F-10 | Production depends on the supplier's licence server — but this is already tolerant of that server being down, not just of the installation's own database being down (which A-09 covers). The installed licence itself is a locally-stored, Ed25519-signed text (`license_text`), checked entirely offline against the embedded public key — no network call is needed to know the licence is valid at all. The *online* check (`license_online_check()`, against the supplier's server) only looks for a revocation/suspension and is purely additive: its last good answer is cached locally, and if the supplier's server cannot be reached, the installation keeps running on that cached answer for `FN_LICENSE_ONLINE_WARN_DAYS` (3) days silently, then shows a warning, and only actually blocks after `FN_LICENSE_ONLINE_BLOCK_DAYS` (7) days with no successful contact — see `tests/v150_license_online_test.php`. A-09's fail-closed change (blocking on a *local* DB error) is unrelated and does not shorten this grace period. | Confirm 7 days is enough grace for your situation; the two constants in `app/core/license_online.php` can be raised if you want more slack before the supplier's server being down becomes a block. |
 
 **Fixed since 1.6.1:**
 - F-01 (IP addresses in `history` not removed after 90 days): fixed in 1.7.1 by truncating the IP at write time
@@ -76,6 +86,19 @@ depends on a database or a server setting that could not be run here, it says so
   failure during the session-revocation check is now treated as unverifiable and the request is refused (503),
   rather than treated as "session is fine". Only the one case of a not-yet-migrated `user_sessions` table still
   lets the request through, same as before.
+- F-09 (password policy and account-level login throttling were both light): fixed in 1.7.1. `password_problem()`
+  now also rejects common weak passwords (a blocklist checked after folding case, separators, and basic leetspeak
+  substitutions, so `P@ssw0rd_123` is caught as a variant of `password123`), on top of the existing 10+
+  characters / letters+digits rule. Separately, `attempt_login()` now hard-blocks an account for 15 minutes once
+  it sees 50 failed attempts in 15 minutes *from any mix of source IPs*, closing the gap where a distributed
+  credential-stuffing attack against one account — spread across many IPs so no single IP ever tripped the
+  existing per-IP (20) or per-IP+login (5) blocks — was only ever slowed by a soft delay capped at 5 seconds. See
+  `tests/v170_password_policy_test.php` and `tests/v170_login_bruteforce_test.php`.
+- F-14 (`style-src 'unsafe-inline'` in the CSP): fixed in 1.7.1. Every inline `style="..."` attribute in the app
+  has been converted to either a CSS class in `app.css`, the native `hidden` attribute (for the one show/hide
+  toggle that used `style="display:none"`), or, for the one genuinely per-request/dynamic case (the CMR label
+  preview's field positions), a `<style>` block carrying the existing per-request CSP nonce. `style-src` now reads
+  `'self' 'nonce-<random>'` with no `'unsafe-inline'`. See `tests/pl7_static_test.php`.
 
 ## 5. Reporting a problem
 

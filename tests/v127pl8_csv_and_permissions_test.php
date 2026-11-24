@@ -13,7 +13,10 @@ $checks=[
  'CSV import normalization is source=import and not auto'=>str_contains($import,'customer_record_auto_normalization')&&str_contains($import,"'CSV import','import'")&&str_contains($read('app/core/helpers.php'),"source='web'"),
  'bulk verification setting enforced in endpoint and helper'=>str_contains($index,"setting('customer_bulk_verify','1')!=='1'")&&str_contains($quality,"setting('customer_bulk_verify','1')!=='1'"),
  'merge actions require customers.merge'=>substr_count($review,"require_perm('customers.merge')")>=2,
- 'history table has conditional 11/12 column layout and action class'=>str_contains($history,'<col style="width:11%">')&&str_contains($history,'history-row-actions'),
+ // F-14: the <col> width was an inline style="..." attribute, which forced style-src to allow 'unsafe-inline'.
+ // It's now the legacy, non-CSS <col width="..."> presentational attribute instead, which CSP's style-src
+ // never governs (that only covers the style="..." attribute and <style> elements), so no CSP change needed here.
+ 'history table has conditional 11/12 column layout and action class'=>str_contains($history,'<col width="11%">')&&str_contains($history,'history-row-actions'),
  'CLI dry-run does not write history'=>str_contains($cli,'if(!$dry)add_history'),
  'JS uses translated data attributes and cumulative counters'=>str_contains($review,'data-label-processed')&&str_contains($js,'verified+=')&&str_contains($js,'review+='),
  'required desktop action alignment CSS'=>str_contains($css,'main table.grid.customer-review-table thead th.actions-heading, main table.grid.history-table thead th.actions-heading, main table.grid.history-table tbody td.history-row-actions{text-align:right}'),

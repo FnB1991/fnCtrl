@@ -550,6 +550,7 @@ return [
 'settings_saved'=>'Configurações salvas.',
 'password_too_short'=>'A senha deve ter pelo menos 10 caracteres.',
 'password_letters_numbers'=>'A senha deve conter letras e números.',
+'password_too_common'=>'Essa senha é muito comum; escolha uma menos previsível.',
     'system_update' => 'Atualizar sistema',
     'integrity' => 'Integridade',
     'upload_update' => 'Enviar pacote de atualização',

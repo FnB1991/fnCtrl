@@ -550,6 +550,7 @@ return [
 'settings_saved'=>'Instellingen opgeslagen.',
 'password_too_short'=>'Het wachtwoord moet minimaal 10 tekens bevatten.',
 'password_letters_numbers'=>'Het wachtwoord moet letters en cijfers bevatten.',
+'password_too_common'=>'Dit wachtwoord komt te vaak voor; kies er een die minder voorspelbaar is.',
     'system_update' => 'Systeemupdate',
     'integrity' => 'Integriteit',
     'upload_update' => 'Updatepakket uploaden',
