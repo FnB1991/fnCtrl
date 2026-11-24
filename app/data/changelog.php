@@ -3,6 +3,9 @@ declare(strict_types=1);
 // What's new — one entry per version (patch levels grouped inside). Only changes that everyday users notice;
 // admin-only screens and technical fixes are intentionally left out. Dates come from the updater history.
 return [
+ ['version'=>'1.7.3','date'=>null,'items'=>[
+  ['type'=>'fixed','en'=>'The batch-select checkbox on the Loading page no longer crowds the "x/y scanned" text next to it on narrow screens.','pt'=>'A caixa de seleção em lote na página de Carregamento não fica mais colada no texto "x/y lidos" em telas estreitas.','nl'=>'Het selectievakje voor in bulk laden op de laadpagina staat niet meer tegen de tekst "x/y gescand" aan op smalle schermen.'],
+ ]],
  ['version'=>'1.7.2','date'=>null,'items'=>[
   ['type'=>'fixed','en'=>'The customer-reference format can now also learn numbers that have one letter inside them (for example, ending in 3D0035), not only plain digits.','pt'=>'O formato de referência do cliente agora também aprende números com uma letra no meio (por exemplo, terminando em 3D0035), não só números simples.','nl'=>'Het referentieformaat van de klant kan nu ook nummers leren met één letter erin (bijvoorbeeld eindigend op 3D0035), niet alleen cijfers.'],
   ['type'=>'fixed','en'=>'Selecting a shipment on the Loading page no longer shifts the list below it.','pt'=>'Selecionar um envio na página de Carregamento não move mais a lista abaixo dele.','nl'=>'Een zending selecteren op de laadpagina verschuift de lijst eronder niet meer.'],

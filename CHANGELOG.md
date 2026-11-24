@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.7.3
+
+### Loading
+- Fixed a layout-spacing bug in the Camada 1 batch-select checkbox: the checkbox and its "x/y scanned" hint had no
+  gap between them and could visually crowd or overlap on narrow/mobile widths.
+
+### Admin / What's new
+- The in-app "What's new" page (`app/data/changelog.php`) had not been updated since 1.3.0 even though VERSION
+  reached 1.7.2. Added entries for 1.7.1 and 1.7.2.
+
 ## 1.7.2
 
 ### References
