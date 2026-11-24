@@ -982,6 +982,12 @@ body.login .loginbox.privacybox{width:min(720px,100%);max-width:720px}
    in the Loading table never shifts the rows below it -- see updateLoadingBatchBar() in app.js. */
 .loading-batch-bar{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:0 0 10px;min-height:32px}
 .loading-batch-bar.is-empty{visibility:hidden}
+/* 2026-11-24 (post-release review): the checkbox and its "x/y scanned" hint had no layout of their own, so on
+   narrow/mobile widths they sat flush against each other with no gap -- the focus ring and the touch-sized
+   checkbox (see input[type=checkbox] under @media(pointer:coarse)) visually crowded or overlapped the text next
+   to it. Gives the pair a proper row with breathing room and lets the hint wrap onto its own line if it has to. */
+.loading-batch-select{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.loading-batch-select .loading-batch-scan-hint{flex:1 1 auto;min-width:0}
 .chart-data{margin-top:10px}
 .chart-data>summary{cursor:pointer;font-size:13px;color:var(--brand-teal,#087F8C);min-height:24px;display:inline-flex;align-items:center}
 .chart-data-table{margin-top:8px;font-size:13px}
