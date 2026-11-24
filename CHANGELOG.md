@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.7.2
+
+### References
+- The customer-reference format wizard now accepts a reference whose counter embeds a single letter (e.g.
+  `3D0035`), not only a plain digit counter — previously three otherwise-consistent examples were rejected as
+  inconsistent if only one of them had this shape.
+
+### Loading
+- Fixed a layout shift in the Camada 1 batch-action bar: selecting the first shipment row no longer moves the rows
+  below it.
+- Corrected the loading-scan manual-entry placeholder example.
+
 ## 1.7.0
 
 First consolidated release. It replaces the per-patch history (1.0.x to 1.6.1). The full history stays in git; no
