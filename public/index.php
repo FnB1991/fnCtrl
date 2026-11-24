@@ -26,8 +26,8 @@ if ($p==='country-iso') {
 }
 if ($p==='loading-data') {
     require_perm('loading.view');
-    $rows=db()->query("SELECT s.sh,s.company,s.country_iso,s.pallets,s.ctn,s.planned_carrier,GROUP_CONCAT(COALESCE(NULLIF(r.crn_display,''), r.ref_value) ORDER BY r.position SEPARATOR ', ') crns FROM shipments s LEFT JOIN shipment_refs r ON r.sh=s.sh WHERE s.cmr_status='Printed' AND s.loading_status='Pending' GROUP BY s.sh ORDER BY s.cmr_date,s.sh")->fetchAll(PDO::FETCH_ASSOC);
-    foreach($rows as &$row){$row['qty_text']=qty_label((int)$row['ctn']);unset($row['ctn']);}unset($row);
+    $rows=db()->query("SELECT s.sh,s.company,s.country_iso,s.pallets,s.ctn,s.planned_carrier,GROUP_CONCAT(COALESCE(NULLIF(r.crn_display,''), r.ref_value) ORDER BY r.position SEPARATOR ', ') crns,(SELECT COUNT(*) FROM pallets p WHERE p.sh=s.sh AND p.status='active') pallet_total,(SELECT COUNT(*) FROM pallets p WHERE p.sh=s.sh AND p.status='active' AND p.scanned_at IS NOT NULL) pallet_scanned FROM shipments s LEFT JOIN shipment_refs r ON r.sh=s.sh WHERE s.cmr_status='Printed' AND s.loading_status='Pending' GROUP BY s.sh ORDER BY s.cmr_date,s.sh")->fetchAll(PDO::FETCH_ASSOC);
+    foreach($rows as &$row){$row['qty_text']=qty_label((int)$row['ctn']);unset($row['ctn']);$row['pallet_total']=(int)$row['pallet_total'];$row['pallet_scanned']=(int)$row['pallet_scanned'];}unset($row);
     header('Content-Type: application/json; charset=utf-8'); header('Cache-Control: no-store'); echo json_encode(['ok'=>true,'rows'=>$rows],JSON_UNESCAPED_UNICODE|JSON_INVALID_UTF8_SUBSTITUTE); exit;
 }
 if ($p==='loading-scan') {
@@ -81,6 +81,30 @@ if ($p==='loading-save') {
     } catch(Throwable $e) { http_response_code(422); echo json_encode(['ok'=>false,'error'=>$e->getMessage()]); }
     exit;
 }
+if ($p==='loading-save-batch') {
+    // 2026-11-24 (issue #3): confirms several pending, fully-scanned shipments at once with one carrier/plate/time --
+    // same validation and the same mark_loaded() under the hood as the single-shipment loading-save above, just
+    // looped by mark_loaded_batch() with a shared loading_event_id.
+    require_post(); require_perm('loading.confirm'); csrf_check();
+    header('Content-Type: application/json; charset=utf-8'); header('Cache-Control: no-store');
+    try {
+        $choice=trim((string)($_POST['carrier_choice']??''));
+        if($choice==='__other__') $carrier=trim((string)($_POST['other_carrier']??''));
+        else {
+            $q=db()->prepare('SELECT name FROM carriers WHERE active=1 AND name=? LIMIT 1'); $q->execute([$choice]);
+            $carrier=(string)($q->fetchColumn()?:'');
+        }
+        if($carrier==='') throw new RuntimeException(t('err_actual_carrier'));
+        if(mb_strlen($carrier)>150) throw new RuntimeException(t('err_carrier_too_long'));
+        $shList=(array)($_POST['sh']??[]);
+        $data=['loaded_carrier'=>$carrier,'truck_plate'=>trim((string)($_POST['truck_plate']??'')),'load_notes'=>trim((string)($_POST['load_notes']??'')),'loaded_at_local'=>trim((string)($_POST['loaded_at_local']??'')),'responsible'=>(string)($_POST['responsible']??'')];
+        $result=mark_loaded_batch($shList,$data);
+        flash('ok',t('shipments_marked_loaded',['n'=>(string)count($result['loaded'])]));
+        echo json_encode(['ok'=>true,'loaded'=>$result['loaded']]);
+    } catch(BatchLoadException $e) { http_response_code(422); echo json_encode(['ok'=>false,'error'=>$e->getMessage(),'loaded'=>$e->loaded]); }
+    catch(Throwable $e) { http_response_code(422); echo json_encode(['ok'=>false,'error'=>$e->getMessage()]); }
+    exit;
+}
 if($p==='customers-verify-batch'){
     require_post();require_perm('customers.review');csrf_check();
     if(((current_user()['role']??'')!=='admin')){http_response_code(403);header('Content-Type: application/json; charset=utf-8');echo json_encode(['ok'=>false,'error'=>'Admins only']);exit;} // v1.3.0-pl7
@@ -112,7 +136,7 @@ try {
  if($p==='pdf-label-test'){require_perm('admin.page_setup');label_test_pdf();}
  if($p==='label-test-pdf'){require_perm('admin.page_setup');label_test_pdf();}
  if($p==='download-backup'){require_perm('admin.database');$f=basename((string)($_GET['file']??''));$path=dirname(__DIR__).'/storage/backups/'.$f;if(!str_ends_with($f,'.sql.gz')||!is_file($path)){http_response_code(404);exit('Not found');}header('Content-Type: application/gzip');header('Content-Disposition: attachment; filename="'.$f.'"');header('Content-Length: '.filesize($path));readfile($path);exit;}
- $routes=['dashboard','setup','references','license','new','shipments','loading','loading-scan','print-docs','customers','customers-review','customers-verify-batch','carriers','users','settings','history','password','update-database','system-update','integrity','label-test','page-setup','changelog','search','pdf-label-test','download-backup','view','api-customers','loading-data','loading-save','session-status','both','detail','print-cmr','print-labels','print-event'];
+ $routes=['dashboard','setup','references','license','new','shipments','loading','loading-scan','print-docs','customers','customers-review','customers-verify-batch','carriers','users','settings','history','password','update-database','system-update','integrity','label-test','page-setup','changelog','search','pdf-label-test','download-backup','view','api-customers','loading-data','loading-save','loading-save-batch','session-status','both','detail','print-cmr','print-labels','print-event'];
  if(!in_array($p,$routes,true)){http_response_code(404);$p='not-found';}
  if($p==='api-customers'){
    require_perm('customers.view');header('Content-Type: application/json');$q='%'.trim((string)($_GET['q']??'')).'%';

@@ -5,12 +5,16 @@ function check5(string $name,bool $ok):void{global $fail,$pass;if($ok){echo "PAS
 $read5=static fn($p)=>file_get_contents($root.'/'.$p);
 $css=$read5('public/assets/app.css');$loading=$read5('app/views/loading.php');$js=$read5('public/assets/app.js');$ship=$read5('app/views/shipments.php');$hist=$read5('app/views/history.php');$new=$read5('app/views/new.php');$detail=$read5('app/views/detail.php');$docs=$read5('app/core/documents.php');$settings=$read5('app/views/settings.php');$install='';$customers=$read5('app/views/customers.php');$index=$read5('public/index.php');$dashboard=$read5('app/views/dashboard.php');
 check5('[hidden] is globally hidden and first CSS rule',str_starts_with($css,'[hidden]{display:none!important}'));
-check5('loading dialog uses a single shared dialog',substr_count($loading,'<dialog')===1);
+// 2026-11-24 (issue #3): same count update as alpha4_static_test.php -- the batch-confirm dialog is a second,
+// separate <dialog>, not a repurposing of the single-shipment one.
+check5('loading dialogs: the single-shipment one and the new batch-confirm one, each exactly once',substr_count($loading,'<dialog')===2&&substr_count($loading,'id="loading-dialog"')===1&&substr_count($loading,'id="loading-batch-dialog"')===1);
 check5('loading fields are in one full-width column',str_contains($css,'.loading-fields{display:grid;grid-template-columns:minmax(0,1fr)'));
 check5('loading dialog title includes SH and customer',str_contains($read5('app/core/render.php'),'data-loading-title')&&str_contains($js,'dataset.loadingTitle'));
 check5('loading Review and Confirm have correct visibility and styles',str_contains($loading,'id="loading-review-button"')&&str_contains($loading,'class="primary" id="loading-review-button"')&&str_contains($loading,'id="loading-confirm-button" hidden'));
 check5('loading auto refresh uses formatted qty text',str_contains($index,"qty_text']=qty_label")&&str_contains($js,'x.qty_text')&&!str_contains($js,'x.ctn'));
-check5('refresh is paused while dialog is open',str_contains($js,'if(dialog?.open)return')&&str_contains($js,"document.getElementById('loading-dialog')?.open)return"));
+// 2026-11-24 (issue #3): refresh is now paused while EITHER the single-shipment dialog or the new batch-confirm
+// dialog is open -- the same guard, extended with an OR rather than replaced.
+check5('refresh is paused while a dialog (single-shipment or batch-confirm) is open',str_contains($js,'if(dialog?.open)return')&&str_contains($js,"document.getElementById('loading-dialog')?.open||document.getElementById('loading-batch-dialog')?.open)return"));
 check5('cancel summary uses customer placeholder',str_contains($ship,"t('confirm_cancel_details',['sh'=>'{sh}','customer'=>'{customer}'"));
 check5('reprint has its own confirmation key',str_contains($ship,"t('confirm_reprint_details'"));
 check5('history partial uses timeline rather than default technical table',str_contains($hist,'history-timeline')&&str_contains($hist,'history-event'));

@@ -13,7 +13,9 @@ $render=file_get_contents($root.'/app/core/render.php');
 $checks=[
  'loading table has six requested headers'=>str_contains($loading,"<th>SH</th>")&&str_contains($loading,"t('th_customer')")&&str_contains($loading,"<th>CRN</th>")&&str_contains($loading,"t('th_pallets')")&&str_contains($loading,"t('qty')")&&str_contains($loading,"t('loading_carrier')"),
  'loading list has no row forms'=>!str_contains(substr($loading,strpos($loading,'foreach($rows as $r)'),strpos($loading,'<?php endforeach;?>')-strpos($loading,'foreach($rows as $r)')),'<form'),
- 'one shared native loading dialog'=>substr_count($loading,'<dialog')===1,
+ // 2026-11-24 (issue #3): a second native <dialog> (#loading-batch-dialog) was added for the batch-confirm feature,
+ // alongside the original single-shipment #loading-dialog -- both still each appear exactly once.
+ 'loading dialogs: the single-shipment one and the new batch-confirm one, each exactly once'=>substr_count($loading,'<dialog')===2&&substr_count($loading,'id="loading-dialog"')===1&&substr_count($loading,'id="loading-batch-dialog"')===1,
  'active carrier list and Other option'=>str_contains($loading,"SELECT name FROM carriers WHERE active=1")&&str_contains($loading,'value="__other__"'),
  'free text carrier and remaining mark-loaded fields'=>str_contains($loading,'name="other_carrier"')&&str_contains($loading,'name="truck_plate"')&&str_contains($loading,'name="load_notes"'),
  'loading save endpoint is POST, permission and CSRF protected'=>str_contains($index,"\$p==='loading-save'")&&str_contains($index,"require_post(); require_perm('loading.confirm'); csrf_check();"),

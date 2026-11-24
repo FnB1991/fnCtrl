@@ -168,7 +168,10 @@ function get_shipment(string $sh): ?array {
     $q=db()->prepare('SELECT * FROM shipments WHERE sh=?');$q->execute([$sh]);$s=$q->fetch();if(!$s)return null;
     $q=db()->prepare('SELECT * FROM shipment_refs WHERE sh=? AND active=1 ORDER BY position');$q->execute([$sh]);$s['refs']=$q->fetchAll();return $s;
 }
-function mark_loaded(string $sh,array $d): void {
+// 2026-11-24: $eventId lets several shipments loaded together (see mark_loaded_batch()) share one loading_event_id,
+// so a future report can find "everything that went on this truck" by that id. A single-shipment call omits it and
+// keeps generating its own, same as before.
+function mark_loaded(string $sh,array $d,?string $eventId=null): void {
     if(trim((string)($d['loaded_carrier']??''))==='') throw new RuntimeException(t('err_actual_carrier'));
     require_perm('loading.confirm');
     $localInput=trim((string)($d['loaded_at_local']??''));
@@ -189,7 +192,7 @@ function mark_loaded(string $sh,array $d): void {
         if($scanTotal>0&&$scanDone<$scanTotal&&(string)($d['confirm_incomplete']??'')!=='1')throw new RuntimeException(t('scan_confirm_required',['missing'=>(string)($scanTotal-$scanDone)]));
         $printedAt=new DateTimeImmutable((string)$s['printed_at'],$utcZone);$printedAtMinute=$printedAt->setTime((int)$printedAt->format('H'),(int)$printedAt->format('i'),0);
         if($loadedUtc<$printedAtMinute) throw new RuntimeException(t('err_loaded_at_before_print'));
-        $id=uuidv4();$actor=current_user()??[];$responsible=resolve_shipment_responsible($d,$actor);$recordedBy=(string)($actor['login']??'');
+        $id=$eventId??uuidv4();$actor=current_user()??[];$responsible=resolve_shipment_responsible($d,$actor);$recordedBy=(string)($actor['login']??'');
         $set='loading_status="Loaded",loaded_at=?,loaded_recorded_at=UTC_TIMESTAMP(),loaded_by=?,loaded_carrier=?,truck_plate=?,load_notes=?,loaded_source="web",loading_event_id=?';
         $params=[$loadedSql,$responsible,trim((string)$d['loaded_carrier']),trim((string)$d['truck_plate']),trim((string)$d['load_notes']),$id];
         if(db_column_exists('shipments','loaded_recorded_by')){$set.=',loaded_recorded_by=?';$params[]=$recordedBy;}
@@ -201,6 +204,40 @@ function mark_loaded(string $sh,array $d): void {
         if($scanTotal>0&&$scanDone<$scanTotal)add_history($sh,'Loaded with unscanned pallets',null,['scanned'=>$scanDone,'total'=>$scanTotal],(int)$s['rev'],'Confirmed with '.$scanDone.' of '.$scanTotal.' pallets scanned','web');
         $pdo->query('SELECT RELEASE_LOCK("cmr_shipment_write")');$pdo->commit();
     }catch(Throwable $e){if($pdo->inTransaction())$pdo->rollBack();try{$pdo->query('SELECT RELEASE_LOCK("cmr_shipment_write")');}catch(Throwable){}throw $e;}
+}
+// 2026-11-24 (issue #3, option "batch confirm"): a carrier often takes more than one pending shipment on the same
+// truck. mark_loaded_batch() applies the same carrier/plate/time/notes to several shipments in one call, sharing one
+// loading_event_id so they can later be found as "loaded together". Scanning itself is unchanged -- each shipment is
+// still scanned on its own via loading-scan -- this only batches the final confirm step, and only once every
+// shipment in the batch already has every active pallet scanned (Felipe: "só se estiverem escaneadas").
+final class BatchLoadException extends RuntimeException {
+    /** @param string[] $loaded SH already marked loaded before this exception was thrown (not rolled back). */
+    public function __construct(string $message,public readonly array $loaded=[]) { parent::__construct($message); }
+}
+function mark_loaded_batch(array $shList,array $d): array {
+    require_perm('loading.confirm');
+    $shList=array_values(array_unique(array_filter(array_map(static fn($v)=>trim((string)$v),$shList),static fn($v)=>$v!=='')));
+    if(!$shList) throw new RuntimeException(t('err_batch_empty'));
+    $pdo=db();$notPending=[];$incomplete=[];
+    foreach($shList as $sh){
+        $q=$pdo->prepare('SELECT cmr_status,loading_status FROM shipments WHERE sh=?');$q->execute([$sh]);$row=$q->fetch(PDO::FETCH_ASSOC);
+        if(!$row||$row['cmr_status']==='Cancelled'||$row['loading_status']!=='Pending'){$notPending[]=$sh;continue;}
+        $scanQ=$pdo->prepare("SELECT COUNT(*) total,SUM(CASE WHEN scanned_at IS NOT NULL THEN 1 ELSE 0 END) done FROM pallets WHERE sh=? AND status='active'");$scanQ->execute([$sh]);$scanRow=$scanQ->fetch(PDO::FETCH_ASSOC)?:[];
+        $total=(int)($scanRow['total']??0);$done=(int)($scanRow['done']??0);
+        if($total>0&&$done<$total)$incomplete[]=$sh;
+    }
+    // Checked up front, before touching anything: a batch with a not-pending or not-fully-scanned member is refused
+    // whole, rather than silently loading the ones that qualify -- the operator picks the list again once it's right.
+    if($notPending) throw new RuntimeException(t('err_batch_not_pending',['sh'=>implode(', ',$notPending)]));
+    if($incomplete) throw new RuntimeException(t('err_batch_incomplete',['sh'=>implode(', ',$incomplete)]));
+    $eventId=uuidv4();$loaded=[];
+    foreach($shList as $sh){
+        try{ mark_loaded($sh,$d,$eventId); $loaded[]=$sh; }
+        // A race after the pre-check above (another user acted on this SH in the meantime) stops the batch where it
+        // is -- shipments already loaded in this call stay loaded; $loaded in the exception tells the caller which.
+        catch(Throwable $e){ throw new BatchLoadException(t('err_batch_partial',['sh'=>$sh,'reason'=>$e->getMessage(),'done'=>(string)count($loaded)]),$loaded); }
+    }
+    return ['event_id'=>$eventId,'loaded'=>$loaded];
 }
 function revert_loaded(string $sh,string $reason): void {
     require_perm('loading.confirm');

@@ -17,7 +17,10 @@ check('dashboard card focus uses #087F8C (contrast ≥ 3:1)',str_contains($css,'
 check('required marker and hint are added by JS (text from the page language)',str_contains($js,"mark.className='req-mark'")&&str_contains($js,"mark.setAttribute('aria-hidden','true')")&&str_contains($render,'data-required-hint="'));
 check('invalid fields get aria-invalid and an error linked with aria-describedby',str_contains($js,"setAttribute('aria-invalid','true')")&&str_contains($js,"setAttribute('aria-describedby'")&&str_contains($js,"document.addEventListener('invalid'"));
 check('error message stays inside the field label (never a separate .formgrid cell)',str_contains($js,"const wrap=el.closest('label');if(wrap)wrap.append(err);else el.after(err);")&&!str_contains($js,'(labelFor(el)||el).after(err)'));
-check('a response arriving after pause or after focus moved into the table is discarded',str_contains($js,"if(st?.dataset.paused==='1'||document.getElementById('loading-table')?.contains(document.activeElement))return;body.replaceChildren();"));
+// 2026-11-24 (issue #3): two local consts for the batch-select feature (which rows can be checked, which already
+// are) were added right after this guard -- still after the "return", so a paused/focused response is still
+// discarded before anything else runs; only the previously-adjacent body.replaceChildren() moved a few statements down.
+check('a response arriving after pause or after focus moved into the table is discarded',str_contains($js,"if(st?.dataset.paused==='1'||document.getElementById('loading-table')?.contains(document.activeElement))return;const canConfirm=document.body.dataset.loadingCanConfirm==='1';const prevChecked=new Set([...document.querySelectorAll('.loading-batch-check:checked')].map(c=>c.dataset.batchSh));body.replaceChildren();"));
 check('error is removed once the field is valid',str_contains($js,"removeAttribute('aria-invalid')"));
 check('error styling present',str_contains($css,'[aria-invalid="true"]')&&str_contains($css,'.field-error'));
 
