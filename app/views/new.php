@@ -66,10 +66,31 @@ if($_SERVER['REQUEST_METHOD']==='POST'){
   // A token that does not belong to this session (forged, stolen, or replayed from someone else's
   // page) is treated the same as a missing one: save_shipment() simply runs with no idempotency
   // token for that single submission, rather than ever acting on another session's attempt row.
+  //
+  // 2026-11-25 (critical idempotency race remediation, post-c334de5): PREVIOUSLY this line removed
+  // the token from $_SESSION the instant it was used, on the theory that "consumed" tokens should
+  // force any resubmission to mint a fresh one. That was the actual root cause of the staging
+  // concurrency failure (two simultaneous same-token submissions produced two real shipments,
+  // NL2611M0002/NL2611M0003, while shipment_create_attempts recorded only one row): PHP's default
+  // session handler serializes requests sharing a session (an exclusive file lock held for the
+  // request's duration), so the two requests do not race on $_SESSION at all -- they run strictly
+  // one after another. The FIRST request to run reached this line, unset() its own token, and
+  // released the session lock; by the time the SECOND request (carrying the identical token) ran
+  // the check above, the token had already been removed, so $sessionToken came back null and
+  // save_shipment() was called with NO token -- which shipment_claim_attempt_in_transaction()
+  // treats exactly like a missing/malformed token (deliberately, for callers that never send one)
+  // and lets through unconditionally, bypassing the DB-level idempotency guard entirely.
+  // The token is therefore no longer removed from the session after use. Session membership here
+  // only proves PROVENANCE (this token was actually issued to this session, so csrf_check() plus
+  // this check together reject a forged or foreign-session token); it is not what makes creation
+  // idempotent. Idempotency itself is enforced exactly once, atomically, by the UNIQUE KEY on
+  // shipment_create_attempts.token inside save_shipment()'s own GET_LOCK()+transaction -- so a
+  // second same-session submission carrying the same (still-registered) token now correctly
+  // replays the first result instead of creating a second shipment, whether the two requests are
+  // truly concurrent or simply a user resubmitting after success.
   $postedToken=(string)($_POST['create_token']??'');
   $sessionToken=($edit===''&&isset($_SESSION['_shipment_create_tokens'][$postedToken]))?$postedToken:null;
   $sh=save_shipment($_POST,$edit!==''?$edit:null,$sessionToken);
-  if($sessionToken!==null)unset($_SESSION['_shipment_create_tokens'][$sessionToken]); // consumed: a later resubmission mints and registers a fresh one (see below)
   if(!empty($GLOBALS['FN_LAST_CUSTOMER_CREATED']))flash('ok',t('customer_auto_saved',['company'=>(string)($_POST['company']??'')]));
   elseif(customer_online_verification_enabled()&&empty($_POST['customer_verified_source'])&&find_matching_customer(customer_snapshot($_POST))===null)flash('warn',!empty($verification['message'])?(string)$verification['message']:t('customer_verify_unavailable'));
   if($partial){flash('ok',t('shipment_saved'));header('Content-Type: application/json; charset=utf-8');echo json_encode(['ok'=>true,'message'=>t('shipment_saved')]);exit;}
