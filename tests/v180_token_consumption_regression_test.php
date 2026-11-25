@@ -192,7 +192,9 @@ if (!is_file($root . '/config.php')) {
 <?php
 declare(strict_types=1);
 $root = %s; $token = %s; $crn = %s;
-require $root . '/config.php';
+$GLOBALS['CONFIG'] = require $root . '/config.php'; // config.php only returns the array; the real
+                                                      // bootstrap assigns it, which this worker must
+                                                      // replicate itself since it bootstraps nothing else
 require $root . '/app/core/db.php';
 require $root . '/lang/en.php';
 function current_user(): ?array { return ['login' => 'regression-test', 'role' => 'admin']; }
@@ -216,16 +218,28 @@ PHP;
     $descriptors = [1 => ['pipe', 'w'], 2 => ['pipe', 'w']];
     $procA = proc_open(PHP_BINARY . ' ' . escapeshellarg($tmpA), $descriptors, $pipesA);
     $procB = proc_open(PHP_BINARY . ' ' . escapeshellarg($tmpB), $descriptors, $pipesB);
-    $outA = stream_get_contents($pipesA[1]); $outB = stream_get_contents($pipesB[1]);
+    $outA = stream_get_contents($pipesA[1]); $errA = stream_get_contents($pipesA[2]);
+    $outB = stream_get_contents($pipesB[1]); $errB = stream_get_contents($pipesB[2]);
     foreach ($pipesA as $p) fclose($p); foreach ($pipesB as $p) fclose($p);
     proc_close($procA); proc_close($procB);
     @unlink($tmpA); @unlink($tmpB);
     echo "MDB-1 worker A: $outA";
+    if ($errA !== '') echo "MDB-1 worker A STDERR: $errA";
     echo "MDB-1 worker B: $outB";
+    if ($errB !== '') echo "MDB-1 worker B STDERR: $errB";
     preg_match('/CONN:(\d+)/', $outA, $connA); preg_match('/CONN:(\d+)/', $outB, $connB);
     check('MDB-1. the two workers used two DIFFERENT MariaDB connection ids (genuine independent connections)', isset($connA[1], $connB[1]) && $connA[1] !== $connB[1]);
-    require_once $root . '/config.php'; require_once $root . '/app/core/db.php';
-    $pdoCheck = db();
+    // Build this check's own MariaDB connection directly from config.php's returned array, WITHOUT
+    // requiring app/core/db.php: this process already defined its own db() above (the SQLite shim
+    // used by the scenarios earlier in this file), and PHP cannot redeclare a function, so calling
+    // the real db() here is not possible in-process -- only in the separate worker processes above.
+    $realDbConfig = require $root . '/config.php';
+    $c = $realDbConfig['db'];
+    $pdoCheck = new PDO(
+        sprintf('mysql:host=%s;port=%d;dbname=%s;charset=%s', $c['host'], (int)$c['port'], $c['name'], $c['charset'] ?? 'utf8mb4'),
+        $c['user'], $c['pass'],
+        [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC]
+    );
     $n = (int)$pdoCheck->query("SELECT COUNT(*) FROM shipments WHERE company='MDB1 Regression BV'")->fetchColumn();
     check('MDB-1. exactly one real shipment created for the shared token, despite two independent concurrent connections', $n === 1);
     $ledger = (int)$pdoCheck->query("SELECT COUNT(*) FROM shipment_create_attempts WHERE token='$tokenMdb' AND status='done'")->fetchColumn();
