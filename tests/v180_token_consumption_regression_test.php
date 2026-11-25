@@ -197,7 +197,11 @@ $GLOBALS['CONFIG'] = require $root . '/config.php'; // config.php only returns t
                                                       // replicate itself since it bootstraps nothing else
 require $root . '/app/core/db.php';
 require $root . '/lang/en.php';
-function current_user(): ?array { return ['login' => 'regression-test', 'role' => 'admin']; }
+// Non-admin, like this file's own default actor (see line ~44): resolve_shipment_responsible()
+// only does an active-user DB lookup for an admin actor, and 'regression-test' is a synthetic
+// login that doesn't exist in any real environment's users table, so an admin role here would
+// throw err_responsible_invalid against a real database (SQLite-shimmed runs never caught this).
+function current_user(): ?array { return ['login' => 'regression-test', 'role' => 'operator']; }
 require $root . '/app/core/helpers.php';
 require $root . '/app/core/customer_quality.php';
 require $root . '/app/core/references.php';
