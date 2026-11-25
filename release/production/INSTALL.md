@@ -1,4 +1,4 @@
-# fnControl 1.7.1 — fresh installation
+# fnControl 1.8.0 — fresh installation
 
 This document is for a **new** installation only. To update an installation that already runs fnControl, use
 `UPGRADE.md`. The installer refuses to run over an existing installation (it stops if `config.php` exists or if the
@@ -130,6 +130,9 @@ Install both. Without the licence check, the installation's licence state is not
 8. Create one test shipment, print its CMR, and delete it only if your process allows deletion. (Shipments are
    cancelled, not deleted, in normal use.)
 9. Confirm `storage/secrets/totp.key` exists with mode 0600, and back it up separately (see `SECURITY.md`).
+10. Open Settings → Appearance and switch between Light, Dark, and Automatic. The choice is stored in the browser
+    (`localStorage`, key `fnctrl-theme`), not in the database, so this step only confirms the UI responds — it does
+    not need to be repeated per account.
 
 ## 9. Troubleshooting
 

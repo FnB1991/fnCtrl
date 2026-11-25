@@ -1,0 +1,82 @@
+# Release compatibility — fnControl
+
+> Companion to `docs/VERSIONING_POLICY.md`. Adopted 2026-11-25, from the same historical version audit. Update
+> this file whenever a release changes what it is compatible with — do not let it drift the way
+> `release/production/INSTALL.md`/`UPGRADE.md`/`ROLLBACK.md` did between 1.7.1 and 1.7.3 (see the audit's finding).
+
+## Supported upgrade paths
+
+| From → To | Supported? | Notes |
+|---|---|---|
+| 1.6.0 → 1.6.1 | Yes | PATCH, direct |
+| 1.6.1 → 1.7.0 | Yes | MINOR, direct |
+| 1.7.0 → 1.7.1 | Yes | documented in `UPGRADE.md`'s history; mixed PATCH/MINOR content, see `VERSIONING_POLICY.md` §8 |
+| 1.7.1 → 1.7.2 | Not independently documented | No dedicated `UPGRADE.md` revision exists for this hop (confirmed by git history on that file); contact the supplier before relying on this path |
+| 1.7.2 → 1.7.3 | Not independently documented | Same gap as above |
+| 1.7.3 → 1.8.0 | Yes | MINOR, direct, one additive migration (`023_shipment_create_attempts.sql`) — current `UPGRADE.md` |
+| Skipping two or more MINOR versions in one package | Not built or tested | The update engine's `requires` check (exact-string match, see `VERSIONING_POLICY.md` §5) refuses this by construction; always apply the latest package for each intermediate version |
+
+## Environment requirements by release
+
+| Version range | PHP | Database | Required PHP extensions |
+|---|---|---|---|
+| 1.6.0 – 1.8.0 (proposed) | 8.3+ | MariaDB 11.8 (production) | `pdo_mysql`, `sodium`, `mbstring`, `gd`, `zlib`, `json`, `posix`, `zip`, `fileinfo` — enforced by `FN_INSTALL_EXTENSIONS` in `app/core/install.php` and by the update engine's extension preflight |
+
+**Test-environment limitation, confirmed in this audit:** the automated test suite (`php bin/run-tests.php`, both
+locally and in GitHub Actions CI) runs **entirely against SQLite**, never against MariaDB. No release through
+1.8.0 has had its MariaDB compatibility verified by an automated test. See the "MariaDB validation" status in the
+release's own PR review for whether a manual check was performed before that release shipped.
+
+## Update-engine protocol compatibility
+
+All releases from 1.7.0 onward use manifest **format 2** (`app/core/system_updates.php`). 1.6.x releases predate
+format 2; this repository's git history does not show what format, if any, update packages used before 1.7.0 (see
+the historical audit, section A) — treat upgrading directly from a 1.6.x installation as **not verifiable from
+this repository** and confirm with the supplier first.
+
+## Licence-protocol compatibility
+
+The licence-check protocol and the trusted key set (`product_update_public_keys()` in `app/core/product.php`)
+have not changed in any release covered by this document (1.6.0 through the proposed 1.8.0). No compatibility
+action is needed for this range. This section exists so a future change has somewhere to record what it affects.
+
+## Database migration compatibility
+
+| Version | New migrations introduced | Notes |
+|---|---|---|
+| 1.7.0 | Migration runner itself introduced (named lock, shared splitter) | `sql/migrations/001`–`009` are folded into `sql/schema.sql` for fresh installs (see `app/core/install.php`); `010` onward run through the migration runner on both fresh installs and upgrades |
+| 1.7.1 – 1.7.3 | None recorded as new in `CHANGELOG.md` | Not independently re-verified file-by-file in this audit; based on the published changelog entries |
+| 1.8.0 (proposed) | **One: `023_shipment_create_attempts.sql`** | Purely additive (`CREATE TABLE IF NOT EXISTS`, no change to any existing table or column); adds the idempotency store behind the shipment-creation double-submission fix. Added **after** this row previously (and incorrectly) stated "None" — that line was written before the 1.8.0 branch gained this migration in a later commit on the same branch; see the post-implementation audit of commit `67b1aca` (2026-11-25) for how the discrepancy was found. |
+
+**Process note (added 2026-11-25):** the line above was wrong for several commits because a later change added a
+migration to an already-labelled "1.8.0" branch without this file being revisited. Before any release is tagged
+or its package is built, re-run `ls sql/migrations/*.sql | wc -l` against the exact commit being released and
+confirm it matches what this table and `UPGRADE.md`/`ROLLBACK.md` state — do not trust this file's own prior
+entry without that check.
+
+**Migration file count (corrected 2026-11-25, found during the PR #3 pre-merge audit):** `ls sql/migrations/*.sql
+| wc -l` returns **24**, not 23 as an earlier draft of this file stated. The numbering only reaches `023` because
+two files share the numeric prefix `009`: `009_cmr_carton_unit.sql` and `009_label_templates.sql` (both
+pre-existing, predating 1.8.0 — not introduced or touched by this release). This is not a defect: the migration
+runner (`app/core/migrations.php`) tracks applied migrations by each file's full filename (`basename($file)`,
+recorded in `schema_migrations.version`), not by its numeric prefix, so both `009_*` files are applied and
+tracked as two independent migrations regardless of sharing a number; `glob()` (used with no `GLOB_NOSORT`) lists
+them in a stable, deterministic alphabetical order. Do not rename or renumber either file to "resolve" the
+duplicate — doing so would change the `version` string already recorded for it in `schema_migrations` on every
+existing installation and make the runner treat it as a new, unapplied migration. When counting migrations for a
+release, count files, not numbers: 24 files, 23 distinct leading numbers, one of them (`009`) used twice.
+
+## Rollback compatibility
+
+Every tagged release should have a `release/production/ROLLBACK.md` that reflects it. This audit confirms that,
+as of 2026-11-25, `ROLLBACK.md` had not been updated past the 1.7.1 wording until this release's documentation
+pass (`docs/incident-2026-11-23-remediation.md` §5 and this file's own adoption) — treat any rollback document
+older than a release's own merge commit as unverified for that release until it is checked.
+
+## fnAdmin / multi-installation compatibility
+
+**Not verifiable from this repository.** `fnAdmin` (the module that signs update packages and tracks licences per
+customer installation) is separate code that this audit did not have access to. Before changing any version
+identifier that `fnAdmin` might record per customer — including creating the historical tags recommended in the
+versioning policy — confirm with whoever maintains `fnAdmin` that nothing there keys off the exact tag history of
+this repository.

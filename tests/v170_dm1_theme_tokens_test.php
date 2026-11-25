@@ -33,7 +33,15 @@ function dm1_check(string $label, bool $ok, string $detail = ''): void
     }
 }
 
-const DM1_REFERENCE_SHA256 = '878ee5cc41c2a85d4053ff12a0121ec58f4c397f133d47915eaea40b9ba6bef2';
+// 2026-11-25: re-pinned after adding .theme-switch/.theme-option (dark-mode toggle control, settings.php) and the
+// matching rule to the reference fixture -- reuses existing var(--line/--surface/--ink/--accent) general variables
+// unexpanded (they are not DM-1 tokens), but var(--surface-text-fff) IS a DM-1 token, so in the reference it is
+// expanded to its light literal (#fff), same as every other use of that token elsewhere in the file.
+// 2026-11-24 (post-release review): re-pinned after adding .loading-batch-select (and the identical rule to the
+// reference fixture) -- a colourless layout fix, not a DM-1/DM-2 change. See the matching comment in
+// public/assets/app.css and tests/fixtures/theme_gallery_reference.css. (Also re-pinned earlier the same day after
+// adding .loading-batch-bar/.is-empty.)
+const DM1_REFERENCE_SHA256 = 'bfe661e9c01064bf06de6e5493f6c1fad09331b988c02f5c0c16c3ea41417e3b';
 const DM1_BEGIN = '/* 1.7.0 DM-1 colour tokens: BEGIN.';
 const DM1_END = "/* 1.7.0 DM-1 colour tokens: END */\n";
 const DM1_FIRST_RULE = "[hidden]{display:none!important}\n";

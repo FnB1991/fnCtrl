@@ -39,7 +39,13 @@ function dm2_check(string $label, bool $ok, string $detail = ''): void
     }
 }
 
-const DM2_DM1_APP_CSS_SHA256 = '96fcea93fd9da756d9961b6bee87b94c405a12dc61b4923cb11b8eca1472ca12';
+// 2026-11-25: re-pinned after adding .theme-switch/.theme-option to app.css before the DM-2 block (dark-mode toggle
+// control for settings.php) -- it reuses existing light-theme variables only, so the dark-theme block itself is
+// unchanged, but the light-theme prefix byte content grew.
+// 2026-11-24 (post-release review): re-pinned after adding .loading-batch-select to app.css -- a colourless layout
+// fix before the DM-2 block, not a dark-theme change. See the matching comment in app.css. (Also re-pinned earlier
+// the same day after adding .loading-batch-bar/.is-empty.)
+const DM2_DM1_APP_CSS_SHA256 = '982b778903dbfc40b67d501a280f26aeb861f1aeddfa0f860e6b91b039f6e10b';
 const DM2_BEGIN = '/* 1.7.0 DM-2 dark theme: BEGIN.';
 const DM2_ROOT = ':root[data-theme="dark"]';
 const DM2_PAPER = ':root[data-theme="dark"] :is(.live-label,.cmr-preview-paper,.totp-qr)';

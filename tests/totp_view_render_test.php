@@ -22,6 +22,7 @@ function asset_url(string $p):string{return $p.'?v=fixture';}
 function fmt_local(?string $v):string{return $v??'—';}
 function app_url(string $p='dashboard',array $params=[]):string{return 'index.php?p='.$p;}
 function page_header(string $title):void{echo '<!doctype html><html><head><title>'.h($title).'</title></head><body><h1>'.h($title).'</h1>';}
+function theme_init_script():string{return '';}
 function page_footer():void{echo '</body></html>';}
 function current_user():?array{return null;}
 function current_lang():string{return 'en';}

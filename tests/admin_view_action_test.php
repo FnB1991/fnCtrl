@@ -99,6 +99,7 @@ function flash(string $type,string $msg):void{$GLOBALS['admin_flash'][]=[$type,$
 function redirect(string $url):never{throw new AdminTestRedirect($url);}
 function app_url(string $p='dashboard',array $args=[]):string{return 'index.php?'.http_build_query(['p'=>$p]+$args);}
 function page_header(string $title):void{echo '<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'.h($title).'</title></head><body><h1>'.h($title).'</h1>';}
+function theme_init_script():string{return '';}
 function page_footer():void{echo '</body></html>';}
 function fmt_local(?string $v):string{return $v??'—';}
 function qty_label(int $n):string{return $n.' cartons';}

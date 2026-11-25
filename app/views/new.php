@@ -3,12 +3,46 @@ declare(strict_types=1);
 $partial=(string)($_GET['partial']??'')==='1';$partialError='';$edit=(string)($_GET['edit']??'');$u=require_perm($edit!==''?'shipments.correct':'shipments.create');$old=$edit!==''?get_shipment($edit):null;
 if($edit!==''&&(!$old||$old['cmr_status']==='Cancelled'||$old['loading_status']==='Loaded')){$blockedMessage=(!$old||$old['cmr_status']==='Cancelled')?t('err_cancelled_correct'):t('err_loaded_correct');if($partial){http_response_code(409);header('Content-Type: text/plain; charset=utf-8');exit($blockedMessage);}flash('error',$blockedMessage);redirect(app_url('shipments'));}
 $values=$old??['company'=>'','street'=>'','postcode_city'=>'','country'=>'','pallets'=>1,'ctn'=>'','gross_kg'=>'','net_kg_manual'=>'','goods'=>'Computer Parts','planned_carrier'=>'','cmr_date'=>date('Y-m-d'),'instructions'=>'Keep dry!','refs'=>[],'is_amazon'=>0];
+// 2026-11-25, revised after the post-implementation audit (fixes M-1): idempotency token for the
+// new-shipment creation form (see shipment_claim_attempt_in_transaction() in app/core/shipments.php).
+// One token per form instance: a fresh token on first load, the same token carried through a
+// validation-error re-render (set below from $_POST) so a retry after fixing the error reuses it
+// rather than minting a new row each time. Correction (edit) is not in scope for this protection.
+//
+// 2026-11-25 (staging validation, Phase 4): PREVIOUSLY this trusted a posted token only if it was
+// present in $_SESSION['_shipment_create_tokens'] (the same principle csrf_token() uses). That
+// extra check turned out to be actively harmful: live concurrency testing against real MariaDB and
+// real nginx+PHP-FPM (not the SQLite test shim, and not the php -S dev server) showed a real, narrow
+// race in which a second near-simultaneous request on the SAME session, carrying the IDENTICAL
+// posted token as the first, can read $_SESSION before the first request's session write has
+// finished -- i.e. before the GET that originally minted the token has made it durable. When that
+// happens this code minted a brand-new token for the "losing" request, which silently defeated the
+// entire DB-level idempotency guarantee below (shipment_claim_attempt_in_transaction() is correct
+// and atomic, but only as strong as the guarantee that two retries of "the same attempt" actually
+// carry the same token). The session-presence check added no real security value on top of
+// csrf_check() below (which already proves the POST came from this session's own form) -- within a
+// session a user could already choose any create_token value freely -- so it is removed. Any
+// syntactically valid token (the same format shipment_claim_attempt_in_transaction() itself
+// requires) is now trusted directly; the DB-level claim/replay check is the sole, atomic source of
+// truth for idempotency, with no session-timing dependency. Tokens are still recorded in
+// $_SESSION['_shipment_create_tokens'] below (capped to the last 20) purely so a validation-error
+// re-render can tell which token belongs to the in-progress form; that bookkeeping is no longer
+// load-bearing for correctness.
+$postedCreateToken=(string)($_POST['create_token']??'');
+$createToken=($edit===''&&$postedCreateToken!==''&&preg_match('/^[a-f0-9]{32}$/',$postedCreateToken))?$postedCreateToken:($edit===''?bin2hex(random_bytes(16)):'');
+if($createToken!==''&&!isset($_SESSION['_shipment_create_tokens'][$createToken])){
+  $_SESSION['_shipment_create_tokens'][$createToken]=time();
+  if(count($_SESSION['_shipment_create_tokens'])>20)$_SESSION['_shipment_create_tokens']=array_slice($_SESSION['_shipment_create_tokens'],-20,null,true);
+}
 $newCustomerReview=null;
 if(isset($_SESSION['new_customer_verification']))$newCustomerReview=$_SESSION['new_customer_verification'];
 if($_SERVER['REQUEST_METHOD']==='POST'){
  csrf_check();
  if(isset($_POST['customer_verify_choice'])&&isset($_SESSION['new_customer_verification'])){
    $pending=$_SESSION['new_customer_verification'];$verifyChoice=(string)$_POST['customer_verify_choice'];$_POST=$pending['post'];$verification=$pending['verification'];
+   // Keep $createToken (used for the hidden field if this re-renders the form) in step with the
+   // original token this whole attempt was issued under, now that $_POST has been restored to it.
+   if($edit===''&&isset($_POST['create_token'])&&isset($_SESSION['_shipment_create_tokens'][(string)$_POST['create_token']]))$createToken=(string)$_POST['create_token'];
    if($verifyChoice==='suggestion'){$sg=$verification['suggestion'];foreach(['company','street','postcode_city','country','country_iso'] as $field){if(isset($sg[$field]))$_POST[$field]=$sg[$field];}$source=(string)($verification['source']??implode('+',$verification['sources']??[]));$_POST['customer_verified_at']=$verification['verified_at']??'';$_POST['customer_verified_source']=$source;}
    else{$_POST['customer_verified_at']='';$_POST['customer_verified_source']='manual';}
    unset($_SESSION['new_customer_verification']);$newCustomerReview=null;
@@ -20,7 +54,43 @@ if($_SERVER['REQUEST_METHOD']==='POST'){
      else{$_POST['customer_verified_at']=$verification['verified_at']??'';$_POST['customer_verified_source']=(string)($verification['source']??(!empty($verification['available'])?implode('+',$verification['sources']??[]):''));}
    }
  }
- if(!$newCustomerReview)try{$sh=save_shipment($_POST,$edit!==''?$edit:null);
+ if(!$newCustomerReview)try{
+  // 2026-11-25 (revised after the post-implementation audit, fixes C-1 and M-1): the double-
+  // submission guard (scoped to $edit==='' only; the correction path is unchanged) is now applied
+  // by passing the token straight into save_shipment(), which claims/replays it INSIDE its own
+  // transaction -- see shipment_claim_attempt_in_transaction() in app/core/shipments.php for why
+  // that closes the gap a separate, outside claim could not.
+  // Session binding (M-1): a token is only honoured here if it is one THIS session actually issued
+  // (tracked in $_SESSION['_shipment_create_tokens'] -- see its population below, mirroring how
+  // csrf_token() keeps its own token server-side rather than trusting whatever the client posts).
+  // A token that does not belong to this session (forged, stolen, or replayed from someone else's
+  // page) is treated the same as a missing one: save_shipment() simply runs with no idempotency
+  // token for that single submission, rather than ever acting on another session's attempt row.
+  //
+  // 2026-11-25 (critical idempotency race remediation, post-c334de5): PREVIOUSLY this line removed
+  // the token from $_SESSION the instant it was used, on the theory that "consumed" tokens should
+  // force any resubmission to mint a fresh one. That was the actual root cause of the staging
+  // concurrency failure (two simultaneous same-token submissions produced two real shipments,
+  // NL2611M0002/NL2611M0003, while shipment_create_attempts recorded only one row): PHP's default
+  // session handler serializes requests sharing a session (an exclusive file lock held for the
+  // request's duration), so the two requests do not race on $_SESSION at all -- they run strictly
+  // one after another. The FIRST request to run reached this line, unset() its own token, and
+  // released the session lock; by the time the SECOND request (carrying the identical token) ran
+  // the check above, the token had already been removed, so $sessionToken came back null and
+  // save_shipment() was called with NO token -- which shipment_claim_attempt_in_transaction()
+  // treats exactly like a missing/malformed token (deliberately, for callers that never send one)
+  // and lets through unconditionally, bypassing the DB-level idempotency guard entirely.
+  // The token is therefore no longer removed from the session after use. Session membership here
+  // only proves PROVENANCE (this token was actually issued to this session, so csrf_check() plus
+  // this check together reject a forged or foreign-session token); it is not what makes creation
+  // idempotent. Idempotency itself is enforced exactly once, atomically, by the UNIQUE KEY on
+  // shipment_create_attempts.token inside save_shipment()'s own GET_LOCK()+transaction -- so a
+  // second same-session submission carrying the same (still-registered) token now correctly
+  // replays the first result instead of creating a second shipment, whether the two requests are
+  // truly concurrent or simply a user resubmitting after success.
+  $postedToken=(string)($_POST['create_token']??'');
+  $sessionToken=($edit===''&&isset($_SESSION['_shipment_create_tokens'][$postedToken]))?$postedToken:null;
+  $sh=save_shipment($_POST,$edit!==''?$edit:null,$sessionToken);
   if(!empty($GLOBALS['FN_LAST_CUSTOMER_CREATED']))flash('ok',t('customer_auto_saved',['company'=>(string)($_POST['company']??'')]));
   elseif(customer_online_verification_enabled()&&empty($_POST['customer_verified_source'])&&find_matching_customer(customer_snapshot($_POST))===null)flash('warn',!empty($verification['message'])?(string)$verification['message']:t('customer_verify_unavailable'));
   if($partial){flash('ok',t('shipment_saved'));header('Content-Type: application/json; charset=utf-8');echo json_encode(['ok'=>true,'message'=>t('shipment_saved')]);exit;}
@@ -34,7 +104,7 @@ if(!$partial)page_header($edit!==''?t('correct_shipment_title',['sh'=>$edit]):t(
 /* v1.3.0-pl11: no built-in sender any more (sale version ships without company data): warn while the sender is empty */
 if(!$partial&&trim(setting('sender_name',''))===''){echo '<div class="alert error sender-missing">'.h(t('sender_missing_hint')).(function_exists('can')&&can('admin.settings')?' <a href="'.h(app_url('settings')).'">'.h(t('settings')).'</a>':'').'</div>';}
 if(!$partial&&trim(setting('place_city',''))===''){echo '<div class="alert error place-missing">'.h(t('place_city_missing_hint')).(function_exists('can')&&can('admin.page_setup')?' <a href="'.h(app_url('page-setup')).'">'.h(t('admin_page_setup')).'</a>':'').'</div>';}$formAction=$partial?app_url('new',['edit'=>$edit,'partial'=>1]):'';
-?><?php if($newCustomerReview):$vp=$newCustomerReview['post'];$vr=$newCustomerReview['verification'];$reviewFields=['company'=>['company','company'],'street'=>['street','street'],'postcode_city'=>['postcode_city','postcode_city'],'country'=>['country','country']];?><section class="card verification-review"><h2><?=h(t('customer_verify_review'))?></h2><p><?=h(t('customer_verify_choose'))?></p><?php if(!empty($vr['message'])):?><p class="alert warn"><?=h($vr['message'])?></p><?php endif;?><div class="verification-columns"><div><h3><?=h(t('customer_typed'))?></h3><?php foreach($reviewFields as $key=>[$label,$postKey]):$isDiff=isset($vr['differences'][$key]);?><p class="verification-field <?= $isDiff?'verification-different':'verification-same' ?>"><small><?=h(t($label))?></small><br><?=h((string)($vp[$postKey]??''))?></p><?php endforeach;?></div><div><h3><?=h(t('customer_found'))?></h3><?php foreach($reviewFields as $key=>[$label,$postKey]):$isDiff=isset($vr['differences'][$key]);?><p class="verification-field <?= $isDiff?'verification-different':'verification-same' ?>"><small><?=h(t($label))?></small><br><?=h((string)($vr['suggestion'][$key]??''))?></p><?php endforeach;?></div></div><form method="post" class="actions"><?=csrf_field()?><input type="hidden" name="customer_verify_pending" value="1"><button name="customer_verify_choice" value="suggestion" class="primary"><?=h(t('customer_use_suggestion'))?></button><button name="customer_verify_choice" value="manual" class="btn-secondary"><?=h(t('customer_keep_mine'))?></button><a class="btn btn-secondary" href="#shipment-form"><?=h(t('customer_edit'))?></a></form></section><?php endif;?><?php if($partial):?><div class="shipment-correction-partial"><?php if($partialError!==''):?><div class="alert error" role="alert"><?=h($partialError)?></div><?php endif;?><?php endif;?><form method="post" action="<?=h($formAction)?>" class="shipment-form" id="shipment-form" data-shipment-form data-partial="<?=$partial?'1':'0'?>" data-sh-prefix="<?=h(setting('sh_prefix','NL'))?>" <?php $refForm=ref_form_config();$refCfgView=ref_config();?>data-ref-mode="<?=h($refForm['refMode'])?>" data-ref-regex="<?=h($refForm['refRegex'])?>" data-sh-sequential-preview="<?=h(setting('sh_prefix','NL').(new DateTimeImmutable('now',new DateTimeZone('Europe/Amsterdam')))->format('ym').'-…')?>" data-sh-manual-required="<?=h(t('sh_manual_required'))?>" data-customer-placeholder="<?=h(t('preview_customer_placeholder'))?>" data-reference-placeholder="<?=h(($refCfgView['segments']===[]?t('reference_placeholder'):t('ref_placeholder_example',['example'=>ref_example_text($refCfgView)])))?>" data-reference-label="<?=h(t('reference'))?>" data-reference-numbered-label="<?=h(t('reference_n',['n'=>'{n}']))?>" data-po-label="<?=h(t('po'))?>" data-remove-reference-label="<?=h(t('remove_reference'))?>" data-qty-one="<?=h(strtoupper(qty_label(1,'en')))?>" data-qty-many="<?=h(strtoupper(qty_label(2,'en')))?>" data-unexpected-response="<?=h(t('request_failed'))?>" data-save-error="<?=h(t('request_failed'))?>" data-validation-error="<?=h(t('request_failed'))?>"><?=csrf_field()?><input type="hidden" name="customer_verify_check" value="1"><div class="card">
+?><?php if($newCustomerReview):$vp=$newCustomerReview['post'];$vr=$newCustomerReview['verification'];$reviewFields=['company'=>['company','company'],'street'=>['street','street'],'postcode_city'=>['postcode_city','postcode_city'],'country'=>['country','country']];?><section class="card verification-review"><h2><?=h(t('customer_verify_review'))?></h2><p><?=h(t('customer_verify_choose'))?></p><?php if(!empty($vr['message'])):?><p class="alert warn"><?=h($vr['message'])?></p><?php endif;?><div class="verification-columns"><div><h3><?=h(t('customer_typed'))?></h3><?php foreach($reviewFields as $key=>[$label,$postKey]):$isDiff=isset($vr['differences'][$key]);?><p class="verification-field <?= $isDiff?'verification-different':'verification-same' ?>"><small><?=h(t($label))?></small><br><?=h((string)($vp[$postKey]??''))?></p><?php endforeach;?></div><div><h3><?=h(t('customer_found'))?></h3><?php foreach($reviewFields as $key=>[$label,$postKey]):$isDiff=isset($vr['differences'][$key]);?><p class="verification-field <?= $isDiff?'verification-different':'verification-same' ?>"><small><?=h(t($label))?></small><br><?=h((string)($vr['suggestion'][$key]??''))?></p><?php endforeach;?></div></div><form method="post" class="actions"><?=csrf_field()?><input type="hidden" name="customer_verify_pending" value="1"><button name="customer_verify_choice" value="suggestion" class="primary"><?=h(t('customer_use_suggestion'))?></button><button name="customer_verify_choice" value="manual" class="btn-secondary"><?=h(t('customer_keep_mine'))?></button><a class="btn btn-secondary" href="#shipment-form"><?=h(t('customer_edit'))?></a></form></section><?php endif;?><?php if($partial):?><div class="shipment-correction-partial"><?php if($partialError!==''):?><div class="alert error" role="alert"><?=h($partialError)?></div><?php endif;?><?php endif;?><form method="post" action="<?=h($formAction)?>" class="shipment-form" id="shipment-form" data-shipment-form data-partial="<?=$partial?'1':'0'?>" data-sh-prefix="<?=h(setting('sh_prefix','NL'))?>" <?php $refForm=ref_form_config();$refCfgView=ref_config();?>data-ref-mode="<?=h($refForm['refMode'])?>" data-ref-regex="<?=h($refForm['refRegex'])?>" data-sh-sequential-preview="<?=h(setting('sh_prefix','NL').(new DateTimeImmutable('now',new DateTimeZone('Europe/Amsterdam')))->format('ym').'-…')?>" data-sh-manual-required="<?=h(t('sh_manual_required'))?>" data-customer-placeholder="<?=h(t('preview_customer_placeholder'))?>" data-reference-placeholder="<?=h(($refCfgView['segments']===[]?t('reference_placeholder'):t('ref_placeholder_example',['example'=>ref_example_text($refCfgView)])))?>" data-reference-label="<?=h(t('reference'))?>" data-reference-numbered-label="<?=h(t('reference_n',['n'=>'{n}']))?>" data-po-label="<?=h(t('po'))?>" data-remove-reference-label="<?=h(t('remove_reference'))?>" data-qty-one="<?=h(strtoupper(qty_label(1,'en')))?>" data-qty-many="<?=h(strtoupper(qty_label(2,'en')))?>" data-unexpected-response="<?=h(t('request_failed'))?>" data-save-error="<?=h(t('request_failed'))?>" data-validation-error="<?=h(t('request_failed'))?>"><?=csrf_field()?><input type="hidden" name="customer_verify_check" value="1"><?php if($edit===''):?><input type="hidden" name="create_token" value="<?=h($createToken)?>"><?php endif;?><div class="card">
 <?php if($edit!==''):?><label><?=h(t('correction_reason'))?><textarea name="correction_reason" required minlength="3" maxlength="500" placeholder="<?=h(t('correction_reason'))?>"><?=h((string)($_POST['correction_reason']??''))?></textarea></label><?php endif;?>
 <h2><?=h(t('section_recipient'))?></h2><div class="formgrid">
 <label><?=h(t('company'))?><input id="customer-name" name="company" value="<?=h((string)$values['company'])?>" list="customer-list" required></label><datalist id="customer-list"></datalist>
