@@ -9,14 +9,27 @@ $values=$old??['company'=>'','street'=>'','postcode_city'=>'','country'=>'','pal
 // validation-error re-render (set below from $_POST) so a retry after fixing the error reuses it
 // rather than minting a new row each time. Correction (edit) is not in scope for this protection.
 //
-// Session binding: the token is only ever honoured later (see the POST handler below) if it is
-// present in $_SESSION['_shipment_create_tokens'] -- i.e. one THIS session actually issued, the
-// same principle csrf_token() already uses for its own token. A posted token that is not a key
-// re-used from a PRIOR render of THIS session's own form never reaches that set, so it can never
-// be mistaken for one this session issued. Capped to the last 20 outstanding tokens (oldest
-// dropped first) so an abandoned form or many open tabs cannot grow the session unboundedly.
+// 2026-11-25 (staging validation, Phase 4): PREVIOUSLY this trusted a posted token only if it was
+// present in $_SESSION['_shipment_create_tokens'] (the same principle csrf_token() uses). That
+// extra check turned out to be actively harmful: live concurrency testing against real MariaDB and
+// real nginx+PHP-FPM (not the SQLite test shim, and not the php -S dev server) showed a real, narrow
+// race in which a second near-simultaneous request on the SAME session, carrying the IDENTICAL
+// posted token as the first, can read $_SESSION before the first request's session write has
+// finished -- i.e. before the GET that originally minted the token has made it durable. When that
+// happens this code minted a brand-new token for the "losing" request, which silently defeated the
+// entire DB-level idempotency guarantee below (shipment_claim_attempt_in_transaction() is correct
+// and atomic, but only as strong as the guarantee that two retries of "the same attempt" actually
+// carry the same token). The session-presence check added no real security value on top of
+// csrf_check() below (which already proves the POST came from this session's own form) -- within a
+// session a user could already choose any create_token value freely -- so it is removed. Any
+// syntactically valid token (the same format shipment_claim_attempt_in_transaction() itself
+// requires) is now trusted directly; the DB-level claim/replay check is the sole, atomic source of
+// truth for idempotency, with no session-timing dependency. Tokens are still recorded in
+// $_SESSION['_shipment_create_tokens'] below (capped to the last 20) purely so a validation-error
+// re-render can tell which token belongs to the in-progress form; that bookkeeping is no longer
+// load-bearing for correctness.
 $postedCreateToken=(string)($_POST['create_token']??'');
-$createToken=($edit===''&&isset($_SESSION['_shipment_create_tokens'][$postedCreateToken]))?$postedCreateToken:($edit===''?bin2hex(random_bytes(16)):'');
+$createToken=($edit===''&&$postedCreateToken!==''&&preg_match('/^[a-f0-9]{32}$/',$postedCreateToken))?$postedCreateToken:($edit===''?bin2hex(random_bytes(16)):'');
 if($createToken!==''&&!isset($_SESSION['_shipment_create_tokens'][$createToken])){
   $_SESSION['_shipment_create_tokens'][$createToken]=time();
   if(count($_SESSION['_shipment_create_tokens'])>20)$_SESSION['_shipment_create_tokens']=array_slice($_SESSION['_shipment_create_tokens'],-20,null,true);
