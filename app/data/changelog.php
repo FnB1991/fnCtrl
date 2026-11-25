@@ -5,6 +5,7 @@ declare(strict_types=1);
 return [
  ['version'=>'1.8.0','date'=>null,'items'=>[
   ['type'=>'new','en'=>'Added a dark mode. Go to Settings → Appearance to choose Light, Dark, or Automatic (follows your device).','pt'=>'Adicionado o modo escuro. Vá em Configurações → Aparência para escolher Claro, Escuro ou Automático (segue o seu dispositivo).','nl'=>'Donkere modus toegevoegd. Ga naar Instellingen → Weergave om te kiezen tussen Licht, Donker of Automatisch (volgt uw apparaat).'],
+  ['type'=>'fixed','en'=>'Fixed a rare issue where double-clicking Create CMR, or resubmitting the form after a connection problem, could create the same shipment twice.','pt'=>'Corrigido um problema raro em que clicar duas vezes em Criar CMR, ou reenviar o formulário após um problema de conexão, podia criar o mesmo envio duas vezes.','nl'=>'Een zeldzaam probleem opgelost waarbij twee keer klikken op CMR maken, of het formulier opnieuw verzenden na een verbindingsprobleem, dezelfde zending twee keer kon aanmaken.'],
  ]],
  ['version'=>'1.7.3','date'=>null,'items'=>[
   ['type'=>'fixed','en'=>'The batch-select checkbox on the Loading page no longer crowds the "x/y scanned" text next to it on narrow screens.','pt'=>'A caixa de seleção em lote na página de Carregamento não fica mais colada no texto "x/y lidos" em telas estreitas.','nl'=>'Het selectievakje voor in bulk laden op de laadpagina staat niet meer tegen de tekst "x/y gescand" aan op smalle schermen.'],

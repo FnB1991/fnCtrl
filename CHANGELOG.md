@@ -15,6 +15,15 @@
 - Corrected the version header in `release/production/SECURITY.md` (was still 1.7.1) and rewrote `README.md` to
   remove references to deleted files and describe the workflow actually in use.
 
+### Shipments
+- Fixed a double-submission gap on the main "new shipment" form: a double-click, a browser "resend form" after a
+  dropped connection, or a repeated request made with no JavaScript could create two shipments from what the user
+  experienced as a single submission. The form now carries a one-time, session-bound token; the server claims and
+  records it in the **same database transaction** as the shipment write itself (new `shipment_create_attempts`
+  table, migration `023_shipment_create_attempts.sql`), so a resubmission of the same attempt replays the original
+  result rather than writing a second shipment. No change to SH numbering, reference modes, or any existing
+  validation rule. Not a security fix.
+
 ## 1.7.3
 
 ### Loading

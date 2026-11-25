@@ -95,7 +95,7 @@ function customer_insert_from_shipment(PDO $pdo,array $snapshot,array $d): int {
     }
     return $newId;
 }
-function save_shipment(array $d, ?string $editSh=null): string {
+function save_shipment(array $d, ?string $editSh=null, ?string $createToken=null): string {
     $GLOBALS['FN_LAST_CUSTOMER_CREATED']=false;
     if($editSh!==null){$reason=trim((string)($d['correction_reason']??''));if(mb_strlen($reason)<3||mb_strlen($reason)>500)throw new RuntimeException(t('err_correction_reason'));$st=db()->prepare('SELECT sh_mode,manual_reason FROM shipments WHERE sh=?');$st->execute([$editSh]);$existing=$st->fetch();if($existing){$d['sh_mode']=$existing['sh_mode']==='manual'?'manual':'auto';if($existing['sh_mode']==='manual'){$d['manual_reason']=$d['manual_reason']??$existing['manual_reason']??'Existing manual shipment';$d['manual_sh_kind']='sequence';}}}
     [$errors,$refs,$sh,$amazon,$manual]=validate_shipment($d,$editSh!==null);
@@ -106,6 +106,20 @@ function save_shipment(array $d, ?string $editSh=null): string {
     $pdo=db();$pdo->beginTransaction();
     try {
       $lock=(int)$pdo->query('SELECT GET_LOCK("cmr_shipment_write",10)')->fetchColumn();if($lock!==1)throw new RuntimeException(t('err_shipment_lock'));
+      // 2026-11-25 (audit fix C-1): the idempotency claim/replay check runs INSIDE this same
+      // transaction and under this same named lock, not in a separate call before save_shipment()
+      // is even entered. This is what makes it atomic with the shipment write below: either both
+      // the shipment (+refs+pallets+history) and the attempt's "done" marker commit together, or
+      // -- on any failure, including a dropped connection or a killed PHP worker -- both are rolled
+      // back together (InnoDB rolls back an open transaction when the connection is lost, and
+      // GET_LOCK releases with it). There is therefore no window in which a shipment exists but its
+      // attempt row is not marked done, and no window in which an attempt row survives a failed
+      // creation for a later request to (mis)reclaim: a 'pending' row that was never flipped to
+      // 'done' before commit simply never becomes durable. See shipment_claim_attempt_in_transaction().
+      if($editSh===null&&$createToken!==null&&$createToken!==''){
+        $claim=shipment_claim_attempt_in_transaction($pdo,$createToken);
+        if($claim['state']==='replay'){$pdo->query('SELECT RELEASE_LOCK("cmr_shipment_write")');$pdo->commit();return (string)$claim['sh'];}
+      }
       if($needsManualSequence)$sh=sh_manual_next($pdo);
       if($needsAutoSequence)$sh=sh_sequence_next($pdo,'-');
       $responsible=$editSh===null?resolve_shipment_responsible($d,$actor):$recordedBy;
@@ -161,61 +175,115 @@ function save_shipment(array $d, ?string $editSh=null): string {
       }
       else {add_history($sh,'CMR created',null,array_merge($snapshot,['pallets'=>(int)$d['pallets'],'ctn'=>(int)$d['ctn'],'gross_kg'=>number_format((float)$d['gross_kg'],2,'.',''),'goods'=>(trim((string)($d['goods']??''))!==''?trim((string)$d['goods']):'Computer Parts'),'planned_carrier'=>trim((string)($d['planned_carrier']??''))]),1,'CMR created; '.$pallets=(int)$d['pallets'].' pallet records created'.($manual?'; SH Manual Created: '.trim((string)$d['manual_reason']):'').($responsible!==$recordedBy?'; '.'[responsibility:'.$responsible.'|recorded:'.$recordedBy.']':''));if($manual)add_history($sh,'SH Manual Created',null,$sh,1,trim((string)$d['manual_reason']));}
       $GLOBALS['FN_LAST_CUSTOMER_CREATED']=$createdCustomer;
+      // Same transaction, same commit as the shipment itself -- see the comment at the claim above.
+      if($editSh===null&&$createToken!==null&&$createToken!=='')shipment_record_attempt_done_in_transaction($pdo,$createToken,$sh);
       $pdo->query('SELECT RELEASE_LOCK("cmr_shipment_write")');$pdo->commit();return $sh;
-    } catch(Throwable $e){if($pdo->inTransaction())$pdo->rollBack();try{$pdo->query('SELECT RELEASE_LOCK("cmr_shipment_write")');}catch(Throwable){}throw $e;}
+    } catch(Throwable $e){
+      if($pdo->inTransaction())$pdo->rollBack();
+      try{$pdo->query('SELECT RELEASE_LOCK("cmr_shipment_write")');}catch(Throwable){}
+      // The transaction above (shipment + its own 'pending'/reclaimed attempt row) has just been rolled
+      // back in full, so at this point either no shipment was created for this token, or we would not be
+      // here at all. It is therefore always safe to record 'failed' now, in its own small statement, for
+      // diagnostics and so a genuinely fresh retry does not have to wait out a staleness window. This is
+      // best-effort only (wrapped so a failure here never masks the real error) and never overwrites a
+      // 'done' row (see shipment_record_attempt_failed()) -- it is not a second transaction standing in
+      // for the one above; the correctness guarantee comes entirely from the rollback itself.
+      if($editSh===null&&$createToken!==null&&$createToken!=='')shipment_record_attempt_failed($createToken,$e->getMessage());
+      throw $e;
+    }
 }
-// 2026-11-25: idempotency for the main (new-shipment) creation form. Not content-based:
-// a client-generated token identifies one creation attempt, independent of what the
-// shipment's data happens to contain, so two legitimate shipments with identical-looking
-// content are never confused with a resubmission of the same attempt. See
-// sql/migrations/023_shipment_create_attempts.sql. Works for both SH-generation modes
-// (the token has nothing to do with how the SH is computed) and for non-JS requests
-// (it is just another hidden form field).
+// 2026-11-25, revised after the post-implementation audit (finding C-1): idempotency for the
+// main (new-shipment) creation form. Not content-based: a client-generated token identifies one
+// creation attempt, independent of what the shipment's data happens to contain, so two legitimate
+// shipments with identical-looking content are never confused with a resubmission of the same
+// attempt. See sql/migrations/023_shipment_create_attempts.sql. Works for both SH-generation modes
+// (the token has nothing to do with how the SH is computed) and for non-JS requests (it is just
+// another hidden form field).
 //
-// shipment_claim_attempt() returns one of:
-//   ['state'=>'claimed']            caller should proceed to save_shipment()
-//   ['state'=>'replay','sh'=>$sh]   a prior attempt with this token already succeeded;
-//                                   caller must NOT call save_shipment() again and
-//                                   should behave exactly as a fresh success would
-//   ['state'=>'in_progress']        another request with this token is being processed
-//                                   right now and has not resolved after a short wait
-function shipment_claim_attempt(string $token): array {
+// C-1 fix: the claim and the "done" marker are no longer written outside save_shipment()'s own
+// transaction. shipment_claim_attempt_in_transaction() and shipment_record_attempt_done_in_transaction()
+// are called FROM INSIDE save_shipment()'s existing transaction (see above), under the same
+// "cmr_shipment_write" named lock that already serializes every shipment write. This gives three
+// guarantees that a separate, outside claim could not:
+//   1. True concurrency on the SAME token is resolved by the named lock itself (whoever gets the
+//      lock first either finds no row yet (claims it) or finds the other's already-committed 'done'
+//      row (replays it) -- there is no "wait and poll, then guess in_progress" step any more).
+//   2. A crash or timeout of the PHP worker at ANY point before commit rolls back the whole
+//      transaction, shipment and attempt row together -- a 'pending' row is therefore NEVER left
+//      behind by a failed attempt; there is nothing stale to "reclaim" from a crash.
+//   3. A shipment can never be committed without its attempt row also being committed as 'done' in
+//      the same breath, which closes the exact gap the audit found: it is no longer possible for the
+//      shipment to exist while the idempotency record does not.
+// shipment_record_attempt_failed() below is a separate, best-effort, OUTSIDE statement -- but by the
+// time it runs, the transaction above has already been rolled back in full, so it is establishing a
+// known-safe fact (no shipment was created for this token), not racing to catch up with one.
+//
+// shipment_claim_attempt_in_transaction() returns one of:
+//   ['state'=>'claimed']            caller should proceed with the shipment write
+//   ['state'=>'replay','sh'=>$sh]   a prior attempt with this token already committed; caller must
+//                                   NOT write another shipment and should return this $sh as-is
+function shipment_create_attempts_table_exists(PDO $pdo): bool {
+    static $exists=null;
+    if($exists!==null)return $exists;
+    $q=$pdo->prepare('SELECT 1 FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME=? LIMIT 1');
+    $q->execute(['shipment_create_attempts']);
+    return $exists=(bool)$q->fetchColumn();
+}
+function shipment_claim_attempt_in_transaction(PDO $pdo, string $token): array {
     if($token===''||!preg_match('/^[a-f0-9]{32}$/',$token))return ['state'=>'claimed']; // no/malformed token: behave as if idempotency were not in play rather than blocking a legitimate submission
-    $pdo=db();
+    // 2026-11-25 (audit fix H-2): an update applies new files before running pending migrations (the
+    // whole window is under maintenance mode, but an admin is exempt from the maintenance block -- see
+    // enforce_maintenance_access()). Until migration 023 has actually run, this table does not exist
+    // yet. Degrade to exactly the pre-idempotency behaviour (no claim/replay at all) rather than
+    // throwing a raw "table doesn't exist" error -- this is the same information_schema existence-check
+    // pattern already used for this exact scenario by customer_review_enqueue() in customer_quality.php.
+    // It is not a silent-duplication fallback: it is not any less safe than every fnControl release
+    // before this one, which had no idempotency layer at all; it only forgoes the NEW protection for
+    // the few seconds of an update that this specific installation has not finished applying yet.
+    if(!shipment_create_attempts_table_exists($pdo))return ['state'=>'claimed'];
     try{
         $pdo->prepare('INSERT INTO shipment_create_attempts(token,status) VALUES(?,"pending")')->execute([$token]);
         return ['state'=>'claimed'];
     }catch(PDOException $e){
-        $chk=$pdo->prepare('SELECT 1 FROM shipment_create_attempts WHERE token=?');$chk->execute([$token]);
-        if(!$chk->fetchColumn())throw $e; // not a duplicate-token collision; some other DB error
-    }
-    for($i=0;$i<10;$i++){
-        $q=$pdo->prepare('SELECT status,sh,created_at FROM shipment_create_attempts WHERE token=?');
-        $q->execute([$token]);$row=$q->fetch(PDO::FETCH_ASSOC);
-        if(!$row)return ['state'=>'claimed'];
+        // Duplicate-key on token: someone already has (or had) a row for this exact attempt. Lock the
+        // row ("FOR UPDATE") -- we are inside the transaction that holds "cmr_shipment_write", so no
+        // other writer can be concurrently touching this table right now; reading it with FOR UPDATE is
+        // just defensive consistency, not a race we need to resolve.
+        $q=$pdo->prepare('SELECT status,sh FROM shipment_create_attempts WHERE token=? FOR UPDATE');$q->execute([$token]);$row=$q->fetch(PDO::FETCH_ASSOC);
+        if(!$row)throw $e; // not actually a duplicate-token collision; some other DB error
         if($row['status']==='done')return ['state'=>'replay','sh'=>(string)$row['sh']];
-        if($row['status']==='failed'){
-            $upd=$pdo->prepare("UPDATE shipment_create_attempts SET status='pending',error_message=NULL,sh=NULL,created_at=UTC_TIMESTAMP(),completed_at=NULL WHERE token=? AND status='failed'");
-            $upd->execute([$token]);
-            if($upd->rowCount()===1)return ['state'=>'claimed'];
-            continue; // someone else reclaimed it between our read and this update; re-check
-        }
-        // status === 'pending': a genuinely in-flight attempt (true concurrency), or one left
-        // behind by a worker that crashed mid-request. Reclaim only once it looks stale;
-        // otherwise wait briefly for the in-flight request to finish and re-check its result.
-        if((time()-strtotime((string)$row['created_at'].' UTC'))>30){
-            $upd=$pdo->prepare('UPDATE shipment_create_attempts SET created_at=UTC_TIMESTAMP() WHERE token=? AND status="pending" AND created_at=?');
-            $upd->execute([$token,$row['created_at']]);
-            if($upd->rowCount()===1)return ['state'=>'claimed'];
-            continue;
-        }
-        usleep(300000);
+        // Anything else observed here ('failed', or an orphaned 'pending' left over from before this
+        // fix, or from manual DB intervention) is safe to reclaim outright: under the new design a
+        // committed row can only ever be 'done' (see the block comment above), so a non-'done' row
+        // found here can never belong to a shipment that actually exists.
+        $pdo->prepare("UPDATE shipment_create_attempts SET status='pending',error_message=NULL,sh=NULL,created_at=UTC_TIMESTAMP(),completed_at=NULL WHERE token=?")->execute([$token]);
+        return ['state'=>'claimed'];
     }
-    return ['state'=>'in_progress'];
 }
-function shipment_record_attempt_result(string $token,string $status,?string $sh=null,?string $errorMessage=null): void {
+function shipment_record_attempt_done_in_transaction(PDO $pdo, string $token, string $sh): void {
     if($token===''||!preg_match('/^[a-f0-9]{32}$/',$token))return;
-    db()->prepare('UPDATE shipment_create_attempts SET status=?,sh=?,error_message=?,completed_at=UTC_TIMESTAMP() WHERE token=?')->execute([$status,$sh,$errorMessage!==null?mb_substr($errorMessage,0,500):null,$token]);
+    if(!shipment_create_attempts_table_exists($pdo))return; // see shipment_claim_attempt_in_transaction(): nothing was claimed either, so nothing to record
+    $pdo->prepare("UPDATE shipment_create_attempts SET status='done',sh=?,completed_at=UTC_TIMESTAMP() WHERE token=?")->execute([$sh,$token]);
+}
+// Best-effort diagnostics only, called from save_shipment()'s catch block AFTER its transaction has
+// already rolled back in full. Never the mechanism duplicate-prevention relies on (that is the
+// rollback itself) and never allowed to overwrite a 'done' row -- checked explicitly here, even
+// though by construction a 'done' row for this token could not coexist with a failure of the very
+// transaction that would have written it.
+function shipment_record_attempt_failed(string $token, string $errorMessage): void {
+    if($token===''||!preg_match('/^[a-f0-9]{32}$/',$token))return;
+    try{
+        $pdo=db();
+        if(!shipment_create_attempts_table_exists($pdo))return;
+        $q=$pdo->prepare('SELECT status FROM shipment_create_attempts WHERE token=?');$q->execute([$token]);$status=$q->fetchColumn();
+        if($status==='done')return; // never record a confirmed success as failed
+        $msg=mb_substr($errorMessage,0,500);
+        if($status===false){
+            $pdo->prepare("INSERT INTO shipment_create_attempts(token,status,error_message,completed_at) VALUES(?,'failed',?,UTC_TIMESTAMP())")->execute([$token,$msg]);
+        } else {
+            $pdo->prepare("UPDATE shipment_create_attempts SET status='failed',error_message=?,completed_at=UTC_TIMESTAMP() WHERE token=? AND status<>'done'")->execute([$msg,$token]);
+        }
+    }catch(Throwable $e){ /* diagnostics only; never let a failure here mask the real error being thrown */ }
 }
 function get_shipment(string $sh): ?array {
     $q=db()->prepare('SELECT * FROM shipments WHERE sh=?');$q->execute([$sh]);$s=$q->fetch();if(!$s)return null;

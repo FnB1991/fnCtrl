@@ -3,18 +3,33 @@ declare(strict_types=1);
 $partial=(string)($_GET['partial']??'')==='1';$partialError='';$edit=(string)($_GET['edit']??'');$u=require_perm($edit!==''?'shipments.correct':'shipments.create');$old=$edit!==''?get_shipment($edit):null;
 if($edit!==''&&(!$old||$old['cmr_status']==='Cancelled'||$old['loading_status']==='Loaded')){$blockedMessage=(!$old||$old['cmr_status']==='Cancelled')?t('err_cancelled_correct'):t('err_loaded_correct');if($partial){http_response_code(409);header('Content-Type: text/plain; charset=utf-8');exit($blockedMessage);}flash('error',$blockedMessage);redirect(app_url('shipments'));}
 $values=$old??['company'=>'','street'=>'','postcode_city'=>'','country'=>'','pallets'=>1,'ctn'=>'','gross_kg'=>'','net_kg_manual'=>'','goods'=>'Computer Parts','planned_carrier'=>'','cmr_date'=>date('Y-m-d'),'instructions'=>'Keep dry!','refs'=>[],'is_amazon'=>0];
-// 2026-11-25: idempotency token for the new-shipment creation form (see shipment_claim_attempt()
-// in app/core/shipments.php). One token per form instance: a fresh token on first load, the
-// same token carried through a validation-error re-render (set below from $_POST) so a retry
-// after fixing the error reuses it rather than minting a new row each time. Correction (edit)
-// is not in scope for this protection.
-$createToken=$edit===''?((string)($_POST['create_token']??'')!==''?(string)$_POST['create_token']:bin2hex(random_bytes(16))):'';
+// 2026-11-25, revised after the post-implementation audit (fixes M-1): idempotency token for the
+// new-shipment creation form (see shipment_claim_attempt_in_transaction() in app/core/shipments.php).
+// One token per form instance: a fresh token on first load, the same token carried through a
+// validation-error re-render (set below from $_POST) so a retry after fixing the error reuses it
+// rather than minting a new row each time. Correction (edit) is not in scope for this protection.
+//
+// Session binding: the token is only ever honoured later (see the POST handler below) if it is
+// present in $_SESSION['_shipment_create_tokens'] -- i.e. one THIS session actually issued, the
+// same principle csrf_token() already uses for its own token. A posted token that is not a key
+// re-used from a PRIOR render of THIS session's own form never reaches that set, so it can never
+// be mistaken for one this session issued. Capped to the last 20 outstanding tokens (oldest
+// dropped first) so an abandoned form or many open tabs cannot grow the session unboundedly.
+$postedCreateToken=(string)($_POST['create_token']??'');
+$createToken=($edit===''&&isset($_SESSION['_shipment_create_tokens'][$postedCreateToken]))?$postedCreateToken:($edit===''?bin2hex(random_bytes(16)):'');
+if($createToken!==''&&!isset($_SESSION['_shipment_create_tokens'][$createToken])){
+  $_SESSION['_shipment_create_tokens'][$createToken]=time();
+  if(count($_SESSION['_shipment_create_tokens'])>20)$_SESSION['_shipment_create_tokens']=array_slice($_SESSION['_shipment_create_tokens'],-20,null,true);
+}
 $newCustomerReview=null;
 if(isset($_SESSION['new_customer_verification']))$newCustomerReview=$_SESSION['new_customer_verification'];
 if($_SERVER['REQUEST_METHOD']==='POST'){
  csrf_check();
  if(isset($_POST['customer_verify_choice'])&&isset($_SESSION['new_customer_verification'])){
    $pending=$_SESSION['new_customer_verification'];$verifyChoice=(string)$_POST['customer_verify_choice'];$_POST=$pending['post'];$verification=$pending['verification'];
+   // Keep $createToken (used for the hidden field if this re-renders the form) in step with the
+   // original token this whole attempt was issued under, now that $_POST has been restored to it.
+   if($edit===''&&isset($_POST['create_token'])&&isset($_SESSION['_shipment_create_tokens'][(string)$_POST['create_token']]))$createToken=(string)$_POST['create_token'];
    if($verifyChoice==='suggestion'){$sg=$verification['suggestion'];foreach(['company','street','postcode_city','country','country_iso'] as $field){if(isset($sg[$field]))$_POST[$field]=$sg[$field];}$source=(string)($verification['source']??implode('+',$verification['sources']??[]));$_POST['customer_verified_at']=$verification['verified_at']??'';$_POST['customer_verified_source']=$source;}
    else{$_POST['customer_verified_at']='';$_POST['customer_verified_source']='manual';}
    unset($_SESSION['new_customer_verification']);$newCustomerReview=null;
@@ -27,22 +42,21 @@ if($_SERVER['REQUEST_METHOD']==='POST'){
    }
  }
  if(!$newCustomerReview)try{
-  // 2026-11-25: new-shipment double-submission guard (scoped to $edit==='' only; the
-  // correction path is unchanged). The claim is attempted right before the actual write,
-  // after the customer-verification interstitial has already been resolved, so a round
-  // trip through that review step never consumes an idempotency row.
-  if($edit===''){
-    $postedToken=(string)($_POST['create_token']??'');
-    $claim=shipment_claim_attempt($postedToken);
-    if($claim['state']==='in_progress')throw new RuntimeException(t('err_duplicate_submission'));
-    if($claim['state']==='replay'){$sh=(string)$claim['sh'];}
-    else{
-      try{$sh=save_shipment($_POST,null);shipment_record_attempt_result($postedToken,'done',$sh);}
-      catch(Throwable $e){shipment_record_attempt_result($postedToken,'failed',null,$e->getMessage());throw $e;}
-    }
-  } else {
-    $sh=save_shipment($_POST,$edit);
-  }
+  // 2026-11-25 (revised after the post-implementation audit, fixes C-1 and M-1): the double-
+  // submission guard (scoped to $edit==='' only; the correction path is unchanged) is now applied
+  // by passing the token straight into save_shipment(), which claims/replays it INSIDE its own
+  // transaction -- see shipment_claim_attempt_in_transaction() in app/core/shipments.php for why
+  // that closes the gap a separate, outside claim could not.
+  // Session binding (M-1): a token is only honoured here if it is one THIS session actually issued
+  // (tracked in $_SESSION['_shipment_create_tokens'] -- see its population below, mirroring how
+  // csrf_token() keeps its own token server-side rather than trusting whatever the client posts).
+  // A token that does not belong to this session (forged, stolen, or replayed from someone else's
+  // page) is treated the same as a missing one: save_shipment() simply runs with no idempotency
+  // token for that single submission, rather than ever acting on another session's attempt row.
+  $postedToken=(string)($_POST['create_token']??'');
+  $sessionToken=($edit===''&&isset($_SESSION['_shipment_create_tokens'][$postedToken]))?$postedToken:null;
+  $sh=save_shipment($_POST,$edit!==''?$edit:null,$sessionToken);
+  if($sessionToken!==null)unset($_SESSION['_shipment_create_tokens'][$sessionToken]); // consumed: a later resubmission mints and registers a fresh one (see below)
   if(!empty($GLOBALS['FN_LAST_CUSTOMER_CREATED']))flash('ok',t('customer_auto_saved',['company'=>(string)($_POST['company']??'')]));
   elseif(customer_online_verification_enabled()&&empty($_POST['customer_verified_source'])&&find_matching_customer(customer_snapshot($_POST))===null)flash('warn',!empty($verification['message'])?(string)$verification['message']:t('customer_verify_unavailable'));
   if($partial){flash('ok',t('shipment_saved'));header('Content-Type: application/json; charset=utf-8');echo json_encode(['ok'=>true,'message'=>t('shipment_saved')]);exit;}

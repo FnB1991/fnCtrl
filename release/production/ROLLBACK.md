@@ -8,7 +8,7 @@ Rollback is never automatic against production data. Every step below is run by 
 |---|---|---|
 | Application files | Yes, from the built-in updater | System update page (route `system-update`): "rollback latest files", with the admin password. It restores the files the last update replaced, from the verified copies it made. |
 | Application files (manual upgrade) | Yes, if you kept the old tree | Method B in `UPGRADE.md` made `<site>-backup-<previous-version>`. Stop the site, move the new tree aside, put the old one back. |
-| Database schema | **No schema change in 1.8.0**, so nothing to roll back | Nothing to do. |
+| Database schema | **One additive migration in 1.8.0** (`023_shipment_create_attempts.sql`, a new table) | See "Database schema (migration 023)" below. Rolling back the application files does **not** by itself undo the migration. |
 | Database data | Only by restoring a backup | See "Database restore" below. This loses every change made after the backup. |
 | `config.php` | Not changed by an update | Keep the copy you made before upgrading. |
 | TOTP key (`storage/secrets/totp.key`) | Not changed by an update | Restore only together with the database that holds the matching secrets. |
@@ -35,7 +35,29 @@ in `storage/updates/` before you change anything. Contact the supplier with that
 
 Keep `<site>-failed-<new-version>` until the rollback is confirmed. Delete it only after a successful run.
 
-## 3. Database restore (last resort)
+## 3. Database schema (migration 023)
+
+Rolling back the application files (sections 1–2) puts the 1.7.3 code back, but it does **not** touch the database.
+If migration `023_shipment_create_attempts.sql` already ran, the `shipment_create_attempts` table stays in the
+database after a files-only rollback. This is **safe to leave in place**: 1.7.3's code never references this
+table, so its presence is inert — nothing reads or writes it once the 1.8.0 files are gone. There is no need to
+roll back this migration just because the files were rolled back.
+
+If you want to remove the table anyway (for example, to keep a 1.7.3 database byte-for-byte clean):
+
+1. Turn on maintenance mode. Make a fresh database backup first (this is a schema change).
+2. Confirm no 1.8.0 process still has the table open: `SELECT GET_LOCK('cmr_shipment_write',5);` should return `1`
+   immediately from a `mysql` client, confirming nothing is mid-write.
+3. `DROP TABLE shipment_create_attempts;`
+4. Also remove its row from `schema_migrations`: `DELETE FROM schema_migrations WHERE version='023_shipment_create_attempts.sql';`
+   — otherwise a future re-upgrade to 1.8.0 or later will skip re-creating the table, believing it was already applied.
+5. Leave maintenance mode, then test login and one shipment.
+
+This migration is purely additive (`CREATE TABLE IF NOT EXISTS`, no `ALTER` on any existing table), so dropping it
+never risks data in `shipments`, `shipment_refs`, `pallets`, `customers`, or `history` — the foreign key it adds
+(`shipment_create_attempts.sh → shipments.sh`) is `ON DELETE SET NULL` and lives entirely on the new table's side.
+
+## 4. Database restore (last resort)
 
 Use this only when data was damaged and the application rollback is not enough. Restores are manual.
 
@@ -70,7 +92,7 @@ The updater writes a gzip SQL dump before it applies migrations, and so does the
 - A backup contains personal data and password hashes. Treat the dump as confidential, and delete any copy you no
   longer need.
 
-## 4. Things rollback does not undo
+## 5. Things rollback does not undo
 
 - Licence changes made on the supplier's server. The licence state comes from that server at the next check.
 - Email or printed documents that left the system.

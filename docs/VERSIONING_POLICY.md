@@ -30,6 +30,28 @@ Before incrementing the version, check in order:
 **Rule:** when a change mixes PATCH-level and MINOR-level content in the same release — as happened in 1.7.1 (§8) —
 classify by the highest-weight item. The whole release becomes MINOR.
 
+## 2a. Unpublished version numbers may keep accumulating changes
+
+A version number only becomes fixed at the moment it is **published** — merged to `main` and tagged (§9). Before
+that, a candidate version (one still on a release branch, like `1.8.0` on `release/1.7.3-sync` as of this writing)
+may keep receiving further commits, including a new migration or another MINOR-level feature, **without**
+incrementing the version number again for each one. §2's classification rule still decides the final version's
+MAJOR/MINOR/PATCH level (by the highest-weight item across everything the published version will actually
+contain), but it is evaluated once, at the point the candidate is actually released — not once per commit added
+to it beforehand.
+
+This is why migration 023 (the shipment-creation idempotency fix, added 2026-11-25) did **not** require bumping
+the candidate past `1.8.0`, even though `VERSION` had already been set to `1.8.0` for an earlier, unrelated commit
+on the same branch (the dark-mode feature): `1.8.0` had not yet been published when 023 was added, so it was still
+open to absorb it. What this does require, and what was missed here until the post-implementation audit of commit
+`67b1aca` caught it, is updating every document that stated a specific fact about the (still-open) candidate's
+contents — `UPGRADE.md`, `ROLLBACK.md`, `docs/RELEASE_COMPATIBILITY.md` — the moment that fact changes. "The
+version number does not need to change" is not the same as "the documentation does not need to change": the
+documentation describes the candidate's actual current contents, which did change.
+
+Once `1.8.0` is actually published (merged and tagged), this no longer applies: any further change, however
+small, is a new version (§9's "no published tag is ever moved" is the enforcement mechanism).
+
 ## 3. Security releases and hotfixes
 
 A security hotfix is PATCH, even when urgent, **unless** the fix requires a schema change or removes an insecure
@@ -38,9 +60,13 @@ feature outright — then it is MAJOR, and is communicated as such regardless of
 ## 4. Database migration numbering
 
 Migrations live in `sql/migrations/NNN_description.sql`, numbered sequentially and independent of the app's
-MAJOR.MINOR.PATCH number (currently through `022_carrier_address.sql`). A release's changelog entry should state
-which migration number it expects to be the last one applied; this is not automated today and is a documentation
-step, not a code check.
+MAJOR.MINOR.PATCH number (currently through `023_shipment_create_attempts.sql`). A release's changelog entry
+should state which migration number it expects to be the last one applied; this is not automated today and is a
+documentation step, not a code check.
+
+**2026-11-25 addendum:** `docs/RELEASE_COMPATIBILITY.md` briefly stated "1.8.0: no new migration" before migration
+023 was added to the same, still-unpublished `1.8.0` branch in a later commit — see §2a below for why that was not
+itself a policy violation, and why the fix was to correct the documentation rather than bump the version.
 
 ## 5. Update-engine protocol compatibility
 

@@ -13,7 +13,7 @@
 | 1.7.0 → 1.7.1 | Yes | documented in `UPGRADE.md`'s history; mixed PATCH/MINOR content, see `VERSIONING_POLICY.md` §8 |
 | 1.7.1 → 1.7.2 | Not independently documented | No dedicated `UPGRADE.md` revision exists for this hop (confirmed by git history on that file); contact the supplier before relying on this path |
 | 1.7.2 → 1.7.3 | Not independently documented | Same gap as above |
-| 1.7.3 → 1.8.0 | Yes | MINOR, direct, no schema change — current `UPGRADE.md` |
+| 1.7.3 → 1.8.0 | Yes | MINOR, direct, one additive migration (`023_shipment_create_attempts.sql`) — current `UPGRADE.md` |
 | Skipping two or more MINOR versions in one package | Not built or tested | The update engine's `requires` check (exact-string match, see `VERSIONING_POLICY.md` §5) refuses this by construction; always apply the latest package for each intermediate version |
 
 ## Environment requirements by release
@@ -46,7 +46,13 @@ action is needed for this range. This section exists so a future change has some
 |---|---|---|
 | 1.7.0 | Migration runner itself introduced (named lock, shared splitter) | `sql/migrations/001`–`009` are folded into `sql/schema.sql` for fresh installs (see `app/core/install.php`); `010` onward run through the migration runner on both fresh installs and upgrades |
 | 1.7.1 – 1.7.3 | None recorded as new in `CHANGELOG.md` | Not independently re-verified file-by-file in this audit; based on the published changelog entries |
-| 1.8.0 (proposed) | **None** | Confirmed in this audit: no file under `sql/migrations/` changed between the 1.7.3 release commit and the 1.8.0 branch tip |
+| 1.8.0 (proposed) | **One: `023_shipment_create_attempts.sql`** | Purely additive (`CREATE TABLE IF NOT EXISTS`, no change to any existing table or column); adds the idempotency store behind the shipment-creation double-submission fix. Added **after** this row previously (and incorrectly) stated "None" — that line was written before the 1.8.0 branch gained this migration in a later commit on the same branch; see the post-implementation audit of commit `67b1aca` (2026-11-25) for how the discrepancy was found. Current correct count of applied migrations for 1.8.0: 23 (`001`–`023`). |
+
+**Process note (added 2026-11-25):** the line above was wrong for several commits because a later change added a
+migration to an already-labelled "1.8.0" branch without this file being revisited. Before any release is tagged
+or its package is built, re-run `ls sql/migrations/*.sql | wc -l` against the exact commit being released and
+confirm it matches what this table and `UPGRADE.md`/`ROLLBACK.md` state — do not trust this file's own prior
+entry without that check.
 
 ## Rollback compatibility
 
