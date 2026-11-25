@@ -164,6 +164,59 @@ function save_shipment(array $d, ?string $editSh=null): string {
       $pdo->query('SELECT RELEASE_LOCK("cmr_shipment_write")');$pdo->commit();return $sh;
     } catch(Throwable $e){if($pdo->inTransaction())$pdo->rollBack();try{$pdo->query('SELECT RELEASE_LOCK("cmr_shipment_write")');}catch(Throwable){}throw $e;}
 }
+// 2026-11-25: idempotency for the main (new-shipment) creation form. Not content-based:
+// a client-generated token identifies one creation attempt, independent of what the
+// shipment's data happens to contain, so two legitimate shipments with identical-looking
+// content are never confused with a resubmission of the same attempt. See
+// sql/migrations/023_shipment_create_attempts.sql. Works for both SH-generation modes
+// (the token has nothing to do with how the SH is computed) and for non-JS requests
+// (it is just another hidden form field).
+//
+// shipment_claim_attempt() returns one of:
+//   ['state'=>'claimed']            caller should proceed to save_shipment()
+//   ['state'=>'replay','sh'=>$sh]   a prior attempt with this token already succeeded;
+//                                   caller must NOT call save_shipment() again and
+//                                   should behave exactly as a fresh success would
+//   ['state'=>'in_progress']        another request with this token is being processed
+//                                   right now and has not resolved after a short wait
+function shipment_claim_attempt(string $token): array {
+    if($token===''||!preg_match('/^[a-f0-9]{32}$/',$token))return ['state'=>'claimed']; // no/malformed token: behave as if idempotency were not in play rather than blocking a legitimate submission
+    $pdo=db();
+    try{
+        $pdo->prepare('INSERT INTO shipment_create_attempts(token,status) VALUES(?,"pending")')->execute([$token]);
+        return ['state'=>'claimed'];
+    }catch(PDOException $e){
+        $chk=$pdo->prepare('SELECT 1 FROM shipment_create_attempts WHERE token=?');$chk->execute([$token]);
+        if(!$chk->fetchColumn())throw $e; // not a duplicate-token collision; some other DB error
+    }
+    for($i=0;$i<10;$i++){
+        $q=$pdo->prepare('SELECT status,sh,created_at FROM shipment_create_attempts WHERE token=?');
+        $q->execute([$token]);$row=$q->fetch(PDO::FETCH_ASSOC);
+        if(!$row)return ['state'=>'claimed'];
+        if($row['status']==='done')return ['state'=>'replay','sh'=>(string)$row['sh']];
+        if($row['status']==='failed'){
+            $upd=$pdo->prepare("UPDATE shipment_create_attempts SET status='pending',error_message=NULL,sh=NULL,created_at=UTC_TIMESTAMP(),completed_at=NULL WHERE token=? AND status='failed'");
+            $upd->execute([$token]);
+            if($upd->rowCount()===1)return ['state'=>'claimed'];
+            continue; // someone else reclaimed it between our read and this update; re-check
+        }
+        // status === 'pending': a genuinely in-flight attempt (true concurrency), or one left
+        // behind by a worker that crashed mid-request. Reclaim only once it looks stale;
+        // otherwise wait briefly for the in-flight request to finish and re-check its result.
+        if((time()-strtotime((string)$row['created_at'].' UTC'))>30){
+            $upd=$pdo->prepare('UPDATE shipment_create_attempts SET created_at=UTC_TIMESTAMP() WHERE token=? AND status="pending" AND created_at=?');
+            $upd->execute([$token,$row['created_at']]);
+            if($upd->rowCount()===1)return ['state'=>'claimed'];
+            continue;
+        }
+        usleep(300000);
+    }
+    return ['state'=>'in_progress'];
+}
+function shipment_record_attempt_result(string $token,string $status,?string $sh=null,?string $errorMessage=null): void {
+    if($token===''||!preg_match('/^[a-f0-9]{32}$/',$token))return;
+    db()->prepare('UPDATE shipment_create_attempts SET status=?,sh=?,error_message=?,completed_at=UTC_TIMESTAMP() WHERE token=?')->execute([$status,$sh,$errorMessage!==null?mb_substr($errorMessage,0,500):null,$token]);
+}
 function get_shipment(string $sh): ?array {
     $q=db()->prepare('SELECT * FROM shipments WHERE sh=?');$q->execute([$sh]);$s=$q->fetch();if(!$s)return null;
     $q=db()->prepare('SELECT * FROM shipment_refs WHERE sh=? AND active=1 ORDER BY position');$q->execute([$sh]);$s['refs']=$q->fetchAll();return $s;

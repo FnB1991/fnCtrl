@@ -651,6 +651,7 @@ return [
     'err_crn_owner' => 'Este CRN pertence ao SH {sh}.',
     'err_sh_missing' => 'Não foi possível gerar um número de envio.',
     'err_sh_exists' => 'O número de envio {sh} já existe. Tente novamente ou informe outro SH.',
+    'err_duplicate_submission' => 'Esta solicitação já está sendo processada. Aguarde um instante e verifique a lista de envios antes de enviar novamente.',
     'err_cancelled_correct' => 'Um SH cancelado não pode ser corrigido.',
     'err_loaded_correct' => 'Envios carregados não podem ser corrigidos.',
     'err_actual_carrier' => 'A transportadora real é obrigatória.',

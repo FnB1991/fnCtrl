@@ -19,6 +19,22 @@ form.querySelectorAll('[data-preview-tab]').forEach(b=>b.addEventListener('click
 if(cfg.partial==='1'){
 
 form.addEventListener('submit',async e=>{e.preventDefault();const submitter=e.submitter;const data=new FormData(form);if(submitter&&submitter.name)data.set(submitter.name,submitter.value);const buttons=[...form.querySelectorAll('button[type=submit],button:not([type])')];buttons.forEach(b=>b.disabled=true);try{const response=await fetch(form.action||location.href,{method:'POST',body:data,credentials:'same-origin',headers:{'X-Requested-With':'XMLHttpRequest'}});const body=await response.text();if(response.ok){let result;try{result=JSON.parse(body);}catch(_){throw new Error(cfg.unexpectedResponse||'Unexpected server response.');}if(!result.ok)throw new Error(result.message||cfg.saveError||'Unable to save correction.');doc.getElementById('shipment-correct-dialog')?.close();window.location.reload();return;}const content=doc.getElementById('shipment-correct-content');const parsed=new DOMParser().parseFromString(body,'text/html');const replacement=parsed.querySelector('.shipment-correction-partial');if(!replacement)throw new Error(body||cfg.validationError||'Unable to validate correction.');content.replaceChildren(replacement);const nextForm=content.querySelector('[data-shipment-form]');if(nextForm)window.fnShipmentForm.init(nextForm);return;}catch(err){let box=form.querySelector('.partial-submit-error');if(!box){box=document.createElement('div');box.className='alert error partial-submit-error';form.prepend(box);}box.textContent=err.message;}finally{buttons.forEach(b=>b.disabled=false);}});
+} else {
+// 2026-11-25: double-submission guard for the main, full-page creation/correction form.
+// This is a plain native submit (no fetch/AJAX here, unlike the partial branch above), so
+// the server-side idempotency protection (shipment_claim_attempt() in shipments.php) is the
+// authoritative guard; this is a UX-layer backstop against the common cause (double-click,
+// or mashing the button while the page is still loading the next one).
+// No preventDefault(): the native submission proceeds immediately and normally. Disabling
+// is deferred one tick (setTimeout 0) so the browser has already read the clicked button's
+// name/value into the submitted form data before it becomes disabled -- disabling it
+// synchronously in this handler can make some browsers omit a disabled submitter's
+// name=value pair (here, submit_action) from the request.
+form.addEventListener('submit',()=>{
+  const buttons=[...form.querySelectorAll('button[type=submit],button:not([type])')];
+  if(buttons.some(b=>b.disabled))return; // already mid-submit (a second, near-simultaneous submit event): do nothing new
+  setTimeout(()=>{buttons.forEach(b=>b.disabled=true);},0);
+});
 }
 
 update();updateCmr();

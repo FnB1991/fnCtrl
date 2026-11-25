@@ -651,6 +651,7 @@ return [
     'err_crn_owner' => 'Deze CRN hoort bij SH {sh}.',
     'err_sh_missing' => 'Er kon geen zendingsnummer worden gegenereerd.',
     'err_sh_exists' => 'Zendingsnummer {sh} bestaat al. Probeer opnieuw of voer een andere SH in.',
+    'err_duplicate_submission' => 'Deze aanvraag wordt al verwerkt. Wacht even en controleer de zendingenlijst voordat u opnieuw verzendt.',
     'err_cancelled_correct' => 'Een geannuleerde SH kan niet worden gecorrigeerd.',
     'err_loaded_correct' => 'Geladen zendingen kunnen niet worden gecorrigeerd.',
     'err_actual_carrier' => 'De daadwerkelijke vervoerder is verplicht.',

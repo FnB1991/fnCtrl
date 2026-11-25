@@ -651,6 +651,7 @@ return [
     'err_crn_owner' => 'This CRN belongs to SH {sh}.',
     'err_sh_missing' => 'A shipment number could not be generated.',
     'err_sh_exists' => 'Shipment number {sh} already exists. Please try again or enter another SH.',
+    'err_duplicate_submission' => 'This request is already being processed. Please wait a moment and check the shipments list before submitting again.',
     'err_cancelled_correct' => 'Cancelled SH cannot be corrected.',
     'err_loaded_correct' => 'Loaded shipments cannot be corrected.',
     'err_actual_carrier' => 'Actual carrier is required.',
