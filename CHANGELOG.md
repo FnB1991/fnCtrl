@@ -1,5 +1,20 @@
 # Changelog
 
+## 1.8.0
+
+### Appearance
+- Added a dark mode: a Light / Dark / Automatic (follow device) control under Settings → Appearance. The CSS theme
+  itself (125 colour tokens, `:root[data-theme="dark"]`) already existed, tested, since 1.7.0 but had no way to be
+  turned on; this wires it up with a small CSS-policy-compliant external script (`assets/theme-init.js`) that sets
+  the theme before first paint to avoid a flash of the wrong theme. The choice is saved per-browser (localStorage),
+  not per-account — no database change; see `docs/SPEC.md` §12 for the fuller per-user/5-palette plan this is a
+  first step toward.
+- Applied to every page that renders its own `<head>`: the main app shell, the login page, and the privacy page.
+
+### Documentation
+- Corrected the version header in `release/production/SECURITY.md` (was still 1.7.1) and rewrote `README.md` to
+  remove references to deleted files and describe the workflow actually in use.
+
 ## 1.7.3
 
 ### Loading

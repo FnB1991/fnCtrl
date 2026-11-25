@@ -3,6 +3,9 @@ declare(strict_types=1);
 // What's new — one entry per version (patch levels grouped inside). Only changes that everyday users notice;
 // admin-only screens and technical fixes are intentionally left out. Dates come from the updater history.
 return [
+ ['version'=>'1.8.0','date'=>null,'items'=>[
+  ['type'=>'new','en'=>'Added a dark mode. Go to Settings → Appearance to choose Light, Dark, or Automatic (follows your device).','pt'=>'Adicionado o modo escuro. Vá em Configurações → Aparência para escolher Claro, Escuro ou Automático (segue o seu dispositivo).','nl'=>'Donkere modus toegevoegd. Ga naar Instellingen → Weergave om te kiezen tussen Licht, Donker of Automatisch (volgt uw apparaat).'],
+ ]],
  ['version'=>'1.7.3','date'=>null,'items'=>[
   ['type'=>'fixed','en'=>'The batch-select checkbox on the Loading page no longer crowds the "x/y scanned" text next to it on narrow screens.','pt'=>'A caixa de seleção em lote na página de Carregamento não fica mais colada no texto "x/y lidos" em telas estreitas.','nl'=>'Het selectievakje voor in bulk laden op de laadpagina staat niet meer tegen de tekst "x/y gescand" aan op smalle schermen.'],
  ]],
