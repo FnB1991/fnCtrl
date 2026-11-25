@@ -46,13 +46,25 @@ action is needed for this range. This section exists so a future change has some
 |---|---|---|
 | 1.7.0 | Migration runner itself introduced (named lock, shared splitter) | `sql/migrations/001`–`009` are folded into `sql/schema.sql` for fresh installs (see `app/core/install.php`); `010` onward run through the migration runner on both fresh installs and upgrades |
 | 1.7.1 – 1.7.3 | None recorded as new in `CHANGELOG.md` | Not independently re-verified file-by-file in this audit; based on the published changelog entries |
-| 1.8.0 (proposed) | **One: `023_shipment_create_attempts.sql`** | Purely additive (`CREATE TABLE IF NOT EXISTS`, no change to any existing table or column); adds the idempotency store behind the shipment-creation double-submission fix. Added **after** this row previously (and incorrectly) stated "None" — that line was written before the 1.8.0 branch gained this migration in a later commit on the same branch; see the post-implementation audit of commit `67b1aca` (2026-11-25) for how the discrepancy was found. Current correct count of applied migrations for 1.8.0: 23 (`001`–`023`). |
+| 1.8.0 (proposed) | **One: `023_shipment_create_attempts.sql`** | Purely additive (`CREATE TABLE IF NOT EXISTS`, no change to any existing table or column); adds the idempotency store behind the shipment-creation double-submission fix. Added **after** this row previously (and incorrectly) stated "None" — that line was written before the 1.8.0 branch gained this migration in a later commit on the same branch; see the post-implementation audit of commit `67b1aca` (2026-11-25) for how the discrepancy was found. |
 
 **Process note (added 2026-11-25):** the line above was wrong for several commits because a later change added a
 migration to an already-labelled "1.8.0" branch without this file being revisited. Before any release is tagged
 or its package is built, re-run `ls sql/migrations/*.sql | wc -l` against the exact commit being released and
 confirm it matches what this table and `UPGRADE.md`/`ROLLBACK.md` state — do not trust this file's own prior
 entry without that check.
+
+**Migration file count (corrected 2026-11-25, found during the PR #3 pre-merge audit):** `ls sql/migrations/*.sql
+| wc -l` returns **24**, not 23 as an earlier draft of this file stated. The numbering only reaches `023` because
+two files share the numeric prefix `009`: `009_cmr_carton_unit.sql` and `009_label_templates.sql` (both
+pre-existing, predating 1.8.0 — not introduced or touched by this release). This is not a defect: the migration
+runner (`app/core/migrations.php`) tracks applied migrations by each file's full filename (`basename($file)`,
+recorded in `schema_migrations.version`), not by its numeric prefix, so both `009_*` files are applied and
+tracked as two independent migrations regardless of sharing a number; `glob()` (used with no `GLOB_NOSORT`) lists
+them in a stable, deterministic alphabetical order. Do not rename or renumber either file to "resolve" the
+duplicate — doing so would change the `version` string already recorded for it in `schema_migrations` on every
+existing installation and make the runner treat it as a new, unapplied migration. When counting migrations for a
+release, count files, not numbers: 24 files, 23 distinct leading numbers, one of them (`009`) used twice.
 
 ## Rollback compatibility
 
