@@ -4,14 +4,15 @@ Rollback is never automatic against production data. Every step below is run by 
 
 ## What can be rolled back, and how
 
-| Layer | Rollback available in 1.7.1 | How |
+| Layer | Rollback available in 1.8.0 | How |
 |---|---|---|
 | Application files | Yes, from the built-in updater | System update page (route `system-update`): "rollback latest files", with the admin password. It restores the files the last update replaced, from the verified copies it made. |
 | Application files (manual upgrade) | Yes, if you kept the old tree | Method B in `UPGRADE.md` made `<site>-backup-<previous-version>`. Stop the site, move the new tree aside, put the old one back. |
-| Database schema | **No schema change in 1.7.1**, so nothing to roll back | Nothing to do. |
+| Database schema | **No schema change in 1.8.0**, so nothing to roll back | Nothing to do. |
 | Database data | Only by restoring a backup | See "Database restore" below. This loses every change made after the backup. |
 | `config.php` | Not changed by an update | Keep the copy you made before upgrading. |
 | TOTP key (`storage/secrets/totp.key`) | Not changed by an update | Restore only together with the database that holds the matching secrets. |
+| Dark-mode choice (`localStorage`, key `fnctrl-theme`) | Not applicable | Stored per browser, not per account or in the database. Rolling the application files back to 1.7.3 removes the Appearance control from Settings, but does not and cannot "roll back" a browser's own `localStorage` — the key is simply no longer read. No action needed. |
 
 ## 1. Roll back the application files (signed update path)
 
