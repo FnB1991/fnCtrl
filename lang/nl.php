@@ -568,6 +568,8 @@ return [
     'generating' => 'Genereren…',
     'confirm_loaded_details' => 'Bevestig dat SH {sh} voor {customer} als geladen wordt gemarkeerd? Pallets: {pallets}.',
     'confirm_cancel_details' => 'Bevestig annulering van SH {sh} voor {customer}? Pallets: {pallets}.',
+    'go_back' => 'Terug',
+    'confirm_cancellation' => 'Annulering bevestigen',
     'exit_maintenance' => 'Onderhoudsmodus verlaten',
     'maintenance_password' => 'Admin-wachtwoord',
     'system_update_intro' => 'Upload en valideer het pakket voordat u de update toepast.',

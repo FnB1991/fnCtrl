@@ -568,6 +568,8 @@ return [
     'generating' => 'Generating…',
     'confirm_loaded_details' => 'Confirm marking SH {sh} for {customer} as loaded? Pallets: {pallets}.',
     'confirm_cancel_details' => 'Confirm cancelling SH {sh} for {customer}? Pallets: {pallets}.',
+    'go_back' => 'Go Back',
+    'confirm_cancellation' => 'Confirm Cancellation',
     'exit_maintenance' => 'Exit maintenance mode',
     'maintenance_password' => 'Admin password',
     'system_update_intro' => 'Upload and validate an update package before applying it.',

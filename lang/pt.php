@@ -568,6 +568,8 @@ return [
     'generating' => 'Gerando…',
     'confirm_loaded_details' => 'Confirmar marcar o envio SH {sh} de {customer} como carregado? Paletes: {pallets}.',
     'confirm_cancel_details' => 'Confirmar cancelamento do envio SH {sh} de {customer}? Paletes: {pallets}.',
+    'go_back' => 'Voltar',
+    'confirm_cancellation' => 'Confirmar cancelamento',
     'exit_maintenance' => 'Sair do modo manutenção',
     'maintenance_password' => 'Senha do Admin',
     'system_update_intro' => 'Envie e valide o pacote antes de aplicar a atualização.',
