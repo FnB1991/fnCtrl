@@ -1,9 +1,11 @@
-# fnControl 1.7.1 — security
+# fnControl 1.7.3 — security
 
 This document lists the controls in the code, the configuration the owner must check, and the risks that remain.
-It was written from the code as it is in 1.7.1 (incident-remediation candidate, 2026-11-23/24 — base 1.7.0 plus
-the A-01, A-04, A-05, A-09 through A-12 fixes below). Each control below was read in the source; where a control
-depends on a database or a server setting that could not be run here, it says so.
+It was originally written from the code as it was in 1.7.1 (incident-remediation candidate, 2026-11-23/24 — base
+1.7.0 plus the A-01, A-04, A-05, A-09 through A-12 fixes below), and reviewed again at 1.7.3 (2026-11-25): the
+1.7.2/1.7.3 changes were a reference-format parsing fix and two UI fixes, neither touching anything in this
+document, so no control below changed. Each control below was read in the source; where a control depends on a
+database or a server setting that could not be run here, it says so.
 
 ## 1. Controls in the code
 
@@ -103,4 +105,4 @@ depends on a database or a server setting that could not be run here, it says so
 ## 5. Reporting a problem
 
 Report suspected vulnerabilities to the supplier. Do not post exploit details in tickets, chat, or the repository.
-Include the version (1.7.1), what you did, and what you saw. Do not include real customer data.
+Include the version (1.7.3), what you did, and what you saw. Do not include real customer data.
