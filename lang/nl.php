@@ -1538,4 +1538,11 @@ Het databasewachtwoord wordt onzichtbaar ingetypt of gelezen uit FNCONTROL_DB_PA
 'err_rollback_history_write'=>'De bestanden zijn hersteld en gecontroleerd, maar de updategeschiedenis kon niet worden opgeslagen. De onderhoudsmodus blijft aan; controleer de rechten van storage/updates/history.',
 'err_update_history_write'=>'De update is geïnstalleerd en de databasemigraties zijn uitgevoerd, maar de updategeschiedenis kon niet worden opgeslagen. De onderhoudsmodus blijft aan; controleer de rechten van storage/updates/history.',
 'install_err_sql_source'=>'Het SQL-bestand {file} van de installatie ontbreekt of kan niet worden gelezen. Er is niets naar de database geschreven.',
+'lookup'=>'Opzoeken',
+'lookup_title'=>'Opzoeken via scan',
+'lookup_ready'=>'Richt de camera op een pallet-label, of typ hieronder een pallet- of zendingscode.',
+'lookup_looking'=>'Bezig met opzoeken…',
+'lookup_not_found'=>'✗ Niets gevonden voor die code.',
+'lookup_manual_label'=>'Palletcode of zendingsnummer',
+'lookup_manual_go'=>'Zoeken',
 ];

@@ -1538,4 +1538,11 @@ The database password is typed without echo or read from FNCONTROL_DB_PASS; it i
 'err_rollback_history_write'=>'The files were restored and verified, but the update history could not be written. Maintenance mode stays on; check the permissions of storage/updates/history.',
 'err_update_history_write'=>'The update was installed and the database migrations ran, but the update history could not be written. Maintenance mode stays on; check the permissions of storage/updates/history.',
 'install_err_sql_source'=>'The installer SQL file {file} is missing or cannot be read. Nothing was written to the database.',
+'lookup'=>'Lookup',
+'lookup_title'=>'Find by scan',
+'lookup_ready'=>'Point the camera at a pallet label, or type a pallet or shipment code below.',
+'lookup_looking'=>'Looking up…',
+'lookup_not_found'=>'✗ Nothing found for that code.',
+'lookup_manual_label'=>'Pallet code or shipment number',
+'lookup_manual_go'=>'Go',
 ];

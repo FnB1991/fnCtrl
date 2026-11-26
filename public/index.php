@@ -30,8 +30,8 @@ if ($p==='loading-data') {
     foreach($rows as &$row){$row['qty_text']=qty_label((int)$row['ctn']);unset($row['ctn']);$row['pallet_total']=(int)$row['pallet_total'];$row['pallet_scanned']=(int)$row['pallet_scanned'];}unset($row);
     header('Content-Type: application/json; charset=utf-8'); header('Cache-Control: no-store'); echo json_encode(['ok'=>true,'rows'=>$rows],JSON_UNESCAPED_UNICODE|JSON_INVALID_UTF8_SUBSTITUTE); exit;
 }
-if ($p==='loading-scan') {
-    // v1.3.0-pl1: the camera is allowed on this page only; every other page keeps camera=() from bootstrap.
+if ($p==='loading-scan' || $p==='lookup') {
+    // v1.3.0-pl1 / 2026-11-26: the camera is allowed on these two pages only; every other page keeps camera=() from bootstrap.
     header('Permissions-Policy: camera=(self), microphone=(), geolocation=(), payment=(), usb=()',true);
 }
 if ($p==='csrf-token') {
@@ -58,6 +58,32 @@ if ($p==='loading-scan-api') {
     // queued scan is retried with the same client_event_id and is never lost.
     catch(ScanRequestException $e) { error_log('[fnControl][scan] rejected: '.$e->getMessage()); http_response_code(422); echo json_encode(['ok'=>false,'error'=>t('scan_network_error')]); }
     catch(Throwable $e) { error_log('[fnControl][scan] transient: '.$e->getMessage()); http_response_code(503); header('Retry-After: 3'); echo json_encode(['ok'=>false,'retry'=>true,'error'=>t('scan_network_error')]); }
+    exit;
+}
+if ($p==='lookup-scan-api') {
+    // 2026-11-26: pure lookup -- parses a pallet code (with or without its HMAC token) or a bare shipment code and
+    // returns which shipment to open. Never records anything (contrast with loading-scan-api) and never requires
+    // the pallet's token to match: shipments.view already lets this user open any shipment via the Shipments list,
+    // so there is nothing extra to protect by rejecting a typed code with a wrong/missing token here.
+    require_post(); require_perm('shipments.view'); csrf_check();
+    header('Content-Type: application/json; charset=utf-8'); header('Cache-Control: no-store');
+    $raw=trim((string)($_POST['code']??''));
+    $foundSh=null;
+    if($raw!==''){
+        $parsed=pallet_scan_parse($raw);
+        if($parsed!==null){
+            $pq=db()->prepare('SELECT sh FROM pallets WHERE code=?');$pq->execute([$parsed['code']]);
+            $foundSh=$pq->fetchColumn()?:null;
+        }
+        if($foundSh===null){
+            $shCandidate=strtoupper($raw);
+            if(preg_match('/^[A-Z0-9]{3,24}$/',$shCandidate)){
+                $sq=db()->prepare('SELECT sh FROM shipments WHERE sh=?');$sq->execute([$shCandidate]);
+                $foundSh=$sq->fetchColumn()?:null;
+            }
+        }
+    }
+    echo json_encode($foundSh!==null?['ok'=>true,'sh'=>$foundSh]:['ok'=>false,'error'=>'not_found'],JSON_UNESCAPED_UNICODE);
     exit;
 }
 if ($p==='loading-scan-reset') {
@@ -148,14 +174,14 @@ try {
  if($p==='pdf-label-test'){require_perm('admin.page_setup');label_test_pdf();}
  if($p==='label-test-pdf'){require_perm('admin.page_setup');label_test_pdf();}
  if($p==='download-backup'){require_perm('admin.database');$f=basename((string)($_GET['file']??''));$path=dirname(__DIR__).'/storage/backups/'.$f;if(!str_ends_with($f,'.sql.gz')||!is_file($path)){http_response_code(404);exit('Not found');}header('Content-Type: application/gzip');header('Content-Disposition: attachment; filename="'.$f.'"');header('Content-Length: '.filesize($path));readfile($path);exit;}
- $routes=['dashboard','setup','references','license','new','shipments','loading','loading-scan','print-docs','customers','customers-review','customers-verify-batch','carriers','users','settings','history','password','update-database','system-update','integrity','label-test','page-setup','changelog','search','pdf-label-test','download-backup','view','api-customers','loading-data','loading-save','loading-save-batch','session-status','both','detail','print-cmr','print-labels','print-event'];
+ $routes=['dashboard','setup','references','license','new','shipments','loading','loading-scan','lookup','print-docs','customers','customers-review','customers-verify-batch','carriers','users','settings','history','password','update-database','system-update','integrity','label-test','page-setup','changelog','search','pdf-label-test','download-backup','view','api-customers','loading-data','loading-save','loading-save-batch','session-status','both','detail','print-cmr','print-labels','print-event'];
  if(!in_array($p,$routes,true)){http_response_code(404);$p='not-found';}
  if($p==='api-customers'){
    require_perm('customers.view');header('Content-Type: application/json');$q='%'.trim((string)($_GET['q']??'')).'%';
    $st=db()->prepare('SELECT id,company,street,postcode_city,country,country_iso FROM customers WHERE active=1 AND (company LIKE ? OR postcode_city LIKE ?) ORDER BY company LIMIT 20');$st->execute([$q,$q]);echo json_encode($st->fetchAll());exit;
  }
  if($p==='view')$p='shipments';
- $routePerms=['license'=>'admin.settings','dashboard'=>'dashboard.view','new'=>'shipments.create','shipments'=>'shipments.view','loading'=>'loading.view','loading-scan'=>'loading.confirm','print-docs'=>'shipments.print','customers'=>'customers.view','customers-review'=>'customers.view','carriers'=>'carriers.view','users'=>'admin.users','settings'=>'admin.settings','history'=>'history.view','update-database'=>'admin.database','system-update'=>'admin.updates','integrity'=>'admin.integrity','label-test'=>'admin.page_setup','page-setup'=>'admin.page_setup','detail'=>'shipments.view'];
+ $routePerms=['license'=>'admin.settings','dashboard'=>'dashboard.view','new'=>'shipments.create','shipments'=>'shipments.view','loading'=>'loading.view','loading-scan'=>'loading.confirm','lookup'=>'shipments.view','print-docs'=>'shipments.print','customers'=>'customers.view','customers-review'=>'customers.view','carriers'=>'carriers.view','users'=>'admin.users','settings'=>'admin.settings','history'=>'history.view','update-database'=>'admin.database','system-update'=>'admin.updates','integrity'=>'admin.integrity','label-test'=>'admin.page_setup','page-setup'=>'admin.page_setup','detail'=>'shipments.view'];
  if(isset($routePerms[$p])) { $perm=$routePerms[$p]; if($p==='new' && isset($_GET['edit']))$perm='shipments.correct'; require_perm($perm); }
  $file=dirname(__DIR__).'/app/views/'.$p.'.php';
  if(!is_file($file))$file=dirname(__DIR__).'/app/views/not-found.php';

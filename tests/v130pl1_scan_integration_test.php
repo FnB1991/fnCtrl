@@ -66,7 +66,9 @@ check('queue is stored per user and every item carries its user',str_contains($j
 check('API refuses (409, nothing recorded) when the signed-in user is not the one who scanned',str_contains($idx,"if((string)(\$_POST['expected_user']??'')!==(string)(\$scanUser['login']??'')){http_response_code(409);"));
 check('409 keeps the item queued; token renewal checks the login',str_contains($js,"if(res.status===409){say(d.msgOtherUser,'error');")&&str_contains($js,"if(j.login!==d.user){say(d.msgOtherUser,'error');return false;}"));
 check('scan page route requires loading.confirm',str_contains($idx,"'loading-scan'=>'loading.confirm'"));
-check('camera blocked by default, allowed only on the scan page',str_contains($boot,'Permissions-Policy: camera=(), microphone=()')&&preg_match("/if \(\\\$p==='loading-scan'\) \{[^}]*header\('Permissions-Policy: camera=\(self\), microphone=\(\), geolocation=\(\), payment=\(\), usb=\(\)',true\);/s",$idx)===1);
+// 2026-11-26: the generic lookup-by-scan page (app/views/lookup.php) also needs the camera, so it was added to
+// the same allow-list as loading-scan rather than getting its own separate header block.
+check('camera blocked by default, allowed only on pages that need it',str_contains($boot,'Permissions-Policy: camera=(), microphone=()')&&preg_match("/if \(\\\$p==='loading-scan' \|\| \\\$p==='lookup'\) \{[^}]*header\('Permissions-Policy: camera=\(self\), microphone=\(\), geolocation=\(\), payment=\(\), usb=\(\)',true\);/s",$idx)===1);
 check('JS: queued sends (typed value never dropped while busy)',str_contains($js,'queue.push({code,source,id:uuid(),user:d.user})')&&!str_contains($js,'if(busy)return'));
 check('JS: camera stops when complete, whatever the last result',str_contains($js,'if(r.total>0&&r.scanned>=r.total&&!complete){complete=true;stop();'));
 check('JS: no double start; stream discarded if hidden/complete after the permission prompt',str_contains($js,'if(starting||stream||complete)return;')&&str_contains($js,'if(document.hidden||complete){s.getTracks().forEach(t=>t.stop());return;}'));

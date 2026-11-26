@@ -1538,4 +1538,11 @@ A senha do banco é digitada sem aparecer ou lida de FNCONTROL_DB_PASS; ela nunc
 'err_rollback_history_write'=>'Os arquivos foram restaurados e verificados, mas o histórico de atualizações não pôde ser gravado. O modo de manutenção continua ativo; confira as permissões de storage/updates/history.',
 'err_update_history_write'=>'A atualização foi instalada e as migrações do banco rodaram, mas o histórico de atualizações não pôde ser gravado. O modo de manutenção continua ativo; confira as permissões de storage/updates/history.',
 'install_err_sql_source'=>'O arquivo SQL do instalador {file} não existe ou não pode ser lido. Nada foi gravado no banco de dados.',
+'lookup'=>'Procurar',
+'lookup_title'=>'Procurar por escaneamento',
+'lookup_ready'=>'Aponte a câmera para a etiqueta do palete, ou digite o código do palete ou do envio abaixo.',
+'lookup_looking'=>'Procurando…',
+'lookup_not_found'=>'✗ Nada encontrado para esse código.',
+'lookup_manual_label'=>'Código do palete ou número do envio',
+'lookup_manual_go'=>'Buscar',
 ];
