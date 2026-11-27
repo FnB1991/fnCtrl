@@ -991,6 +991,7 @@ return [
 'dashboard_filter_created_month'=>'Este mês',
 'dashboard_filter_partial'=>'Carregamento parcial',
 'clear_filters'=>'Limpar filtros',
+'shipments_default_window_notice'=>'Mostrando remessas dos últimos {days} dias. Use os filtros de data para buscar remessas mais antigas.',
 'loaded_recorded_at'=>'Registrado em',
 
 'date_field'=>'Campo de data',

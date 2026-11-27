@@ -991,6 +991,7 @@ return [
 'dashboard_filter_created_month'=>'Deze maand',
 'dashboard_filter_partial'=>'Gedeeltelijk geladen',
 'clear_filters'=>'Filters wissen',
+'shipments_default_window_notice'=>'Toont zendingen van de laatste {days} dagen. Gebruik de datumfilters om oudere zendingen te zoeken.',
 'loaded_recorded_at'=>'Geregistreerd op',
 
 'date_field'=>'Datumveld',

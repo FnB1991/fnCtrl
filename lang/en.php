@@ -991,6 +991,7 @@ return [
 'dashboard_filter_created_month'=>'This month',
 'dashboard_filter_partial'=>'Partially loaded',
 'clear_filters'=>'Clear filters',
+'shipments_default_window_notice'=>'Showing shipments from the last {days} days. Use the date filters to search older shipments.',
 'loaded_recorded_at'=>'Recorded at',
 
 'date_field'=>'Date field',
