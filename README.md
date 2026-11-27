@@ -33,7 +33,7 @@ The empty `storage/` folders are kept with `.gitkeep`.
 
     php bin/run-tests.php
 
-141 PHP tests, run against SQLite, no external dependencies. A separate Playwright (Python) end-to-end suite
+148 PHP tests, run against SQLite, no external dependencies. A separate Playwright (Python) end-to-end suite
 exists but is not part of this command or any CI pipeline; it is run manually when needed.
 
 This repository does not authorize any release or deployment. Production is never touched from here.

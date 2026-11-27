@@ -69,6 +69,12 @@ class Pl6FakePDO extends PDO {
 }
 $GLOBALS['pl6_db'] = new Pl6FakePDO();
 function db(): PDO { return $GLOBALS['pl6_db']; }
+// v1.9.0 Fase 3: dashboard.php now calls the real report_filters_normalize()/report_compare()/
+// report_pct_label()/report_pct_class() from app/core/reports.php (via can('reports.view'), stubbed
+// true above) instead of duplicating that logic -- so this smoke harness needs the real file, same as
+// it already needs the view files themselves. Its SQL (unrecognized by Pl6FakeStatement) falls through
+// to that class's empty-result default, which is fine for a render smoke test.
+require_once dirname(__DIR__).'/app/core/reports.php';
 function require_perm(string $permission): array { return ['id'=>1,'login'=>'pl2-test','display_name'=>'PL2 Test','role'=>'admin']; }
 function require_login(): array { return ['id'=>1,'login'=>'pl2-test','display_name'=>'PL2 Test','role'=>'admin']; }
 function country_iso(string $country): string { return strtoupper($country)==='NETHERLANDS'?'NL':''; }

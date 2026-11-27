@@ -48,16 +48,10 @@ if(isset($_GET['export'])){
 $customers=db()->query("SELECT id,company FROM customers WHERE active=1 ORDER BY company LIMIT 500")->fetchAll(PDO::FETCH_ASSOC);
 $carriers=db()->query("SELECT name FROM carriers WHERE active=1 ORDER BY name LIMIT 500")->fetchAll(PDO::FETCH_ASSOC);
 $savedFilters=report_saved_filters((int)$u['id']);
-
-$pctLabel=static function(?float $pct,int $current):string{
-    if($pct===null)return $current>0?'+'.t('report_new'):'—';
-    $sign=$pct>0?'+':'';
-    return $sign.number_format($pct,1,'.',',').'%';
-};
-$pctClass=static function(?float $pct):string{
-    if($pct===null||$pct===0.0)return 'muted';
-    return $pct>0?'ok':'warn';
-};
+// Fase 3: report_pct_label()/report_pct_class() live in app/core/reports.php so this view and the
+// Dashboard's period-comparison panel share one formatting rule instead of two copies.
+$pctLabel=static fn(?float $pct,int $current):string=>report_pct_label($pct,$current);
+$pctClass=static fn(?float $pct):string=>report_pct_class($pct);
 
 page_header(t('admin_reports'));
 ?>

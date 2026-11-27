@@ -1,6 +1,12 @@
 <?php
 declare(strict_types=1);
 $u=require_perm('dashboard.view');$pdo=db();
+// v1.9.0 Fase 3: custom period + period-over-period comparison, gated by the same can('reports.view')
+// check as the Analytics module itself (which already checks license_perm_allowed('reports.view') before
+// any role/permission lookup -- see app/core/auth.php::can()). Users without the licence see none of this
+// block and keep today's fixed KPIs/links exactly as before; this is additive, not a parallel access path.
+$showAnalytics=can('reports.view');
+if($showAnalytics){$dashF=report_filters_normalize($_GET+['date_field'=>$_GET['date_field']??'printed']);$dashCompare=report_compare($dashF);}
 $tz=new DateTimeZone('Europe/Amsterdam');$utc=new DateTimeZone('UTC');$today=new DateTimeImmutable('today',$tz);$tomorrow=$today->modify('+1 day');$monthStart=$today->modify('first day of this month');
 $utcValue=static fn(DateTimeImmutable $d):string=>$d->setTimezone($utc)->format('Y-m-d H:i:s');
 $countRange=static function(string $sql,DateTimeImmutable $a,DateTimeImmutable $b)use($pdo,$utcValue):int{$q=$pdo->prepare($sql);$q->execute([$utcValue($a),$utcValue($b)]);return(int)$q->fetchColumn();};
@@ -26,6 +32,29 @@ page_header(t('welcome'));
 <svg class="dashboard-chart-wide" viewBox="0 0 840 230" role="img" aria-label="<?=h(t('dashboard_activity_14_days'))?>"><title><?=h(t('dashboard_activity_14_days'))?></title><?php for($v=0;$v<=$top;$v+=$step):$y=190-(174*$v/$top);?><line x1="0" y1="<?=$y?>" x2="840" y2="<?=$y?>" stroke="currentColor" opacity=".12"/><text x="2" y="<?=max(10,$y-4)?>" font-size="10" fill="currentColor"><?=$v?></text><?php endfor;?><?php $i=0;foreach($chart as $d):$x=$i*60+30;$h1=$d['created']/$top*174;$h2=$d['loaded']/$top*174;?><rect x="<?=$x-11?>" y="<?=190-$h1?>" width="10" height="<?=$h1?>" rx="2" class="bar-created"/><rect x="<?=$x+1?>" y="<?=190-$h2?>" width="10" height="<?=$h2?>" rx="2" class="bar-loaded"/><text x="<?=$x?>" y="214" text-anchor="middle" font-size="10" fill="currentColor"><?=h($d['label'])?></text><?php $i++;endforeach;?></svg>
 <svg class="dashboard-chart-mobile" viewBox="0 0 420 230" role="img" aria-label="<?=h(t('dashboard_activity_14_days'))?>"><?php for($v=0;$v<=$top;$v+=$step):$y=190-(174*$v/$top);?><line x1="0" y1="<?=$y?>" x2="420" y2="<?=$y?>" stroke="currentColor" opacity=".12"/><text x="2" y="<?=max(10,$y-4)?>" font-size="11" fill="currentColor"><?=$v?></text><?php endfor;?><?php $i=0;foreach($chartMobile as $d):$x=$i*60+30;$h1=$d['created']/$top*174;$h2=$d['loaded']/$top*174;?><rect x="<?=$x-11?>" y="<?=190-$h1?>" width="10" height="<?=$h1?>" rx="2" class="bar-created"/><rect x="<?=$x+1?>" y="<?=190-$h2?>" width="10" height="<?=$h2?>" rx="2" class="bar-loaded"/><text x="<?=$x?>" y="214" text-anchor="middle" font-size="11" fill="currentColor"><?=h($d['label'])?></text><?php $i++;endforeach;?></svg>
 </div><details class="chart-data"><summary><?=h(t('chart_show_data'))?></summary><div class="tablewrap"><table class="grid chart-data-table"><caption class="sr-only"><?=h(t('dashboard_activity_14_days'))?></caption><thead><tr><th scope="col"><?=h(t('th_date'))?></th><th scope="col"><?=h(t('dashboard_created'))?></th><th scope="col"><?=h(t('dashboard_loaded'))?></th></tr></thead><tbody><?php foreach($chart as $day=>$d):?><tr><th scope="row"><?=h($d['label'])?></th><td><?=(int)$d['created']?></td><td><?=(int)$d['loaded']?></td></tr><?php endforeach;?></tbody></table></div></details></section>
+<?php if($showAnalytics):?>
+<section class="card dashboard-analytics">
+<div class="dashboard-section-heading"><h2><?=h(t('admin_reports'))?></h2><a href="<?=h(app_url('reports',$dashF))?>"><?=h(t('dashboard_view_all'))?></a></div>
+<form class="searchbar" method="get" action="index.php">
+<input type="hidden" name="p" value="dashboard">
+<label><?=h(t('date_from'))?><input type="date" name="from" value="<?=h($dashF['from'])?>"></label>
+<label><?=h(t('date_to'))?><input type="date" name="to" value="<?=h($dashF['to'])?>"></label>
+<label><?=h(t('report_date_field'))?><select name="date_field">
+<option value="printed" <?=$dashF['date_field']==='printed'?'selected':''?>><?=h(t('created_at'))?></option>
+<option value="loaded" <?=$dashF['date_field']==='loaded'?'selected':''?>><?=h(t('loaded_at'))?></option>
+<option value="cmr" <?=$dashF['date_field']==='cmr'?'selected':''?>><?=h(t('cmr_date'))?></option>
+</select></label>
+<button class="btn-secondary f-btn"><?=h(t('report_apply_filter'))?></button>
+</form>
+<div class="dashboard-kpis dashboard-compact-kpis">
+<div class="stat"><strong><?=$dashCompare['shipments']['current']?></strong><span><?=h(t('report_total_shipments'))?></span>
+<small class="dashboard-pallet-count <?=h(report_pct_class($dashCompare['shipments']['pct']))?>"><?=h(report_pct_label($dashCompare['shipments']['pct'],$dashCompare['shipments']['current']))?> <?=h(t('report_vs_previous_period'))?></small></div>
+<div class="stat"><strong><?=$dashCompare['pallets']['current']?></strong><span><?=h(t('report_total_pallets'))?></span>
+<small class="dashboard-pallet-count <?=h(report_pct_class($dashCompare['pallets']['pct']))?>"><?=h(report_pct_label($dashCompare['pallets']['pct'],$dashCompare['pallets']['current']))?> <?=h(t('report_vs_previous_period'))?></small></div>
+</div>
+<p class="muted"><?=h(t('report_period'))?>: <strong><?=h($dashF['from'])?> – <?=h($dashF['to'])?></strong> · <?=h(t('report_previous_period'))?>: <?=h($dashCompare['previous_period']['from'])?> – <?=h($dashCompare['previous_period']['to'])?></p>
+</section>
+<?php endif;?>
 <?php if($customers||$carriers):?><section class="dashboard-rankings"><?php foreach([[$customers,'dashboard_top_customers','company'],[$carriers,'dashboard_top_carriers','carrier']] as [$list,$title,$name]):if(!$list)continue;?><div class="card"><h2><?=h(t($title))?> <small><?=h(t('dashboard_last_3_months'))?></small></h2><div class="tablewrap"><table class="grid dashboard-ranking-table"><thead><tr><th><?=h(t($name==='company'?'th_customer':'planned_carrier'))?></th><th><?=h(t('dashboard_shipments'))?></th><th><?=h(t('th_pallets'))?></th></tr></thead><tbody><?php foreach($list as $r):?><tr><td><?=h($r[$name])?></td><td><?=$r['shipments']?></td><td><?=$r['pallets']?></td></tr><?php endforeach;?></tbody></table></div></div><?php endforeach;?></section><?php endif;?>
 <section class="card dashboard-recent"><div class="dashboard-section-heading"><h2><?=h(t('recent_shipments'))?></h2><a href="<?=h(app_url('shipments'))?>"><?=h(t('dashboard_view_all'))?></a></div><?php if($recent):?><ul class="dashboard-recent-list"><?php foreach($recent as $r):$status=$r['cmr_status']==='Cancelled'?'cancelled':strtolower($r['loading_status']);$palletCount=(int)$r['pallets'];?><li><a href="<?=h(app_url('detail',['sh'=>$r['sh']]))?>"><?=h($r['sh'])?></a><span class="pill <?=h($status)?>"><?=h(t('status_'.$status))?></span><span class="dashboard-recent-customer" title="<?=h($r['company'])?>"><?=h($r['company'])?></span><b><?=$palletCount?> <?=h(t($palletCount===1?'pallet_unit_one':'pallet_unit_many'))?> · <?=h(qty_label((int)$r['ctn']))?></b></li><?php endforeach;?></ul><?php endif;?></section>
 <script src="<?=h(asset_url('assets/dashboard.js'))?>" defer></script>

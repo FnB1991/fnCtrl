@@ -152,6 +152,23 @@ function report_compare(array $f): array
     ];
 }
 
+/**
+ * Shared formatting for a report_compare() delta's ['pct'] value, so app/views/reports.php and the
+ * Dashboard's period-comparison panel (Fase 3) render the exact same thing for the exact same number,
+ * rather than each view growing its own slightly-different copy. null means "no previous-period value to
+ * compare against" (report_compare() never returns NAN/INF -- see its own division-by-zero guard).
+ */
+function report_pct_label(?float $pct, int $current): string
+{
+    if ($pct === null) return $current > 0 ? '+' . t('report_new') : '—';
+    return ($pct > 0 ? '+' : '') . number_format($pct, 1, '.', ',') . '%';
+}
+function report_pct_class(?float $pct): string
+{
+    if ($pct === null || $pct === 0.0) return 'muted';
+    return $pct > 0 ? 'ok' : 'warn';
+}
+
 /** Saved filters are strictly per-user: every query here is scoped by user_id, never just by filter id. */
 function report_saved_filters(int $userId): array
 {
