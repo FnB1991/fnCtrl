@@ -1,10 +1,10 @@
 # Changelog
 
-## Unreleased — v1.9.0 (on branch `feature/v1.9.0-evolution`, awaiting review; VERSION stays 1.8.0)
+## 1.9.0
 
-Implemented and validated in development/staging only. Not released, not published, and no migration from
-this work has been run against production — see `docs/RELEASE_PROCESS.md`. This entry documents what is on
-the branch so far; it will move under a numbered version heading only once reviewed and approved.
+Validated in development/staging (lint 236/236, tests 148/148) — see `docs/RELEASE_PROCESS.md` for the
+remaining steps (staging install against a MariaDB 11.8 copy of production, including rollback, before
+production). No migration from this release has been run against production yet.
 
 ### FNCTRL Analytics (new module)
 - New reports module (`app/views/reports.php` + `app/core/reports.php`, the shared aggregation layer also
