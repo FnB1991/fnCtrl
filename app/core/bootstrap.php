@@ -89,6 +89,7 @@ require_once __DIR__.'/shipments.php';
 require_once __DIR__.'/render.php';
 require_once __DIR__.'/documents.php';
 require_once __DIR__.'/scanning.php';
+require_once __DIR__.'/reports.php';
 require_once __DIR__.'/migrations.php';
 require_once __DIR__.'/system_updates.php';
 

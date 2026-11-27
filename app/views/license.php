@@ -49,7 +49,8 @@ page_header(t('admin_license'));
     <?= $row(t('license_modules'), '<span class="lic-mods">'
         . $pill(!empty($s['features']['labels']) ? 'ok' : 'muted', (!empty($s['features']['labels']) ? '✓ ' : '— ') . t('license_module_labels'))
         . $pill(!empty($s['features']['dock']) ? 'ok' : 'muted', (!empty($s['features']['dock']) ? '✓ ' : '— ') . t('license_module_dock'))
-        . $pill(!empty($s['features']['verification']) ? 'ok' : 'muted', (!empty($s['features']['verification']) ? '✓ ' : '— ') . t('license_module_verification')) . '</span>') ?>
+        . $pill(!empty($s['features']['verification']) ? 'ok' : 'muted', (!empty($s['features']['verification']) ? '✓ ' : '— ') . t('license_module_verification'))
+        . $pill(!empty($s['features']['analytics']) ? 'ok' : 'muted', (!empty($s['features']['analytics']) ? '✓ ' : '— ') . t('license_module_analytics')) . '</span>') ?>
     <?= $row(t('license_users'), '<span class="lic-users"><b>' . h((string)$used) . '</b> / ' . h((string)$s['max_users']) . '</span>' . ((int)$s['max_users'] > 0 && $used >= (int)$s['max_users'] ? ' ' . $pill('warn', t('license_users_full')) : '')) ?>
     <?= $data ? $row(t('license_issued'), h($date((string)$data['issued']))) : '' ?>
     <?= $row(t('license_valid_until'), h($date((string)($data['until'] ?? $s['until']))) . ($s['status'] === 'trial' || $data ? ' <small class="muted">(' . h(t('license_days_left', ['days' => (string)max(0, (int)$s['days_left'])])) . ')</small>' : '')) ?>
