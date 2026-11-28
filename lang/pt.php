@@ -108,6 +108,7 @@ return [
 'admin_section' => 'ADMINISTRAÇÃO',
 'update_database' => 'Banco de dados',
 'global_search' => 'Buscar SH, CRN, cliente ou transportadora…',
+'search_recent' => 'Buscas recentes',
 'manual' => 'Manual',
 'manual_sh' => 'Criar SH manual',
 'manual_reason' => 'Motivo (5–200 caracteres)',

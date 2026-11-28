@@ -108,6 +108,7 @@ return [
 'admin_section' => 'ADMIN',
 'update_database' => 'Database',
 'global_search' => 'Search SH, CRN, customer or carrier…',
+'search_recent' => 'Recent searches',
 'manual' => 'Manual',
 'manual_sh' => 'Create manual SH',
 'manual_reason' => 'Reason (5–200 characters)',

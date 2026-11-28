@@ -108,6 +108,7 @@ return [
 'admin_section' => 'BEHEER',
 'update_database' => 'Database',
 'global_search' => 'Zoek SH, CRN, klant of vervoerder…',
+'search_recent' => 'Recente zoekopdrachten',
 'manual' => 'Handmatig',
 'manual_sh' => 'Handmatige SH maken',
 'manual_reason' => 'Reden (5–200 tekens)',

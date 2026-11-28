@@ -1212,3 +1212,10 @@ main table.grid.users-table tbody td .user-row-actions-inner{grid-template-colum
 .history-cat-operational .history-cat-icon{color:var(--accent)}
 .history-hide-session-check{display:inline-flex;align-items:center;gap:6px;font-weight:400;min-height:44px}
 .history-hide-session-check input[type=checkbox]{width:18px;height:18px;min-height:0;margin:0}
+
+/* v2.0.0: global search "recent searches" dropdown (shown on focus when the field is empty, see app.js).
+   Only existing tokens reused (--surface/--line/--shadow/--ink/--surface-2), no new colour literals. */
+.global-search{position:relative}
+.global-search-recent{position:absolute;left:0;right:0;top:calc(100% + 8px);z-index:40;padding:6px;background:var(--surface);border:1px solid var(--line);border-radius:10px;box-shadow:var(--shadow);display:grid;gap:2px}
+.global-search-recent button{display:block;width:100%;min-height:36px;padding:8px 10px;text-align:left;border:0;background:transparent;color:var(--ink);border-radius:6px;cursor:pointer;font:600 13px Inter,Arial}
+.global-search-recent button:hover{background:var(--surface-2)}
