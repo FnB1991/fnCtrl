@@ -39,6 +39,10 @@ function dm2_check(string $label, bool $ok, string $detail = ''): void
     }
 }
 
+// 2026-11-28 (v2.0.0 UI redesign, 3rd re-pin): re-pinned after adding .history-event/.history-cat-*/
+// .history-cat-icon and .history-hide-session-check to app.css before the DM-2 block -- reuses existing
+// light-theme variables only, so the dark-theme block itself is unchanged, but the light-theme prefix
+// byte content grew.
 // 2026-11-28 (v2.0.0 UI redesign, 2nd re-pin): re-pinned after adding .row-menu/.row-menu-dropdown and
 // .import-export-menu/.import-export-dropdown to app.css before the DM-2 block -- reuses existing light-theme
 // variables only, so the dark-theme block itself is unchanged, but the light-theme prefix byte content grew.
@@ -51,7 +55,7 @@ function dm2_check(string $label, bool $ok, string $detail = ''): void
 // 2026-11-24 (post-release review): re-pinned after adding .loading-batch-select to app.css -- a colourless layout
 // fix before the DM-2 block, not a dark-theme change. See the matching comment in app.css. (Also re-pinned earlier
 // the same day after adding .loading-batch-bar/.is-empty.)
-const DM2_DM1_APP_CSS_SHA256 = '9f432fad0eb1a576de286f4f86dae19e09f306d2df7473617af697b3adcbedef';
+const DM2_DM1_APP_CSS_SHA256 = '3b04e9b4b9ef4886a71cbf2de6849f55c10519964e07f7fb008f5569b180594f';
 const DM2_BEGIN = '/* 1.7.0 DM-2 dark theme: BEGIN.';
 const DM2_ROOT = ':root[data-theme="dark"]';
 const DM2_PAPER = ':root[data-theme="dark"] :is(.live-label,.cmr-preview-paper,.totp-qr)';

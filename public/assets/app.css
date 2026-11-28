@@ -1355,6 +1355,22 @@ main table.grid.users-table tbody td .user-row-actions-inner{grid-template-colum
 .import-export-dropdown a{display:block;padding:9px 10px;border-radius:6px;color:var(--ink);text-decoration:none;font:600 13px Inter,Arial}
 .import-export-dropdown a:hover{background:var(--surface-2)}
 .import-export-dropdown form{margin:0;display:grid;gap:8px}
+
+/* v2.0.0: History timeline visual hierarchy (session/system/operational) + "hide session events" filter
+   checkbox. Only existing tokens reused (--muted/--ink/--accent), no new colour literals -- --ink/--muted/
+   --accent are the general derived variables declared outside the DM-1 colour-token block (unlike the
+   hex-suffixed semantic tokens such as --warn-text-854d0e), so they stay unexpanded var() uses here. */
+.history-event{border-left:3px solid transparent;padding-left:10px}
+.history-cat-session{border-left-color:var(--muted)}
+.history-cat-system{border-left-color:var(--ink)}
+.history-cat-operational{border-left-color:var(--accent)}
+.history-cat-icon{display:inline-flex;width:16px;height:16px;flex:0 0 auto}
+.history-cat-icon svg{width:16px;height:16px}
+.history-cat-session .history-cat-icon{color:var(--muted)}
+.history-cat-system .history-cat-icon{color:var(--ink)}
+.history-cat-operational .history-cat-icon{color:var(--accent)}
+.history-hide-session-check{display:inline-flex;align-items:center;gap:6px;font-weight:400;min-height:44px}
+.history-hide-session-check input[type=checkbox]{width:18px;height:18px;min-height:0;margin:0}
 /* 1.7.0 DM-2 dark theme: BEGIN. Runs to the end of the file. Active only under <html data-theme="dark">; the light theme above is untouched. Values: DM-2 technical plan Revision 6, Appendix A. */
 :root[data-theme="dark"]{
  --accent:#4CC4CD;

@@ -33,6 +33,12 @@ function dm1_check(string $label, bool $ok, string $detail = ''): void
     }
 }
 
+// 2026-11-28 (v2.0.0 UI redesign, 3rd re-pin): re-pinned after adding .history-event/.history-cat-*/
+// .history-cat-icon (History timeline category colour+icon) and .history-hide-session-check (the
+// "hide session events" filter checkbox), plus the identical rules to the reference fixture -- a
+// colourless layout addition, not a DM-1/DM-2 change. Reuses existing var(--muted/--ink/--accent) general
+// variables unexpanded (not DM-1 tokens) -- deliberately NOT the hex-suffixed semantic tokens (e.g.
+// --warn-text-854d0e), which the DM-1 equivalence check expands to their literal value.
 // 2026-11-28 (v2.0.0 UI redesign, 2nd re-pin): re-pinned after adding .row-menu/.row-menu-dropdown (Customers/
 // Carriers row "more" menu) and .import-export-menu/.import-export-dropdown (unified Import/Export control),
 // plus the identical rules to the reference fixture -- a colourless layout addition, not a DM-1/DM-2 change.
@@ -49,7 +55,7 @@ function dm1_check(string $label, bool $ok, string $detail = ''): void
 // reference fixture) -- a colourless layout fix, not a DM-1/DM-2 change. See the matching comment in
 // public/assets/app.css and tests/fixtures/theme_gallery_reference.css. (Also re-pinned earlier the same day after
 // adding .loading-batch-bar/.is-empty.)
-const DM1_REFERENCE_SHA256 = 'e49b63a100aa959594ab5a33ff8ac46da03c2cabf7c0b23fdc7dc3a34766e6ac';
+const DM1_REFERENCE_SHA256 = '1b01b90107d877816fbb2eb84681932e408bf35394700880ce6ff1fee5118a2f';
 const DM1_BEGIN = '/* 1.7.0 DM-1 colour tokens: BEGIN.';
 const DM1_END = "/* 1.7.0 DM-1 colour tokens: END */\n";
 const DM1_FIRST_RULE = "[hidden]{display:none!important}\n";
