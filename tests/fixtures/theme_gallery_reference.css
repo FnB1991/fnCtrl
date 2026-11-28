@@ -1164,7 +1164,15 @@ main table.grid.users-table tbody td .user-row-actions-inner{grid-template-colum
 /* v2.0.0: Appearance toggle moved into the top header (compact variant of the existing .theme-switch/
    .theme-option, reused as-is -- same selectors, same JS, no new colour literals). */
 .topbar-theme{margin-right:2px}
-.topbar-theme .theme-option{padding:6px 10px;min-height:32px;font-size:11px}
+.topbar-theme .theme-option{display:inline-flex;align-items:center;justify-content:center;padding:0;width:32px;min-height:32px}
+.topbar-theme .theme-option svg{width:16px;height:16px}
+
+/* v2.0.0: sidebar footer icon controls (change-password key link + logout button) made the same compact
+   square size so the row stops feeling crowded -- the logout <button> previously kept the generic button
+   rule's 10px/16px padding and 44px min-height, which is why it visually overwhelmed the adjacent icon link.
+   Only existing tokens reused (--sidebar-text-ddd via the pre-existing .sideuser>a rule, no new literals). */
+.sideuser-pw,.sideuser .logout-button{display:inline-flex;align-items:center;justify-content:center;min-height:32px;min-width:32px;padding:6px;margin:0}
+.sideuser-pw svg,.sideuser .logout-button svg{width:17px;height:17px}
 
 /* v2.0.0: General Settings "fnCtrl" tab group + breadcrumb, shared by settings/license/system-update/
    update-database/integrity. Uses only existing tokens (--muted/--line/--accent/--ink), no new literals. */

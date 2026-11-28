@@ -33,6 +33,10 @@ function dm1_check(string $label, bool $ok, string $detail = ''): void
     }
 }
 
+// 2026-11-28 (v2.0.0 UI redesign, 5th re-pin): re-pinned after making .topbar-theme .theme-option icon-only
+// (Felipe's request: light/dark/auto buttons as icons, not text) and adding the matching compact square sizing
+// for .sideuser-pw/.sideuser .logout-button (fixes the cramped sidebar footer row), plus the identical rules
+// to the reference fixture -- a colourless layout change, not a DM-1/DM-2 change. No var()/colour literals used.
 // 2026-11-28 (v2.0.0 UI redesign, 4th re-pin): re-pinned after adding .global-search-recent (the "recent
 // searches" dropdown shown on focus, see app.js) and the identical rule to the reference fixture --
 // a colourless layout addition, not a DM-1/DM-2 change. Reuses existing var(--surface/--line/--shadow/
@@ -59,7 +63,7 @@ function dm1_check(string $label, bool $ok, string $detail = ''): void
 // reference fixture) -- a colourless layout fix, not a DM-1/DM-2 change. See the matching comment in
 // public/assets/app.css and tests/fixtures/theme_gallery_reference.css. (Also re-pinned earlier the same day after
 // adding .loading-batch-bar/.is-empty.)
-const DM1_REFERENCE_SHA256 = '9a591a18579f7d0ff769edb98a178b66a33b75a70cecc4ffbebfe4fbc01503db';
+const DM1_REFERENCE_SHA256 = '60bc013d44bc3e5382d6615d2fbecc122281da30b5c09228acfddd92c1938bda';
 const DM1_BEGIN = '/* 1.7.0 DM-1 colour tokens: BEGIN.';
 const DM1_END = "/* 1.7.0 DM-1 colour tokens: END */\n";
 const DM1_FIRST_RULE = "[hidden]{display:none!important}\n";
