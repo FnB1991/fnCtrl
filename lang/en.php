@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 return [
-'dashboard'=>'Dashboard','new_cmr'=>'New CMR','shipments'=>'Shipments','loading'=>'Loading','customers'=>'Customers','carriers'=>'Carriers',
+'dashboard'=>'Dashboard','new_cmr'=>'New CMR','shipments'=>'Shipments','loading'=>'Loading','customers'=>'Customers','carriers'=>'Carriers','nav_outbound'=>'Outbound','dashboard_view_loaded_today'=>'View loaded today','admin_general_settings'=>'General Settings','admin_fnctrl_tab'=>'fnCtrl','settings_tab_company'=>'Company','settings_tab_reference'=>'Reference Format','settings_tab_system'=>'System','import_export'=>'Import / Export',
 'users'=>'Users','settings'=>'Settings','history'=>'History','welcome'=>'Warehouse overview','pending'=>'Pending loading','loaded_today'=>'Loaded today','cmrs_today'=>'CMRs today','cancelled'=>'Cancelled',
 'new_shipment'=>'Create shipment','save_cmr'=>'Save and generate CMR (PDF)','labels'=>'Generate labels (PDF)','both'=>'Save and generate both','company'=>'Customer company',
 'goods'=>'Goods','carrier'=>'Planned carrier','date'=>'CMR date','date_from'=>'From date','date_to'=>'To date','instructions'=>'Additional instructions (max. 4 lines)','references'=>'References (CRN / PO)','search'=>'Search',

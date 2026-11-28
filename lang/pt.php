@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 return [
-'dashboard'=>'Painel','new_cmr'=>'Novo CMR','shipments'=>'Envios','loading'=>'Carregamento','customers'=>'Clientes','carriers'=>'Transportadoras',
+'dashboard'=>'Painel','new_cmr'=>'Novo CMR','shipments'=>'Envios','loading'=>'Carregamento','customers'=>'Clientes','carriers'=>'Transportadoras','nav_outbound'=>'Expedição','dashboard_view_loaded_today'=>'Ver carregados hoje','admin_general_settings'=>'Configurações gerais','admin_fnctrl_tab'=>'fnCtrl','settings_tab_company'=>'Empresa','settings_tab_reference'=>'Formato de referência','settings_tab_system'=>'Sistema','import_export'=>'Importar / Exportar',
 'users'=>'Usuários','settings'=>'Configurações','history'=>'Histórico','welcome'=>'Visão geral do armazém','pending'=>'Aguardando carregamento','loaded_today'=>'Carregados hoje','cmrs_today'=>'CMRs hoje','cancelled'=>'Cancelados',
 'new_shipment'=>'Criar envio','save_cmr'=>'Salvar e gerar CMR (PDF)','labels'=>'Gerar etiquetas (PDF)','both'=>'Salvar e gerar ambos','company'=>'Empresa destinatária',
 'goods'=>'Mercadoria','carrier'=>'Transportadora planejada','date'=>'Data do CMR','date_from'=>'Data inicial','date_to'=>'Data final','instructions'=>'Instruções adicionais (máx. 4 linhas)','references'=>'Referências (CRN / PO)','search'=>'Pesquisar',
