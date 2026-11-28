@@ -32,7 +32,9 @@ if($_SERVER['REQUEST_METHOD']==='POST'){
 $q=trim((string)($_GET['q']??''));$status=(string)($_GET['status']??'');$dateFrom=(string)($_GET['from']??'');$dateTo=(string)($_GET['to']??'');$dateField=(string)($_GET['date_field']??'cmr');$period=(string)($_GET['period']??'');
 $tz=new DateTimeZone('Europe/Amsterdam');$utc=new DateTimeZone('UTC');$today=new DateTimeImmutable('today',$tz);$tomorrow=$today->modify('+1 day');$monthStart=$today->modify('first day of this month');
 $utcValue=static fn(DateTimeImmutable $d):string=>$d->setTimezone($utc)->format('Y-m-d H:i:s');
-$baseWindow=($period!==''||$dateFrom!==''||$dateTo!=='')?' WHERE 1=1':' WHERE s.printed_at>=UTC_TIMESTAMP()-INTERVAL '.(int)setting('reprint_search_days','90').' DAY';$sql='SELECT s.*,GROUP_CONCAT(COALESCE(NULLIF(r.crn_display,\'\'), r.ref_value) ORDER BY r.position SEPARATOR ", ") crns FROM shipments s LEFT JOIN shipment_refs r ON r.sh=s.sh AND r.active=1'.$baseWindow;$args=[];
+$reprintSearchDays=(int)setting('reprint_search_days','90');
+$usingDefaultWindow=($period===''&&$dateFrom===''&&$dateTo==='');
+$baseWindow=$usingDefaultWindow?' WHERE s.printed_at>=UTC_TIMESTAMP()-INTERVAL '.$reprintSearchDays.' DAY':' WHERE 1=1';$sql='SELECT s.*,GROUP_CONCAT(COALESCE(NULLIF(r.crn_display,\'\'), r.ref_value) ORDER BY r.position SEPARATOR ", ") crns FROM shipments s LEFT JOIN shipment_refs r ON r.sh=s.sh AND r.active=1'.$baseWindow;$args=[];
 if($q!==''){$sql.=' AND (s.sh LIKE ? OR s.company LIKE ? OR s.planned_carrier LIKE ? OR s.loaded_carrier LIKE ? OR r.crn LIKE ? OR r.crn_display LIKE ? OR r.ref_value LIKE ? OR r.po LIKE ?)';$like='%'.$q.'%';$args=array_merge($args,[$like,$like,$like,$like,$like,$like,$like,$like]);}
 if(in_array($status,['Printed','Cancelled','Pending','Loaded'],true)){if(in_array($status,['Pending','Loaded'],true))$sql.=' AND s.loading_status=?';else $sql.=' AND s.cmr_status=?';$args[]=$status;}
 $activeFilterLabel='';
@@ -75,6 +77,7 @@ page_header(t('shipments'));
 <button class="btn-secondary f-btn"><?=h(t('search'))?></button>
 </form>
 <?php if($activeFilterLabel!==''):?><p class="active-shipment-filter"><strong><?=h($activeFilterLabel)?></strong> · <a href="<?=h(app_url('shipments'))?>"><?=h(t('clear_filters'))?></a></p><?php endif;?>
+<?php if($usingDefaultWindow):?><p class="muted shipments-default-window-notice"><?=h(t('shipments_default_window_notice',['days'=>(string)$reprintSearchDays]))?></p><?php endif;?>
 <?php if(can('shipments.export')):?><p><a class="btn btn-secondary" href="<?=h(app_url('shipments',['q'=>$q,'status'=>$status,'date_field'=>$dateField,'from'=>$dateFrom,'to'=>$dateTo,'period'=>$period,'export'=>1]))?>"><?=h(t('export_csv'))?></a></p><?php endif;?>
 <div id="shipments-page" data-loading="<?=h(t('loading'))?>" data-request-failed="<?=h(t('request_failed'))?>" data-correct="<?=h(t('correct'))?>" data-history="<?=h(t('history_link'))?>" data-summary-reprint="<?=h(t('confirm_reprint_details',['sh'=>'{sh}','customer'=>'{customer}','pallets'=>'{pallets}']))?>" data-summary-cancel="<?=h(t('confirm_cancel_details',['sh'=>'{sh}','customer'=>'{customer}','pallets'=>'{pallets}']))?>">
 <div class="tablewrap shipments-table-wrap"><table class="grid shipments-table"><caption class="sr-only"><?=h(t('shipments'))?></caption><thead><tr>

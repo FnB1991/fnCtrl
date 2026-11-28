@@ -220,11 +220,16 @@ function logout_user(): void { destroy_user_session(false); redirect('login.php'
 
 
 function permission_catalog(): array {
-    return ['dashboard.view','shipments.view','shipments.create','shipments.print','shipments.correct','shipments.cancel','shipments.export','loading.view','loading.confirm','customers.view','customers.edit','customers.export','carriers.view','carriers.edit','carriers.export','history.view','admin.users','admin.settings','admin.updates','admin.database','admin.integrity','admin.page_setup'];
+    return ['dashboard.view','shipments.view','shipments.create','shipments.print','shipments.correct','shipments.cancel','shipments.export','loading.view','loading.confirm','customers.view','customers.edit','customers.export','carriers.view','carriers.edit','carriers.export','history.view','reports.view','reports.export','admin.users','admin.settings','admin.updates','admin.database','admin.integrity','admin.page_setup'];
 }
 function permission_default(string $role, string $perm): bool {
     if ($role === 'admin') return true;
     if (str_starts_with($perm, 'admin.')) return false;
+    // v1.9.0: FNCTRL Analytics (reports.*) is Admin-only by default -- Operator and Viewer get neither
+    // view nor export unless an admin explicitly grants it per-user. This is a default, not a hard lock:
+    // the licence gate in license_perm_allowed() is what cannot be bypassed by role or per-user permission
+    // (it runs before any role/user permission is even consulted, see can()).
+    if (str_starts_with($perm, 'reports.')) return false;
     if (str_ends_with($perm, '.export')) return false;
     if ($role === 'viewer') return $perm === 'dashboard.view';
     return $role === 'operator';
@@ -235,6 +240,7 @@ function permission_dependencies(string $perm): array {
     if (in_array($perm, ['carriers.edit','carriers.export'], true)) return ['carriers.view'];
     if ($perm === 'shipments.export') return ['shipments.view'];
     if ($perm === 'loading.confirm') return ['loading.view'];
+    if ($perm === 'reports.export') return ['reports.view'];
     return [];
 }
 function roles_all(): array {

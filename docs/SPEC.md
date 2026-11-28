@@ -262,4 +262,27 @@ Cada fase vai como um `.zip` com **só os arquivos novos/alterados** + migraçã
 - `app_secret` fica persistido em `settings` e não é rotacionado automaticamente.
 - Referências não-CRN são impressas pelo valor de exibição original.
 - Reimpressão de documentos é restrita a admin/operator.
+
+### v1.9.0 — FNCTRL Analytics e evolução do Dashboard (27-11-2026, em `feature/v1.9.0-evolution`, aguardando aprovação)
+Nota: a tabela de permissões em §4 e a lista de módulos em §13 refletem o desenho original do produto e já
+estavam desatualizadas antes desta revisão (não incluem, por exemplo, `dock`/`verification`/`loading.*`,
+adicionados em fases anteriores); esta nota documenta apenas o que foi adicionado agora, sem reescrever
+aquelas seções.
+- **Novo módulo licenciado `analytics`** (além de `cmr`/`labels`/`shipments` em §13 e `dock`/`verification`
+  de fases anteriores): relatórios operacionais (`/reports`) com volume de envios/paletes, agrupamento por
+  cliente e transportadora, status operacional e comparação entre períodos, com filtros salvos por usuário
+  e exportação CSV. Sem a licença `analytics`, o módulo fica totalmente inacessível — a verificação ocorre
+  no backend (`license_perm_allowed()`), antes de qualquer checagem de permissão, e nenhuma permissão
+  individual pode contornar a ausência da licença.
+- **Novas permissões**: `reports.view`, `reports.export` (export depende de view). Negadas por padrão para
+  Operator e Viewer; apenas Admin tem acesso completo, e somente com a licença ativa.
+- **Dashboard**: painel opcional de comparação entre períodos, visível apenas com `reports.view`, reutilizando
+  a mesma camada de agregação do Analytics (`app/core/reports.php`) em vez de duplicar consultas. Os KPIs
+  fixos, seus links e os rankings existentes continuam exatamente como antes para quem não tem a licença.
+- **History**: paginação (50/página) substitui o corte silencioso em 1000 registros; filtros e ordenação
+  preservados.
+- **Shipments**: aviso visível quando a lista de reimpressão está usando a janela padrão de busca
+  (`reprint_search_days`, lido dinamicamente), em vez de um limite de 90 dias fixo e implícito.
+- Migrações novas: `024_saved_filters.sql`, `025_shipments_analytics_indexes.sql`, `026_reports_permissions.sql`
+  — nenhuma executada fora de desenvolvimento/staging até a aprovação.
 - Fontes WOFF2 oficiais (Inter, Space Grotesk e JetBrains Mono) ainda não estão incluídas; não substituir por arquivos de fonte de outra família.

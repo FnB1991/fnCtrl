@@ -1,5 +1,45 @@
 # Changelog
 
+## 1.9.0
+
+Validated in development/staging (lint 236/236, tests 148/148) — see `docs/RELEASE_PROCESS.md` for the
+remaining steps (staging install against a MariaDB 11.8 copy of production, including rollback, before
+production). No migration from this release has been run against production yet.
+
+### FNCTRL Analytics (new module)
+- New reports module (`app/views/reports.php` + `app/core/reports.php`, the shared aggregation layer also
+  used by the Dashboard, below): shipment and pallet volume (`shipments.pallets`, never a raw pallet-scan
+  row count), grouping by customer and by carrier (loaded vs. planned, kept as two genuinely distinct
+  options — loaded only counts a shipment once it has actually loaded by that carrier), an operational
+  status breakdown (Printed is the rollup of Pending+Partial+Loaded, not a sibling status), period-over-
+  period comparison, CSV export (aggregated figures only, same CSV-formula-injection guard as
+  Shipments/Customers/Carriers), and saved filters private to the user who created them.
+- Licensed as its own, independent module (`analytics`), enforced in the backend
+  (`license_perm_allowed()`) ahead of any role or per-user permission check — no permission can grant
+  access without the licence. New permissions `reports.view`/`reports.export`, denied by default for
+  Operator and Viewer (Admin only); export requires view.
+- New migrations: `024_saved_filters.sql`, `025_shipments_analytics_indexes.sql` (indexes on
+  `shipments.loaded_at` and `shipments.loaded_carrier`; `customer_id` was deliberately **not** re-indexed —
+  it is already indexed as the referencing column of the existing `fk_ship_customer` foreign key),
+  `026_reports_permissions.sql`. None of the three has been run outside development/staging.
+
+### Dashboard
+- Added an optional period-comparison panel, visible only to users with `reports.view` (i.e. only when
+  Analytics is licensed and permitted for that role), built entirely on the same `report_filters_normalize()`
+  /`report_compare()` functions the Analytics module uses — no separate aggregation logic. Existing KPIs,
+  their links to Shipments, the 14-day activity chart, the fixed top-customers/top-carriers rankings and the
+  recent-shipments list are all unchanged; a user without the licence sees exactly what they saw before.
+
+### History
+- History no longer silently cuts off at 1000 rows: the list is paginated (50 per page) once a filtered
+  result exceeds one page, with a page/total indicator and all existing filters and ordering preserved.
+  The admin partial export (used elsewhere) keeps its original unpaginated behaviour.
+
+### Shipments
+- The reprint list now shows a notice when it is using its default search window (reading the real
+  `reprint_search_days` setting rather than a hardcoded number), so it is clear results are scoped rather
+  than complete. The notice disappears once an explicit period or date range is chosen.
+
 ## 1.8.0
 
 ### Appearance
