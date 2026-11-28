@@ -1177,3 +1177,22 @@ main table.grid.users-table tbody td .user-row-actions-inner{grid-template-colum
 .admin-fnctrl-tabs a:hover{color:var(--ink)}
 .admin-fnctrl-tabs a.active{color:var(--ink);border-bottom-color:var(--accent)}
 @media(max-width:760px){.admin-fnctrl-tabs{overflow-x:auto;flex-wrap:nowrap}}
+
+/* v2.0.0: row-actions "more" menu (Customers/Carriers) and the Import/Export dropdown, both a <details>
+   dropdown like the header's existing .profile-menu/.profile-dropdown, but scoped to their own classes
+   since they sit inside a table cell / toolbar rather than the topbar. Only existing tokens reused
+   (--surface/--line/--shadow/--ink/--surface-2), no new colour literals. */
+.row-menu{position:relative;display:inline-block}
+.row-menu>summary{cursor:pointer;list-style:none;min-width:36px}
+.row-menu>summary::-webkit-details-marker{display:none}
+.row-menu-dropdown{position:absolute;right:0;top:calc(100% + 6px);z-index:30;min-width:170px;padding:6px;background:var(--surface);border:1px solid var(--line);border-radius:10px;box-shadow:var(--shadow);display:grid;gap:4px}
+.row-menu-dropdown a,.row-menu-dropdown button{display:block;width:100%;min-height:36px;padding:8px 10px;text-align:left;border:0;background:transparent;color:var(--ink);text-decoration:none;border-radius:6px;cursor:pointer;font:600 13px Inter,Arial}
+.row-menu-dropdown a:hover,.row-menu-dropdown button:hover{background:var(--surface-2)}
+.row-menu-dropdown form{margin:0}
+.import-export-menu{position:relative;display:inline-block}
+.import-export-menu>summary{cursor:pointer;list-style:none}
+.import-export-menu>summary::-webkit-details-marker{display:none}
+.import-export-dropdown{position:absolute;left:0;top:calc(100% + 6px);z-index:30;min-width:220px;padding:10px;background:var(--surface);border:1px solid var(--line);border-radius:10px;box-shadow:var(--shadow);display:grid;gap:10px}
+.import-export-dropdown a{display:block;padding:9px 10px;border-radius:6px;color:var(--ink);text-decoration:none;font:600 13px Inter,Arial}
+.import-export-dropdown a:hover{background:var(--surface-2)}
+.import-export-dropdown form{margin:0;display:grid;gap:8px}
