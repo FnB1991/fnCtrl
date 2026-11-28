@@ -6,15 +6,15 @@ function check(string $name,bool $ok):void{global $fail;echo ($ok?'PASS':'FAIL')
 $data=require "$root/app/data/changelog.php";
 $versions=array_column($data,'version');
 check('one entry per version, no separate patch levels',!array_filter($versions,fn($v)=>str_contains($v,'-pl')||str_contains($v,'-alpha'))&&count($versions)===count(array_unique($versions)));
-check('newest first: 2.0.0, 1.9.0, 1.8.0, 1.7.3, 1.7.2, 1.7.1',($versions[0]??'')==='2.0.0'&&($versions[1]??'')==='1.9.0'&&($versions[2]??'')==='1.8.0'&&($versions[3]??'')==='1.7.3'&&($versions[4]??'')==='1.7.2'&&($versions[5]??'')==='1.7.1');
+check('newest first: 2.1.0, 2.0.0, 1.9.0, 1.8.0, 1.7.3, 1.7.2, 1.7.1',($versions[0]??'')==='2.1.0'&&($versions[1]??'')==='2.0.0'&&($versions[2]??'')==='1.9.0'&&($versions[3]??'')==='1.8.0'&&($versions[4]??'')==='1.7.3'&&($versions[5]??'')==='1.7.2'&&($versions[6]??'')==='1.7.1');
 $allItems=array_merge(...array_column($data,'items'));
 check('every item has type new/improved/fixed and EN/PT/NL text',!array_filter($allItems,fn($i)=>!in_array($i['type']??'',['new','improved','fixed'],true)||trim($i['en']??'')===''||trim($i['pt']??'')===''||trim($i['nl']??'')===''));
 $adminWords='/\b(admin|admins|administrador|beheerder|updater|update package|atualizaç|database|banco de dados|permission|permiss|protected|protegid|review queue|fila de revis|merge|junção|CSV import|history record|OSM failure|Nominatim|migration|migraç|Page setup|Ajustes de página)\b/iu';
 $userFacingItems=array_filter($allItems,fn($i)=>($i['audience']??'user')==='user');
 $admin=array_filter($userFacingItems,fn($i)=>preg_match($adminWords,$i['en'].' '.$i['pt']));
 check('no admin-only or technical items outside audience=admin'.($admin?': '.implode(' | ',array_map(fn($i)=>$i['en'],$admin)):''),!$admin);
-check('1.2.7 mentions the shipment-page confirmation fix',(bool)array_filter($data[10]['items'],fn($i)=>str_contains($i['en'],'Mark loaded')));
-check('1.6.0 licence-page redesign is admin-only',($data[6]['version']??'')==='1.6.0'&&!array_filter($data[6]['items'],fn($i)=>($i['audience']??'user')==='user'));
+check('1.2.7 mentions the shipment-page confirmation fix',(bool)array_filter($data[11]['items'],fn($i)=>str_contains($i['en'],'Mark loaded')));
+check('1.6.0 licence-page redesign is admin-only',($data[7]['version']??'')==='1.6.0'&&!array_filter($data[7]['items'],fn($i)=>($i['audience']??'user')==='user'));
 // render the page with a simulated updater history
 $GLOBALS['__role']='';
 function require_login():array{return ['id'=>1,'role'=>$GLOBALS['__role']];}
