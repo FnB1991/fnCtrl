@@ -9,7 +9,7 @@ document.addEventListener('keydown',e=>{if(e.key!=='/'||e.ctrlKey||e.metaKey||e.
  function getRecent(){try{const v=JSON.parse(localStorage.getItem(RECENT_KEY)||'[]');return Array.isArray(v)?v.filter(x=>typeof x==='string'&&x.trim()!==''):[];}catch(e){return [];}}
  function saveRecent(q){q=(q||'').trim();if(q==='')return;let list=getRecent().filter(x=>x!==q);list.unshift(q);try{localStorage.setItem(RECENT_KEY,JSON.stringify(list.slice(0,RECENT_MAX)));}catch(e){}}
  function escapeHtml(s){return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}
- function renderRecent(){const input=document.getElementById('global-search-input'),box=document.getElementById('global-search-recent');if(!input||!box)return;const list=getRecent();if(!list.length||input.value.trim()!==''){box.hidden=true;box.innerHTML='';return;}box.innerHTML=list.map(q=>'<button type="button" role="option">'+escapeHtml(q)+'</button>').join('');box.hidden=false;}
+ function renderRecent(){const input=document.getElementById('global-search-input'),box=document.getElementById('global-search-recent');if(!input||!box)return;const list=getRecent();if(!list.length||input.value.trim()!==''){box.hidden=true;box.innerHTML='';return;}box.innerHTML=list.map(q=>'<button type="button">'+escapeHtml(q)+'</button>').join('');box.hidden=false;}
  function hideRecent(){const box=document.getElementById('global-search-recent');if(box)box.hidden=true;}
  document.addEventListener('focusin',e=>{if(e.target&&e.target.id==='global-search-input')renderRecent();});
  document.addEventListener('input',e=>{if(e.target&&e.target.id==='global-search-input')renderRecent();});

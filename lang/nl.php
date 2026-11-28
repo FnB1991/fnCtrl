@@ -360,7 +360,6 @@ return [
 'company_section'=>'Bedrijf',
 'cmr_section'=>'CMR',
 'label_section'=>'Label',
-'appearance_section'=>'Weergave',
 'theme_label'=>'Kleurthema',
 'theme_light'=>'Licht',
 'theme_dark'=>'Donker',

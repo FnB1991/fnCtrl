@@ -358,7 +358,6 @@ return [
 'status_loaded'=>'Carregado',
 'no_label_logo'=>'Sem logo da etiqueta. O nome e o endereço da empresa serão impressos como texto.',
 'company_section'=>'Empresa',
-'appearance_section'=>'Aparência',
 'theme_label'=>'Tema de cores',
 'theme_light'=>'Claro',
 'theme_dark'=>'Escuro',

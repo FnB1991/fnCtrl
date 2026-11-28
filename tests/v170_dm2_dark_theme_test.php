@@ -39,6 +39,12 @@ function dm2_check(string $label, bool $ok, string $detail = ''): void
     }
 }
 
+// 2026-11-28 (v2.0.0 UI redesign, 6th re-pin): re-pinned after the UI/UX re-audit fixes -- adding
+// .searchbar.history-filters to the existing max-width:899px filter-bar media group, adding
+// summary:focus-visible to the shared focus-ring rule, adding .topbar-theme/.topbar-theme .theme-option
+// colours inside the max-width:760px navy mobile-topbar block, and adding min-height:36px to
+// .row-menu>summary -- all before the DM-2 marker, all colourless-or-literal-preserving layout/
+// accessibility fixes, not a dark-theme change. See the matching comment in app.css and the DM-1 test.
 // 2026-11-28 (v2.0.0 UI redesign, 5th re-pin): re-pinned after making .topbar-theme .theme-option icon-only
 // and adding the compact square sizing for .sideuser-pw/.sideuser .logout-button to app.css before the DM-2
 // block -- a colourless layout change only, so the dark-theme block itself is unchanged, but the light-theme
@@ -62,7 +68,7 @@ function dm2_check(string $label, bool $ok, string $detail = ''): void
 // 2026-11-24 (post-release review): re-pinned after adding .loading-batch-select to app.css -- a colourless layout
 // fix before the DM-2 block, not a dark-theme change. See the matching comment in app.css. (Also re-pinned earlier
 // the same day after adding .loading-batch-bar/.is-empty.)
-const DM2_DM1_APP_CSS_SHA256 = '3d295e17893b02c7a9bd9165005d84b61afec11c1c19240d8f63b8fe86cfb5b0';
+const DM2_DM1_APP_CSS_SHA256 = 'd4f54f17aa627c5d1176fbbe99cf4e73cbc644ea32eb28c5d888898ad040bfe4';
 const DM2_BEGIN = '/* 1.7.0 DM-2 dark theme: BEGIN.';
 const DM2_ROOT = ':root[data-theme="dark"]';
 const DM2_PAPER = ':root[data-theme="dark"] :is(.live-label,.cmr-preview-paper,.totp-qr)';

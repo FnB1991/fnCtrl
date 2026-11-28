@@ -834,7 +834,7 @@ label:has(>input[type=checkbox]),label:has(>input[type=radio]){display:inline-fl
 
 .row-actions .btn-sm{font-size:12px;white-space:nowrap}.customers-table .row-actions,.carriers-table .row-actions{flex-wrap:nowrap;gap:6px;justify-content:flex-end}.customers-table .actions-heading,.carriers-table thead th:last-child{text-align:right}.customers-table td,.carriers-table td{vertical-align:middle}.customers-table td,.carriers-table td{overflow-wrap:anywhere}.carriers-table td:nth-child(3){white-space:nowrap}.carriers-table td:nth-child(4){overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.customer-filters,.carrier-filters{display:flex;flex-wrap:wrap;gap:8px;align-items:end}.customer-filters label,.carrier-filters label{flex:1 1 220px;min-width:0}.customer-filters button,.carrier-filters button{flex:0 0 auto;align-self:end}.shipment-definition-item dt{font-size:max(11px, .72rem)}.shipment-definition-item dd{font-size:max(14px,.9rem)}
 
-@media(max-width:899px){.searchbar.customer-filters,.searchbar.carrier-filters{display:flex;flex-wrap:wrap}.searchbar.customer-filters>label,.searchbar.carrier-filters>label{flex:1 1 220px;width:auto}.searchbar.customer-filters>button,.searchbar.carrier-filters>button{width:auto;flex:0 0 auto}}
+@media(max-width:899px){.searchbar.customer-filters,.searchbar.carrier-filters,.searchbar.history-filters{display:flex;flex-wrap:wrap}.searchbar.customer-filters>label,.searchbar.carrier-filters>label,.searchbar.history-filters>label{flex:1 1 220px;width:auto}.searchbar.customer-filters>button,.searchbar.carrier-filters>button,.searchbar.history-filters>button{width:auto;flex:0 0 auto}}
 
 .customer-verify-form{display:inline-block;margin:0 0 0 6px;vertical-align:middle}.customer-verify-form .btn-sm{font-size:12px;min-height:28px;height:28px;padding:0 7px;margin:0}
 
@@ -926,7 +926,7 @@ a:focus-visible,button:focus-visible,input:focus,select:focus,textarea:focus{out
 .mobile-brand img{width:26px;height:26px;object-fit:contain}
 @media(max-width:760px){.mobile-brand{display:flex}.topbar{gap:12px}.global-search{flex:1}}
 
-@media(max-width:760px){.topbar{background:var(--brand-navy);border-bottom-color:var(--mobilebar-border-ffffff24)}.mobile-brand{color:var(--mobilebar-text-fff)!important}.top-actions .langs a,.profile-link{color:var(--slate-text-dce5ed)}.global-search{color:var(--slate-text-dce5ed)}.global-search input{color:var(--mobilebar-text-fff)}.global-search input::placeholder{color:var(--slate-text-afc0d0)}}
+@media(max-width:760px){.topbar{background:var(--brand-navy);border-bottom-color:var(--mobilebar-border-ffffff24)}.mobile-brand{color:var(--mobilebar-text-fff)!important}.top-actions .langs a,.profile-link{color:var(--slate-text-dce5ed)}.global-search{color:var(--slate-text-dce5ed)}.global-search input{color:var(--mobilebar-text-fff)}.global-search input::placeholder{color:var(--slate-text-afc0d0)}.topbar-theme{border-color:var(--mobilebar-border-ffffff24)}.topbar-theme .theme-option{background:transparent;border-right-color:var(--mobilebar-border-ffffff24);color:var(--mobilebar-text-fff)}}
 
 
 /* v1.2.6-pl3 — WCAG 2.1 AA and menu layering */
@@ -937,7 +937,7 @@ a:focus-visible,button:focus-visible,input:focus,select:focus,textarea:focus{out
 .sidebar .navsection,.sidebar .sidebrand small,.sidebar .sideuser small{color:var(--sidebar-text-9fb0c1)}
 .sidebar a:focus-visible,.sidebar button:focus-visible{outline-color:var(--sidebar-border-22ccaa)}
 input,select,textarea{border-color:var(--slate-border-8a97a5)}
-input:focus-visible,select:focus-visible,textarea:focus-visible,button:focus-visible,a:focus-visible{outline:3px solid var(--accent-border-087f8c);outline-offset:2px}
+input:focus-visible,select:focus-visible,textarea:focus-visible,button:focus-visible,a:focus-visible,summary:focus-visible{outline:3px solid var(--accent-border-087f8c);outline-offset:2px}
 .sidebar input:focus-visible,.sidebar select:focus-visible,.sidebar textarea:focus-visible,.sidebar button:focus-visible,.sidebar a:focus-visible{outline-color:var(--sidebar-border-22ccaa)}
 .skip-link{position:fixed;z-index:2000;top:8px;left:8px;transform:translateY(-160%);padding:10px 14px;background:var(--surface-bg-fff);color:var(--navy-text-14263d);border:2px solid var(--accent-border-087f8c);border-radius:8px;font-weight:700}
 .skip-link:focus{transform:translateY(0);outline:3px solid var(--accent-border-087f8c);outline-offset:2px}
@@ -1350,7 +1350,7 @@ main table.grid.users-table tbody td .user-row-actions-inner{grid-template-colum
    since they sit inside a table cell / toolbar rather than the topbar. Only existing tokens reused
    (--surface/--line/--shadow/--ink/--surface-2), no new colour literals. */
 .row-menu{position:relative;display:inline-block}
-.row-menu>summary{cursor:pointer;list-style:none;min-width:36px}
+.row-menu>summary{cursor:pointer;list-style:none;min-width:36px;min-height:36px}
 .row-menu>summary::-webkit-details-marker{display:none}
 .row-menu-dropdown{position:absolute;right:0;top:calc(100% + 6px);z-index:30;min-width:170px;padding:6px;background:var(--surface);border:1px solid var(--line);border-radius:10px;box-shadow:var(--shadow);display:grid;gap:4px}
 .row-menu-dropdown a,.row-menu-dropdown button{display:block;width:100%;min-height:36px;padding:8px 10px;text-align:left;border:0;background:transparent;color:var(--ink);text-decoration:none;border-radius:6px;cursor:pointer;font:600 13px Inter,Arial}

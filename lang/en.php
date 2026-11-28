@@ -360,7 +360,6 @@ return [
 'company_section'=>'Company',
 'cmr_section'=>'CMR',
 'label_section'=>'Label',
-'appearance_section'=>'Appearance',
 'theme_label'=>'Color theme',
 'theme_light'=>'Light',
 'theme_dark'=>'Dark',
