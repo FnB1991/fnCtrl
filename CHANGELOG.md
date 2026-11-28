@@ -1,5 +1,60 @@
 # Changelog
 
+## 2.0.0
+
+UI/UX redesign built on `feature/v2.0.0-ui-redesign`, reviewed by Felipe before merge. No new permissions,
+no database migrations — every admin sub-page keeps its original `can()` check; this release only
+restructures navigation, layout and a handful of list/detail views.
+
+### Navigation
+- `$main` nav reordered: Dashboard → Analytics (moved out of ADMIN, same `reports.view` permission) → New
+  CMR → Shipments → Outbound → Customers → Carriers.
+- `loading` route relabelled "Outbound" (new `nav_outbound` lang key); the route itself, its permission
+  (`loading.view`) and the unrelated, pre-existing `loading` key (used for "Loading…" spinner text
+  elsewhere) are untouched.
+- The ADMIN sidebar collapses from 9 links to 4 (General Settings, Users, Page Setup, History). General
+  Settings, License, Updates, Database and Integrity are now one `admin_fnctrl_tabs()` tab group + breadcrumb
+  (`app/core/render.php`), shared by `settings.php`/`license.php`/`system-update.php`/`update-database.php`/
+  `integrity.php`; each view keeps its own `require_perm()` call unchanged.
+- The Appearance (Light/Dark/Automatic) toggle moved from `settings.php` (gated by `admin.settings`) into
+  the topbar, available to every logged-in user; no new JS, reuses `initThemeSwitch()`.
+- Topbar: the old 3-link language switcher and the separate "Name ▾" profile dropdown (password/logout)
+  are replaced by a single language dropdown; password/logout now live in the sidebar footer only.
+
+### Dashboard
+- Removed the Fase 3 (v1.9.0) `$showAnalytics`/`$dashF`/`$dashCompare` comparison panel, confirmed via git
+  history to be the only thing that phase added — the Top 5 customers/carriers rankings and Recent
+  shipments list predate it and are unchanged.
+
+### Customers / Carriers
+- Row actions decluttered: only "Edit" stays visible; Verify (Customers) and Activate/Deactivate move into
+  a new "⋯" row menu (`.row-menu`/`.row-menu-dropdown`).
+- Status columns use the existing `.status-pill` component (already used on Users) instead of plain text.
+- The separate CSV import panel and "Export CSV" link are combined into one "Import/Export ▾" menu
+  (`.import-export-menu`), shown whenever the user can import, export, or both.
+
+### History
+- Each timeline entry is classified session/system/operational (`history_event_category()`) with a left
+  border colour and icon.
+- New "Hide session events (login/logout)" filter, on by default; never applied to the per-shipment
+  partial dialog.
+
+### Search
+- "/" now focuses global search (alongside the existing Ctrl+K/Cmd+K), unless focus is already in a text
+  field.
+- A small localStorage-backed "recent searches" list (last 5) shows as a dropdown on focus when the field
+  is empty.
+
+### What's new
+- Considered and decided against removing the "What's new" link for this release — a major redesign is
+  exactly when users most need it. `app/data/changelog.php` gets a new 2.0.0 entry (user-facing items only).
+
+### CSS
+- All new rules reuse existing design tokens only (no new colour literals); the DM-1/DM-2 pinned-hash dark
+  theme tests (`tests/v170_dm1_theme_tokens_test.php`, `tests/v170_dm2_dark_theme_test.php`) were re-pinned
+  four times over the course of this release following the project's established procedure (mirror into
+  `tests/fixtures/theme_gallery_reference.css`, recompute both SHA-256 constants, dated comment).
+
 ## 1.9.0
 
 Validated in development/staging (lint 236/236, tests 148/148) — see `docs/RELEASE_PROCESS.md` for the
