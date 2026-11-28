@@ -37,7 +37,10 @@ require_once "$root/app/core/lang_links.php";if(!function_exists('h')){function 
 $a=lang_link_attrs('pt','pt');$b=lang_link_attrs('nl','pt');
 check('language link has lang, hreflang, full name and aria-current on the active one',str_contains($a,'lang="pt"')&&str_contains($a,'hreflang="pt"')&&str_contains($a,'aria-label="Português"')&&str_contains($a,'aria-current="true"')&&!str_contains($b,'aria-current'));
 check('header, mobile sheet, login and privacy page use lang_link_attrs',substr_count($render,'lang_link_attrs($code,$lang)')===2&&substr_count($read('public/login.php'),'lang_link_attrs(')===3&&str_contains($read('public/privacy.php'),'lang_link_attrs($code,$lang)'));
-check('header language links are a labelled nav',str_contains($render,'<nav class="langs" aria-label="'));
+// v2.0.0: the header language switcher became a dropdown (reusing .profile-menu/.profile-dropdown for the
+// collapsed-by-default behaviour) -- the links themselves still sit in a labelled <nav class="langs ...">,
+// now with the profile-dropdown positioning class alongside it, so the landmark/label requirement still holds.
+check('header language links are a labelled nav',str_contains($render,'<nav class="langs profile-dropdown" aria-label="'));
 
 // 2.7 icons
 check('nav icons hidden from screen readers',str_contains($render,'<svg aria-hidden="true" focusable="false" viewBox="0 0 24 24"'));
