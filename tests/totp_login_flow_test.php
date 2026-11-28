@@ -75,8 +75,18 @@ $_SESSION['pending_2fa']=['user_id'=>1,'started_at'=>time()-301,'attempts'=>0,'l
 // Five failed TOTP submissions use the existing login_attempts throttle.
 $_SESSION=[];$db->failures=[];for($i=0;$i<5;$i++)login_attempt_record('192.0.2.44','totp-user',false);
 $error=attempt_login('totp-user','CorrectPassword123');if(!is_string($error)||$error==='')throw new RuntimeException('Five failed second-factor attempts did not trigger login throttling.');
+// SEC-01: re-entering the correct password while 2FA is still pending must not clear the login_attempts failure
+// counter used to throttle TOTP brute-forcing. The counter is cleared only on a COMPLETE sign-in (password AND,
+// when enabled, the second factor) -- otherwise an attacker who knows the password can "reset" the 2FA throttle
+// indefinitely by re-submitting it between short bursts of guessed codes.
+$_SESSION=[];$db->failures=[['ip'=>'192.0.2.44','login'=>'totp-user','success'=>0],['ip'=>'192.0.2.44','login'=>'totp-user','success'=>0],['ip'=>'192.0.2.44','login'=>'totp-user','success'=>0]];
+$error=attempt_login('totp-user','CorrectPassword123');if($error!==null||empty($_SESSION['pending_2fa']))throw new RuntimeException('SEC-01 setup: password step did not create a pending 2FA session.');
+if(count(array_filter($db->failures,fn($f)=>$f['success']===0))!==3)throw new RuntimeException('SEC-01 regression: re-entering the correct password cleared the pending-2FA failure counter.');
+$nextStep=(int)$db->user['totp_last_step']+1;$code2=totp_code($secret,$nextStep);
+if(!totp_verify_pending_login($code2,false))throw new RuntimeException('SEC-01 setup: a valid TOTP code did not complete the sign-in.');
+if(count(array_filter($db->failures,fn($f)=>$f['success']===0))!==0)throw new RuntimeException('SEC-01: failures were not cleared after a COMPLETE sign-in (password + 2FA).');
 // A user without TOTP still logs in exactly through the password path.
 $db->user['totp_enabled_at']=null;$db->user['totp_secret_enc']=null;$db->failures=[];$_SESSION=[];$_COOKIE=[];
 $error=attempt_login('totp-user','CorrectPassword123');if($error!==null||(int)($_SESSION['uid']??0)!==1)throw new RuntimeException('Login without TOTP changed behavior.');
 $path=totp_secret_key_path();if(!str_starts_with($path,sys_get_temp_dir()))throw new RuntimeException('test key path is not temporary');if(is_file($path))unlink($path);if(is_dir(dirname($path)))rmdir(dirname($path));@rmdir(dirname(dirname($path)));
-echo "PASS login flow: password gate, TOTP success, trusted cookie, cross-user/expired cookie rejection, replay, expiry, 5-failure throttle, no-2FA compatibility\n";
+echo "PASS login flow: password gate, TOTP success, trusted cookie, cross-user/expired cookie rejection, replay, expiry, 5-failure throttle, SEC-01 failure-counter timing, no-2FA compatibility\n";

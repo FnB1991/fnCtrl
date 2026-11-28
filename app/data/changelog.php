@@ -3,6 +3,9 @@ declare(strict_types=1);
 // What's new — one entry per version (patch levels grouped inside). Only changes that everyday users notice;
 // admin-only screens and technical fixes are intentionally left out. Dates come from the updater history.
 return [
+ ['version'=>'2.1.1','date'=>null,'items'=>[
+  ['type'=>'fixed','audience'=>'admin','en'=>'Hardened the two-factor sign-in throttle: the failed-attempt counter is now cleared only after a fully completed sign-in.','pt'=>'Reforçado o limite de tentativas da verificação em duas etapas: o contador de falhas agora só é zerado após um login totalmente concluído.','nl'=>'De limiet voor mislukte pogingen bij tweestapsverificatie aangescherpt: de teller wordt nu alleen gewist na een volledig afgeronde aanmelding.'],
+ ]],
  ['version'=>'2.1.0','date'=>null,'items'=>[
   ['type'=>'fixed','en'=>'Outbound: the mobile bottom-tab label now matches the sidebar name (it could still say "Loading").','pt'=>'Expedição: o rótulo da aba inferior no celular agora acompanha o nome do menu lateral (podia ainda dizer "Carregamento").','nl'=>'Uitgaand: het label van het onderste tabblad op mobiel komt nu overeen met de naam in de zijbalk (het kon nog "Laden" zeggen).'],
   ['type'=>'improved','en'=>'History: the filter bar now adapts to mobile screens the same way Customers and Carriers already do.','pt'=>'Histórico: a barra de filtros agora se adapta a telas de celular, do mesmo jeito que Clientes e Transportadoras.','nl'=>'Geschiedenis: de filterbalk past zich nu aan mobiele schermen aan, net als Klanten en Vervoerders al deden.'],
