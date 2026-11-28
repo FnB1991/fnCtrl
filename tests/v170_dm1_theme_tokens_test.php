@@ -33,6 +33,10 @@ function dm1_check(string $label, bool $ok, string $detail = ''): void
     }
 }
 
+// 2026-11-28 (v2.0.0 UI redesign): re-pinned after adding .topbar-theme/.topbar-theme .theme-option (compact
+// header variant of the existing toggle) and .admin-breadcrumb/.admin-fnctrl-tabs (General Settings tab group),
+// plus the identical rules to the reference fixture -- a colourless layout addition, not a DM-1/DM-2 change.
+// Reuses existing var(--muted/--line/--accent/--ink) general variables unexpanded (not DM-1 tokens).
 // 2026-11-25: re-pinned after adding .theme-switch/.theme-option (dark-mode toggle control, settings.php) and the
 // matching rule to the reference fixture -- reuses existing var(--line/--surface/--ink/--accent) general variables
 // unexpanded (they are not DM-1 tokens), but var(--surface-text-fff) IS a DM-1 token, so in the reference it is
@@ -41,7 +45,7 @@ function dm1_check(string $label, bool $ok, string $detail = ''): void
 // reference fixture) -- a colourless layout fix, not a DM-1/DM-2 change. See the matching comment in
 // public/assets/app.css and tests/fixtures/theme_gallery_reference.css. (Also re-pinned earlier the same day after
 // adding .loading-batch-bar/.is-empty.)
-const DM1_REFERENCE_SHA256 = 'bfe661e9c01064bf06de6e5493f6c1fad09331b988c02f5c0c16c3ea41417e3b';
+const DM1_REFERENCE_SHA256 = '629b2e404da95b21ef81ea61187440fa35f4148a718323f56c4d31593c4de373';
 const DM1_BEGIN = '/* 1.7.0 DM-1 colour tokens: BEGIN.';
 const DM1_END = "/* 1.7.0 DM-1 colour tokens: END */\n";
 const DM1_FIRST_RULE = "[hidden]{display:none!important}\n";

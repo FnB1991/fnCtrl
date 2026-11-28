@@ -52,6 +52,29 @@ function nav_icon(string $name): string {
     $paths=['bar-chart'=>'<path d="M3 3v18h18"/><rect x="7" y="13" width="3" height="5" rx="1"/><rect x="13" y="9" width="3" height="9" rx="1"/><rect x="18" y="5" width="3" height="13" rx="1"/>','clipboard-check'=>'<rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="m9 14 2 2 4-4"/>','ruler'=>'<path d="M4 20 20 4l-3-3L1 17l3 3ZM7 17l-2-2m6-1-2-2m6-1-2-2m6-1-2-2"/>','grid-2x2'=>'<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>','plus-square'=>'<rect x="3" y="3" width="18" height="18" rx="3"/><path d="M12 8v8M8 12h8"/>','package'=>'<path d="m12 3 9 5-9 5-9-5 9-5Z"/><path d="M3 8v9l9 5 9-5V8M12 13v9"/>','truck'=>'<path d="M3 6h12v12H3zM15 10h4l3 4v4h-7z"/><circle cx="7.5" cy="19" r="1.5"/><circle cx="18.5" cy="19" r="1.5"/>','building-2'=>'<rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 7h2m4 0h2M8 11h2m4 0h2M8 15h2m4 0h2M10 21v-3h4v3"/>','users'=>'<path d="M16 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2M10 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM20 8a3 3 0 0 1-2 5.65M20 21v-2a4 4 0 0 0-3-3.87"/>','settings'=>'<circle cx="12" cy="12" r="3"/><path d="m19.4 15 .1.1 1.4 1.1-1.4 2.4-1.7-.6a8 8 0 0 1-1.5.9l-.3 1.8h-2.8l-.3-1.8a8 8 0 0 1-1.5-.9l-1.7.6-1.4-2.4 1.4-1.1a8 8 0 0 1 0-1.8l-1.4-1.1 1.4-2.4 1.7.6a8 8 0 0 1 1.5-.9l.3-1.8h2.8l.3 1.8a8 8 0 0 1 1.5.9l1.7-.6 1.4 2.4-1.4 1.1a8 8 0 0 1 0 1.8Z"/>','database'=>'<ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 1.7 3.6 3 8 3s8-1.3 8-3V5M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/>','refresh'=>'<path d="M20 7v5h-5M4 17v-5h5M5.5 9A7 7 0 0 1 18 6l2 1M4 17l2-1a7 7 0 0 0 12.5-3"/>','shield-check'=>'<path d="M12 3 20 6v5c0 5-3.4 8.5-8 10-4.6-1.5-8-5-8-10V6l8-3Z"/><path d="m8.5 12 2.2 2.2 4.8-5"/>','tag'=>'<path d="M20 13 13 20 3 10V4h6l11 9Z"/><circle cx="7.5" cy="7.5" r="1"/>','history'=>'<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5M12 7v5l3 2"/>','more'=>'<circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/>','key'=>'<circle cx="8" cy="15" r="4"/><path d="m10.8 12.2 8.2-8.2 2 2-2 2 1.5 1.5-2 2-1.5-1.5-4.2 4.2"/>','logout'=>'<path d="M10 17l5-5-5-5M15 12H3M21 3v18"/>'];
     return '<svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">'.$paths[$name].'</svg>';
 }
+/**
+ * v2.0.0: shared tab bar + breadcrumb for the "General Settings" admin group. Company/Reference
+ * Format/System are sections inside settings.php itself (anchored); Licence/Updates/Database/Integrity
+ * are their own existing routes/permissions, unchanged -- this just gives them a consistent, findable
+ * place in the UI instead of 4 separate ADMIN sidebar links. $active is one of: company, reference,
+ * system, license, system-update, update-database, integrity.
+ */
+function admin_fnctrl_tabs(string $active): void {
+    $tabs=[
+        'company'=>['label'=>'settings_tab_company','href'=>app_url('settings').'#company','perm'=>'admin.settings'],
+        'reference'=>['label'=>'settings_tab_reference','href'=>app_url('settings').'#references','perm'=>'admin.settings'],
+        'system'=>['label'=>'settings_tab_system','href'=>app_url('settings').'#system','perm'=>'admin.settings'],
+        'license'=>['label'=>'admin_license','href'=>app_url('license'),'perm'=>'admin.settings'],
+        'system-update'=>['label'=>'admin_updates','href'=>app_url('system-update'),'perm'=>'admin.updates'],
+        'update-database'=>['label'=>'admin_database','href'=>app_url('update-database'),'perm'=>'admin.database'],
+        'integrity'=>['label'=>'admin_integrity','href'=>app_url('integrity'),'perm'=>'admin.integrity'],
+    ];
+    $activeLabel=$tabs[$active]['label']??'admin_fnctrl_tab';
+    echo '<nav class="admin-breadcrumb" aria-label="'.h(t('breadcrumb')).'"><a href="'.h(app_url('settings')).'">'.h(t('admin_general_settings')).'</a><span aria-hidden="true"> / </span><span>'.h(t('admin_fnctrl_tab')).'</span><span aria-hidden="true"> / </span><span aria-current="page">'.h(t($activeLabel)).'</span></nav>';
+    echo '<nav class="admin-fnctrl-tabs" aria-label="'.h(t('admin_fnctrl_tab')).'">';
+    foreach($tabs as $key=>$tab){if(!can($tab['perm']))continue;echo '<a class="'.($key===$active?'active':'').'" href="'.h($tab['href']).'">'.h(t($tab['label'])).'</a>';}
+    echo '</nav>';
+}
 function page_footer(): void {
     $mobile=[];
     foreach ([['dashboard','dashboard','dashboard.view','grid-2x2'],['new','new_cmr','shipments.create','plus-square'],['shipments','shipments','shipments.view','package'],['loading','loading','loading.view','truck']] as [$route,$label,$perm,$icon]) {

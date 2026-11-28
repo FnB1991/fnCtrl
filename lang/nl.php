@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 return [
-'dashboard'=>'Dashboard','new_cmr'=>'Nieuwe CMR','shipments'=>'Zendingen','loading'=>'Laden','customers'=>'Klanten','carriers'=>'Vervoerders','nav_outbound'=>'Uitgaand','dashboard_view_loaded_today'=>'Vandaag geladen bekijken','admin_general_settings'=>'Algemene instellingen','admin_fnctrl_tab'=>'fnCtrl','settings_tab_company'=>'Bedrijf','settings_tab_reference'=>'Referentieformaat','settings_tab_system'=>'Systeem','import_export'=>'Importeren / Exporteren',
+'dashboard'=>'Dashboard','new_cmr'=>'Nieuwe CMR','shipments'=>'Zendingen','loading'=>'Laden','customers'=>'Klanten','carriers'=>'Vervoerders','nav_outbound'=>'Uitgaand','dashboard_view_loaded_today'=>'Vandaag geladen bekijken','admin_general_settings'=>'Algemene instellingen','admin_fnctrl_tab'=>'fnCtrl','settings_tab_company'=>'Bedrijf','settings_tab_reference'=>'Referentieformaat','settings_tab_system'=>'Systeem','import_export'=>'Importeren / Exporteren','breadcrumb'=>'Kruimelpad',
 'users'=>'Gebruikers','settings'=>'Instellingen','history'=>'Geschiedenis','welcome'=>'Magazijnoverzicht','pending'=>'Wacht op laden','loaded_today'=>'Vandaag geladen','cmrs_today'=>'CMR vandaag','cancelled'=>'Geannuleerd',
 'new_shipment'=>'Zending aanmaken','save_cmr'=>'Opslaan en CMR maken (PDF)','labels'=>'Labels maken (PDF)','both'=>'Opslaan en beide maken','company'=>'Klantbedrijf',
 'goods'=>'Goederen','carrier'=>'Geplande vervoerder','date'=>'CMR-datum','date_from'=>'Vanaf datum','date_to'=>'Tot datum','instructions'=>'Extra instructies (max. 4 regels)','references'=>'Referenties (CRN / PO)','search'=>'Zoeken',

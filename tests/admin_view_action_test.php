@@ -101,6 +101,7 @@ function app_url(string $p='dashboard',array $args=[]):string{return 'index.php?
 function page_header(string $title):void{echo '<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'.h($title).'</title></head><body><h1>'.h($title).'</h1>';}
 function theme_init_script():string{return '';}
 function page_footer():void{echo '</body></html>';}
+function admin_fnctrl_tabs(string $active):void{} // v2.0.0: real impl is in app/core/render.php, not loaded by this harness
 function fmt_local(?string $v):string{return $v??'—';}
 function qty_label(int $n):string{return $n.' cartons';}
 function permission_catalog():array{return ['dashboard.view','shipments.view','shipments.create','shipments.print','shipments.correct','shipments.cancel','shipments.export','loading.view','loading.confirm','customers.view','customers.edit','customers.export','carriers.view','carriers.edit','carriers.export','history.view','admin.users','admin.settings','admin.updates','admin.database','admin.integrity','admin.page_setup'];}

@@ -36,7 +36,7 @@ $onTone = match ((string)$on['status']) { 'active' => 'ok', 'revoked', 'suspende
 $onErr = setting('license_online_error', '');
 if ($onErr !== '' && $onTone === 'ok') $onTone = 'warn';
 $cust = $info['customer'] ?? []; $sup = $info['supplier'] ?? [];
-page_header(t('admin_license'));
+page_header(t('admin_license'));admin_fnctrl_tabs('license');
 ?>
 <div class="lic-grid">
 <section class="card lic-card">

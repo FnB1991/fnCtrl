@@ -1320,6 +1320,22 @@ main table.grid.users-table tbody td .user-row-actions-inner{grid-template-colum
 .lic-install>*:not(summary){margin-left:20px;margin-right:20px}
 .lic-install form{padding-bottom:18px}
 @media(max-width:900px){.lic-grid{grid-template-columns:1fr}.lic-dl{grid-template-columns:1fr;gap:2px 0}.lic-dl dd{margin-bottom:8px}}
+/* v2.0.0: Appearance toggle moved into the top header (compact variant of the existing .theme-switch/
+   .theme-option, reused as-is -- same selectors, same JS, no new colour literals). */
+.topbar-theme{margin-right:2px}
+.topbar-theme .theme-option{padding:6px 10px;min-height:32px;font-size:11px}
+
+/* v2.0.0: General Settings "fnCtrl" tab group + breadcrumb, shared by settings/license/system-update/
+   update-database/integrity. Uses only existing tokens (--muted/--line/--accent/--ink), no new literals. */
+.admin-breadcrumb{font-size:12px;color:var(--muted);margin:0 0 10px}
+.admin-breadcrumb a{color:var(--muted);text-decoration:none}
+.admin-breadcrumb a:hover{color:var(--accent)}
+.admin-breadcrumb [aria-current="page"]{color:var(--ink);font-weight:600}
+.admin-fnctrl-tabs{display:flex;gap:4px;flex-wrap:wrap;border-bottom:1px solid var(--line);margin:0 0 20px;padding-bottom:0}
+.admin-fnctrl-tabs a{display:inline-flex;align-items:center;min-height:36px;padding:8px 12px;font:600 13px Inter,Arial;color:var(--muted);text-decoration:none;border-bottom:2px solid transparent;margin-bottom:-1px}
+.admin-fnctrl-tabs a:hover{color:var(--ink)}
+.admin-fnctrl-tabs a.active{color:var(--ink);border-bottom-color:var(--accent)}
+@media(max-width:760px){.admin-fnctrl-tabs{overflow-x:auto;flex-wrap:nowrap}}
 /* 1.7.0 DM-2 dark theme: BEGIN. Runs to the end of the file. Active only under <html data-theme="dark">; the light theme above is untouched. Values: DM-2 technical plan Revision 6, Appendix A. */
 :root[data-theme="dark"]{
  --accent:#4CC4CD;
