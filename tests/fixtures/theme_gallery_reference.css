@@ -109,7 +109,6 @@
 /* v1.0.15 finishing: compact shipment filters and card layout */
 .searchbar .search-field{display:flex;flex-direction:column;gap:4px;min-width:145px;font-size:12px;font-weight:600;color:var(--muted)}
 .searchbar .search-field input{width:100%;min-width:0}
-.field-label{display:inline-flex;flex-direction:column;gap:4px;min-width:0;font-size:12px;font-weight:600;color:var(--muted)}
 .langs{display:flex;align-items:center;gap:0}
 .langs a{display:inline-flex;align-items:center;min-height:28px;padding:4px 9px;line-height:1.2}
 .langs a+a:before{content:'|';display:inline-block;margin:0 10px 0 -10px;color:var(--muted);font-weight:400;text-decoration:none}
@@ -1032,7 +1031,6 @@ a.btn,.btn,button.primary,.btn-primary,.btn-secondary,.btn-danger,.btn-danger-so
 .scan-pallets li.scanned{background:#DCF5E8;border-color:#7CCB9E}
 .scan-pallets li .scan-pallet-state{font-size:13px;color:var(--muted)}
 .scan-pallets li.scanned .scan-pallet-state{color:#0B5D32;font-weight:600}
-.loading-scan-link{margin-left:6px}
 @media(max-width:700px){.scan-manual{flex-direction:column;align-items:stretch}}
 /* 1.3.0-pl2: "Loaded at" wraps to its own line instead of running under the actions column */
 .shipments-table td.shipment-date .date-cell.loaded-cell{white-space:normal}

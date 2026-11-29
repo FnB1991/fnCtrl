@@ -68,7 +68,10 @@ function dm2_check(string $label, bool $ok, string $detail = ''): void
 // 2026-11-24 (post-release review): re-pinned after adding .loading-batch-select to app.css -- a colourless layout
 // fix before the DM-2 block, not a dark-theme change. See the matching comment in app.css. (Also re-pinned earlier
 // the same day after adding .loading-batch-bar/.is-empty.)
-const DM2_DM1_APP_CSS_SHA256 = 'd4f54f17aa627c5d1176fbbe99cf4e73cbc644ea32eb28c5d888898ad040bfe4';
+// 2026-11-28 (repository cleanup, Phase 3): re-pinned after removing two confirmed-unused, colourless selectors
+// (.field-label, .loading-scan-link) from app.css before the DM-2 block -- the dark-theme block itself is
+// unchanged; only the light-theme prefix byte content shrank.
+const DM2_DM1_APP_CSS_SHA256 = '0643b6f874d042ea0791ff2c13dc0602ca857366dedc5e4b62e6bfb912765b53';
 const DM2_BEGIN = '/* 1.7.0 DM-2 dark theme: BEGIN.';
 const DM2_ROOT = ':root[data-theme="dark"]';
 const DM2_PAPER = ':root[data-theme="dark"] :is(.live-label,.cmr-preview-paper,.totp-qr)';

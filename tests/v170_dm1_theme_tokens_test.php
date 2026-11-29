@@ -73,7 +73,10 @@ function dm1_check(string $label, bool $ok, string $detail = ''): void
 // reference fixture) -- a colourless layout fix, not a DM-1/DM-2 change. See the matching comment in
 // public/assets/app.css and tests/fixtures/theme_gallery_reference.css. (Also re-pinned earlier the same day after
 // adding .loading-batch-bar/.is-empty.)
-const DM1_REFERENCE_SHA256 = '67bd24917d74aad3bc369867290ccc7a47704e84555e566149951858bc41b07c';
+// 2026-11-28 (repository cleanup, Phase 3): re-pinned after removing two confirmed-unused, colourless selectors
+// (.field-label, .loading-scan-link) from app.css and the identical lines from the reference fixture -- no DM-1/
+// DM-2 token or colour change.
+const DM1_REFERENCE_SHA256 = 'ff33d8ee1cea04f48942663dd07384d8d6b8170a2d48044db8fe5685c055a26d';
 const DM1_BEGIN = '/* 1.7.0 DM-1 colour tokens: BEGIN.';
 const DM1_END = "/* 1.7.0 DM-1 colour tokens: END */\n";
 const DM1_FIRST_RULE = "[hidden]{display:none!important}\n";
