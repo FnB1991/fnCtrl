@@ -1567,6 +1567,7 @@ Het databasewachtwoord wordt onzichtbaar ingetypt of gelezen uit FNCONTROL_DB_PA
 'report_status_breakdown'=>'Per status',
 'report_group_results'=>'Uitsplitsing',
 'report_share'=>'% van totaal',
+'report_status_formula'=>'"{printed}" is gelijk aan {pending} plus {partial} plus {loaded}. Zendingen met status {cancelled} worden afzonderlijk weergegeven, als {share}.',
 'report_save_filter'=>'Dit filter opslaan',
 'report_filter_name_placeholder'=>'Filternaam',
 'report_saved_filters'=>'Opgeslagen filters',

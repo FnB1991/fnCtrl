@@ -33,6 +33,10 @@ function dm1_check(string $label, bool $ok, string $detail = ''): void
     }
 }
 
+// 2026-11-29 (2.1.2 UI/UX audit fix): re-pinned after adding .carrier-address{display:block} (fixes the
+// carrier street/postcode/country address running into the carrier name on one line in the Carriers list,
+// app/views/carriers.php) and the identical colourless rule to the reference fixture -- not a DM-1/DM-2
+// change. No var()/colour literal used.
 // 2026-11-28 (v2.0.0 UI redesign, 6th re-pin): re-pinned after the UI/UX re-audit fixes -- adding
 // .searchbar.history-filters to the existing max-width:899px filter-bar media group (History gets the
 // same mobile layout as Customers/Carriers), adding summary:focus-visible to the shared focus-ring rule
@@ -76,7 +80,7 @@ function dm1_check(string $label, bool $ok, string $detail = ''): void
 // 2026-11-28 (repository cleanup, Phase 3): re-pinned after removing two confirmed-unused, colourless selectors
 // (.field-label, .loading-scan-link) from app.css and the identical lines from the reference fixture -- no DM-1/
 // DM-2 token or colour change.
-const DM1_REFERENCE_SHA256 = 'ff33d8ee1cea04f48942663dd07384d8d6b8170a2d48044db8fe5685c055a26d';
+const DM1_REFERENCE_SHA256 = '378cd8fee8d93a0b06c12a5967ee19cd5d660b2bf1d5ddcb9722b3d87705f8e5';
 const DM1_BEGIN = '/* 1.7.0 DM-1 colour tokens: BEGIN.';
 const DM1_END = "/* 1.7.0 DM-1 colour tokens: END */\n";
 const DM1_FIRST_RULE = "[hidden]{display:none!important}\n";

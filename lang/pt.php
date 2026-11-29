@@ -1567,6 +1567,7 @@ A senha do banco é digitada sem aparecer ou lida de FNCONTROL_DB_PASS; ela nunc
 'report_status_breakdown'=>'Por status',
 'report_group_results'=>'Detalhamento',
 'report_share'=>'% do total',
+'report_status_formula'=>'"{printed}" é igual a {pending} mais {partial} mais {loaded}. As remessas com status {cancelled} são exibidas separadamente, como {share}.',
 'report_save_filter'=>'Salvar este filtro',
 'report_filter_name_placeholder'=>'Nome do filtro',
 'report_saved_filters'=>'Filtros salvos',

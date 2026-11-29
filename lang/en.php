@@ -1567,6 +1567,7 @@ The database password is typed without echo or read from FNCONTROL_DB_PASS; it i
 'report_status_breakdown'=>'By status',
 'report_group_results'=>'Breakdown',
 'report_share'=>'% of total',
+'report_status_formula'=>'"{printed}" equals {pending} plus {partial} plus {loaded}. Shipments with status {cancelled} are shown separately, as a {share}.',
 'report_save_filter'=>'Save this filter',
 'report_filter_name_placeholder'=>'Filter name',
 'report_saved_filters'=>'Saved filters',

@@ -703,6 +703,7 @@ label:has(>input[type=checkbox]),label:has(>input[type=radio]){display:inline-fl
 .customers-table td:last-child,.carriers-table td:last-child{white-space:nowrap}
 .customers-table td:last-child .row-actions,.carriers-table td:last-child .row-actions{white-space:nowrap;flex-wrap:nowrap}
 .customers-table .row-actions .btn-sm,.carriers-table .row-actions .btn-sm{width:auto;min-width:64px;padding:0 10px;font-size:12px;flex:0 0 auto}
+.carrier-address{display:block}
 .verification-field{padding:7px 9px;border-radius:6px;margin:7px 0;background:transparent}
 .verification-field.verification-different{background:#fff4cc;color:#6b4b00}
 .verification-field.verification-same{color:var(--muted,#64748b)}
