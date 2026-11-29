@@ -1,5 +1,36 @@
 # Changelog
 
+## 2.1.1
+
+Single-fix release. One migration-free change, no new permissions, no UI change.
+
+### Security
+- Fixed SEC-01: `attempt_login()` (`app/core/auth.php`) cleared the `login_attempts` failure counter immediately
+  after password verification succeeded, even while two-factor authentication was still pending. Wrong TOTP codes
+  are recorded in the same table (via `public/login.php`'s `verify_2fa` action), so an attacker who already knew
+  the password could repeatedly "reset" the counter by re-submitting it, defeating the 5-failures/15-minute
+  lockout meant to limit brute-forcing the second factor. Introduced `login_failures_clear(string $ip, string
+  $login): void` in `app/core/auth.php`, called only after a COMPLETE sign-in (password and, when 2FA is enabled,
+  a valid code) — from `attempt_login()`'s trusted-device and no-2FA branches, and from `totp_verify_pending_login()`
+  in `app/core/totp.php` on success. Added a regression test (`tests/totp_login_flow_test.php`) that fails without
+  the fix. PATCH per SemVer; the "What's new" entry is admin-only and deliberately generic.
+
+## 2.1.0
+
+Audience-aware "What's new" plus a handful of UI/UX re-audit fixes. No new permissions, no database migrations.
+
+### What's new
+- `app/data/changelog.php` entries can now carry `'audience'=>'admin'` (default `'user'`); `app/views/changelog.php`
+  filters items (and whole version cards, when every item in a version is admin-only) by whether the signed-in
+  user has the admin role. Admin → What's new now shows every change, including administrative ones, instead of
+  only the ones end users see.
+
+### Outbound / History / Appearance
+- Fixed the mobile bottom-tab label for the Outbound route, which could still read "Loading".
+- History's filter bar now adapts to mobile screens the same way Customers and Carriers already did.
+- The Light/Dark/Automatic switch in the header is now easier to see against the dark mobile header.
+- Small accessibility improvements to keyboard focus and screen-reader support across menus and search.
+
 ## 2.0.0
 
 UI/UX redesign built on `feature/v2.0.0-ui-redesign`, reviewed by Felipe before merge. No new permissions,
