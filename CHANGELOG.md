@@ -1,5 +1,109 @@
 # Changelog
 
+## 2.1.2
+
+Two-fix release, both found in a post-release UI/UX audit of the live 2.1.1 installation. No new migration, no
+new permissions, no database or logic change — CSS and copy only.
+
+### Carriers
+- Fixed the carrier street/postcode/country address running into the carrier's name on one line in the Carriers
+  list (`app/views/carriers.php` has printed them without a separator since before 2.0.0; `.carrier-address` had
+  no CSS rule anywhere in `public/assets/app.css`, so the browser's default inline display applied). Added
+  `.carrier-address{display:block}`. No markup change, no data change.
+
+### Analytics
+- Fixed the "By status" footnote on the Reports page, which concatenated six separate lang keys with hardcoded
+  symbols and produced a grammatically broken sentence in English, Portuguese and Dutch. Replaced it with one new
+  lang key per language (`report_status_formula`), a complete sentence with placeholders filled in via `t()`.
+  `report_status_breakdown` and `report_share` are unchanged and still used elsewhere on the page. No change to
+  the underlying counts or calculations.
+
+## 2.1.1
+
+Single-fix release. One migration-free change, no new permissions, no UI change.
+
+### Security
+- Fixed SEC-01: `attempt_login()` (`app/core/auth.php`) cleared the `login_attempts` failure counter immediately
+  after password verification succeeded, even while two-factor authentication was still pending. Wrong TOTP codes
+  are recorded in the same table (via `public/login.php`'s `verify_2fa` action), so an attacker who already knew
+  the password could repeatedly "reset" the counter by re-submitting it, defeating the 5-failures/15-minute
+  lockout meant to limit brute-forcing the second factor. Introduced `login_failures_clear(string $ip, string
+  $login): void` in `app/core/auth.php`, called only after a COMPLETE sign-in (password and, when 2FA is enabled,
+  a valid code) — from `attempt_login()`'s trusted-device and no-2FA branches, and from `totp_verify_pending_login()`
+  in `app/core/totp.php` on success. Added a regression test (`tests/totp_login_flow_test.php`) that fails without
+  the fix. PATCH per SemVer; the "What's new" entry is admin-only and deliberately generic.
+
+## 2.1.0
+
+Audience-aware "What's new" plus a handful of UI/UX re-audit fixes. No new permissions, no database migrations.
+
+### What's new
+- `app/data/changelog.php` entries can now carry `'audience'=>'admin'` (default `'user'`); `app/views/changelog.php`
+  filters items (and whole version cards, when every item in a version is admin-only) by whether the signed-in
+  user has the admin role. Admin → What's new now shows every change, including administrative ones, instead of
+  only the ones end users see.
+
+### Outbound / History / Appearance
+- Fixed the mobile bottom-tab label for the Outbound route, which could still read "Loading".
+- History's filter bar now adapts to mobile screens the same way Customers and Carriers already did.
+- The Light/Dark/Automatic switch in the header is now easier to see against the dark mobile header.
+- Small accessibility improvements to keyboard focus and screen-reader support across menus and search.
+
+## 2.0.0
+
+UI/UX redesign built on `feature/v2.0.0-ui-redesign`, reviewed by Felipe before merge. No new permissions,
+no database migrations — every admin sub-page keeps its original `can()` check; this release only
+restructures navigation, layout and a handful of list/detail views.
+
+### Navigation
+- `$main` nav reordered: Dashboard → Analytics (moved out of ADMIN, same `reports.view` permission) → New
+  CMR → Shipments → Outbound → Customers → Carriers.
+- `loading` route relabelled "Outbound" (new `nav_outbound` lang key); the route itself, its permission
+  (`loading.view`) and the unrelated, pre-existing `loading` key (used for "Loading…" spinner text
+  elsewhere) are untouched.
+- The ADMIN sidebar collapses from 9 links to 4 (General Settings, Users, Page Setup, History). General
+  Settings, License, Updates, Database and Integrity are now one `admin_fnctrl_tabs()` tab group + breadcrumb
+  (`app/core/render.php`), shared by `settings.php`/`license.php`/`system-update.php`/`update-database.php`/
+  `integrity.php`; each view keeps its own `require_perm()` call unchanged.
+- The Appearance (Light/Dark/Automatic) toggle moved from `settings.php` (gated by `admin.settings`) into
+  the topbar, available to every logged-in user; no new JS, reuses `initThemeSwitch()`.
+- Topbar: the old 3-link language switcher and the separate "Name ▾" profile dropdown (password/logout)
+  are replaced by a single language dropdown; password/logout now live in the sidebar footer only.
+
+### Dashboard
+- Removed the Fase 3 (v1.9.0) `$showAnalytics`/`$dashF`/`$dashCompare` comparison panel, confirmed via git
+  history to be the only thing that phase added — the Top 5 customers/carriers rankings and Recent
+  shipments list predate it and are unchanged.
+
+### Customers / Carriers
+- Row actions decluttered: only "Edit" stays visible; Verify (Customers) and Activate/Deactivate move into
+  a new "⋯" row menu (`.row-menu`/`.row-menu-dropdown`).
+- Status columns use the existing `.status-pill` component (already used on Users) instead of plain text.
+- The separate CSV import panel and "Export CSV" link are combined into one "Import/Export ▾" menu
+  (`.import-export-menu`), shown whenever the user can import, export, or both.
+
+### History
+- Each timeline entry is classified session/system/operational (`history_event_category()`) with a left
+  border colour and icon.
+- New "Hide session events (login/logout)" filter, on by default; never applied to the per-shipment
+  partial dialog.
+
+### Search
+- "/" now focuses global search (alongside the existing Ctrl+K/Cmd+K), unless focus is already in a text
+  field.
+- A small localStorage-backed "recent searches" list (last 5) shows as a dropdown on focus when the field
+  is empty.
+
+### What's new
+- Considered and decided against removing the "What's new" link for this release — a major redesign is
+  exactly when users most need it. `app/data/changelog.php` gets a new 2.0.0 entry (user-facing items only).
+
+### CSS
+- All new rules reuse existing design tokens only (no new colour literals); the DM-1/DM-2 pinned-hash dark
+  theme tests (`tests/v170_dm1_theme_tokens_test.php`, `tests/v170_dm2_dark_theme_test.php`) were re-pinned
+  four times over the course of this release following the project's established procedure (mirror into
+  `tests/fixtures/theme_gallery_reference.css`, recompute both SHA-256 constants, dated comment).
+
 ## 1.9.0
 
 Validated in development/staging (lint 236/236, tests 148/148) — see `docs/RELEASE_PROCESS.md` for the

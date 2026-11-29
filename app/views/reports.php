@@ -117,7 +117,7 @@ page_header(t('admin_reports'));
 <div class="tablewrap"><table class="grid"><thead><tr><th><?=h(t('status'))?></th><th><?=h(t('dashboard_shipments'))?></th></tr></thead><tbody>
 <?php foreach($compare['current']['by_status'] as $status=>$n):?><tr><td><?=h(t('status_'.strtolower($status)))?></td><td><?=$n?></td></tr><?php endforeach;?>
 </tbody></table></div>
-<p class="muted small"><?=h(t('report_status_breakdown'))?>: "<?=h(t('status_printed'))?>" = <?=h(t('status_pending'))?> + <?=h(t('status_partial'))?> + <?=h(t('status_loaded'))?> (<?=h(t('status_cancelled'))?> <?=h(t('report_share'))?> <?=h(t('all_statuses'))?>).</p>
+<p class="muted small"><?=h(t('report_status_formula',['printed'=>t('status_printed'),'pending'=>t('status_pending'),'partial'=>t('status_partial'),'loaded'=>t('status_loaded'),'cancelled'=>t('status_cancelled'),'share'=>t('report_share')]))?></p>
 </section>
 
 <?php if($f['group_by']!==''):?>

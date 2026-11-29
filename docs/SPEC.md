@@ -70,27 +70,38 @@ Quando o 1º CRN não segue o formato, ou não há referência nenhuma, o sistem
 ---
 
 ## 3. Estrutura de pastas
+
+> **Nota (atualizada 2026-11-28, auditoria de limpeza do repositório):** a árvore abaixo descrevia o plano
+> original do projeto (`app/Core/`, `app/Modules/{Cmr,Labels,Shipments}/`, `app/Pages/`, uma PWA separada em
+> `public/scan/`). O código implementado seguiu uma estrutura mais simples e **achatada**, sem essas subpastas por
+> módulo — provavelmente uma decisão tomada durante a Fase 1/2 e nunca refletida de volta aqui. A árvore abaixo
+> reflete a estrutura real em v2.1.1. §4 e §13 deste documento ainda não passaram por essa mesma correção (ver os
+> avisos de desatualização já existentes nessas seções).
+
 ```
-/                     (raiz do site no CloudPanel)
-├─ public/            ← única pasta pública (Root Directory = <site>/public)
-│  ├─ index.php       ← front controller (?p=pagina)
-│  ├─ scan/index.php  ← página do celular (PWA)
-│  ├─ install/        ← assistente de instalação
-│  ├─ manifest.webmanifest, sw.js
-│  └─ assets/ (css, js, fonts, img)
+/                      (raiz do site no CloudPanel)
+├─ public/             ← única pasta pública (Root Directory = <site>/public)
+│  ├─ index.php        ← front controller único (?p=pagina); todas as rotas, inclusive /scan (route
+│  │                      "loading-scan"), passam por aqui — não existe uma PWA separada nem service worker
+│  ├─ login.php, logout.php, privacy.php, image.php ← entry points fora do front controller
+│  └─ assets/ (app.css, app.js e demais .js por tela, fonts/, img/, vendor/ com jsQR)
 ├─ app/
-│  ├─ Core/           ← bootstrap, db, auth, csrf, helpers, history, sh, license, i18n, settings
-│  ├─ Modules/
-│  │  ├─ Cmr/         ← páginas + Pdf/CmrPdf.php
-│  │  ├─ Labels/      ← páginas + Pdf/LabelPdf.php + Qr
-│  │  └─ Shipments/   ← páginas + api scan
-│  ├─ Pages/          ← dashboard, users, customers, carriers, settings, history, login
-│  └─ Lib/            ← FPDF, gerador de QR, html5-qrcode (com licenças)
+│  ├─ core/            ← bootstrap, db, auth, totp, csrf/helpers, history (app/core/helpers.php), sh
+│  │                      (shipments.php), license(_online).php, render.php (i18n/layout), migrations, reports,
+│  │                      documents (geração de CMR/etiquetas em PDF), scanning, customer_quality/_verification
+│  ├─ views/            ← uma view por rota (ex.: new.php, shipments.php, loading.php, loading-scan.php,
+│  │                      customers.php, settings.php, reports.php, changelog.php), sem subpastas por módulo;
+│  │                      inclui partials/ para trechos reaproveitados entre views
+│  ├─ data/            ← changelog.php ("What's new" multilíngue) e cmr_field_positions_mm.csv (config viva,
+│  │                      distinto do CSV histórico abaixo — ver nota em §16)
+│  └─ Lib/             ← FPDF, gerador de QR (com as licenças originais dentro de cada pasta)
 ├─ lang/ (en.php, pt.php, nl.php)
 ├─ sql/ (schema.sql + migrations/NNN_nome.sql)
 ├─ data/ (cmr_field_positions_mm.csv)
-├─ storage/ (uploads de logo, logs, cache) — gravável, bloqueado da web
-└─ config.php         ← gerado pelo instalador, FORA de public/
+├─ storage/ (uploads, secrets, updates, verification, migrations) — gravável, bloqueado da web
+├─ bin/ (scripts de linha de comando: build/assinatura de update, instalador, housekeeping, etc.)
+├─ tests/ (suíte PHP própria + testes Python/Playwright)
+└─ config.php          ← gerado pelo instalador, FORA de public/
 ```
 
 ---

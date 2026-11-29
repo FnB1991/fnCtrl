@@ -33,6 +33,42 @@ function dm1_check(string $label, bool $ok, string $detail = ''): void
     }
 }
 
+// 2026-11-29 (2.1.2 UI/UX audit fix): re-pinned after adding .carrier-address{display:block} (fixes the
+// carrier street/postcode/country address running into the carrier name on one line in the Carriers list,
+// app/views/carriers.php) and the identical colourless rule to the reference fixture -- not a DM-1/DM-2
+// change. No var()/colour literal used.
+// 2026-11-28 (v2.0.0 UI redesign, 6th re-pin): re-pinned after the UI/UX re-audit fixes -- adding
+// .searchbar.history-filters to the existing max-width:899px filter-bar media group (History gets the
+// same mobile layout as Customers/Carriers), adding summary:focus-visible to the shared focus-ring rule
+// (fixes missing focus outline on <details><summary> triggers like .row-menu>summary), adding
+// .topbar-theme/.topbar-theme .theme-option colours inside the max-width:760px navy mobile-topbar block
+// (fixes low-contrast theme-switch icons on the dark mobile header), and adding min-height:36px to
+// .row-menu>summary -- all colourless-or-literal-preserving layout/accessibility fixes, not a DM-1/DM-2
+// change. The focus-visible and topbar-theme additions reuse existing DM-1 tokens
+// (--accent-border-087f8c, --mobilebar-border-ffffff24, --mobilebar-text-fff) expanded to their light
+// literal in the reference, same as every other use of those tokens elsewhere in the file.
+// 2026-11-28 (v2.0.0 UI redesign, 5th re-pin): re-pinned after making .topbar-theme .theme-option icon-only
+// (Felipe's request: light/dark/auto buttons as icons, not text) and adding the matching compact square sizing
+// for .sideuser-pw/.sideuser .logout-button (fixes the cramped sidebar footer row), plus the identical rules
+// to the reference fixture -- a colourless layout change, not a DM-1/DM-2 change. No var()/colour literals used.
+// 2026-11-28 (v2.0.0 UI redesign, 4th re-pin): re-pinned after adding .global-search-recent (the "recent
+// searches" dropdown shown on focus, see app.js) and the identical rule to the reference fixture --
+// a colourless layout addition, not a DM-1/DM-2 change. Reuses existing var(--surface/--line/--shadow/
+// --ink/--surface-2) general variables unexpanded (not DM-1 tokens).
+// 2026-11-28 (v2.0.0 UI redesign, 3rd re-pin): re-pinned after adding .history-event/.history-cat-*/
+// .history-cat-icon (History timeline category colour+icon) and .history-hide-session-check (the
+// "hide session events" filter checkbox), plus the identical rules to the reference fixture -- a
+// colourless layout addition, not a DM-1/DM-2 change. Reuses existing var(--muted/--ink/--accent) general
+// variables unexpanded (not DM-1 tokens) -- deliberately NOT the hex-suffixed semantic tokens (e.g.
+// --warn-text-854d0e), which the DM-1 equivalence check expands to their literal value.
+// 2026-11-28 (v2.0.0 UI redesign, 2nd re-pin): re-pinned after adding .row-menu/.row-menu-dropdown (Customers/
+// Carriers row "more" menu) and .import-export-menu/.import-export-dropdown (unified Import/Export control),
+// plus the identical rules to the reference fixture -- a colourless layout addition, not a DM-1/DM-2 change.
+// Reuses existing var(--surface/--line/--shadow/--ink/--surface-2) general variables unexpanded (not DM-1 tokens).
+// 2026-11-28 (v2.0.0 UI redesign): re-pinned after adding .topbar-theme/.topbar-theme .theme-option (compact
+// header variant of the existing toggle) and .admin-breadcrumb/.admin-fnctrl-tabs (General Settings tab group),
+// plus the identical rules to the reference fixture -- a colourless layout addition, not a DM-1/DM-2 change.
+// Reuses existing var(--muted/--line/--accent/--ink) general variables unexpanded (not DM-1 tokens).
 // 2026-11-25: re-pinned after adding .theme-switch/.theme-option (dark-mode toggle control, settings.php) and the
 // matching rule to the reference fixture -- reuses existing var(--line/--surface/--ink/--accent) general variables
 // unexpanded (they are not DM-1 tokens), but var(--surface-text-fff) IS a DM-1 token, so in the reference it is
@@ -41,7 +77,10 @@ function dm1_check(string $label, bool $ok, string $detail = ''): void
 // reference fixture) -- a colourless layout fix, not a DM-1/DM-2 change. See the matching comment in
 // public/assets/app.css and tests/fixtures/theme_gallery_reference.css. (Also re-pinned earlier the same day after
 // adding .loading-batch-bar/.is-empty.)
-const DM1_REFERENCE_SHA256 = 'bfe661e9c01064bf06de6e5493f6c1fad09331b988c02f5c0c16c3ea41417e3b';
+// 2026-11-28 (repository cleanup, Phase 3): re-pinned after removing two confirmed-unused, colourless selectors
+// (.field-label, .loading-scan-link) from app.css and the identical lines from the reference fixture -- no DM-1/
+// DM-2 token or colour change.
+const DM1_REFERENCE_SHA256 = '378cd8fee8d93a0b06c12a5967ee19cd5d660b2bf1d5ddcb9722b3d87705f8e5';
 const DM1_BEGIN = '/* 1.7.0 DM-1 colour tokens: BEGIN.';
 const DM1_END = "/* 1.7.0 DM-1 colour tokens: END */\n";
 const DM1_FIRST_RULE = "[hidden]{display:none!important}\n";

@@ -330,7 +330,7 @@ function mark_loaded(string $sh,array $d,?string $eventId=null): void {
 // truck. mark_loaded_batch() applies the same carrier/plate/time/notes to several shipments in one call, sharing one
 // loading_event_id so they can later be found as "loaded together". Scanning itself is unchanged -- each shipment is
 // still scanned on its own via loading-scan -- this only batches the final confirm step, and only once every
-// shipment in the batch already has every active pallet scanned (Felipe: "só se estiverem escaneadas").
+// shipment in the batch already has every active pallet scanned (per Felipe's requirement: "only if they are scanned").
 final class BatchLoadException extends RuntimeException {
     /** @param string[] $loaded SH already marked loaded before this exception was thrown (not rolled back). */
     public function __construct(string $message,public readonly array $loaded=[]) { parent::__construct($message); }

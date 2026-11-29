@@ -5,9 +5,13 @@ $u=require_perm('loading.view');
 // selected for the combined "confirm loading" step once every active pallet has been scanned (or it has none).
 $rows=db()->query("SELECT s.sh,s.company,s.country_iso,s.pallets,s.ctn,s.planned_carrier,GROUP_CONCAT(COALESCE(NULLIF(r.crn_display,''), r.ref_value) ORDER BY r.position SEPARATOR ', ') crns,(SELECT COUNT(*) FROM pallets p WHERE p.sh=s.sh AND p.status='active') pallet_total,(SELECT COUNT(*) FROM pallets p WHERE p.sh=s.sh AND p.status='active' AND p.scanned_at IS NOT NULL) pallet_scanned FROM shipments s LEFT JOIN shipment_refs r ON r.sh=s.sh WHERE s.cmr_status='Printed' AND s.loading_status='Pending' GROUP BY s.sh ORDER BY s.cmr_date,s.sh")->fetchAll(PDO::FETCH_ASSOC);
 $activeCarriers=db()->query('SELECT name FROM carriers WHERE active=1 ORDER BY name')->fetchAll(PDO::FETCH_COLUMN);$responsibilityUsers=(($u['role']??'')==='admin'&&function_exists('active_responsibility_users'))?active_responsibility_users():[];$loadedAtDefault=(new DateTimeImmutable('now',new DateTimeZone('Europe/Amsterdam')))->format('Y-m-d\\TH:i');
-page_header(t('loading'));
+page_header(t('nav_outbound'));
+// v2.0.0: quick link to what already shipped today, so operators don't have to leave this screen and
+// filter Shipments manually to check (idea raised during the v2.0 UI review).
+$tz=new DateTimeZone('Europe/Amsterdam');$todayStart=(new DateTimeImmutable('today',$tz))->setTimezone(new DateTimeZone('UTC'))->format('Y-m-d H:i:s');
+$loadedTodayStmt=db()->prepare("SELECT COUNT(*) FROM shipments WHERE loading_status='Loaded' AND loaded_at>=?");$loadedTodayStmt->execute([$todayStart]);$loadedTodayCount=(int)$loadedTodayStmt->fetchColumn();
 ?>
-<div class="loading-refresh-bar"><div role="status" aria-live="polite" data-refresh data-loading-refresh class="muted" data-running-text="<?=h(t('server_refresh'))?>" data-paused-text="<?=h(t('loading_refresh_paused'))?>"><?=h(t('server_refresh'))?></div><button type="button" class="btn-secondary btn-compact" data-loading-pause aria-pressed="false" data-pause-label="<?=h(t('loading_refresh_pause'))?>" data-resume-label="<?=h(t('loading_refresh_resume'))?>"><?=h(t('loading_refresh_pause'))?></button></div>
+<div class="loading-refresh-bar"><div role="status" aria-live="polite" data-refresh data-loading-refresh class="muted" data-running-text="<?=h(t('server_refresh'))?>" data-paused-text="<?=h(t('loading_refresh_paused'))?>"><?=h(t('server_refresh'))?></div><div style="display:flex;align-items:center;gap:12px"><a class="btn-secondary btn-compact" href="<?=h(app_url('shipments',['period'=>'loaded_today']))?>"><?=h(t('dashboard_view_loaded_today'))?> (<?=$loadedTodayCount?>)</a><button type="button" class="btn-secondary btn-compact" data-loading-pause aria-pressed="false" data-pause-label="<?=h(t('loading_refresh_pause'))?>" data-resume-label="<?=h(t('loading_refresh_resume'))?>"><?=h(t('loading_refresh_pause'))?></button></div></div>
 <?php if(can('loading.confirm')):?>
 <!-- 2026-11-24 (issue #3): batch bar. Invisible (not display:none) while nothing is selected, so it always reserves
      its own space and the table below it never reflows when the first row is checked (post-release review finding).
@@ -16,7 +20,7 @@ page_header(t('loading'));
      -- "só se estiverem escaneadas". -->
 <div class="loading-batch-bar is-empty" id="loading-batch-bar" aria-hidden="true"><span data-batch-count></span><button type="button" class="btn-secondary btn-compact" id="loading-batch-scan-open"><?=h(t('loading_batch_scan_button'))?></button><button type="button" class="btn primary btn-compact" id="loading-batch-open" disabled><?=h(t('loading_batch_confirm_button'))?></button></div>
 <?php endif;?>
-<div class="tablewrap loading-table-wrap"><table class="grid" id="loading-table"><caption class="sr-only"><?=h(t('loading'))?></caption><thead><tr>
+<div class="tablewrap loading-table-wrap"><table class="grid" id="loading-table"><caption class="sr-only"><?=h(t('nav_outbound'))?></caption><thead><tr>
 <?php if(can('loading.confirm')):?><th class="loading-batch-col"><span class="sr-only"><?=h(t('loading_batch_select'))?></span></th><?php endif;?>
 <th>SH</th><th><?=h(t('th_customer'))?></th><th>CRN</th><th><?=h(t('th_pallets'))?></th><th><?=h(t('qty'))?></th><th><?=h(t('loading_carrier'))?></th>
 </tr></thead><tbody id="loading-rows">

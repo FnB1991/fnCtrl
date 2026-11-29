@@ -109,7 +109,6 @@
 /* v1.0.15 finishing: compact shipment filters and card layout */
 .searchbar .search-field{display:flex;flex-direction:column;gap:4px;min-width:145px;font-size:12px;font-weight:600;color:var(--muted)}
 .searchbar .search-field input{width:100%;min-width:0}
-.field-label{display:inline-flex;flex-direction:column;gap:4px;min-width:0;font-size:12px;font-weight:600;color:var(--muted)}
 .langs{display:flex;align-items:center;gap:0}
 .langs a{display:inline-flex;align-items:center;min-height:28px;padding:4px 9px;line-height:1.2}
 .langs a+a:before{content:'|';display:inline-block;margin:0 10px 0 -10px;color:var(--muted);font-weight:400;text-decoration:none}
@@ -675,7 +674,7 @@ label:has(>input[type=checkbox]),label:has(>input[type=radio]){display:inline-fl
 
 .row-actions .btn-sm{font-size:12px;white-space:nowrap}.customers-table .row-actions,.carriers-table .row-actions{flex-wrap:nowrap;gap:6px;justify-content:flex-end}.customers-table .actions-heading,.carriers-table thead th:last-child{text-align:right}.customers-table td,.carriers-table td{vertical-align:middle}.customers-table td,.carriers-table td{overflow-wrap:anywhere}.carriers-table td:nth-child(3){white-space:nowrap}.carriers-table td:nth-child(4){overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.customer-filters,.carrier-filters{display:flex;flex-wrap:wrap;gap:8px;align-items:end}.customer-filters label,.carrier-filters label{flex:1 1 220px;min-width:0}.customer-filters button,.carrier-filters button{flex:0 0 auto;align-self:end}.shipment-definition-item dt{font-size:max(11px, .72rem)}.shipment-definition-item dd{font-size:max(14px,.9rem)}
 
-@media(max-width:899px){.searchbar.customer-filters,.searchbar.carrier-filters{display:flex;flex-wrap:wrap}.searchbar.customer-filters>label,.searchbar.carrier-filters>label{flex:1 1 220px;width:auto}.searchbar.customer-filters>button,.searchbar.carrier-filters>button{width:auto;flex:0 0 auto}}
+@media(max-width:899px){.searchbar.customer-filters,.searchbar.carrier-filters,.searchbar.history-filters{display:flex;flex-wrap:wrap}.searchbar.customer-filters>label,.searchbar.carrier-filters>label,.searchbar.history-filters>label{flex:1 1 220px;width:auto}.searchbar.customer-filters>button,.searchbar.carrier-filters>button,.searchbar.history-filters>button{width:auto;flex:0 0 auto}}
 
 .customer-verify-form{display:inline-block;margin:0 0 0 6px;vertical-align:middle}.customer-verify-form .btn-sm{font-size:12px;min-height:28px;height:28px;padding:0 7px;margin:0}
 
@@ -704,6 +703,7 @@ label:has(>input[type=checkbox]),label:has(>input[type=radio]){display:inline-fl
 .customers-table td:last-child,.carriers-table td:last-child{white-space:nowrap}
 .customers-table td:last-child .row-actions,.carriers-table td:last-child .row-actions{white-space:nowrap;flex-wrap:nowrap}
 .customers-table .row-actions .btn-sm,.carriers-table .row-actions .btn-sm{width:auto;min-width:64px;padding:0 10px;font-size:12px;flex:0 0 auto}
+.carrier-address{display:block}
 .verification-field{padding:7px 9px;border-radius:6px;margin:7px 0;background:transparent}
 .verification-field.verification-different{background:#fff4cc;color:#6b4b00}
 .verification-field.verification-same{color:var(--muted,#64748b)}
@@ -767,7 +767,7 @@ a:focus-visible,button:focus-visible,input:focus,select:focus,textarea:focus{out
 .mobile-brand img{width:26px;height:26px;object-fit:contain}
 @media(max-width:760px){.mobile-brand{display:flex}.topbar{gap:12px}.global-search{flex:1}}
 
-@media(max-width:760px){.topbar{background:var(--brand-navy);border-bottom-color:#ffffff24}.mobile-brand{color:#fff!important}.top-actions .langs a,.profile-link{color:#DCE5ED}.global-search{color:#DCE5ED}.global-search input{color:#fff}.global-search input::placeholder{color:#AFC0D0}}
+@media(max-width:760px){.topbar{background:var(--brand-navy);border-bottom-color:#ffffff24}.mobile-brand{color:#fff!important}.top-actions .langs a,.profile-link{color:#DCE5ED}.global-search{color:#DCE5ED}.global-search input{color:#fff}.global-search input::placeholder{color:#AFC0D0}.topbar-theme{border-color:#ffffff24}.topbar-theme .theme-option{background:transparent;border-right-color:#ffffff24;color:#fff}}
 
 
 /* v1.2.6-pl3 — WCAG 2.1 AA and menu layering */
@@ -778,7 +778,7 @@ a:focus-visible,button:focus-visible,input:focus,select:focus,textarea:focus{out
 .sidebar .navsection,.sidebar .sidebrand small,.sidebar .sideuser small{color:#9FB0C1}
 .sidebar a:focus-visible,.sidebar button:focus-visible{outline-color:#22CCAA}
 input,select,textarea{border-color:#8A97A5}
-input:focus-visible,select:focus-visible,textarea:focus-visible,button:focus-visible,a:focus-visible{outline:3px solid #087F8C;outline-offset:2px}
+input:focus-visible,select:focus-visible,textarea:focus-visible,button:focus-visible,a:focus-visible,summary:focus-visible{outline:3px solid #087F8C;outline-offset:2px}
 .sidebar input:focus-visible,.sidebar select:focus-visible,.sidebar textarea:focus-visible,.sidebar button:focus-visible,.sidebar a:focus-visible{outline-color:#22CCAA}
 .skip-link{position:fixed;z-index:2000;top:8px;left:8px;transform:translateY(-160%);padding:10px 14px;background:#fff;color:#14263D;border:2px solid #087F8C;border-radius:8px;font-weight:700}
 .skip-link:focus{transform:translateY(0);outline:3px solid #087F8C;outline-offset:2px}
@@ -1032,7 +1032,6 @@ a.btn,.btn,button.primary,.btn-primary,.btn-secondary,.btn-danger,.btn-danger-so
 .scan-pallets li.scanned{background:#DCF5E8;border-color:#7CCB9E}
 .scan-pallets li .scan-pallet-state{font-size:13px;color:var(--muted)}
 .scan-pallets li.scanned .scan-pallet-state{color:#0B5D32;font-weight:600}
-.loading-scan-link{margin-left:6px}
 @media(max-width:700px){.scan-manual{flex-direction:column;align-items:stretch}}
 /* 1.3.0-pl2: "Loaded at" wraps to its own line instead of running under the actions column */
 .shipments-table td.shipment-date .date-cell.loaded-cell{white-space:normal}
@@ -1161,3 +1160,69 @@ main table.grid.users-table tbody td .user-row-actions-inner{grid-template-colum
 .lic-install>*:not(summary){margin-left:20px;margin-right:20px}
 .lic-install form{padding-bottom:18px}
 @media(max-width:900px){.lic-grid{grid-template-columns:1fr}.lic-dl{grid-template-columns:1fr;gap:2px 0}.lic-dl dd{margin-bottom:8px}}
+/* v2.0.0: Appearance toggle moved into the top header (compact variant of the existing .theme-switch/
+   .theme-option, reused as-is -- same selectors, same JS, no new colour literals). */
+.topbar-theme{margin-right:2px}
+.topbar-theme .theme-option{display:inline-flex;align-items:center;justify-content:center;padding:0;width:32px;min-height:32px}
+.topbar-theme .theme-option svg{width:16px;height:16px}
+
+/* v2.0.0: sidebar footer icon controls (change-password key link + logout button) made the same compact
+   square size so the row stops feeling crowded -- the logout <button> previously kept the generic button
+   rule's 10px/16px padding and 44px min-height, which is why it visually overwhelmed the adjacent icon link.
+   Only existing tokens reused (--sidebar-text-ddd via the pre-existing .sideuser>a rule, no new literals). */
+.sideuser-pw,.sideuser .logout-button{display:inline-flex;align-items:center;justify-content:center;min-height:32px;min-width:32px;padding:6px;margin:0}
+.sideuser-pw svg,.sideuser .logout-button svg{width:17px;height:17px}
+
+/* v2.0.0: General Settings "fnCtrl" tab group + breadcrumb, shared by settings/license/system-update/
+   update-database/integrity. Uses only existing tokens (--muted/--line/--accent/--ink), no new literals. */
+.admin-breadcrumb{font-size:12px;color:var(--muted);margin:0 0 10px}
+.admin-breadcrumb a{color:var(--muted);text-decoration:none}
+.admin-breadcrumb a:hover{color:var(--accent)}
+.admin-breadcrumb [aria-current="page"]{color:var(--ink);font-weight:600}
+.admin-fnctrl-tabs{display:flex;gap:4px;flex-wrap:wrap;border-bottom:1px solid var(--line);margin:0 0 20px;padding-bottom:0}
+.admin-fnctrl-tabs a{display:inline-flex;align-items:center;min-height:36px;padding:8px 12px;font:600 13px Inter,Arial;color:var(--muted);text-decoration:none;border-bottom:2px solid transparent;margin-bottom:-1px}
+.admin-fnctrl-tabs a:hover{color:var(--ink)}
+.admin-fnctrl-tabs a.active{color:var(--ink);border-bottom-color:var(--accent)}
+@media(max-width:760px){.admin-fnctrl-tabs{overflow-x:auto;flex-wrap:nowrap}}
+
+/* v2.0.0: row-actions "more" menu (Customers/Carriers) and the Import/Export dropdown, both a <details>
+   dropdown like the header's existing .profile-menu/.profile-dropdown, but scoped to their own classes
+   since they sit inside a table cell / toolbar rather than the topbar. Only existing tokens reused
+   (--surface/--line/--shadow/--ink/--surface-2), no new colour literals. */
+.row-menu{position:relative;display:inline-block}
+.row-menu>summary{cursor:pointer;list-style:none;min-width:36px;min-height:36px}
+.row-menu>summary::-webkit-details-marker{display:none}
+.row-menu-dropdown{position:absolute;right:0;top:calc(100% + 6px);z-index:30;min-width:170px;padding:6px;background:var(--surface);border:1px solid var(--line);border-radius:10px;box-shadow:var(--shadow);display:grid;gap:4px}
+.row-menu-dropdown a,.row-menu-dropdown button{display:block;width:100%;min-height:36px;padding:8px 10px;text-align:left;border:0;background:transparent;color:var(--ink);text-decoration:none;border-radius:6px;cursor:pointer;font:600 13px Inter,Arial}
+.row-menu-dropdown a:hover,.row-menu-dropdown button:hover{background:var(--surface-2)}
+.row-menu-dropdown form{margin:0}
+.import-export-menu{position:relative;display:inline-block}
+.import-export-menu>summary{cursor:pointer;list-style:none}
+.import-export-menu>summary::-webkit-details-marker{display:none}
+.import-export-dropdown{position:absolute;left:0;top:calc(100% + 6px);z-index:30;min-width:220px;padding:10px;background:var(--surface);border:1px solid var(--line);border-radius:10px;box-shadow:var(--shadow);display:grid;gap:10px}
+.import-export-dropdown a{display:block;padding:9px 10px;border-radius:6px;color:var(--ink);text-decoration:none;font:600 13px Inter,Arial}
+.import-export-dropdown a:hover{background:var(--surface-2)}
+.import-export-dropdown form{margin:0;display:grid;gap:8px}
+
+/* v2.0.0: History timeline visual hierarchy (session/system/operational) + "hide session events" filter
+   checkbox. Only existing tokens reused (--muted/--ink/--accent), no new colour literals -- --ink/--muted/
+   --accent are the general derived variables declared outside the DM-1 colour-token block (unlike the
+   hex-suffixed semantic tokens such as --warn-text-854d0e), so they stay unexpanded var() uses here. */
+.history-event{border-left:3px solid transparent;padding-left:10px}
+.history-cat-session{border-left-color:var(--muted)}
+.history-cat-system{border-left-color:var(--ink)}
+.history-cat-operational{border-left-color:var(--accent)}
+.history-cat-icon{display:inline-flex;width:16px;height:16px;flex:0 0 auto}
+.history-cat-icon svg{width:16px;height:16px}
+.history-cat-session .history-cat-icon{color:var(--muted)}
+.history-cat-system .history-cat-icon{color:var(--ink)}
+.history-cat-operational .history-cat-icon{color:var(--accent)}
+.history-hide-session-check{display:inline-flex;align-items:center;gap:6px;font-weight:400;min-height:44px}
+.history-hide-session-check input[type=checkbox]{width:18px;height:18px;min-height:0;margin:0}
+
+/* v2.0.0: global search "recent searches" dropdown (shown on focus when the field is empty, see app.js).
+   Only existing tokens reused (--surface/--line/--shadow/--ink/--surface-2), no new colour literals. */
+.global-search{position:relative}
+.global-search-recent{position:absolute;left:0;right:0;top:calc(100% + 8px);z-index:40;padding:6px;background:var(--surface);border:1px solid var(--line);border-radius:10px;box-shadow:var(--shadow);display:grid;gap:2px}
+.global-search-recent button{display:block;width:100%;min-height:36px;padding:8px 10px;text-align:left;border:0;background:transparent;color:var(--ink);border-radius:6px;cursor:pointer;font:600 13px Inter,Arial}
+.global-search-recent button:hover{background:var(--surface-2)}

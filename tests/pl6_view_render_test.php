@@ -136,6 +136,7 @@ function app_url(string $page='dashboard',array $params=[]): string { return 'in
 function csrf_field(): string { return '<input type="hidden" name="_csrf" value="test">'; }
 function page_header(string $title): void { echo '<!doctype html><html><body><h1>'.h($title).'</h1>'; }
 function page_footer(): void { echo '</body></html>'; }
+function admin_fnctrl_tabs(string $active): void {} // v2.0.0: real impl is in app/core/render.php, not loaded by this harness
 function get_shipment(string $sh): array|false {
     return ['sh'=>$sh,'rev'=>0,'company'=>'Example Customer BV','country_iso'=>'NL','crns'=>'CRN-123456, CRN-654321',
         'cmr_status'=>'Printed','loading_status'=>'Pending','pallets'=>2,'ctn'=>13,

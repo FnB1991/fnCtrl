@@ -4,15 +4,15 @@ Rollback is never automatic against production data. Every step below is run by 
 
 ## What can be rolled back, and how
 
-| Layer | Rollback available in 1.8.0 | How |
+| Layer | Rollback available in 2.1.2 | How |
 |---|---|---|
 | Application files | Yes, from the built-in updater | System update page (route `system-update`): "rollback latest files", with the admin password. It restores the files the last update replaced, from the verified copies it made. |
 | Application files (manual upgrade) | Yes, if you kept the old tree | Method B in `UPGRADE.md` made `<site>-backup-<previous-version>`. Stop the site, move the new tree aside, put the old one back. |
-| Database schema | **One additive migration in 1.8.0** (`023_shipment_create_attempts.sql`, a new table) | See "Database schema (migration 023)" below. Rolling back the application files does **not** by itself undo the migration. |
+| Database schema | **No new migration in 2.1.2** (it is a CSS/copy-only fix, see `CHANGELOG.md`). The most recent migrations are `024_saved_filters.sql`, `025_shipments_analytics_indexes.sql` and `026_reports_permissions.sql` (1.9.0) — all additive. | See "Database schema (migrations 023–026)" below. Rolling back the application files does **not** by itself undo a migration. |
 | Database data | Only by restoring a backup | See "Database restore" below. This loses every change made after the backup. |
 | `config.php` | Not changed by an update | Keep the copy you made before upgrading. |
 | TOTP key (`storage/secrets/totp.key`) | Not changed by an update | Restore only together with the database that holds the matching secrets. |
-| Dark-mode choice (`localStorage`, key `fnctrl-theme`) | Not applicable | Stored per browser, not per account or in the database. Rolling the application files back to 1.7.3 removes the Appearance control from Settings, but does not and cannot "roll back" a browser's own `localStorage` — the key is simply no longer read. No action needed. |
+| Dark-mode choice (`localStorage`, key `fnctrl-theme`) | Not applicable | Stored per browser, not per account or in the database. Rolling the application files back to an earlier release removes or changes the Appearance control depending on the target version, but does not and cannot "roll back" a browser's own `localStorage` — the key is simply read differently by the older code. No action needed. |
 
 ## 1. Roll back the application files (signed update path)
 
@@ -35,27 +35,141 @@ in `storage/updates/` before you change anything. Contact the supplier with that
 
 Keep `<site>-failed-<new-version>` until the rollback is confirmed. Delete it only after a successful run.
 
-## 3. Database schema (migration 023)
+## 3. Database schema (migrations 023–026)
 
-Rolling back the application files (sections 1–2) puts the 1.7.3 code back, but it does **not** touch the database.
-If migration `023_shipment_create_attempts.sql` already ran, the `shipment_create_attempts` table stays in the
-database after a files-only rollback. This is **safe to leave in place**: 1.7.3's code never references this
-table, so its presence is inert — nothing reads or writes it once the 1.8.0 files are gone. There is no need to
-roll back this migration just because the files were rolled back.
+This section covers only the migrations that are new relative to 1.7.3 — it is not a general statement that every
+historical migration in `sql/migrations/` is individually reversible; most are not covered here and should not be
+assumed to be.
 
-If you want to remove the table anyway (for example, to keep a 1.7.3 database byte-for-byte clean):
+Rolling back the application files (sections 1–2) does **not** by itself touch the database. If a migration newer
+than the version you are rolling back to has already run, its tables/columns stay in the database after a
+files-only rollback. This is generally **safe to leave in place** for every migration listed below, because each
+one is additive and the older code simply does not reference the new table or column — but the exact scope
+differs per migration, so treat "safe to leave" as per-migration, not blanket.
 
-1. Turn on maintenance mode. Make a fresh database backup first (this is a schema change).
-2. Confirm no 1.8.0 process still has the table open: `SELECT GET_LOCK('cmr_shipment_write',5);` should return `1`
-   immediately from a `mysql` client, confirming nothing is mid-write.
+- **`023_shipment_create_attempts.sql`** (1.8.0): adds `shipment_create_attempts`. Purely additive
+  (`CREATE TABLE IF NOT EXISTS`, no `ALTER` on any existing table). Inert once the 1.8.0+ files are gone — nothing
+  reads or writes it.
+- **`024_saved_filters.sql`**, **`025_shipments_analytics_indexes.sql`**, **`026_reports_permissions.sql`** (1.9.0):
+  `024` adds a new `saved_filters` table; `025` adds indexes only (`shipments.loaded_at`, `shipments.loaded_carrier`
+  — no new column, no data change); `026` adds the `reports.view`/`reports.export` permission rows. All three are
+  additive and specific to the Analytics module (`/reports`); code from before 1.9.0 does not reference any of
+  them.
+
+If you want to remove one of these anyway (for example, to keep an older database byte-for-byte clean), each
+migration has its own exact procedure below — they are **not** interchangeable: `023`/`024` drop a table, `025`
+drops two indexes, and `026` deletes specific permission rows. In every case:
+
+- Make a **verified** database backup first (confirm the dump file exists and is non-empty before proceeding —
+  this is a schema or permissions change, not something to undo from memory).
+- Do the work in maintenance mode, or in an equivalent operational window where you are certain no user session is
+  active against the affected table.
+- Before running anything, query the current state of what you are about to remove (commands given per migration
+  below) so you know exactly what is there, not just what the migration originally inserted.
+- Rolling back the **application files** (sections 1–2) and rolling back the **database schema** (this section)
+  are two independent actions. Reverting the files never reverts the database by itself, and reverting one of
+  these migrations never reverts the files — do only the one you actually need.
+- This section does not imply that every historical migration in `sql/migrations/` is reversible in this way; it
+  covers only these four.
+
+### 023 — `shipment_create_attempts`
+
+The lock check below is **specific to this migration only**, because `shipment_create_attempts` is written during
+shipment creation under the same named lock the shipment-write code already uses
+(`cmr_shipment_write`, see `app/core/shipments.php`). It does not apply to, and verifies nothing about, migrations
+024, 025 or 026 below — each of those touches a different table with no relationship to this lock.
+
+1. Turn on maintenance mode. Make a fresh, verified database backup first.
+2. Confirm no current process still has the table open: `SELECT GET_LOCK('cmr_shipment_write',5);` should return
+   `1` immediately from a `mysql` client, confirming nothing is mid-write.
 3. `DROP TABLE shipment_create_attempts;`
 4. Also remove its row from `schema_migrations`: `DELETE FROM schema_migrations WHERE version='023_shipment_create_attempts.sql';`
-   — otherwise a future re-upgrade to 1.8.0 or later will skip re-creating the table, believing it was already applied.
+   — otherwise a future re-upgrade will skip re-creating the table, believing it was already applied.
 5. Leave maintenance mode, then test login and one shipment.
 
-This migration is purely additive (`CREATE TABLE IF NOT EXISTS`, no `ALTER` on any existing table), so dropping it
-never risks data in `shipments`, `shipment_refs`, `pallets`, `customers`, or `history` — the foreign key it adds
-(`shipment_create_attempts.sh → shipments.sh`) is `ON DELETE SET NULL` and lives entirely on the new table's side.
+Purely additive (`CREATE TABLE IF NOT EXISTS`, no `ALTER` on any existing table). The foreign key it adds
+(`shipment_create_attempts.sh → shipments.sh`) is `ON DELETE SET NULL` and lives entirely on this table's own
+side, so dropping it never risks data in `shipments`.
+
+### 024 — `saved_filters`
+
+1. Turn on maintenance mode. Make a fresh, verified database backup first.
+2. Check what is actually stored before deleting it: `SELECT user_id, name, created_at FROM saved_filters;` — these
+   are user-created, per-user convenience data (saved Analytics filter combinations); review whether anyone
+   actually has rows worth keeping a copy of before you proceed.
+3. `DROP TABLE saved_filters;`
+4. Also remove its row from `schema_migrations`: `DELETE FROM schema_migrations WHERE version='024_saved_filters.sql';`
+5. Leave maintenance mode.
+
+Purely additive (`CREATE TABLE IF NOT EXISTS`, no `ALTER` on any existing table). Its foreign key
+(`saved_filters.user_id → users.id`) is `ON DELETE CASCADE` and lives entirely on this table's own side — dropping
+`saved_filters` never risks data in `users` or anywhere else.
+
+### 025 — `shipments.idx_ship_loaded_at` / `shipments.idx_ship_loaded_carrier`
+
+Verified directly against `sql/migrations/025_shipments_analytics_indexes.sql`: it runs
+`ALTER TABLE shipments ADD INDEX IF NOT EXISTS idx_ship_loaded_at (loaded_at), ADD INDEX IF NOT EXISTS
+idx_ship_loaded_carrier (loaded_carrier);` — two secondary indexes on the existing `shipments` table, no new
+column and no new table. The migration's own file carries the matching rollback comment, reproduced here:
+
+1. Turn on maintenance mode, or confirm you are doing this outside an active loading window (`shipments` is a live
+   table). Make a fresh, verified database backup first.
+2. Confirm the indexes exist and get their current definition: `SHOW INDEX FROM shipments WHERE Key_name IN
+   ('idx_ship_loaded_at','idx_ship_loaded_carrier');`
+3. `DROP INDEX idx_ship_loaded_at ON shipments;`
+4. `DROP INDEX idx_ship_loaded_carrier ON shipments;`
+5. Also remove its row from `schema_migrations`: `DELETE FROM schema_migrations WHERE version='025_shipments_analytics_indexes.sql';`
+6. Leave maintenance mode.
+
+Dropping a secondary index never deletes or changes any row's data — this only affects query performance, never
+correctness. Do **not** drop `idx_ship_customer` or any index backing `fk_ship_customer`: that one is not from
+this migration (the migration's own comment explains it was deliberately left out, since InnoDB already requires
+and auto-creates an index for that foreign key) and dropping it would be an unrelated, unapproved schema change.
+
+### 026 — `role_permissions` (`reports.view`, `reports.export`)
+
+Verified directly against `sql/migrations/026_reports_permissions.sql`: it runs, for every role except `admin`,
+`INSERT IGNORE INTO role_permissions(role_key,perm,allowed) SELECT `key`, 'reports.view', 0 FROM roles WHERE `key`
+<> 'admin';` and the same for `'reports.export'` — i.e. it only ever inserts rows with `allowed=0` for non-admin
+roles, using `INSERT IGNORE` so it never overwrites a row that already existed.
+
+**This one does not have a clean, fully safe rollback**, and that needs to be understood before running anything:
+`role_permissions` has no column recording when or how a row was set (schema: `role_key, perm, allowed`, primary
+key `(role_key, perm)` — see `sql/schema.sql`). Once this migration runs, there is **no way to tell, from the
+database alone, which `reports.view`/`reports.export` rows still hold the value this migration inserted and which
+were later changed** — for example, if an admin used the Users/Roles screen afterward to deliberately grant
+`reports.view` to Operator, that change is stored in the exact same row, with the exact same `(role_key, perm)`
+key, as the one this migration created. A blanket delete cannot distinguish the two.
+
+1. Turn on maintenance mode, or confirm no one is actively editing role permissions. Make a fresh, verified
+   database backup first.
+2. **Before deleting anything**, capture the current state: `SELECT role_key, perm, allowed FROM role_permissions
+   WHERE perm IN ('reports.view','reports.export');` — save this output. Compare it against what you expect from
+   this migration alone (every non-admin role, `allowed=0`). If any row shows `allowed=1`, or a role you did not
+   expect, someone has changed it since — rolling back will silently remove that deliberate change along with the
+   migration's own rows, since the two are indistinguishable in storage.
+3. If you have confirmed no row was independently modified (all non-admin rows show `allowed=0`, matching what the
+   migration inserted), remove only these two permissions' rows:
+   `DELETE FROM role_permissions WHERE perm IN ('reports.view','reports.export');`
+4. If any row *was* independently modified and you still need to roll back, do not run the blanket delete above —
+   instead delete only the specific `(role_key, perm)` rows that match the migration's original values, keeping
+   the ones that were changed on purpose, or restore the correct values by hand from your backup and the list you
+   captured in step 2.
+5. Also remove its row from `schema_migrations`: `DELETE FROM schema_migrations WHERE version='026_reports_permissions.sql';`
+6. Leave maintenance mode.
+
+Removing these rows does not break anything by itself: `permission_default()` in `app/core/auth.php` already
+returns `false` for any `reports.*` permission for a non-admin role when no row exists, so the application's
+behaviour after this rollback is the same as before the row existed — denied by default for non-admin. The
+Analytics module's licence gate (`license_perm_allowed()`) is unrelated to this table and is not affected either
+way.
+
+### General notes
+
+Each of the four migrations above is additive on its own terms (a new table, a new table, two new indexes, or new
+permission rows), so none of them risks data in `shipments`, `shipment_refs`, `pallets`, `customers`, or `history`
+directly. That said, as shown for `026`, "additive" does not automatically mean "the rollback is risk-free" once
+other, unrelated changes have been made to the same table afterward — check before you delete, every time.
 
 ## 4. Database restore (last resort)
 

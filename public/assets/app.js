@@ -1,5 +1,23 @@
 document.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&!e.altKey&&e.key.toLowerCase()==='k'){const search=document.getElementById('global-search-input');if(!search)return;e.preventDefault();search.focus();search.select();}});
 
+// v2.0.0: "/" shortcut (GitHub/Slack-style) focuses global search, unless the user is already typing
+// somewhere else. "Recent searches" dropdown reads/writes a small localStorage list; shown on focus
+// when the field is empty, hidden on blur/Escape/outside click or once the user starts typing.
+document.addEventListener('keydown',e=>{if(e.key!=='/'||e.ctrlKey||e.metaKey||e.altKey)return;const active=document.activeElement;const tag=active&&active.tagName?active.tagName.toLowerCase():'';if(tag==='input'||tag==='textarea'||tag==='select'||(active&&active.isContentEditable))return;const search=document.getElementById('global-search-input');if(!search)return;e.preventDefault();search.focus();search.select();});
+(function(){
+ const RECENT_KEY='fnctrl_recent_searches',RECENT_MAX=5;
+ function getRecent(){try{const v=JSON.parse(localStorage.getItem(RECENT_KEY)||'[]');return Array.isArray(v)?v.filter(x=>typeof x==='string'&&x.trim()!==''):[];}catch(e){return [];}}
+ function saveRecent(q){q=(q||'').trim();if(q==='')return;let list=getRecent().filter(x=>x!==q);list.unshift(q);try{localStorage.setItem(RECENT_KEY,JSON.stringify(list.slice(0,RECENT_MAX)));}catch(e){}}
+ function escapeHtml(s){return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}
+ function renderRecent(){const input=document.getElementById('global-search-input'),box=document.getElementById('global-search-recent');if(!input||!box)return;const list=getRecent();if(!list.length||input.value.trim()!==''){box.hidden=true;box.innerHTML='';return;}box.innerHTML=list.map(q=>'<button type="button">'+escapeHtml(q)+'</button>').join('');box.hidden=false;}
+ function hideRecent(){const box=document.getElementById('global-search-recent');if(box)box.hidden=true;}
+ document.addEventListener('focusin',e=>{if(e.target&&e.target.id==='global-search-input')renderRecent();});
+ document.addEventListener('input',e=>{if(e.target&&e.target.id==='global-search-input')renderRecent();});
+ document.addEventListener('keydown',e=>{if(e.key==='Escape')hideRecent();});
+ document.addEventListener('click',e=>{const box=document.getElementById('global-search-recent');if(!box)return;const btn=e.target.closest&&e.target.closest('#global-search-recent button');if(btn){const input=document.getElementById('global-search-input');if(input){input.value=btn.textContent;const form=input.closest('form');if(form)form.submit();}return;}if(e.target.id!=='global-search-input'&&!box.contains(e.target))hideRecent();});
+ document.addEventListener('submit',e=>{const form=e.target;if(form&&form.classList&&form.classList.contains('global-search')){const input=document.getElementById('global-search-input');if(input)saveRecent(input.value);}});
+})();
+
 function loadingBatchScannable(x){return (Number(x.pallet_total)||0)===0||(Number(x.pallet_scanned)||0)>=(Number(x.pallet_total)||0);}
 function updateLoadingBatchBar(){const bar=document.getElementById('loading-batch-bar');if(!bar)return;const checked=[...document.querySelectorAll('.loading-batch-check:checked')];const openBtn=document.getElementById('loading-batch-open');const scanBtn=document.getElementById('loading-batch-scan-open');const countEl=bar.querySelector('[data-batch-count]');
  // 2026-11-24 (post-release review): the bar used to be removed from the layout (bar.hidden=...), which shifted every

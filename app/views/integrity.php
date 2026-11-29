@@ -13,7 +13,7 @@ $actual=[];foreach(['app','public','lang','bin'] as $dir){$base=$root.'/'.$dir;i
 $ignored=array_values(array_unique($ignored));sort($ignored,SORT_STRING);
 $rows=[];foreach($expected as $path=>$hash)$rows[$path]=!isset($actual[$path])?'missing':(hash_equals($hash,$actual[$path])?'OK':'modified');foreach($actual as $path=>$hash)if(!isset($rows[$path]))$rows[$path]='extra';$counts=['OK'=>0,'modified'=>0,'missing'=>0,'extra'=>0];foreach($rows as $v)$counts[$v]++;
 $labels=['OK'=>'integrity_ok','modified'=>'integrity_modified','missing'=>'integrity_missing','extra'=>'integrity_extra'];$ipInfo=client_ip_info();$phpUser=function_exists('posix_geteuid')&&function_exists('posix_getpwuid')?(posix_getpwuid(posix_geteuid())['name']??'unknown'):get_current_user();$op=ini_get('opcache.enable');$validate=ini_get('opcache.validate_timestamps');$paths=['storage','storage/updates','storage/updates/incoming','storage/updates/backup','storage/updates/staging','storage/backups','app','public','lang'];
-page_header(t('admin_integrity'));
+page_header(t('admin_integrity'));admin_fnctrl_tabs('integrity');
 $hasProblems=($counts['modified']+$counts['missing']+$counts['extra'])>0;
 $summary=is_file($baseline)?(!$hasProblems?t('integrity_all_match',['count'=>(string)$counts['OK'],'version'=>$version]):((int)$counts['OK'].' '.t('integrity_summary').' '.$version)):'<span class="alert warn">'.h(t('integrity_no_baseline')).'</span>';
 echo '<section class="card"><h2>'.h(t('integrity_version')).' '.h($version).'</h2><p>'.($hasProblems||!is_file($baseline)?$summary:h($summary)).'</p><div class="kpi-grid">';foreach($counts as $k=>$v)echo '<div class="kpi"><small>'.h(t($labels[$k])).'</small><strong>'.(int)$v.'</strong></div>';echo '</div></section>';

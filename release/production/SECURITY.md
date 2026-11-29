@@ -1,15 +1,25 @@
-# fnControl 1.8.0 — security
+# fnControl 2.1.2 — security
 
 This document lists the controls in the code, the configuration the owner must check, and the risks that remain.
 It was originally written from the code as it was in 1.7.1 (incident-remediation candidate, 2026-11-23/24 — base
 1.7.0 plus the A-01, A-04, A-05, A-09 through A-12 fixes below), reviewed again at 1.7.3 (2026-11-25): the
 1.7.2/1.7.3 changes were a reference-format parsing fix and two UI fixes, neither touching anything in this
-document, so no control below changed — and reviewed again at 1.8.0 (2026-11-25): the two 1.8.0 changes are a
+document, so no control below changed — reviewed again at 1.8.0 (2026-11-25): the two 1.8.0 changes are a
 dark-mode toggle (purely client-side, `localStorage`-only, loaded as an external script with no inline script and
 no change to the CSP `script-src`/`style-src` policy below) and a shipment-creation idempotency fix (a new,
 additive-only database table plus a server-side atomic claim/replay check; a data-integrity fix for a
-double-submission bug, not a security control, per `CHANGELOG.md`). Neither changes any control below. Each
-control below was read in the source; where a control depends on a database or a server setting that could not be
+double-submission bug, not a security control, per `CHANGELOG.md`) — reviewed again at 1.9.0/2.0.0/2.1.0: the new
+Analytics module (1.9.0) is gated the same way as every other licensed module (`license_perm_allowed()` ahead of
+any role/permission check, see "Authorisation" below) and adds no new kind of control; 2.0.0 is a navigation/layout
+redesign with, by its own release notes, no new permissions and no database migrations; 2.1.0 only changes which
+already-authenticated admins can see which "What's new" items, a display-layer filter with no effect on any
+control below — none of the three changed anything in this document — reviewed again at 2.1.1 (2026-11-28): fixes
+SEC-01, a real throttle-bypass bug in the login flow (see "Fixed since 1.6.1" below for exactly what changed and
+what did not) — reviewed again at 2.1.2 (2026-11-29): a CSS fix (`.carrier-address{display:block}` in
+`public/assets/app.css`) and a lang-string fix (the Analytics "By status" footnote, `lang/{en,pt,nl}.php` and
+`app/views/reports.php`) found in a post-release UI/UX audit; neither touches any control, any output-encoding
+path, or any data this document covers — no control below changed. Each control below was read in the source;
+where a control depends on a database or a server setting that could not be
 run here, it says so.
 
 ## 1. Controls in the code
@@ -21,7 +31,7 @@ run here, it says so.
 | CSRF | Every POST route checks a per-session token with `hash_equals`. Logout is POST-only. | `csrf_check()` in `app/core/helpers.php`; 17 POST handler files |
 | Sessions | Name `__Host-fnc`, `Secure`, `HttpOnly`, `SameSite=Lax`, strict mode, `session_regenerate_id` at login and after the second factor. Idle timeout (5–480 min) and absolute timeout (1–24 h). Sessions are listed in `user_sessions` and can be revoked by a global version. | `app/core/bootstrap.php`, `app/core/auth.php` |
 | Passwords | `password_hash` / `password_verify` (PASSWORD_DEFAULT). Timing-equal dummy hash for unknown users. 10+ characters, letters and digits required, and (since 1.7.1) a common-weak-password blocklist checked after folding case/separators/leetspeak. | `app/core/auth.php`, `app/core/helpers.php` |
-| Login throttling | Per IP+login: 5 failures in 15 min blocks 15 min. Per IP: 20 failures in 15 min. Per login: delay after 30 failures. Per account across any source IP (since 1.7.1): hard 15-min block after 50 failures in 15 min, closing the distributed-credential-stuffing gap described under F-09. Failures logged. | `app/core/auth.php` |
+| Login throttling | Per IP+login: 5 failures in 15 min blocks 15 min. Per IP: 20 failures in 15 min. Per login: delay after 30 failures. Per account across any source IP (since 1.7.1): hard 15-min block after 50 failures in 15 min, closing the distributed-credential-stuffing gap described under F-09. Failures logged. Since 2.1.1 (SEC-01), the per-IP+login failure counter is cleared only after a complete sign-in — password, and a valid second-factor code when 2FA is enabled — not after the password step alone, so a correct password no longer resets the throttle while 2FA guessing continues. | `app/core/auth.php` |
 | Two-step login | TOTP (RFC 6238) for users who enabled it. Admins are required to enable it when the server can store secrets. Trusted-device cookie for 30 days. Replay protection with `totp_last_step`. | `app/core/totp.php` |
 | TOTP secrets | Encrypted with libsodium `secretbox`. Key 32 random bytes in `storage/secrets/totp.key` (mode 0600). Symlinks refused. | `app/core/totp.php` |
 | Authorisation | Server-side `can()` and `require_perm()` on every page and endpoint. Per-user and per-role permissions with dependencies. Licence can only remove permissions. | `app/core/auth.php` |
@@ -106,8 +116,18 @@ run here, it says so.
   toggle that used `style="display:none"`), or, for the one genuinely per-request/dynamic case (the CMR label
   preview's field positions), a `<style>` block carrying the existing per-request CSP nonce. `style-src` now reads
   `'self' 'nonce-<random>'` with no `'unsafe-inline'`. See `tests/pl7_static_test.php`.
+- SEC-01 (the two-factor login throttle could be reset by the attacker): fixed in 2.1.1. `attempt_login()` cleared
+  the `login_attempts` failure counter right after password verification succeeded, even while the second factor
+  was still pending. Wrong TOTP codes are recorded in that same table, so someone who already had the password
+  could repeatedly clear the counter by re-submitting it between guesses, so the 5-failures/15-minute lockout
+  never actually triggered against a sustained TOTP-guessing attempt. The counter is now cleared only after a
+  COMPLETE sign-in (password, and a valid second-factor code when 2FA is enabled), via a new
+  `login_failures_clear()` helper called from `attempt_login()`'s trusted-device and no-2FA branches and from
+  `totp_verify_pending_login()` in `app/core/totp.php`. This only restores the intended throttle on the sign-in
+  flow itself; it does not change the per-IP, per-login, or per-account throttle thresholds described above (F-09),
+  and it does not add a new control — it fixes a gap in an existing one. See `tests/totp_login_flow_test.php`.
 
 ## 5. Reporting a problem
 
 Report suspected vulnerabilities to the supplier. Do not post exploit details in tickets, chat, or the repository.
-Include the version (1.8.0), what you did, and what you saw. Do not include real customer data.
+Include the version (2.1.2), what you did, and what you saw. Do not include real customer data.

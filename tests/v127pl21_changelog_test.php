@@ -6,15 +6,18 @@ function check(string $name,bool $ok):void{global $fail;echo ($ok?'PASS':'FAIL')
 $data=require "$root/app/data/changelog.php";
 $versions=array_column($data,'version');
 check('one entry per version, no separate patch levels',!array_filter($versions,fn($v)=>str_contains($v,'-pl')||str_contains($v,'-alpha'))&&count($versions)===count(array_unique($versions)));
-check('newest first: 1.9.0, 1.8.0, 1.7.3, 1.7.2, 1.7.1',($versions[0]??'')==='1.9.0'&&($versions[1]??'')==='1.8.0'&&($versions[2]??'')==='1.7.3'&&($versions[3]??'')==='1.7.2'&&($versions[4]??'')==='1.7.1');
+check('newest first: 2.1.2, 2.1.1, 2.1.0, 2.0.0, 1.9.0, 1.8.0, 1.7.3, 1.7.2, 1.7.1',($versions[0]??'')==='2.1.2'&&($versions[1]??'')==='2.1.1'&&($versions[2]??'')==='2.1.0'&&($versions[3]??'')==='2.0.0'&&($versions[4]??'')==='1.9.0'&&($versions[5]??'')==='1.8.0'&&($versions[6]??'')==='1.7.3'&&($versions[7]??'')==='1.7.2');
 $allItems=array_merge(...array_column($data,'items'));
 check('every item has type new/improved/fixed and EN/PT/NL text',!array_filter($allItems,fn($i)=>!in_array($i['type']??'',['new','improved','fixed'],true)||trim($i['en']??'')===''||trim($i['pt']??'')===''||trim($i['nl']??'')===''));
 $adminWords='/\b(admin|admins|administrador|beheerder|updater|update package|atualizaç|database|banco de dados|permission|permiss|protected|protegid|review queue|fila de revis|merge|junção|CSV import|history record|OSM failure|Nominatim|migration|migraç|Page setup|Ajustes de página)\b/iu';
-$admin=array_filter($allItems,fn($i)=>preg_match($adminWords,$i['en'].' '.$i['pt']));
-check('no admin-only or technical items'.($admin?': '.implode(' | ',array_map(fn($i)=>$i['en'],$admin)):''),!$admin);
-check('1.2.7 mentions the shipment-page confirmation fix',(bool)array_filter($data[6]['items'],fn($i)=>str_contains($i['en'],'Mark loaded')));
+$userFacingItems=array_filter($allItems,fn($i)=>($i['audience']??'user')==='user');
+$admin=array_filter($userFacingItems,fn($i)=>preg_match($adminWords,$i['en'].' '.$i['pt']));
+check('no admin-only or technical items outside audience=admin'.($admin?': '.implode(' | ',array_map(fn($i)=>$i['en'],$admin)):''),!$admin);
+check('1.2.7 mentions the shipment-page confirmation fix',(bool)array_filter($data[13]['items'],fn($i)=>str_contains($i['en'],'Mark loaded')));
+check('1.6.0 licence-page redesign is admin-only',($data[9]['version']??'')==='1.6.0'&&!array_filter($data[9]['items'],fn($i)=>($i['audience']??'user')==='user'));
 // render the page with a simulated updater history
-function require_login():array{return ['id'=>1];}
+$GLOBALS['__role']='';
+function require_login():array{return ['id'=>1,'role'=>$GLOBALS['__role']];}
 function current_lang():string{return 'pt';}
 function t(string $k,array $v=[]):string{return $k;}
 function h(string $s):string{return htmlspecialchars($s,ENT_QUOTES);}
@@ -24,7 +27,10 @@ file_put_contents($log,json_encode([['status'=>'applied','to'=>'1.2.7-pl13','at'
 function update_history_file():string{return $GLOBALS['log'];}
 ob_start();require "$root/app/views/changelog.php";$html=(string)ob_get_clean();@unlink($log);
 preg_match_all('#<section class="card changelog-version">(.*?)</section>#s',$html,$m);$cards=[];foreach($m[1] as $c){preg_match('#<h2>(.*?)</h2>#',$c,$hh);$cards[$hh[1]??'']=$c;}
-check('page renders one card per version',count($cards)===count($data));
+$fullyAdminVersions=count(array_filter($data,fn($v)=>!array_filter($v['items'],fn($i)=>($i['audience']??'user')==='user')));
+check('non-admin: page renders one card per version except fully-admin versions',count($cards)===count($data)-$fullyAdminVersions);
+check('non-admin: 1.6.0 (fully admin) has no card',!isset($cards['1.6.0']));
+check('non-admin: 1.5.0 card shows only the user-facing item',isset($cards['1.5.0'])&&!str_contains($cards['1.5.0'],'verificação online')&&str_contains($cards['1.5.0'],'modo somente leitura'));
 // v1.4.0-pl1: follow the real VERSION; a version with no user-visible change has no card and therefore no pill
 $installedFamily=preg_replace('/-.*$/','',trim((string)file_get_contents("$root/VERSION")));
 check('installed pill only on the installed version (VERSION family '.$installedFamily.')',isset($cards[$installedFamily])?(str_contains($cards[$installedFamily],'<span class="pill success">installed</span>')&&substr_count($html,'pill success')===1):substr_count($html,'pill success')===0);
@@ -32,4 +38,13 @@ check('date = latest APPLIED patch level of the version (1.2.7 -> 19-11-2026, fa
 check('1.2.6 date from its latest patch level (pl6 -> 17-11-2026)',str_contains($cards['1.2.6']??'','<time>17-11-2026</time>'));
 check('version without updater record shows "date not recorded"',str_contains($cards['1.2.5']??'','<time>date_not_recorded</time>'));
 check('texts shown in the user language (pt)',str_contains($html,'As confirmações de Marcar como carregado'));
+// admin re-render: every version, including fully-admin ones, gets a card, and admin-only items are visible
+$GLOBALS['__role']='admin';
+$log2=sys_get_temp_dir().'/fnctrl-pl21-updates-'.bin2hex(random_bytes(3)).'.json';
+file_put_contents($log2,json_encode([]));
+$GLOBALS['log']=$log2;
+ob_start();require "$root/app/views/changelog.php";$htmlAdmin=(string)ob_get_clean();@unlink($log2);
+preg_match_all('#<section class="card changelog-version">(.*?)</section>#s',$htmlAdmin,$m2);$cardsAdmin=[];foreach($m2[1] as $c){preg_match('#<h2>(.*?)</h2>#',$c,$hh);$cardsAdmin[$hh[1]??'']=$c;}
+check('admin: page renders a card for every version, including fully-admin 1.6.0',count($cardsAdmin)===count($data)&&isset($cardsAdmin['1.6.0']));
+check('admin: 1.5.0 card shows both the user item and the admin-only item',isset($cardsAdmin['1.5.0'])&&str_contains($cardsAdmin['1.5.0'],'modo somente leitura')&&str_contains($cardsAdmin['1.5.0'],'verificação online'));
 exit($fail?1:0);

@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 return [
-'dashboard'=>'Dashboard','new_cmr'=>'Nieuwe CMR','shipments'=>'Zendingen','loading'=>'Laden','customers'=>'Klanten','carriers'=>'Vervoerders',
+'dashboard'=>'Dashboard','new_cmr'=>'Nieuwe CMR','shipments'=>'Zendingen','loading'=>'Laden','customers'=>'Klanten','carriers'=>'Vervoerders','nav_outbound'=>'Uitgaand','dashboard_view_loaded_today'=>'Vandaag geladen bekijken','admin_general_settings'=>'Algemene instellingen','admin_fnctrl_tab'=>'fnCtrl','settings_tab_company'=>'Bedrijf','settings_tab_reference'=>'Referentieformaat','settings_tab_system'=>'Systeem','import_export'=>'Importeren / Exporteren','breadcrumb'=>'Kruimelpad',
 'users'=>'Gebruikers','settings'=>'Instellingen','history'=>'Geschiedenis','welcome'=>'Magazijnoverzicht','pending'=>'Wacht op laden','loaded_today'=>'Vandaag geladen','cmrs_today'=>'CMR vandaag','cancelled'=>'Geannuleerd',
 'new_shipment'=>'Zending aanmaken','save_cmr'=>'Opslaan en CMR maken (PDF)','labels'=>'Labels maken (PDF)','both'=>'Opslaan en beide maken','company'=>'Klantbedrijf',
 'goods'=>'Goederen','carrier'=>'Geplande vervoerder','date'=>'CMR-datum','date_from'=>'Vanaf datum','date_to'=>'Tot datum','instructions'=>'Extra instructies (max. 4 regels)','references'=>'Referenties (CRN / PO)','search'=>'Zoeken',
@@ -108,6 +108,7 @@ return [
 'admin_section' => 'BEHEER',
 'update_database' => 'Database',
 'global_search' => 'Zoek SH, CRN, klant of vervoerder…',
+'search_recent' => 'Recente zoekopdrachten',
 'manual' => 'Handmatig',
 'manual_sh' => 'Handmatige SH maken',
 'manual_reason' => 'Reden (5–200 tekens)',
@@ -359,7 +360,6 @@ return [
 'company_section'=>'Bedrijf',
 'cmr_section'=>'CMR',
 'label_section'=>'Label',
-'appearance_section'=>'Weergave',
 'theme_label'=>'Kleurthema',
 'theme_light'=>'Licht',
 'theme_dark'=>'Donker',
@@ -833,6 +833,10 @@ return [
 'history_reason' => 'Reden',
 'history_technical_details' => 'Technische details',
 'history_details_toggle' => 'Technische details',
+'history_hide_session' => 'Sessiegebeurtenissen verbergen (login/logout)',
+'history_cat_session' => 'Sessiegebeurtenis',
+'history_cat_system' => 'Systeemgebeurtenis',
+'history_cat_operational' => 'Operationele gebeurtenis',
 'field_pallets' => 'Pallets',
 'field_quantity' => 'Aantal',
 'field_carrier' => 'Vervoerder',
@@ -1563,6 +1567,7 @@ Het databasewachtwoord wordt onzichtbaar ingetypt of gelezen uit FNCONTROL_DB_PA
 'report_status_breakdown'=>'Per status',
 'report_group_results'=>'Uitsplitsing',
 'report_share'=>'% van totaal',
+'report_status_formula'=>'"{printed}" is gelijk aan {pending} plus {partial} plus {loaded}. Zendingen met status {cancelled} worden afzonderlijk weergegeven, als {share}.',
 'report_save_filter'=>'Dit filter opslaan',
 'report_filter_name_placeholder'=>'Filternaam',
 'report_saved_filters'=>'Opgeslagen filters',

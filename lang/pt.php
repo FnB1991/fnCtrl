@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 return [
-'dashboard'=>'Painel','new_cmr'=>'Novo CMR','shipments'=>'Envios','loading'=>'Carregamento','customers'=>'Clientes','carriers'=>'Transportadoras',
+'dashboard'=>'Painel','new_cmr'=>'Novo CMR','shipments'=>'Envios','loading'=>'Carregamento','customers'=>'Clientes','carriers'=>'Transportadoras','nav_outbound'=>'Expedição','dashboard_view_loaded_today'=>'Ver carregados hoje','admin_general_settings'=>'Configurações gerais','admin_fnctrl_tab'=>'fnCtrl','settings_tab_company'=>'Empresa','settings_tab_reference'=>'Formato de referência','settings_tab_system'=>'Sistema','import_export'=>'Importar / Exportar','breadcrumb'=>'Navegação estrutural',
 'users'=>'Usuários','settings'=>'Configurações','history'=>'Histórico','welcome'=>'Visão geral do armazém','pending'=>'Aguardando carregamento','loaded_today'=>'Carregados hoje','cmrs_today'=>'CMRs hoje','cancelled'=>'Cancelados',
 'new_shipment'=>'Criar envio','save_cmr'=>'Salvar e gerar CMR (PDF)','labels'=>'Gerar etiquetas (PDF)','both'=>'Salvar e gerar ambos','company'=>'Empresa destinatária',
 'goods'=>'Mercadoria','carrier'=>'Transportadora planejada','date'=>'Data do CMR','date_from'=>'Data inicial','date_to'=>'Data final','instructions'=>'Instruções adicionais (máx. 4 linhas)','references'=>'Referências (CRN / PO)','search'=>'Pesquisar',
@@ -108,6 +108,7 @@ return [
 'admin_section' => 'ADMINISTRAÇÃO',
 'update_database' => 'Banco de dados',
 'global_search' => 'Buscar SH, CRN, cliente ou transportadora…',
+'search_recent' => 'Buscas recentes',
 'manual' => 'Manual',
 'manual_sh' => 'Criar SH manual',
 'manual_reason' => 'Motivo (5–200 caracteres)',
@@ -357,7 +358,6 @@ return [
 'status_loaded'=>'Carregado',
 'no_label_logo'=>'Sem logo da etiqueta. O nome e o endereço da empresa serão impressos como texto.',
 'company_section'=>'Empresa',
-'appearance_section'=>'Aparência',
 'theme_label'=>'Tema de cores',
 'theme_light'=>'Claro',
 'theme_dark'=>'Escuro',
@@ -833,6 +833,10 @@ return [
 'history_reason' => 'Motivo',
 'history_technical_details' => 'Detalhes técnicos',
 'history_details_toggle' => 'Detalhes técnicos',
+'history_hide_session' => 'Ocultar eventos de sessão (login/logout)',
+'history_cat_session' => 'Evento de sessão',
+'history_cat_system' => 'Evento de sistema',
+'history_cat_operational' => 'Evento operacional',
 'field_pallets' => 'Paletes',
 'field_quantity' => 'Quantidade',
 'field_carrier' => 'Transportadora',
@@ -1563,6 +1567,7 @@ A senha do banco é digitada sem aparecer ou lida de FNCONTROL_DB_PASS; ela nunc
 'report_status_breakdown'=>'Por status',
 'report_group_results'=>'Detalhamento',
 'report_share'=>'% do total',
+'report_status_formula'=>'"{printed}" é igual a {pending} mais {partial} mais {loaded}. As remessas com status {cancelled} são exibidas separadamente, como {share}.',
 'report_save_filter'=>'Salvar este filtro',
 'report_filter_name_placeholder'=>'Nome do filtro',
 'report_saved_filters'=>'Filtros salvos',
