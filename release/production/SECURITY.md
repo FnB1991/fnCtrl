@@ -1,4 +1,4 @@
-# fnControl 2.1.1 — security
+# fnControl 2.1.2 — security
 
 This document lists the controls in the code, the configuration the owner must check, and the risks that remain.
 It was originally written from the code as it was in 1.7.1 (incident-remediation candidate, 2026-11-23/24 — base
@@ -13,10 +13,13 @@ Analytics module (1.9.0) is gated the same way as every other licensed module (`
 any role/permission check, see "Authorisation" below) and adds no new kind of control; 2.0.0 is a navigation/layout
 redesign with, by its own release notes, no new permissions and no database migrations; 2.1.0 only changes which
 already-authenticated admins can see which "What's new" items, a display-layer filter with no effect on any
-control below — none of the three changed anything in this document — and reviewed again at 2.1.1 (2026-11-28):
-fixes SEC-01, a real throttle-bypass bug in the login flow (see "Fixed since 1.6.1" below for exactly what changed
-and what did not). Each control below was read in the source; where a control depends on a database or a server
-setting that could not be
+control below — none of the three changed anything in this document — reviewed again at 2.1.1 (2026-11-28): fixes
+SEC-01, a real throttle-bypass bug in the login flow (see "Fixed since 1.6.1" below for exactly what changed and
+what did not) — reviewed again at 2.1.2 (2026-11-29): a CSS fix (`.carrier-address{display:block}` in
+`public/assets/app.css`) and a lang-string fix (the Analytics "By status" footnote, `lang/{en,pt,nl}.php` and
+`app/views/reports.php`) found in a post-release UI/UX audit; neither touches any control, any output-encoding
+path, or any data this document covers — no control below changed. Each control below was read in the source;
+where a control depends on a database or a server setting that could not be
 run here, it says so.
 
 ## 1. Controls in the code
@@ -127,4 +130,4 @@ run here, it says so.
 ## 5. Reporting a problem
 
 Report suspected vulnerabilities to the supplier. Do not post exploit details in tickets, chat, or the repository.
-Include the version (2.1.1), what you did, and what you saw. Do not include real customer data.
+Include the version (2.1.2), what you did, and what you saw. Do not include real customer data.

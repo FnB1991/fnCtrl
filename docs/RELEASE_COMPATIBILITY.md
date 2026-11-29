@@ -15,23 +15,26 @@
 | 1.7.2 → 1.7.3 | Not independently documented | Same gap as above |
 | 1.7.3 → 1.8.0 | Yes | MINOR, direct, one additive migration (`023_shipment_create_attempts.sql`) |
 | 1.8.0 → 1.9.0 | Yes | MINOR, direct, three additive migrations (`024_saved_filters.sql`, `025_shipments_analytics_indexes.sql`, `026_reports_permissions.sql`) |
-| 1.9.0 → 2.0.0 (proposed) | Yes | A navigation/layout redesign; its own `CHANGELOG.md` entry states no new permissions and no database migrations for this release |
-| 2.0.0 → 2.1.0 (proposed) | Yes | MINOR, direct, no new migration (audience-aware "What's new" plus UI/UX re-audit fixes) |
-| 2.1.0 → 2.1.1 (proposed) | Yes | PATCH, direct, no new migration (SEC-01 fix) — current `UPGRADE.md`. As of this revision, 2.0.0/2.1.0/2.1.1 are unpublished — see the branch-status note below |
+| 1.9.0 → 2.0.0 | Yes | A navigation/layout redesign; its own `CHANGELOG.md` entry states no new permissions and no database migrations for this release. Published |
+| 2.0.0 → 2.1.0 | Yes | MINOR, direct, no new migration (audience-aware "What's new" plus UI/UX re-audit fixes). Published |
+| 2.1.0 → 2.1.1 | Yes | PATCH, direct, no new migration (SEC-01 fix). Published — 2.1.1 is the version currently in production |
+| 2.1.1 → 2.1.2 (proposed) | Yes | PATCH, direct, no new migration (Carriers address-layout CSS fix, Analytics "By status" wording fix) — current `UPGRADE.md`. See the branch-status note below |
 | Skipping two or more MINOR versions in one package | Not built or tested | The update engine's `requires` check (exact-string match, see `VERSIONING_POLICY.md` §5) refuses this by construction; always apply the latest package for each intermediate version |
 
 ## Environment requirements by release
 
 | Version range | PHP | Database | Required PHP extensions |
 |---|---|---|---|
-| 1.6.0 – 2.1.1 (proposed) | 8.3+ | MariaDB 11.8 (production) | `pdo_mysql`, `sodium`, `mbstring`, `gd`, `zlib`, `json`, `posix`, `zip`, `fileinfo` — enforced by `FN_INSTALL_EXTENSIONS` in `app/core/install.php` and by the update engine's extension preflight. Unchanged through 2.0.0, 2.1.0 and 2.1.1 — none of those releases added a dependency on a PHP extension not already in this list. |
+| 1.6.0 – 2.1.2 (proposed) | 8.3+ | MariaDB 11.8 (production) | `pdo_mysql`, `sodium`, `mbstring`, `gd`, `zlib`, `json`, `posix`, `zip`, `fileinfo` — enforced by `FN_INSTALL_EXTENSIONS` in `app/core/install.php` and by the update engine's extension preflight. Unchanged through 2.0.0, 2.1.0, 2.1.1 and 2.1.2 — none of those releases added a dependency on a PHP extension not already in this list. |
 
-**Branch status, as of this revision:** `main` is at **1.9.0**. 2.0.0, 2.1.0 and 2.1.1 exist only on the unmerged
-`feature/v2.0.0-ui-redesign` branch and are not yet published per `VERSIONING_POLICY.md` §9 (tagged at merge to
-`main`). Everything this document says about them describes that branch's current content, not a released,
-tagged version — re-verify before relying on it if the branch changes further before merge.
+**Branch status, as of this revision (2026-11-29):** `feature/v2.0.0-ui-redesign` has been fast-forward merged into
+local `main` (2.0.0, 2.1.0 and 2.1.1 are no longer on a separate branch). **2.1.1 is the version currently running
+in production.** Local `main` is ahead of `origin/main` — none of 2.0.0/2.1.0/2.1.1/2.1.2 has been pushed, tagged,
+or released on GitHub yet per `VERSIONING_POLICY.md` §9. `VERSION` and this file's 2.1.2 row describe an
+incremental upgrade package that has been built and validated locally but not yet signed, pushed, tagged, or
+applied anywhere — re-verify against `git log`/`VERSION` before relying on this file if work has continued since.
 
-**Test-environment limitation, confirmed in this audit (re-checked 2026-11-28, still true at 2.1.1):** the
+**Test-environment limitation, confirmed in this audit (re-checked 2026-11-29, still true at 2.1.2):** the
 automated test suite (`php bin/run-tests.php`, both locally and in GitHub Actions CI) runs **entirely against
 SQLite**, never against MariaDB. No release through 2.1.1 has had its MariaDB compatibility verified by an
 automated test. See the "MariaDB validation" status in the release's own PR review for whether a manual check was
@@ -47,7 +50,7 @@ this repository** and confirm with the supplier first.
 ## Licence-protocol compatibility
 
 The licence-check protocol and the trusted key set (`product_update_public_keys()` in `app/core/product.php`)
-have not changed in any release covered by this document (1.6.0 through the proposed 2.1.1). The FNCTRL Analytics
+have not changed in any release covered by this document (1.6.0 through the proposed 2.1.2). The FNCTRL Analytics
 module (1.9.0) is gated through the existing `license_perm_allowed()` check, not a new protocol. No compatibility
 action is needed for this range. This section exists so a future change has somewhere to record what it affects.
 
@@ -59,9 +62,10 @@ action is needed for this range. This section exists so a future change has some
 | 1.7.1 – 1.7.3 | None recorded as new in `CHANGELOG.md` | Not independently re-verified file-by-file in this audit; based on the published changelog entries |
 | 1.8.0 | **One: `023_shipment_create_attempts.sql`** | Purely additive (`CREATE TABLE IF NOT EXISTS`, no change to any existing table or column); adds the idempotency store behind the shipment-creation double-submission fix. Added **after** this row previously (and incorrectly) stated "None" — that line was written before the 1.8.0 branch gained this migration in a later commit on the same branch; see the post-implementation audit of commit `67b1aca` (2026-11-25) for how the discrepancy was found. Now published (merged to `main`). |
 | 1.9.0 | **Three: `024_saved_filters.sql`, `025_shipments_analytics_indexes.sql`, `026_reports_permissions.sql`** | All additive — a new table, two indexes only, and new permission rows — behind the FNCTRL Analytics module. Published (merged to `main`; `main`'s `VERSION` is currently 1.9.0). |
-| 2.0.0 (proposed) | None | Navigation/layout redesign; its own `CHANGELOG.md` entry states no database migrations |
-| 2.1.0 (proposed) | None | Audience-aware "What's new" plus UI/UX re-audit fixes; no schema change |
-| 2.1.1 (proposed) | None | SEC-01 fix is logic-only (`app/core/auth.php`, `app/core/totp.php`); no schema change |
+| 2.0.0 | None | Navigation/layout redesign; its own `CHANGELOG.md` entry states no database migrations. Published |
+| 2.1.0 | None | Audience-aware "What's new" plus UI/UX re-audit fixes; no schema change. Published |
+| 2.1.1 | None | SEC-01 fix is logic-only (`app/core/auth.php`, `app/core/totp.php`); no schema change. Published |
+| 2.1.2 (proposed) | None | CSS fix (`public/assets/app.css`) and lang-string fix (`lang/{en,pt,nl}.php`, `app/views/reports.php`); no schema change |
 
 **Process note (added 2026-11-25):** the line above was wrong for several commits because a later change added a
 migration to an already-labelled "1.8.0" branch without this file being revisited. Before any release is tagged
@@ -70,9 +74,9 @@ confirm it matches what this table and `UPGRADE.md`/`ROLLBACK.md` state — do n
 entry without that check.
 
 **Migration file count (corrected 2026-11-25, found during the PR #3 pre-merge audit; re-verified 2026-11-28 during
-the repository cleanup audit):** `ls sql/migrations/*.sql | wc -l` returns **27** as of 2.1.1 (`feature/v2.0.0-ui-redesign`),
+the repository cleanup audit):** `ls sql/migrations/*.sql | wc -l` returns **27** as of 2.1.2 (local `main`),
 up from 24 at 1.8.0 — the three added in 1.9.0 (`024_saved_filters.sql`, `025_shipments_analytics_indexes.sql`,
-`026_reports_permissions.sql`) account for the difference; nothing was added in 2.0.0, 2.1.0 or 2.1.1. The
+`026_reports_permissions.sql`) account for the difference; nothing was added in 2.0.0, 2.1.0, 2.1.1 or 2.1.2. The
 numbering only reaches `026` because two files share the numeric prefix `009`: `009_cmr_carton_unit.sql` and
 `009_label_templates.sql` (both pre-existing, predating 1.8.0 — not introduced or touched by any release since).
 This is not a defect: the migration runner (`app/core/migrations.php`) tracks applied migrations by each file's

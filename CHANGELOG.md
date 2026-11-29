@@ -1,5 +1,23 @@
 # Changelog
 
+## 2.1.2
+
+Two-fix release, both found in a post-release UI/UX audit of the live 2.1.1 installation. No new migration, no
+new permissions, no database or logic change — CSS and copy only.
+
+### Carriers
+- Fixed the carrier street/postcode/country address running into the carrier's name on one line in the Carriers
+  list (`app/views/carriers.php` has printed them without a separator since before 2.0.0; `.carrier-address` had
+  no CSS rule anywhere in `public/assets/app.css`, so the browser's default inline display applied). Added
+  `.carrier-address{display:block}`. No markup change, no data change.
+
+### Analytics
+- Fixed the "By status" footnote on the Reports page, which concatenated six separate lang keys with hardcoded
+  symbols and produced a grammatically broken sentence in English, Portuguese and Dutch. Replaced it with one new
+  lang key per language (`report_status_formula`), a complete sentence with placeholders filled in via `t()`.
+  `report_status_breakdown` and `report_share` are unchanged and still used elsewhere on the page. No change to
+  the underlying counts or calculations.
+
 ## 2.1.1
 
 Single-fix release. One migration-free change, no new permissions, no UI change.

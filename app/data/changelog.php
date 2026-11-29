@@ -3,6 +3,10 @@ declare(strict_types=1);
 // What's new — one entry per version (patch levels grouped inside). Only changes that everyday users notice;
 // admin-only screens and technical fixes are intentionally left out. Dates come from the updater history.
 return [
+ ['version'=>'2.1.2','date'=>null,'items'=>[
+  ['type'=>'fixed','en'=>'Carriers: the address no longer runs into the carrier name on the same line.','pt'=>'Transportadoras: o endereço não fica mais colado ao nome da transportadora na mesma linha.','nl'=>'Vervoerders: het adres loopt niet meer door in dezelfde regel als de naam van de vervoerder.'],
+  ['type'=>'fixed','en'=>'Analytics: the "By status" explanation now reads as a complete sentence in English, Portuguese and Dutch.','pt'=>'Analytics: a explicação "Por status" agora é uma frase completa em inglês, português e holandês.','nl'=>'Analytics: de uitleg "Per status" is nu een volledige zin in het Engels, Portugees en Nederlands.'],
+ ]],
  ['version'=>'2.1.1','date'=>null,'items'=>[
   ['type'=>'fixed','audience'=>'admin','en'=>'Hardened the two-factor sign-in throttle: the failed-attempt counter is now cleared only after a fully completed sign-in.','pt'=>'Reforçado o limite de tentativas da verificação em duas etapas: o contador de falhas agora só é zerado após um login totalmente concluído.','nl'=>'De limiet voor mislukte pogingen bij tweestapsverificatie aangescherpt: de teller wordt nu alleen gewist na een volledig afgeronde aanmelding.'],
  ]],
