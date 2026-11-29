@@ -69,7 +69,7 @@ DO 1;
   not in the Git history, the recovery bundle or the 2.x packages), so the hash could not be recomputed from
   source.
 - **Manual normalization.** Whether the 23 customer addresses are in the normalized state was not checked. No
-  database query was run.
+  query was run to verify the final normalized state of the 23 customer records.
 - **Database integrity as a whole.** No other `schema_migrations` row, table or data set was examined.
 - **Deployment date of version 1.2.2.** Not established.
 
@@ -92,5 +92,5 @@ no-op. No evidence of tampering was found within the scope of this audit.
 
 ## 6. Changes made during the investigation
 
-None. No database statement, migration, SQL file, manifest, production file or update mechanism was changed or
-executed.
+No database write statement, migration, schema change, production file change or update mechanism change was
+performed. Read-only SELECT queries were used during the investigation.
