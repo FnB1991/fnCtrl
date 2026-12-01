@@ -1,4 +1,13 @@
-# fnCtrl — upgrade an existing installation to 2.2.1
+# fnCtrl — upgrade an existing installation to 2.2.2
+
+**2.2.2** is a CSS-only patch on top of 2.2.1 (Outbound: the scanned count sits beside the selection box on one line,
+on every screen size). Package: `fnctrl-update-2.2.1-to-2.2.2`. It requires exactly **2.2.1**, contains **no SQL
+migration**, and is applied the same way as 2.2.1. An installation still on 2.2.0 applies
+`fnctrl-update-2.2.0-to-2.2.1` first (the 2.2.1 section below), then this package.
+
+---
+
+## 2.2.1
 
 **2.2.1** is a CSS-only patch on top of 2.2.0 (Outbound: the scanned count under the selection box lines up on every
 row). Package: `fnctrl-update-2.2.0-to-2.2.1`. It requires exactly **2.2.0**, contains **no SQL migration**, and is

@@ -3,6 +3,9 @@ declare(strict_types=1);
 // What's new — one entry per version (patch levels grouped inside). Only changes that everyday users notice;
 // admin-only screens and technical fixes are intentionally left out. Dates come from the updater history.
 return [
+ ['version'=>'2.2.2','date'=>null,'items'=>[
+  ['type'=>'fixed','en'=>'Outbound: the "scanned" count now sits next to the selection box on one line, on every screen size.','pt'=>'Expedição: a contagem de lidos agora fica ao lado da caixa de seleção, na mesma linha, em qualquer tamanho de tela.','nl'=>'Uitgaand: het aantal gescande pallets staat nu op één regel naast het selectievakje, op elk schermformaat.'],
+ ]],
  ['version'=>'2.2.1','date'=>null,'items'=>[
   ['type'=>'fixed','en'=>'Outbound: the "scanned" count now sits under the selection box on every row, so the rows line up again.','pt'=>'Expedição: a contagem de lidos agora fica abaixo da caixa de seleção em todas as linhas, e as linhas voltam a ficar alinhadas.','nl'=>'Uitgaand: het aantal gescande pallets staat nu op elke rij onder het selectievakje, zodat de rijen weer netjes uitlijnen.'],
  ]],

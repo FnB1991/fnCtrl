@@ -1,5 +1,15 @@
 # Changelog
 
+## 2.2.2
+
+Patch release (PATCH), CSS only, no migration. Package: `2.2.1 → 2.2.2`.
+
+### Fixed
+- Outbound: the scanned count ("0/10 scanned") in the batch-select column now always sits on the same line as the
+  checkbox, on desktop and in the mobile card view, instead of under it. The hint is one step smaller (13px instead
+  of 14px) and never wraps; on desktop the select column has a fixed 164px width, wide enough for the longest hint in
+  EN/PT/NL ("10/10 escaneados").
+
 ## 2.2.1
 
 Patch release (PATCH), CSS only, no migration. Package: `2.2.0 → 2.2.1`.
