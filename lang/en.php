@@ -1577,4 +1577,23 @@ The database password is typed without echo or read from FNCONTROL_DB_PASS; it i
 'report_no_results'=>'No shipments match these filters.',
 'err_report_filter_name'=>'Enter a name for this filter (up to 80 characters).',
 
+// v2.2.0: optional planned transport details and automatic CMR date
+'planned_pickup_date'=>'Planned pickup date',
+'driver_name'=>'Driver name',
+'trailer_plate'=>'Trailer plate',
+'planned_driver_name'=>'Planned driver name',
+'planned_truck_plate'=>'Planned truck plate',
+'planned_trailer_plate'=>'Planned trailer plate',
+'loading_planned_pickup'=>'Planned pickup',
+'cmr_date_auto_note'=>'Set automatically on save.',
+'cmr_date_auto_note_correction'=>'Updated to the correction date on save.',
+'field_planned_pickup_date'=>'Planned pickup date',
+'field_planned_driver_name'=>'Planned driver name',
+'field_planned_truck_plate'=>'Planned truck plate',
+'field_planned_trailer_plate'=>'Planned trailer plate',
+'field_cmr_date'=>'CMR date',
+'err_planned_pickup_date'=>'Planned pickup date is not a valid date.',
+'err_driver_name_length'=>'Driver name can be up to 100 characters.',
+'err_plate_length'=>'Truck and trailer plates can be up to 40 characters.',
+
 ];

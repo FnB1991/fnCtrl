@@ -26,8 +26,8 @@ if ($p==='country-iso') {
 }
 if ($p==='loading-data') {
     require_perm('loading.view');
-    $rows=db()->query("SELECT s.sh,s.company,s.country_iso,s.pallets,s.ctn,s.planned_carrier,GROUP_CONCAT(COALESCE(NULLIF(r.crn_display,''), r.ref_value) ORDER BY r.position SEPARATOR ', ') crns,(SELECT COUNT(*) FROM pallets p WHERE p.sh=s.sh AND p.status='active') pallet_total,(SELECT COUNT(*) FROM pallets p WHERE p.sh=s.sh AND p.status='active' AND p.scanned_at IS NOT NULL) pallet_scanned FROM shipments s LEFT JOIN shipment_refs r ON r.sh=s.sh WHERE s.cmr_status='Printed' AND s.loading_status='Pending' GROUP BY s.sh ORDER BY s.cmr_date,s.sh")->fetchAll(PDO::FETCH_ASSOC);
-    foreach($rows as &$row){$row['qty_text']=qty_label((int)$row['ctn']);unset($row['ctn']);$row['pallet_total']=(int)$row['pallet_total'];$row['pallet_scanned']=(int)$row['pallet_scanned'];}unset($row);
+    $rows=loading_pending_rows();
+    foreach($rows as &$row){$row['qty_text']=qty_label((int)$row['ctn']);unset($row['ctn'],$row['planned_pickup_date'],$row['planned_driver_name'],$row['planned_trailer_plate']);$row['planned_truck_plate']=(string)($row['planned_truck_plate']??'');$row['pallet_total']=(int)$row['pallet_total'];$row['pallet_scanned']=(int)$row['pallet_scanned'];}unset($row);
     header('Content-Type: application/json; charset=utf-8'); header('Cache-Control: no-store'); echo json_encode(['ok'=>true,'rows'=>$rows],JSON_UNESCAPED_UNICODE|JSON_INVALID_UTF8_SUBSTITUTE); exit;
 }
 if ($p==='loading-scan') {

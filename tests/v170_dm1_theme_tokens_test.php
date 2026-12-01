@@ -33,6 +33,11 @@ function dm1_check(string $label, bool $ok, string $detail = ''): void
     }
 }
 
+// 2026-12-01 (2.2.0 planned transport fields): re-pinned after adding three colourless rules before the DM-2 marker
+// (.cmr-date-auto input[readonly], .field-note, .loading-transport-line) and replacing the Outbound list's six
+// #loading-table column widths (max-width:900px group) with 7- and 8-column variants for the new Planned pickup
+// column, plus the identical lines in the reference fixture -- not a DM-1/DM-2 change; only general variables
+// (--surface-2, --muted, --fs-xs), no DM-1 token or colour literal.
 // 2026-11-29 (2.1.2 UI/UX audit fix): re-pinned after adding .carrier-address{display:block} (fixes the
 // carrier street/postcode/country address running into the carrier name on one line in the Carriers list,
 // app/views/carriers.php) and the identical colourless rule to the reference fixture -- not a DM-1/DM-2
@@ -80,7 +85,7 @@ function dm1_check(string $label, bool $ok, string $detail = ''): void
 // 2026-11-28 (repository cleanup, Phase 3): re-pinned after removing two confirmed-unused, colourless selectors
 // (.field-label, .loading-scan-link) from app.css and the identical lines from the reference fixture -- no DM-1/
 // DM-2 token or colour change.
-const DM1_REFERENCE_SHA256 = '378cd8fee8d93a0b06c12a5967ee19cd5d660b2bf1d5ddcb9722b3d87705f8e5';
+const DM1_REFERENCE_SHA256 = '1d22179dfe170fad64f7d14a5150a6431e1388bebd2986f52516776e4fd0eb33';
 const DM1_BEGIN = '/* 1.7.0 DM-1 colour tokens: BEGIN.';
 const DM1_END = "/* 1.7.0 DM-1 colour tokens: END */\n";
 const DM1_FIRST_RULE = "[hidden]{display:none!important}\n";

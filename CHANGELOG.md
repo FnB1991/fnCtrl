@@ -1,5 +1,38 @@
 # Changelog
 
+## 2.2.0
+
+Feature release (MINOR) with one additive migration, `027_shipment_planned_transport.sql`. Package:
+`2.1.3 → 2.2.0` (production on 2.1.1 goes to 2.1.3 first). No new permission. The printed CMR is unchanged.
+
+### New CMR
+- Optional **planned transport details** next to the planned carrier: Planned pickup date, Driver name, Truck plate,
+  Trailer plate (`shipments.planned_pickup_date` / `planned_driver_name` / `planned_truck_plate` /
+  `planned_trailer_plate`, all NULL-able). None is required; only the format is checked (valid date, driver name up
+  to 100 characters, plates up to 40, plates stored upper-case). Planning data only: not printed on the CMR and
+  never written to the actual loading fields (`loaded_carrier`, `truck_plate`). Recorded in the "CMR created" and
+  "Correction" history. The inputs are shown only once migration 027 has run (`shipment_planned_transport_ready()`).
+- The **CMR date is set by the server**: the installation's local date when the CMR is created, and the date of the
+  correction when a valid correction is saved (`shipment_cmr_date_today()`); any posted `cmr_date` is ignored. The
+  form shows it read-only. A reprint without changes keeps the stored date. Boxes 4 and 21 of the printed CMR keep
+  printing `cmr_date`; the print layer (`app/core/documents.php`, CMR field positions) is untouched. Corrections now
+  record `cmr_date` in the history, so a changed date shows as "CMR date: old → new".
+
+### Shipment details, Outbound, search
+- Shipment details list the planned details when they are filled in.
+- Outbound: new **Planned pickup** column; the planned driver and truck / trailer plates appear under the carrier.
+  The page and its auto-refresh (`loading-data`) now share one query, `loading_pending_rows()`
+  (`app/core/planned_transport.php`). The scan page's confirmation form and the batch confirmation pre-fill the
+  truck plate from the planned truck plate (batch: only when every selected shipment has the same one).
+- Shipment search and global search also match the actual truck plate and the planned driver / truck / trailer
+  plates (`shipment_search_transport_columns()`).
+
+### Other
+- `install_demo_data()` gives two demo shipments planned details.
+- Tests: `tests/v220_planned_transport_test.php` (save/validate/correct/history against the SQLite shim with the 027
+  columns, plus static wiring). Re-pinned: DM-1/DM-2 stylesheet hashes (three colourless rules and the 7/8-column
+  Outbound widths, mirrored in `tests/fixtures/theme_gallery_reference.css`), migration count 28, What's new order.
+
 ## 2.1.3
 
 Three-fix release (PATCH), found while preparing the product video against a fresh 2.1.2 installation. No new

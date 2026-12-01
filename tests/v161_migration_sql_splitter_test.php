@@ -154,7 +154,8 @@ function sp_legacy_installer(string $sql): array
     return $out;
 }
 $sources = glob($repo . '/sql/migrations/*.sql') ?: [];
-sp_check('27 migration files found', count($sources) === 27, (string)count($sources));
+// 2.2.0: 027_shipment_planned_transport.sql added (planned transport details, 4 statements)
+sp_check('28 migration files found', count($sources) === 28, (string)count($sources));
 $sources[] = $repo . '/sql/schema.sql';
 $counts = [];
 foreach ($sources as $file) {

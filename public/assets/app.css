@@ -687,12 +687,22 @@ label:has(>input[type=checkbox]),label:has(>input[type=radio]){display:inline-fl
  .users-table th:nth-child(6){width:14%}
  .users-table th:nth-child(7){width:18%}
  #loading-table{width:100%;min-width:0!important;table-layout:fixed}
- #loading-table th:nth-child(1),#loading-table td:nth-child(1){width:12%}
- #loading-table th:nth-child(2),#loading-table td:nth-child(2){width:22%}
- #loading-table th:nth-child(3),#loading-table td:nth-child(3){width:18%}
- #loading-table th:nth-child(4),#loading-table td:nth-child(4){width:9%}
- #loading-table th:nth-child(5),#loading-table td:nth-child(5){width:11%}
- #loading-table th:nth-child(6),#loading-table td:nth-child(6){width:28%}
+ /* v2.2.0: 7 columns (planned pickup added); 8 when the batch-select column is shown */
+ #loading-table th:nth-child(1),#loading-table td:nth-child(1){width:11%}
+ #loading-table th:nth-child(2),#loading-table td:nth-child(2){width:20%}
+ #loading-table th:nth-child(3),#loading-table td:nth-child(3){width:17%}
+ #loading-table th:nth-child(4),#loading-table td:nth-child(4){width:8%}
+ #loading-table th:nth-child(5),#loading-table td:nth-child(5){width:10%}
+ #loading-table th:nth-child(6),#loading-table td:nth-child(6){width:10%}
+ #loading-table th:nth-child(7),#loading-table td:nth-child(7){width:24%}
+ #loading-table.loading-has-select th:nth-child(1),#loading-table.loading-has-select td:nth-child(1){width:10%}
+ #loading-table.loading-has-select th:nth-child(2),#loading-table.loading-has-select td:nth-child(2){width:11%}
+ #loading-table.loading-has-select th:nth-child(3),#loading-table.loading-has-select td:nth-child(3){width:18%}
+ #loading-table.loading-has-select th:nth-child(4),#loading-table.loading-has-select td:nth-child(4){width:14%}
+ #loading-table.loading-has-select th:nth-child(5),#loading-table.loading-has-select td:nth-child(5){width:6%}
+ #loading-table.loading-has-select th:nth-child(6),#loading-table.loading-has-select td:nth-child(6){width:9%}
+ #loading-table.loading-has-select th:nth-child(7),#loading-table.loading-has-select td:nth-child(7){width:10%}
+ #loading-table.loading-has-select th:nth-child(8),#loading-table.loading-has-select td:nth-child(8){width:22%}
 }
 .shipment-ref-list{display:block;min-width:0}
 .shipment-ref-list>span{display:block;overflow-wrap:break-word;word-break:normal}
@@ -1385,6 +1395,10 @@ main table.grid.users-table tbody td .user-row-actions-inner{grid-template-colum
 .global-search-recent{position:absolute;left:0;right:0;top:calc(100% + 8px);z-index:40;padding:6px;background:var(--surface);border:1px solid var(--line);border-radius:10px;box-shadow:var(--shadow);display:grid;gap:2px}
 .global-search-recent button{display:block;width:100%;min-height:36px;padding:8px 10px;text-align:left;border:0;background:transparent;color:var(--ink);border-radius:6px;cursor:pointer;font:600 13px Inter,Arial}
 .global-search-recent button:hover{background:var(--surface-2)}
+/* v2.2.0: read-only CMR date on the New CMR / correction form, and the planned driver / plates under the carrier on the Outbound list -- colourless layout rules (general variables only), not a DM-1/DM-2 change */
+.cmr-date-auto input[readonly]{background:var(--surface-2);color:var(--muted);cursor:default}
+.field-note{display:block;margin-top:4px;font-size:var(--fs-xs);color:var(--muted);font-weight:400}
+.loading-transport-line{display:block;font-size:var(--fs-xs);white-space:normal;overflow-wrap:anywhere;line-height:1.35}
 /* 1.7.0 DM-2 dark theme: BEGIN. Runs to the end of the file. Active only under <html data-theme="dark">; the light theme above is untouched. Values: DM-2 technical plan Revision 6, Appendix A. */
 :root[data-theme="dark"]{
  --accent:#4CC4CD;

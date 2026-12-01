@@ -358,10 +358,14 @@ function install_demo_data(int $adminId): void
             'instructions' => '', 'goods' => $goods[$i], 'planned_carrier' => $carriers[$i % 3][0], 'truck_plate' => '',
             'crn' => [1 => 'DEMO-' . (1001 + $i)], 'po' => [1 => ''],
             'sh_mode' => 'auto',
-            // 2.2.0: the shipment save requires cmr_date (shipments.cmr_date is NOT NULL); without it --demo stopped
-            // with SQLSTATE 22007. Local date, the same as the New CMR form's default.
+            // 2.1.3: the shipment save required cmr_date (shipments.cmr_date is NOT NULL); without it --demo stopped
+            // with SQLSTATE 22007. Since 2.2.0 the shipment save sets the CMR date itself and ignores this value.
             'cmr_date' => (new DateTimeImmutable('now', new DateTimeZone('Europe/Amsterdam')))->format('Y-m-d'),
-        ]);
+            // v2.2.0: two of the demo shipments carry the optional planned transport details (not printed on the CMR)
+        ] + ($i < 2 ? [
+            'planned_pickup_date' => date('Y-m-d', strtotime('+' . ($i + 1) . ' day')),
+            'planned_driver_name' => ['J. de Vries', 'M. Dubois'][$i], 'planned_truck_plate' => ['12-ABC-3', '1-ABC-234'][$i], 'planned_trailer_plate' => ['OR-45-XY', 'Q-AJB-11'][$i],
+        ] : []));
     }
     unset($_SESSION['uid']);
 }

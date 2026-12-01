@@ -11,13 +11,15 @@ page_header(t('shipment').' '.$sh);
 <div class="card"><h2><?=h(t('shipment_details'))?></h2><dl class="shipment-definition-grid">
 <?php
 $detailFields=[
- ['company','customer'],['street','street'],['postcode_city','postcode_city'],['country','country'],['country_iso','iso'],['planned_carrier','planned_carrier'],['cmr_date','cmr_date'],['ctn','qty'],['goods','goods'],['instructions','instructions'],['printed_by','created_by'],['printed_at','created_at'],['loaded_by','loaded_by'],['loaded_at','loaded_at'],['loaded_recorded_at','loaded_recorded_at'],['loaded_carrier','actual_carrier'],['truck_plate','truck_plate'],['load_notes','load_notes']
+ ['company','customer'],['street','street'],['postcode_city','postcode_city'],['country','country'],['country_iso','iso'],['planned_carrier','planned_carrier'],['planned_pickup_date','planned_pickup_date'],['planned_driver_name','planned_driver_name'],['planned_truck_plate','planned_truck_plate'],['planned_trailer_plate','planned_trailer_plate'],['cmr_date','cmr_date'],['ctn','qty'],['goods','goods'],['instructions','instructions'],['printed_by','created_by'],['printed_at','created_at'],['loaded_by','loaded_by'],['loaded_at','loaded_at'],['loaded_recorded_at','loaded_recorded_at'],['loaded_carrier','actual_carrier'],['truck_plate','truck_plate'],['load_notes','load_notes']
 ];
 foreach($detailFields as [$k,$labelKey]):
  if($k==='loaded_recorded_at'&&empty($s[$k]))continue;
  if(in_array($k,['loaded_by','loaded_at','loaded_recorded_at','loaded_carrier','truck_plate','load_notes'],true)&&empty($s[$k]))continue;
+ // v2.2.0: optional planned transport details are listed only when they were filled in
+ if(in_array($k,['planned_pickup_date','planned_driver_name','planned_truck_plate','planned_trailer_plate'],true)&&empty($s[$k]))continue;
  $raw=$s[$k]??'';
- if($k==='ctn')$value=qty_label((int)$raw);elseif(in_array($k,['printed_at','loaded_at','loaded_recorded_at'],true))$value=fmt_local($raw?:null);elseif($k==='cmr_date')$value=$raw?date('d-m-Y',strtotime((string)$raw)):'—';elseif($k==='planned_carrier'&&trim((string)$raw)==='')$value=t('to_define');else $value=(string)$raw;
+ if($k==='ctn')$value=qty_label((int)$raw);elseif(in_array($k,['printed_at','loaded_at','loaded_recorded_at'],true))$value=fmt_local($raw?:null);elseif($k==='planned_pickup_date')$value=date('d-m-Y',strtotime((string)$raw));elseif($k==='cmr_date')$value=$raw?date('d-m-Y',strtotime((string)$raw)):'—';elseif($k==='planned_carrier'&&trim((string)$raw)==='')$value=t('to_define');else $value=(string)$raw;
  if($value==='')$value='—';
  $recordedKey=$k==='printed_by'?'printed_recorded_by':($k==='loaded_by'?'loaded_recorded_by':'');
  $recorded=$recordedKey!==''?($s[$recordedKey]??''):'';

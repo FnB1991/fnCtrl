@@ -87,6 +87,9 @@ function db(): PDO { return $GLOBALS['pl2_db']; }
 // it already needs the view files themselves. Its SQL (unrecognized by Pl2FakeStatement) falls through
 // to that class's empty-result default, which is fine for a render smoke test.
 require_once dirname(__DIR__).'/app/core/reports.php';
+// v2.2.0: the real planned-transport helpers (Outbound rows, automatic CMR date); before migration 027 the columns are absent
+function db_column_exists(string $table,string $column): bool { return false; }
+require_once dirname(__DIR__).'/app/core/planned_transport.php';
 function require_perm(string $permission): array { return ['id'=>1,'login'=>'pl2-test','display_name'=>'PL2 Test','role'=>'admin']; }
 function require_login(): array { return ['id'=>1,'login'=>'pl2-test','display_name'=>'PL2 Test','role'=>'admin']; }
 function country_iso(string $country): string { return strtoupper($country)==='NETHERLANDS'?'NL':''; }

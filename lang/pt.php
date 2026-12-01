@@ -1577,4 +1577,23 @@ A senha do banco é digitada sem aparecer ou lida de FNCONTROL_DB_PASS; ela nunc
 'report_no_results'=>'Nenhuma remessa corresponde a esses filtros.',
 'err_report_filter_name'=>'Informe um nome para este filtro (até 80 caracteres).',
 
+// v2.2.0: optional planned transport details and automatic CMR date
+'planned_pickup_date'=>'Data de coleta planejada',
+'driver_name'=>'Nome do motorista',
+'trailer_plate'=>'Placa da carreta',
+'planned_driver_name'=>'Motorista planejado',
+'planned_truck_plate'=>'Placa do caminhão planejada',
+'planned_trailer_plate'=>'Placa da carreta planejada',
+'loading_planned_pickup'=>'Coleta planejada',
+'cmr_date_auto_note'=>'Definida automaticamente ao salvar.',
+'cmr_date_auto_note_correction'=>'Atualizada para a data da correção ao salvar.',
+'field_planned_pickup_date'=>'Data de coleta planejada',
+'field_planned_driver_name'=>'Motorista planejado',
+'field_planned_truck_plate'=>'Placa do caminhão planejada',
+'field_planned_trailer_plate'=>'Placa da carreta planejada',
+'field_cmr_date'=>'Data do CMR',
+'err_planned_pickup_date'=>'A data de coleta planejada não é uma data válida.',
+'err_driver_name_length'=>'O nome do motorista pode ter até 100 caracteres.',
+'err_plate_length'=>'As placas do caminhão e da carreta podem ter até 40 caracteres.',
+
 ];

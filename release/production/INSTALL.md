@@ -1,4 +1,4 @@
-# fnCtrl 2.1.3 — fresh installation
+# fnCtrl 2.2.0 — fresh installation
 
 This document is for a **new** installation only. To update an installation that already runs fnControl, use
 `UPGRADE.md`. The installer refuses to run over an existing installation (it stops if `config.php` exists or if the

@@ -31,6 +31,7 @@ if($partial){
 
 function history_mask_value(?string $value): string {
     if($value===null||$value==='')return '—';
+    if(in_array($key,['cmr_date','planned_pickup_date'],true)&&preg_match('/^\d{4}-\d{2}-\d{2}$/',(string)$value))return date('d-m-Y',strtotime((string)$value));
     $decoded=json_decode($value,true);
     if(!is_array($decoded))return app_relative_path_text($value);
     $sensitive=['street','address','postcode_city','postal_code','email','phone','recipient_address'];
@@ -82,7 +83,7 @@ function history_timeline_changes(array $r): array {
     $rawBefore=(string)($r['previous_value']??'');$rawAfter=(string)($r['new_value']??'');
     $before=json_decode($rawBefore,true);if($before===null&&$rawBefore!==''&&$rawBefore!=='null')$before=$rawBefore;
     $after=json_decode($rawAfter,true);if($after===null&&$rawAfter!==''&&$rawAfter!=='null')$after=$rawAfter;
-    $fieldKeys=['pallets'=>'field_pallets','ctn'=>'field_quantity','loaded_carrier'=>'field_carrier','planned_carrier'=>'field_planned_carrier','truck_plate'=>'field_truck_plate','load_notes'=>'field_load_notes','company'=>'field_company','street'=>'field_street','postcode_city'=>'field_postcode_city','country'=>'field_country','country_iso'=>'field_iso','vat_number'=>'vat_number','active'=>'active','name'=>'name','contact'=>'contact','phone'=>'phone','email'=>'email','notes'=>'notes','goods'=>'field_goods','gross_kg'=>'field_gross_kg','loading_status'=>'loading_status','cmr_status'=>'cmr_status'];
+    $fieldKeys=['pallets'=>'field_pallets','ctn'=>'field_quantity','loaded_carrier'=>'field_carrier','planned_carrier'=>'field_planned_carrier','planned_pickup_date'=>'field_planned_pickup_date','planned_driver_name'=>'field_planned_driver_name','planned_truck_plate'=>'field_planned_truck_plate','planned_trailer_plate'=>'field_planned_trailer_plate','cmr_date'=>'field_cmr_date','truck_plate'=>'field_truck_plate','load_notes'=>'field_load_notes','company'=>'field_company','street'=>'field_street','postcode_city'=>'field_postcode_city','country'=>'field_country','country_iso'=>'field_iso','vat_number'=>'vat_number','active'=>'active','name'=>'name','contact'=>'contact','phone'=>'phone','email'=>'email','notes'=>'notes','goods'=>'field_goods','gross_kg'=>'field_gross_kg','loading_status'=>'loading_status','cmr_status'=>'cmr_status'];
     $changes=[];
     $b=is_array($before)?($before['shipment']??$before):[];if(!is_array($b))$b=[];
     $a=is_array($after)?($after['shipment']??$after):[];if(!is_array($a))$a=[];
@@ -90,6 +91,9 @@ function history_timeline_changes(array $r): array {
         foreach($fieldKeys as $key=>$labelKey){
             if(!array_key_exists($key,$b)&&!array_key_exists($key,$a)&&!($key==='loaded_carrier'&&array_key_exists('planned_carrier',$b)))continue;
             if($key==='planned_carrier'&&array_key_exists('loaded_carrier',$a)&&!array_key_exists('planned_carrier',$a))continue;
+            // v2.2.0: a correction's "before" is the whole shipment row, so these keys are compared only when the "after"
+            // snapshot carries them too (entries written before 2.2.0 do not, and must not show a change to "—")
+            if(in_array($key,['cmr_date','planned_pickup_date','planned_driver_name','planned_truck_plate','planned_trailer_plate'],true)&&!array_key_exists($key,$a))continue;
             $bv=$b[$key]??(($key==='loaded_carrier')?($b['planned_carrier']??null):null);$av=$a[$key]??null;
             if($bv===$av||($bv===null&&$av===null)||($bv===null&&$av===''))continue;
             $changes[]=t($labelKey).': '.history_value_text($key,$bv).' → '.history_value_text($key,$av);
