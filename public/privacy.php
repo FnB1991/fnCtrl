@@ -18,4 +18,4 @@ $langNames=['en'=>'English','pt'=>'Português','nl'=>'Nederlands'];
 <h2><?=h(t('privacy_services_h'))?></h2><p><?=h(t('privacy_services'))?></p>
 <h2><?=h(t('privacy_rights_h'))?></h2><p><?=h(t('privacy_rights'))?></p>
 <p><a class="btn btn-secondary" href="<?=h($backHref)?>"><?=h(t('privacy_back'))?></a></p>
-</div><footer class="login-footer">fnControl v<?=h(trim((string)@file_get_contents(dirname(__DIR__).'/VERSION')))?> · <?=h(t('developed_by_fnb'))?> · © <?=date('Y')?> FNB</footer></main></body></html>
+</div><footer class="login-footer">fnCtrl v<?=h(trim((string)@file_get_contents(dirname(__DIR__).'/VERSION')))?> · <?=h(t('developed_by_fnb'))?> · © <?=date('Y')?> FNB</footer></main></body></html>

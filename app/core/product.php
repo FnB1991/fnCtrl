@@ -2,7 +2,7 @@
 declare(strict_types=1);
 // v1.4.0-pl5: product identity, fixed by the author. Not a setting: no admin screen can change it.
 if (!function_exists('product_name')) {
-    function product_name(): string { return 'fnControl'; }
+    function product_name(): string { return 'fnCtrl'; }
 }
 if (!function_exists('product_version')) {
     function product_version(): string { $v = @file_get_contents(dirname(__DIR__, 2) . '/VERSION'); return trim($v === false ? '' : $v); }

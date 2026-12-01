@@ -4,11 +4,11 @@ Rollback is never automatic against production data. Every step below is run by 
 
 ## What can be rolled back, and how
 
-| Layer | Rollback available in 2.1.2 | How |
+| Layer | Rollback available in 2.1.3 | How |
 |---|---|---|
 | Application files | Yes, from the built-in updater | System update page (route `system-update`): "rollback latest files", with the admin password. It restores the files the last update replaced, from the verified copies it made. |
 | Application files (manual upgrade) | Yes, if you kept the old tree | Method B in `UPGRADE.md` made `<site>-backup-<previous-version>`. Stop the site, move the new tree aside, put the old one back. |
-| Database schema | **No new migration in 2.1.2** (it is a CSS/copy-only fix, see `CHANGELOG.md`). The most recent migrations are `024_saved_filters.sql`, `025_shipments_analytics_indexes.sql` and `026_reports_permissions.sql` (1.9.0) — all additive. | See "Database schema (migrations 023–026)" below. Rolling back the application files does **not** by itself undo a migration. |
+| Database schema | **No new migration in 2.1.3** (scan-parser, installer and product-name fixes only, see `CHANGELOG.md`). The most recent migrations are `024_saved_filters.sql`, `025_shipments_analytics_indexes.sql` and `026_reports_permissions.sql` (1.9.0) — all additive. | See "Database schema (migrations 023–026)" below. Rolling back the application files does **not** by itself undo a migration. |
 | Database data | Only by restoring a backup | See "Database restore" below. This loses every change made after the backup. |
 | `config.php` | Not changed by an update | Keep the copy you made before upgrading. |
 | TOTP key (`storage/secrets/totp.key`) | Not changed by an update | Restore only together with the database that holds the matching secrets. |

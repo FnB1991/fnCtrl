@@ -5,7 +5,7 @@ $root = dirname(__DIR__); $fail = 0;
 function check(string $name, bool $ok): void { global $fail; echo ($ok ? 'PASS' : 'FAIL') . " $name\n"; if (!$ok) $fail++; }
 $T = []; $GLOBALS['_settings_cache'] = ['app_name' => 'Someone Else CMR']; // a value stored by an older version or by hand
 require $root . '/app/core/helpers.php';
-check('product_name() is fixed and ignores a stored app_name', product_name() === 'fnControl');
+check('product_name() is fixed and ignores a stored app_name', product_name() === 'fnCtrl'); // 2.2.0: visible brand is fnCtrl (was fnControl)
 check('product_version() reads the VERSION file', product_version() === trim((string)file_get_contents("$root/VERSION")));
 $hits = [];
 foreach (['app', 'public', 'bin'] as $dir) foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator("$root/$dir", FilesystemIterator::SKIP_DOTS)) as $f) if ($f->getExtension() === 'php' && str_contains((string)file_get_contents($f->getPathname()), "setting('app_name'")) $hits[] = substr($f->getPathname(), strlen($root) + 1);
