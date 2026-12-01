@@ -39,6 +39,8 @@ function dm2_check(string $label, bool $ok, string $detail = ''): void
     }
 }
 
+// 2026-12-01 (2.2.0 planned transport fields): re-pinned after adding three colourless rules before the DM-2 marker
+// and the 7/8-column #loading-table widths (Planned pickup column) -- the dark-theme block itself is unchanged.
 // 2026-11-29 (2.1.2 UI/UX audit fix): re-pinned after adding .carrier-address{display:block} to app.css
 // before the DM-2 marker (Carriers list address-on-own-line fix) -- a colourless layout fix, not a
 // dark-theme change. See the matching comment in app.css and the DM-1 test.
@@ -74,7 +76,7 @@ function dm2_check(string $label, bool $ok, string $detail = ''): void
 // 2026-11-28 (repository cleanup, Phase 3): re-pinned after removing two confirmed-unused, colourless selectors
 // (.field-label, .loading-scan-link) from app.css before the DM-2 block -- the dark-theme block itself is
 // unchanged; only the light-theme prefix byte content shrank.
-const DM2_DM1_APP_CSS_SHA256 = '82b2a25fb6af5e9b847727b280fd4d3dbf859490fa49d99ee2c9d881a471dd5e';
+const DM2_DM1_APP_CSS_SHA256 = '25d3bc917ff24afa60eb855565e69c51fef7267b2f58f219de3565931c4c1fde';
 const DM2_BEGIN = '/* 1.7.0 DM-2 dark theme: BEGIN.';
 const DM2_ROOT = ':root[data-theme="dark"]';
 const DM2_PAPER = ':root[data-theme="dark"] :is(.live-label,.cmr-preview-paper,.totp-qr)';

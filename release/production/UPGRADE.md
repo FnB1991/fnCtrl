@@ -1,31 +1,32 @@
-# fnCtrl — upgrade an existing installation to 2.1.3
+# fnCtrl — upgrade an existing installation to 2.2.0
 
-Two packages are built for 2.1.3. Use the one whose starting version matches the installation **exactly**: the update
-engine (format 2 manifests) checks every package against the installed tree's file hashes and refuses to apply unless
-the installed version matches the package's declared `requires` version exactly.
+One package is built for 2.2.0: `fnctrl-update-2.1.3-to-2.2.0`. The update engine (format 2 manifests) checks the
+package against the installed tree's file hashes and refuses to apply unless the installed version is exactly
+**2.1.3**.
 
-| Installed version | Package | Notes |
-|---|---|---|
-| **2.1.1** (production) | `fnctrl-update-2.1.1-to-2.1.3` | Also contains the 2.1.2 fixes (Carriers address layout, Analytics "By status" wording). |
-| 2.1.2 | `fnctrl-update-2.1.2-to-2.1.3` | Only the 2.1.3 changes. |
+| Installed version | What to apply |
+|---|---|
+| 2.1.3 | `fnctrl-update-2.1.3-to-2.2.0` |
+| **2.1.1** (production) | First `fnctrl-update-2.1.1-to-2.1.3` (see the 2.1.3 section below), then `fnctrl-update-2.1.3-to-2.2.0` |
+| 2.1.2 | First `fnctrl-update-2.1.2-to-2.1.3`, then `fnctrl-update-2.1.3-to-2.2.0` |
 
-If your installation is on an earlier version, apply the intermediate packages first, in order. Confirm what is
-installed with `cat VERSION` and the System update page's integrity check before you start. For a new server, use
-`INSTALL.md`.
+Confirm what is installed with `cat VERSION` and the System update page's integrity check before you start. For a
+new server, use `INSTALL.md`.
 
-**2.1.3 contains no new SQL migration.** The update-database page should show no pending migrations before or after
-this upgrade. The most recent migrations remain `024_saved_filters.sql`, `025_shipments_analytics_indexes.sql` and
-`026_reports_permissions.sql` (introduced in 1.9.0).
+**2.2.0 contains one new SQL migration: `027_shipment_planned_transport.sql`.** It adds four NULL-able columns to
+`shipments` (`planned_pickup_date`, `planned_driver_name`, `planned_truck_plate`, `planned_trailer_plate`). It is
+purely additive: no existing column, row or index is changed. The signed updater (Method A) runs it itself, right
+after the new files are verified and after a database dump; with a manual copy (Method B) you run it from the
+update-database page **before** leaving maintenance mode.
 
 ## Before you start
 
-1. Choose a quiet time. Users must not be saving shipments during the upgrade.
-2. Make a **database backup** now, outside the server. The updater also writes a gzip dump to
-   `storage/backups/` when it applies migrations, but that dump stays on the same server.
+1. Choose a quiet time, outside an active loading window. Users must not be saving shipments during the upgrade.
+2. Make a **database backup** now, outside the server. The updater (and the update-database page) also writes a
+   gzip dump to `storage/backups/` before it runs the migration, but that dump stays on the same server.
 3. Copy `config.php`, the whole `storage/secrets/` folder (especially `totp.key`), and `storage/uploads/` to an
    offline location. Treat these copies as secrets.
-4. Record the current version (Admin, footer shows "fnControl v2.1.1" or "fnControl v2.1.2" before this upgrade)
-   and the SHA-256 of the signed package you will install.
+4. Record the current version (footer shows "fnCtrl v2.1.3") and the SHA-256 of the signed package you will install.
 5. Tell users that the system will be in maintenance mode.
 
 ## Method A — signed update from the admin screens (recommended)
@@ -33,17 +34,25 @@ this upgrade. The most recent migrations remain `024_saved_filters.sql`, `025_sh
 The built-in updater (System update page) accepts a ZIP only when its manifest is signed with the product key
 (`product_update_public_keys()` in `app/core/product.php`). A package that is not signed by the supplier is refused.
 
-1. Obtain the signed 2.1.3 package for your installed version from the supplier. The signature is created with the
-   supplier's own key (`bin/fncontrol-update-sign.php`), which is never stored on the server or in this repository.
+1. Obtain the signed 2.2.0 package from the supplier. The signature is created with the supplier's own key
+   (`bin/fncontrol-update-sign.php`), which is never stored on the server or in this repository.
 2. Log in as an admin. Open the System update page (route `system-update`) and upload the ZIP. The updater validates
    the manifest, the signature, and every file's SHA-256 before it changes anything.
 3. Confirm with the admin password. The updater turns on maintenance mode, checks the installed tree against the
-   package's `base`, replaces the changed files with a verified backup of each original, and records the result.
+   package's `base`, replaces the changed files with a verified backup of each original, verifies the deployed files,
+   dumps the database and runs migration `027_shipment_planned_transport.sql`, and records the result. If the
+   migration fails, the files stay deployed, maintenance mode stays on and the error names the database dump: do not
+   leave maintenance mode; see `ROLLBACK.md`.
 4. If the updater reports a warning about the integrity baseline (CHECKSUMS), read it before you continue. Warnings
    are not failures, but record them.
-5. Open the update-database page. It should show **no pending migrations**. If it lists one, stop and compare it
-   against `sql/migrations/` in this repository before running it; that is not expected for this release.
-6. Leave maintenance mode from the same page (it asks for the admin password again).
+5. Open the update-database page. It must show **no pending migration** and list
+   `027_shipment_planned_transport.sql` as applied. If anything is pending, stop and compare against
+   `sql/migrations/` in this repository before running it.
+6. Leave maintenance mode from the System update page (it asks for the admin password again).
+
+With a manual copy, until migration 027 has run, 2.2.0 keeps working without the new columns: the four optional inputs are not shown
+on the New CMR form and the Outbound list shows "—" as planned pickup. Nothing typed is lost, because there is
+nothing to type yet.
 
 ## Method B — manual copy (only if Method A cannot run)
 
@@ -59,52 +68,57 @@ A manual copy **skips the updater's signature check and its file-level backup**,
     # 4. Make sure storage/ and config.php are untouched:
     sha256sum config.php
     # 5. Check the files are readable by the PHP user, and that the release files are the expected version:
-    cat VERSION        # must print 2.1.3
+    cat VERSION        # must print 2.2.0
     php -l app/core/bootstrap.php
-    # 6. Open the update-database page, then leave maintenance mode.
+    # 6. Open the update-database page, run migration 027, then leave maintenance mode.
 
 Then go to step 5 of Method A.
 
 ## Verify after the upgrade
 
-- The footer shows `fnCtrl v2.1.3` and browser tab titles end in "· fnCtrl".
-- Login works, and the admin 2FA prompt still works (TOTP secrets were not changed). Existing authenticator entries
-  keep working; only new enrolments are labelled "fnCtrl".
-- Outbound: open a pending shipment's scan page and scan (or type) one of its pallet codes; it is accepted as before.
-  If the installation uses sequential shipment numbers with a hyphen (e.g. `NL2612-0001`), those pallets can now be
-  scanned too.
-- A shipment can be opened, and the CMR and label PDFs print.
-- The licence page (route `license`) shows the licence as before.
-- `curl -sI https://<domain>/login.php` shows `X-Content-Type-Options: nosniff` and `Referrer-Policy: same-origin`.
-- Cron still runs both jobs (see `INSTALL.md` section 7).
-- Admin → What's new shows the 2.1.3 entries.
-- From 2.1.1 only: the 2.1.2 checks also apply (Carriers address on its own line; the Analytics "By status" footnote
-  reads as one complete sentence).
+- The footer shows `fnCtrl v2.2.0`. The update-database page shows no pending migration.
+- New CMR: the CMR date is shown read-only with today's date ("Set automatically on save."). Below the planned
+  carrier there are four optional fields: Planned pickup date, Driver name, Truck plate, Trailer plate.
+- Create a test shipment with those fields filled in. The shipment details list them; the printed CMR is unchanged
+  (boxes 4 and 21 show today's date, box 23 is blank as before, nothing new is printed).
+- Correct that shipment: its CMR date becomes the date of the correction, and the history shows the change.
+- Outbound: the Planned pickup column shows the date; the planned driver and plates appear under the carrier; on the
+  scan page, the truck plate of the confirmation form is pre-filled from the planned truck plate.
+- Search by the driver name or a plate finds the shipment.
+- Login, 2FA, label PDFs, the licence page and cron behave as before.
+- Admin → What's new shows the 2.2.0 entries.
 
 ## What this upgrade adds
 
-- **Pallet scan with hyphenated shipment numbers.** `pallet_scan_parse()` (`app/core/scanning.php`) now accepts a
-  pallet code whose shipment-number part contains hyphens (`NL2611-0001-P01`), as produced by sequential numbering
-  and by typed manual shipment numbers. Before, every such scan was rejected as "not a pallet label". The code must
-  still belong to an existing pallet, camera scans still need a valid HMAC token, and the wrong-shipment check is
-  unchanged. Reference-based numbers (`NL2610370010`) behave exactly as before.
-- **Installer `--demo`.** `install_demo_data()` now passes `cmr_date`; a demonstration install no longer stops with
-  `SQLSTATE[22007]`. Affects new installations only.
-- **Product name.** The interface shows **fnCtrl** instead of the legacy "fnControl" (footer, titles, licence and
-  trial banners, setup wizard, privacy page, error pages, scan messages, What's new, TOTP label for new enrolments).
-  Internal identifiers are deliberately unchanged, including the update-manifest `app` id, so future packages and
-  existing licences keep working.
+- **Planned transport details (optional).** Planned pickup date, driver name, truck plate and trailer plate can be
+  entered when a CMR is created or corrected. None is required. They are planning data only: **they are not printed
+  on the CMR** and they do not replace what is recorded at loading confirmation (actual carrier, truck plate).
+  Plates are stored upper-case. They appear in the shipment details, the Outbound list, the history and the search.
+- **Automatic CMR date.** The CMR date (boxes 4 and 21 of the printed CMR) is no longer chosen in the form. It is set
+  by the server to the installation's local date when the CMR is created, and to the date of the correction when a
+  valid correction is saved. A reprint without changes keeps the stored date. The exact times remain in
+  `printed_at`, `last_change_at` and the history, as before.
 
-It does not change any database schema, any permission, or any calculation. See `release/production/SECURITY.md`.
+No new permission: the fields follow the existing New CMR (`shipments.create`) and correction
+(`shipments.correct`) permissions. Driver names are personal data and follow the same retention as the rest of the
+shipment record.
 
 ## Known limits of this upgrade
 
-- If your installation has a local customisation to `lang/*.php`, `app/core/render.php` or `app/core/scanning.php`,
-  the updater's per-file hash check will flag that file as locally modified; resolve the conflict by hand rather than
-  overwriting your customisation.
-- Upgrading does not change the 2FA key or any session.
+- Shipments created before 2.2.0 have no planned details; they show nothing (details) or "—" (Outbound).
+- Existing CMR dates are not changed by the upgrade. A CMR created before 2.2.0 keeps its stored date until it is
+  corrected.
+- Analytics and the CSV exports do not include the planned details in this release.
+- If your installation has a local customisation to a file this package replaces, the updater's per-file hash check
+  flags it as locally modified; resolve it by hand rather than overwriting the customisation.
 
 ## Previous upgrades (historical)
+
+**2.1.1 / 2.1.2 → 2.1.3 (historical):** two packages, `fnctrl-update-2.1.1-to-2.1.3` (also carries the 2.1.2 fixes)
+and `fnctrl-update-2.1.2-to-2.1.3`; no migration. Fixes: pallet scan with hyphenated shipment numbers
+(`pallet_scan_parse()`), installer `--demo` (`cmr_date` in `install_demo_data()`), and the product name fnCtrl in
+the interface (internal identifiers unchanged). Verify: footer `fnCtrl v2.1.3`, hyphenated pallet codes scan, CMR
+and label PDFs print.
 
 **2.1.1 → 2.1.2 (historical):** CSS fix (`.carrier-address{display:block}`) and the Analytics "By status" footnote
 wording (`report_status_formula`), no migration. Included in the 2.1.1 → 2.1.3 package.

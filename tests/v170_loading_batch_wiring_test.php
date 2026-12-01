@@ -27,7 +27,9 @@ check('view: batch-select column only rendered for users who can confirm loading
 check('view: a row\'s checkbox is always selectable; scannability is carried as data-batch-scannable, not a disabled attribute',str_contains($view,'$scannable=(int)$r[\'pallet_total\']===0||(int)$r[\'pallet_scanned\']>=(int)$r[\'pallet_total\'];')&&!preg_match('/loading-batch-check[^>]*\bdisabled\b/',$view));
 check('view: the batch dialog posts every selected SH and reuses the real confirm fields',str_contains($view,'id="loading-batch-sh-list"')&&str_contains($view,'name="carrier_choice"')&&str_contains($view,'name="loaded_at_local"'));
 
-check('loading-data JSON now exposes pallet_total/pallet_scanned for the batch checkbox',str_contains($idx,"pallet_total,(SELECT COUNT(*) FROM pallets p WHERE p.sh=s.sh AND p.status='active' AND p.scanned_at IS NOT NULL) pallet_scanned"));
+// 2.2.0: the Outbound query moved to loading_pending_rows() (app/core/planned_transport.php), shared by the page and loading-data
+$shipCore=(string)file_get_contents("$root/app/core/planned_transport.php");
+check('loading-data JSON now exposes pallet_total/pallet_scanned for the batch checkbox',str_contains($idx,'$rows=loading_pending_rows();')&&str_contains($shipCore,"pallet_total,(SELECT COUNT(*) FROM pallets p WHERE p.sh=s.sh AND p.status='active' AND p.scanned_at IS NOT NULL) pallet_scanned"));
 
 check('JS: refreshLoadingTable() rebuilds the batch checkbox column on every poll, not just on first load',str_contains($js,'loadingBatchScannable(x)')&&str_contains($js,"cb.className='loading-batch-check'"));
 // 2026-11-24 (issue #3, "Camada 2"): a refresh now restores a checked row regardless of scannability -- the checkbox

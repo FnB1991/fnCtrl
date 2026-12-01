@@ -1577,4 +1577,23 @@ Het databasewachtwoord wordt onzichtbaar ingetypt of gelezen uit FNCONTROL_DB_PA
 'report_no_results'=>'Geen zendingen komen overeen met deze filters.',
 'err_report_filter_name'=>'Voer een naam in voor dit filter (max. 80 tekens).',
 
+// v2.2.0: optional planned transport details and automatic CMR date
+'planned_pickup_date'=>'Geplande ophaaldatum',
+'driver_name'=>'Naam chauffeur',
+'trailer_plate'=>'Kenteken oplegger',
+'planned_driver_name'=>'Geplande chauffeur',
+'planned_truck_plate'=>'Gepland kenteken vrachtwagen',
+'planned_trailer_plate'=>'Gepland kenteken oplegger',
+'loading_planned_pickup'=>'Geplande ophaling',
+'cmr_date_auto_note'=>'Wordt automatisch ingesteld bij opslaan.',
+'cmr_date_auto_note_correction'=>'Wordt bij opslaan bijgewerkt naar de correctiedatum.',
+'field_planned_pickup_date'=>'Geplande ophaaldatum',
+'field_planned_driver_name'=>'Geplande chauffeur',
+'field_planned_truck_plate'=>'Gepland kenteken vrachtwagen',
+'field_planned_trailer_plate'=>'Gepland kenteken oplegger',
+'field_cmr_date'=>'CMR-datum',
+'err_planned_pickup_date'=>'De geplande ophaaldatum is geen geldige datum.',
+'err_driver_name_length'=>'De naam van de chauffeur mag maximaal 100 tekens bevatten.',
+'err_plate_length'=>'Kentekens van vrachtwagen en oplegger mogen maximaal 40 tekens bevatten.',
+
 ];

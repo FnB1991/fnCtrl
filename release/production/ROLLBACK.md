@@ -4,11 +4,11 @@ Rollback is never automatic against production data. Every step below is run by 
 
 ## What can be rolled back, and how
 
-| Layer | Rollback available in 2.1.3 | How |
+| Layer | Rollback available in 2.2.0 | How |
 |---|---|---|
 | Application files | Yes, from the built-in updater | System update page (route `system-update`): "rollback latest files", with the admin password. It restores the files the last update replaced, from the verified copies it made. |
 | Application files (manual upgrade) | Yes, if you kept the old tree | Method B in `UPGRADE.md` made `<site>-backup-<previous-version>`. Stop the site, move the new tree aside, put the old one back. |
-| Database schema | **No new migration in 2.1.3** (scan-parser, installer and product-name fixes only, see `CHANGELOG.md`). The most recent migrations are `024_saved_filters.sql`, `025_shipments_analytics_indexes.sql` and `026_reports_permissions.sql` (1.9.0) — all additive. | See "Database schema (migrations 023–026)" below. Rolling back the application files does **not** by itself undo a migration. |
+| Database schema | **One new migration in 2.2.0: `027_shipment_planned_transport.sql`** (four NULL-able `shipments` columns for the optional planned transport details). Before it: `024`–`026` (1.9.0) and `023` (1.8.0) — all additive. | See "Database schema (migrations 023–027)" below. Rolling back the application files does **not** by itself undo a migration; leaving `027` in place under 2.1.3 files is safe. |
 | Database data | Only by restoring a backup | See "Database restore" below. This loses every change made after the backup. |
 | `config.php` | Not changed by an update | Keep the copy you made before upgrading. |
 | TOTP key (`storage/secrets/totp.key`) | Not changed by an update | Restore only together with the database that holds the matching secrets. |
@@ -35,7 +35,7 @@ in `storage/updates/` before you change anything. Contact the supplier with that
 
 Keep `<site>-failed-<new-version>` until the rollback is confirmed. Delete it only after a successful run.
 
-## 3. Database schema (migrations 023–026)
+## 3. Database schema (migrations 023–027)
 
 This section covers only the migrations that are new relative to 1.7.3 — it is not a general statement that every
 historical migration in `sql/migrations/` is individually reversible; most are not covered here and should not be
@@ -70,7 +70,7 @@ drops two indexes, and `026` deletes specific permission rows. In every case:
   are two independent actions. Reverting the files never reverts the database by itself, and reverting one of
   these migrations never reverts the files — do only the one you actually need.
 - This section does not imply that every historical migration in `sql/migrations/` is reversible in this way; it
-  covers only these four.
+  covers only these five.
 
 ### 023 — `shipment_create_attempts`
 
@@ -164,10 +164,32 @@ behaviour after this rollback is the same as before the row existed — denied b
 Analytics module's licence gate (`license_perm_allowed()`) is unrelated to this table and is not affected either
 way.
 
+### 027 — `shipments` planned transport columns (2.2.0)
+
+Verified directly against `sql/migrations/027_shipment_planned_transport.sql`: four `ALTER TABLE shipments ADD COLUMN
+IF NOT EXISTS` statements, for `planned_pickup_date DATE NULL`, `planned_driver_name VARCHAR(100) NULL`,
+`planned_truck_plate VARCHAR(40) NULL` and `planned_trailer_plate VARCHAR(40) NULL`. No existing column, row or index
+is changed.
+
+**Leaving it in place is the recommended rollback.** 2.1.3 code writes explicit column lists and ignores these columns
+when it reads a row, so a files-only rollback to 2.1.3 keeps working with them present. Dropping them **deletes every
+planned pickup date, driver name and plate entered since the upgrade**; do it only if that is really intended:
+
+1. Turn on maintenance mode, or work outside an active loading window (`shipments` is a live table). Make a fresh,
+   verified database backup first.
+2. Check what would be lost: `SELECT COUNT(*) FROM shipments WHERE planned_pickup_date IS NOT NULL OR
+   planned_driver_name IS NOT NULL OR planned_truck_plate IS NOT NULL OR planned_trailer_plate IS NOT NULL;`
+3. `ALTER TABLE shipments DROP COLUMN planned_trailer_plate, DROP COLUMN planned_truck_plate, DROP COLUMN planned_driver_name, DROP COLUMN planned_pickup_date;`
+4. Also remove its row from `schema_migrations`: `DELETE FROM schema_migrations WHERE version='027_shipment_planned_transport.sql';`
+5. Leave maintenance mode.
+
+The automatic CMR date (also 2.2.0) is code only: after a rollback to 2.1.3 the form lets the user choose the date
+again; dates already stored stay as they are.
+
 ### General notes
 
-Each of the four migrations above is additive on its own terms (a new table, a new table, two new indexes, or new
-permission rows), so none of them risks data in `shipments`, `shipment_refs`, `pallets`, `customers`, or `history`
+Each of the five migrations above is additive on its own terms (a new table, a new table, two new indexes, new
+permission rows, or four new NULL-able columns), so none of them risks data in `shipments`, `shipment_refs`, `pallets`, `customers`, or `history`
 directly. That said, as shown for `026`, "additive" does not automatically mean "the rollback is risk-free" once
 other, unrelated changes have been made to the same table afterward — check before you delete, every time.
 

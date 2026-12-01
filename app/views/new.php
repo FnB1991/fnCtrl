@@ -2,7 +2,9 @@
 declare(strict_types=1);
 $partial=(string)($_GET['partial']??'')==='1';$partialError='';$edit=(string)($_GET['edit']??'');$u=require_perm($edit!==''?'shipments.correct':'shipments.create');$old=$edit!==''?get_shipment($edit):null;
 if($edit!==''&&(!$old||$old['cmr_status']==='Cancelled'||$old['loading_status']==='Loaded')){$blockedMessage=(!$old||$old['cmr_status']==='Cancelled')?t('err_cancelled_correct'):t('err_loaded_correct');if($partial){http_response_code(409);header('Content-Type: text/plain; charset=utf-8');exit($blockedMessage);}flash('error',$blockedMessage);redirect(app_url('shipments'));}
-$values=$old??['company'=>'','street'=>'','postcode_city'=>'','country'=>'','pallets'=>1,'ctn'=>'','gross_kg'=>'','net_kg_manual'=>'','goods'=>'Computer Parts','planned_carrier'=>'','cmr_date'=>date('Y-m-d'),'instructions'=>'Keep dry!','refs'=>[],'is_amazon'=>0];
+$values=$old??['company'=>'','street'=>'','postcode_city'=>'','country'=>'','pallets'=>1,'ctn'=>'','gross_kg'=>'','net_kg_manual'=>'','goods'=>'Computer Parts','planned_carrier'=>'','planned_pickup_date'=>'','planned_driver_name'=>'','planned_truck_plate'=>'','planned_trailer_plate'=>'','cmr_date'=>date('Y-m-d'),'instructions'=>'Keep dry!','refs'=>[],'is_amazon'=>0];
+// v2.2.0: the CMR date is never chosen in the form; it is the date of this save (creation or correction), shown read-only
+$values['cmr_date']=shipment_cmr_date_today();
 // 2026-11-25, revised after the post-implementation audit (fixes M-1): idempotency token for the
 // new-shipment creation form (see shipment_claim_attempt_in_transaction() in app/core/shipments.php).
 // One token per form instance: a fresh token on first load, the same token carried through a
@@ -123,7 +125,13 @@ if(!$partial&&trim(setting('place_city',''))===''){echo '<div class="alert error
 <label><?=h(t('gross_kg'))?><input type="number" step="0.01" min="0" name="gross_kg" placeholder="<?=h(t('enter_value'))?>" value="<?=h((string)$values['gross_kg'])?>" required></label>
 <label><?=h(t('goods'))?><input name="goods" placeholder="Computer Parts" value="<?=h((string)$values['goods'])?>"></label>
 <label><?=h(t('carrier'))?><select name="planned_carrier"><option value="">—</option><?php foreach($carriers as $c):?><option value="<?=h($c)?>" data-street="<?=h((string)($carrierAddr[$c]['street']??''))?>" data-city="<?=h((string)($carrierAddr[$c]['postcode_city']??''))?>" data-country="<?=h((string)($carrierAddr[$c]['country']??''))?>" <?=($values['planned_carrier']??'')===$c?'selected':''?>><?=h($c)?></option><?php endforeach;?></select></label>
-<label><?=h(t('date'))?><input type="date" name="cmr_date" value="<?=h((string)$values['cmr_date'])?>" required></label>
+<label class="cmr-date-auto"><?=h(t('cmr_date'))?><input type="text" value="<?=h(date('d-m-Y',strtotime((string)$values['cmr_date'])))?>" readonly aria-describedby="cmr-date-note"><input type="hidden" name="cmr_date" value="<?=h((string)$values['cmr_date'])?>"><small class="field-note" id="cmr-date-note"><?=h(t($edit!==''?'cmr_date_auto_note_correction':'cmr_date_auto_note'))?></small></label>
+<?php if(shipment_planned_transport_ready()): /* v2.2.0: shown once migration 027 has run, so nothing typed here is silently dropped */ ?>
+<label><?=h(t('planned_pickup_date'))?> <small class="muted">(<?=h(t('optional'))?>)</small><input type="date" name="planned_pickup_date" value="<?=h((string)($values['planned_pickup_date']??''))?>"></label>
+<label><?=h(t('driver_name'))?> <small class="muted">(<?=h(t('optional'))?>)</small><input name="planned_driver_name" maxlength="100" autocomplete="off" value="<?=h((string)($values['planned_driver_name']??''))?>"></label>
+<label><?=h(t('truck_plate'))?> <small class="muted">(<?=h(t('optional'))?>)</small><input name="planned_truck_plate" maxlength="40" autocomplete="off" value="<?=h((string)($values['planned_truck_plate']??''))?>"></label>
+<label><?=h(t('trailer_plate'))?> <small class="muted">(<?=h(t('optional'))?>)</small><input name="planned_trailer_plate" maxlength="40" autocomplete="off" value="<?=h((string)($values['planned_trailer_plate']??''))?>"></label>
+<?php endif;?>
 <label class="wide"><?=h(t('additional_instructions'))?><textarea name="instructions" maxlength="500"><?=h((string)$values['instructions'])?></textarea></label>
 </div>
 <details class="optional-net"><summary><?=h(t('net_kg_manual'))?></summary><label><?=h(t('net_kg_manual'))?><input type="number" step="0.01" min="0" name="net_kg_manual" value="<?=h((string)($values['net_kg_manual']??''))?>"></label></details>

@@ -35,7 +35,7 @@ $utcValue=static fn(DateTimeImmutable $d):string=>$d->setTimezone($utc)->format(
 $reprintSearchDays=(int)setting('reprint_search_days','90');
 $usingDefaultWindow=($period===''&&$dateFrom===''&&$dateTo==='');
 $baseWindow=$usingDefaultWindow?' WHERE s.printed_at>=UTC_TIMESTAMP()-INTERVAL '.$reprintSearchDays.' DAY':' WHERE 1=1';$sql='SELECT s.*,GROUP_CONCAT(COALESCE(NULLIF(r.crn_display,\'\'), r.ref_value) ORDER BY r.position SEPARATOR ", ") crns FROM shipments s LEFT JOIN shipment_refs r ON r.sh=s.sh AND r.active=1'.$baseWindow;$args=[];
-if($q!==''){$sql.=' AND (s.sh LIKE ? OR s.company LIKE ? OR s.planned_carrier LIKE ? OR s.loaded_carrier LIKE ? OR r.crn LIKE ? OR r.crn_display LIKE ? OR r.ref_value LIKE ? OR r.po LIKE ?)';$like='%'.$q.'%';$args=array_merge($args,[$like,$like,$like,$like,$like,$like,$like,$like]);}
+if($q!==''){$transportCols=shipment_search_transport_columns();$sql.=' AND (s.sh LIKE ? OR s.company LIKE ? OR s.planned_carrier LIKE ? OR s.loaded_carrier LIKE ?'.implode('',array_map(static fn($c)=>' OR '.$c.' LIKE ?',$transportCols)).' OR r.crn LIKE ? OR r.crn_display LIKE ? OR r.ref_value LIKE ? OR r.po LIKE ?)';$like='%'.$q.'%';$args=array_merge($args,array_fill(0,8+count($transportCols),$like));}
 if(in_array($status,['Printed','Cancelled','Pending','Loaded'],true)){if(in_array($status,['Pending','Loaded'],true))$sql.=' AND s.loading_status=?';else $sql.=' AND s.cmr_status=?';$args[]=$status;}
 $activeFilterLabel='';
 if($period==='loaded_today'){$sql.=' AND s.cmr_status=\'Printed\' AND s.loading_status=\'Loaded\' AND s.loaded_at>=? AND s.loaded_at<?';$args[]=$utcValue($today);$args[]=$utcValue($tomorrow);$activeFilterLabel=t('dashboard_filter_loaded_today').' · '.$today->format('d-m-Y');}

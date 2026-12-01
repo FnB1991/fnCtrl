@@ -8,8 +8,10 @@ $like='%'.$q.'%';$groups=[];
 if(can('shipments.view')){
  $exact=db()->prepare('SELECT sh FROM shipments WHERE sh=? LIMIT 1');$exact->execute([$q]);$exactSh=$exact->fetchColumn();
  if($exactSh!==false){redirect(app_url('detail',['sh'=>$exactSh]));}
- $where="(s.sh LIKE ? OR s.company LIKE ? OR s.planned_carrier LIKE ? OR s.loaded_carrier LIKE ? OR EXISTS (SELECT 1 FROM shipment_refs r WHERE r.sh=s.sh AND r.active=1 AND (r.crn LIKE ? OR r.crn_display LIKE ? OR r.ref_value LIKE ? OR r.po LIKE ?)))";
- $args=array_fill(0,8,$like);$c=db()->prepare("SELECT COUNT(*) FROM shipments s WHERE $where");$c->execute($args);$total=(int)$c->fetchColumn();
+ // v2.2.0: also matches the actual truck plate and the planned driver / truck / trailer plates
+ $transportCols=shipment_search_transport_columns();$transportWhere=implode('',array_map(static fn($c)=>' OR '.$c.' LIKE ?',$transportCols));
+ $where="(s.sh LIKE ? OR s.company LIKE ? OR s.planned_carrier LIKE ? OR s.loaded_carrier LIKE ?{$transportWhere} OR EXISTS (SELECT 1 FROM shipment_refs r WHERE r.sh=s.sh AND r.active=1 AND (r.crn LIKE ? OR r.crn_display LIKE ? OR r.ref_value LIKE ? OR r.po LIKE ?)))";
+ $args=array_fill(0,8+count($transportCols),$like);$c=db()->prepare("SELECT COUNT(*) FROM shipments s WHERE $where");$c->execute($args);$total=(int)$c->fetchColumn();
  $st=db()->prepare("SELECT s.sh,s.company,s.cmr_status,s.loading_status FROM shipments s WHERE $where ORDER BY s.printed_at DESC LIMIT 10");$st->execute($args);
  $groups['shipments']=['count'=>$total,'rows'=>$st->fetchAll(PDO::FETCH_ASSOC)];
 }

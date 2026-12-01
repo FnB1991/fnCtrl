@@ -1,5 +1,6 @@
 <?php
 declare(strict_types=1);
+require_once __DIR__.'/planned_transport.php'; // v2.2.0: planned transport details, automatic CMR date, Outbound rows
 
 function validate_shipment(array $d, bool $editing=false): array {
     $errors=[];$company=trim((string)($d['company']??''));
@@ -9,6 +10,11 @@ function validate_shipment(array $d, bool $editing=false): array {
     if(!is_numeric($d['gross_kg']??null)||(float)$d['gross_kg']<0)$errors[]=t('err_gross');
     $net=trim((string)($d['net_kg_manual']??''));if($net!==''&&(!is_numeric($net)||(float)$net<0))$errors[]=t('err_net');
     $lines=array_values(array_filter(array_map('trim',explode("\n",(string)($d['instructions']??'')))));if(count($lines)>4)$errors[]=t('err_instructions');
+    // v2.2.0: optional planned transport details -- only their format is checked, none of them is required
+    $planned=shipment_planned_transport($d);
+    if($planned['planned_pickup_date']!==null){$pd=$planned['planned_pickup_date'];if(!preg_match('/^(\d{4})-(\d{2})-(\d{2})$/',$pd,$pm)||!checkdate((int)$pm[2],(int)$pm[3],(int)$pm[1])||(int)$pm[1]<2000||(int)$pm[1]>2099)$errors[]=t('err_planned_pickup_date');}
+    if($planned['planned_driver_name']!==null&&mb_strlen($planned['planned_driver_name'])>100)$errors[]=t('err_driver_name_length');
+    foreach(['planned_truck_plate','planned_trailer_plate'] as $plateKey)if($planned[$plateKey]!==null&&mb_strlen($planned[$plateKey])>40){$errors[]=t('err_plate_length');break;}
     $refs=[];$amazon=is_amazon_name($company);
     // v1.4.0-pl4: the installation's own reference format (ref_config(); learned once from existing shipments in pl5)
     $refCfg=ref_config();$refPattern=ref_describe($refCfg['segments']);$refExample=ref_example_text($refCfg);
@@ -149,18 +155,22 @@ function save_shipment(array $d, ?string $editSh=null, ?string $createToken=null
       customer_quality_record_review((int)$customerId,$snapshot,'cmr');
       if($editSh===null && $reusedCustomer){add_history($sh,'Customer reused',null,['customer_id'=>$customerId],null,'cliente existente reutilizado (#'.$customerId.')','auto');}
       $net=trim((string)($d['net_kg_manual']??''));$netValue=$net===''?null:number_format((float)$net,2,'.','');
+      // v2.2.0: the CMR date is set here, never taken from the form: creation date, or the date of this valid correction
+      $cmrDate=shipment_cmr_date_today();
+      $plannedReady=shipment_planned_transport_ready();$planned=shipment_planned_transport($d);$plannedHistory=$plannedReady?$planned:[];
       if($editSh!==null){
         $q=$pdo->prepare('SELECT * FROM shipments WHERE sh=? FOR UPDATE');$q->execute([$editSh]);$old=$q->fetch();if(!$old||$old['cmr_status']==='Cancelled')throw new RuntimeException(t('err_cancelled_correct'));if($old['loading_status']==='Loaded')throw new RuntimeException(t('err_loaded_correct'));
         $rev=(int)$old['rev']+1;
         $oldRefsQ=$pdo->prepare('SELECT position,crn,crn_display,po,ref_type,ref_value FROM shipment_refs WHERE sh=? AND active=1 ORDER BY position FOR UPDATE');$oldRefsQ->execute([$editSh]);$oldRefs=$oldRefsQ->fetchAll(PDO::FETCH_ASSOC);
-        $sql='UPDATE shipments SET customer_id=?,rev=?,company=?,street=?,postcode_city=?,country=?,country_iso=?,is_amazon=?,pallets=?,ctn=?,gross_kg=?,net_kg=0,net_kg_manual=?,goods=?,instructions=?,planned_carrier=?,cmr_date=?,last_change_at=UTC_TIMESTAMP(),last_change_by=? WHERE sh=?';
-        $pdo->prepare($sql)->execute([$customerId,$rev,$snapshot['company'],$snapshot['street'],$snapshot['postcode_city'],$snapshot['country'],$snapshot['country_iso'],(int)$amazon,(int)$d['pallets'],(int)$d['ctn'],number_format((float)$d['gross_kg'],2,'.',''),$netValue,(trim((string)($d['goods']??''))!==''?trim((string)$d['goods']):'Computer Parts'),trim((string)($d['instructions']??'')),trim((string)($d['planned_carrier']??'')),(string)$d['cmr_date'],current_user()['login'],$editSh]);
+        $sql='UPDATE shipments SET customer_id=?,rev=?,company=?,street=?,postcode_city=?,country=?,country_iso=?,is_amazon=?,pallets=?,ctn=?,gross_kg=?,net_kg=0,net_kg_manual=?,goods=?,instructions=?,planned_carrier=?,cmr_date=?'.($plannedReady?',planned_pickup_date=?,planned_driver_name=?,planned_truck_plate=?,planned_trailer_plate=?':'').',last_change_at=UTC_TIMESTAMP(),last_change_by=? WHERE sh=?';
+        $pdo->prepare($sql)->execute([$customerId,$rev,$snapshot['company'],$snapshot['street'],$snapshot['postcode_city'],$snapshot['country'],$snapshot['country_iso'],(int)$amazon,(int)$d['pallets'],(int)$d['ctn'],number_format((float)$d['gross_kg'],2,'.',''),$netValue,(trim((string)($d['goods']??''))!==''?trim((string)$d['goods']):'Computer Parts'),trim((string)($d['instructions']??'')),trim((string)($d['planned_carrier']??'')),$cmrDate,...($plannedReady?array_values($planned):[]),current_user()['login'],$editSh]);
         $pdo->prepare('DELETE FROM shipment_refs WHERE sh=?')->execute([$editSh]);
       } else {
         $columns='sh,rev,cmr_status,loading_status,customer_id,company,street,postcode_city,country,country_iso,is_amazon,pallets,ctn,gross_kg,net_kg,net_kg_manual,sh_mode,manual_reason,goods,instructions,planned_carrier,cmr_date,printed_at,printed_by';
         $values='?,1,"Printed","Pending",?,?,?,?,?,?,?,?,?,?,0,?,?,?,?,?,?,?,UTC_TIMESTAMP(),?';
-        $params=[$sh,$customerId,$snapshot['company'],$snapshot['street'],$snapshot['postcode_city'],$snapshot['country'],$snapshot['country_iso'],(int)$amazon,(int)$d['pallets'],(int)$d['ctn'],number_format((float)$d['gross_kg'],2,'.',''),$netValue,$manual?'manual':'auto',$manual?trim((string)$d['manual_reason']):null,(trim((string)($d['goods']??''))!==''?trim((string)$d['goods']):'Computer Parts'),trim((string)($d['instructions']??'')),trim((string)($d['planned_carrier']??'')),(string)$d['cmr_date'],$responsible];
+        $params=[$sh,$customerId,$snapshot['company'],$snapshot['street'],$snapshot['postcode_city'],$snapshot['country'],$snapshot['country_iso'],(int)$amazon,(int)$d['pallets'],(int)$d['ctn'],number_format((float)$d['gross_kg'],2,'.',''),$netValue,$manual?'manual':'auto',$manual?trim((string)$d['manual_reason']):null,(trim((string)($d['goods']??''))!==''?trim((string)$d['goods']):'Computer Parts'),trim((string)($d['instructions']??'')),trim((string)($d['planned_carrier']??'')),$cmrDate,$responsible];
         if(db_column_exists('shipments','printed_recorded_by')){$columns.=',printed_recorded_by';$values.=',?';$params[]=$recordedBy;}
+        if($plannedReady){foreach($planned as $plannedColumn=>$plannedValue){$columns.=','.$plannedColumn;$values.=',?';$params[]=$plannedValue;}}
         $pdo->prepare('INSERT INTO shipments('.$columns.') VALUES('.$values.')')->execute($params);
       }
       foreach($refs as $r){
@@ -169,11 +179,11 @@ function save_shipment(array $d, ?string $editSh=null, ?string $createToken=null
       $digits=(int)$d['pallets']>99?3:2;
       $ins=$pdo->prepare("INSERT INTO pallets(sh,pallet_no,code,status) VALUES(?,?,?,'active') ON DUPLICATE KEY UPDATE status='active'");
       for($i=1;$i<=(int)$d['pallets'];$i++)$ins->execute([$sh,$i,$sh.'-P'.str_pad((string)$i,$digits,'0',STR_PAD_LEFT)]);
-      if($editSh!==null){$pdo->prepare("UPDATE pallets SET status='void' WHERE sh=? AND pallet_no>?")->execute([$sh,(int)$d['pallets']]);$newSnapshot=array_merge($snapshot,['pallets'=>(int)$d['pallets'],'ctn'=>(int)$d['ctn'],'gross_kg'=>number_format((float)$d['gross_kg'],2,'.',''),'goods'=>(trim((string)($d['goods']??''))!==''?trim((string)$d['goods']):'Computer Parts'),'planned_carrier'=>trim((string)($d['planned_carrier']??''))]);
+      if($editSh!==null){$pdo->prepare("UPDATE pallets SET status='void' WHERE sh=? AND pallet_no>?")->execute([$sh,(int)$d['pallets']]);$newSnapshot=array_merge($snapshot,['pallets'=>(int)$d['pallets'],'ctn'=>(int)$d['ctn'],'gross_kg'=>number_format((float)$d['gross_kg'],2,'.',''),'goods'=>(trim((string)($d['goods']??''))!==''?trim((string)$d['goods']):'Computer Parts'),'planned_carrier'=>trim((string)($d['planned_carrier']??'')),'cmr_date'=>$cmrDate]+$plannedHistory);
         add_history($sh,'Correction',['shipment'=>$old,'refs'=>$oldRefs],['shipment'=>$newSnapshot,'refs'=>$refs],(int)$rev,'Shipment corrected; previous references preserved in history; pallet records reconciled. Reason: '.trim((string)($d['correction_reason']??'')));
         
       }
-      else {add_history($sh,'CMR created',null,array_merge($snapshot,['pallets'=>(int)$d['pallets'],'ctn'=>(int)$d['ctn'],'gross_kg'=>number_format((float)$d['gross_kg'],2,'.',''),'goods'=>(trim((string)($d['goods']??''))!==''?trim((string)$d['goods']):'Computer Parts'),'planned_carrier'=>trim((string)($d['planned_carrier']??''))]),1,'CMR created; '.$pallets=(int)$d['pallets'].' pallet records created'.($manual?'; SH Manual Created: '.trim((string)$d['manual_reason']):'').($responsible!==$recordedBy?'; '.'[responsibility:'.$responsible.'|recorded:'.$recordedBy.']':''));if($manual)add_history($sh,'SH Manual Created',null,$sh,1,trim((string)$d['manual_reason']));}
+      else {add_history($sh,'CMR created',null,array_merge($snapshot,['pallets'=>(int)$d['pallets'],'ctn'=>(int)$d['ctn'],'gross_kg'=>number_format((float)$d['gross_kg'],2,'.',''),'goods'=>(trim((string)($d['goods']??''))!==''?trim((string)$d['goods']):'Computer Parts'),'planned_carrier'=>trim((string)($d['planned_carrier']??'')),'cmr_date'=>$cmrDate]+$plannedHistory),1,'CMR created; '.$pallets=(int)$d['pallets'].' pallet records created'.($manual?'; SH Manual Created: '.trim((string)$d['manual_reason']):'').($responsible!==$recordedBy?'; '.'[responsibility:'.$responsible.'|recorded:'.$recordedBy.']':''));if($manual)add_history($sh,'SH Manual Created',null,$sh,1,trim((string)$d['manual_reason']));}
       $GLOBALS['FN_LAST_CUSTOMER_CREATED']=$createdCustomer;
       // Same transaction, same commit as the shipment itself -- see the comment at the claim above.
       if($editSh===null&&$createToken!==null&&$createToken!=='')shipment_record_attempt_done_in_transaction($pdo,$createToken,$sh);

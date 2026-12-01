@@ -19,17 +19,18 @@
 | 2.0.0 → 2.1.0 | Yes | MINOR, direct, no new migration (audience-aware "What's new" plus UI/UX re-audit fixes). Published |
 | 2.1.0 → 2.1.1 | Yes | PATCH, direct, no new migration (SEC-01 fix). Published — 2.1.1 is the version currently in production |
 | 2.1.1 → 2.1.2 | Yes | PATCH, direct, no new migration (Carriers address-layout CSS fix, Analytics "By status" wording fix). Merged to `main`; package built but never applied to production |
-| 2.1.1 → 2.1.3 | Yes | PATCH, one package that also carries the 2.1.2 fixes, no new migration — the path for production (2.1.1). Current `UPGRADE.md` |
+| 2.1.1 → 2.1.3 | Yes | PATCH, one package that also carries the 2.1.2 fixes, no new migration — the path for production (2.1.1), before 2.2.0 |
 | 2.1.2 → 2.1.3 | Yes | PATCH, direct, no new migration (scan parser with hyphenated SH, installer `--demo`, visible product name fnCtrl) |
+| 2.1.3 → 2.2.0 | Yes | MINOR, direct, one additive migration (`027_shipment_planned_transport.sql`): optional planned transport details and the automatic CMR date. Production (2.1.1) goes to 2.1.3 first. Current `UPGRADE.md` |
 | Skipping two or more MINOR versions in one package | Not built or tested | The update engine's `requires` check (exact-string match, see `VERSIONING_POLICY.md` §5) refuses this by construction; always apply the latest package for each intermediate version |
 
 ## Environment requirements by release
 
 | Version range | PHP | Database | Required PHP extensions |
 |---|---|---|---|
-| 1.6.0 – 2.1.3 | 8.3+ | MariaDB 11.8 (production) | `pdo_mysql`, `sodium`, `mbstring`, `gd`, `zlib`, `json`, `posix`, `zip`, `fileinfo` — enforced by `FN_INSTALL_EXTENSIONS` in `app/core/install.php` and by the update engine's extension preflight. Unchanged through 2.0.0, 2.1.0, 2.1.1, 2.1.2 and 2.1.3 — none of those releases added a dependency on a PHP extension not already in this list. |
+| 1.6.0 – 2.2.0 | 8.3+ | MariaDB 11.8 (production) | `pdo_mysql`, `sodium`, `mbstring`, `gd`, `zlib`, `json`, `posix`, `zip`, `fileinfo` — enforced by `FN_INSTALL_EXTENSIONS` in `app/core/install.php` and by the update engine's extension preflight. Unchanged through 2.0.0, 2.1.0, 2.1.1, 2.1.2, 2.1.3 and 2.2.0 — none of those releases added a dependency on a PHP extension not already in this list. |
 
-**Branch status, as of this revision (2026-12-01):** `origin/main` carries 2.0.0 through 2.1.3 (PR #6, PR #8). **2.1.1
+**Branch status, as of this revision (2026-12-01):** `origin/main` carries 2.0.0 through 2.1.3 (PR #6, PR #8); 2.2.0 is on its own branch, in review, until it is merged. **2.1.1
 is the version currently running in production** (from project records, not verified on the server); 2.1.2 was
 merged but never applied there. The 2.1.3 packages are built unsigned and must be signed with the supplier key
 before use. Tags for 2.0.0–2.1.3 have not been created yet (`VERSIONING_POLICY.md` §9).
@@ -50,7 +51,7 @@ this repository** and confirm with the supplier first.
 ## Licence-protocol compatibility
 
 The licence-check protocol and the trusted key set (`product_update_public_keys()` in `app/core/product.php`)
-have not changed in any release covered by this document (1.6.0 through 2.1.3). The FNCTRL Analytics
+have not changed in any release covered by this document (1.6.0 through 2.2.0). The FNCTRL Analytics
 module (1.9.0) is gated through the existing `license_perm_allowed()` check, not a new protocol. No compatibility
 action is needed for this range. This section exists so a future change has somewhere to record what it affects.
 
@@ -67,6 +68,7 @@ action is needed for this range. This section exists so a future change has some
 | 2.1.1 | None | SEC-01 fix is logic-only (`app/core/auth.php`, `app/core/totp.php`); no schema change. Published |
 | 2.1.2 | None | CSS fix (`public/assets/app.css`) and lang-string fix (`lang/{en,pt,nl}.php`, `app/views/reports.php`); no schema change |
 | 2.1.3 | None | Scan-parser, installer and product-name fixes; no schema change |
+| 2.2.0 | **One: `027_shipment_planned_transport.sql`** | Purely additive: four NULL-able `shipments` columns (`planned_pickup_date`, `planned_driver_name`, `planned_truck_plate`, `planned_trailer_plate`). The 2.2.0 code checks for them (`shipment_planned_transport_ready()`) and works before the migration has run. Safe to leave in place after a files-only rollback to 2.1.3 |
 
 **Process note (added 2026-11-25):** the line above was wrong for several commits because a later change added a
 migration to an already-labelled "1.8.0" branch without this file being revisited. Before any release is tagged

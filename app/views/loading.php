@@ -3,7 +3,7 @@ declare(strict_types=1);
 $u=require_perm('loading.view');
 // 2026-11-24 (issue #3): pallet_total/pallet_scanned drive the batch-confirm checkbox -- a shipment can only be
 // selected for the combined "confirm loading" step once every active pallet has been scanned (or it has none).
-$rows=db()->query("SELECT s.sh,s.company,s.country_iso,s.pallets,s.ctn,s.planned_carrier,GROUP_CONCAT(COALESCE(NULLIF(r.crn_display,''), r.ref_value) ORDER BY r.position SEPARATOR ', ') crns,(SELECT COUNT(*) FROM pallets p WHERE p.sh=s.sh AND p.status='active') pallet_total,(SELECT COUNT(*) FROM pallets p WHERE p.sh=s.sh AND p.status='active' AND p.scanned_at IS NOT NULL) pallet_scanned FROM shipments s LEFT JOIN shipment_refs r ON r.sh=s.sh WHERE s.cmr_status='Printed' AND s.loading_status='Pending' GROUP BY s.sh ORDER BY s.cmr_date,s.sh")->fetchAll(PDO::FETCH_ASSOC);
+$rows=loading_pending_rows();
 $activeCarriers=db()->query('SELECT name FROM carriers WHERE active=1 ORDER BY name')->fetchAll(PDO::FETCH_COLUMN);$responsibilityUsers=(($u['role']??'')==='admin'&&function_exists('active_responsibility_users'))?active_responsibility_users():[];$loadedAtDefault=(new DateTimeImmutable('now',new DateTimeZone('Europe/Amsterdam')))->format('Y-m-d\\TH:i');
 page_header(t('nav_outbound'));
 // v2.0.0: quick link to what already shipped today, so operators don't have to leave this screen and
@@ -20,20 +20,21 @@ $loadedTodayStmt=db()->prepare("SELECT COUNT(*) FROM shipments WHERE loading_sta
      -- "só se estiverem escaneadas". -->
 <div class="loading-batch-bar is-empty" id="loading-batch-bar" aria-hidden="true"><span data-batch-count></span><button type="button" class="btn-secondary btn-compact" id="loading-batch-scan-open"><?=h(t('loading_batch_scan_button'))?></button><button type="button" class="btn primary btn-compact" id="loading-batch-open" disabled><?=h(t('loading_batch_confirm_button'))?></button></div>
 <?php endif;?>
-<div class="tablewrap loading-table-wrap"><table class="grid" id="loading-table"><caption class="sr-only"><?=h(t('nav_outbound'))?></caption><thead><tr>
+<div class="tablewrap loading-table-wrap"><table class="grid<?=can('loading.confirm')?' loading-has-select':''?>" id="loading-table"><caption class="sr-only"><?=h(t('nav_outbound'))?></caption><thead><tr>
 <?php if(can('loading.confirm')):?><th class="loading-batch-col"><span class="sr-only"><?=h(t('loading_batch_select'))?></span></th><?php endif;?>
-<th>SH</th><th><?=h(t('th_customer'))?></th><th>CRN</th><th><?=h(t('th_pallets'))?></th><th><?=h(t('qty'))?></th><th><?=h(t('loading_carrier'))?></th>
+<th>SH</th><th><?=h(t('th_customer'))?></th><th>CRN</th><th><?=h(t('th_pallets'))?></th><th><?=h(t('qty'))?></th><th><?=h(t('loading_planned_pickup'))?></th><th><?=h(t('loading_carrier'))?></th>
 </tr></thead><tbody id="loading-rows">
 <?php foreach($rows as $r):$scannable=(int)$r['pallet_total']===0||(int)$r['pallet_scanned']>=(int)$r['pallet_total'];?><tr>
-<?php if(can('loading.confirm')):?><td data-label="<?=h(t('loading_batch_select'))?>"><div class="loading-batch-select"><input type="checkbox" class="loading-batch-check" data-batch-sh="<?=h($r['sh'])?>" data-batch-customer="<?=h($r['company'])?>" data-batch-pallets="<?= (int)$r['pallets'] ?>" data-batch-scannable="<?=$scannable?'1':'0'?>"><span class="muted loading-batch-scan-hint"><?= (int)$r['pallet_total']===0?h(t('loading_batch_no_pallets')):h(t('loading_batch_scanned_of',['done'=>(string)(int)$r['pallet_scanned'],'total'=>(string)(int)$r['pallet_total']])) ?></span></div></td><?php endif;?>
+<?php if(can('loading.confirm')):?><td data-label="<?=h(t('loading_batch_select'))?>"><div class="loading-batch-select"><input type="checkbox" class="loading-batch-check" data-batch-sh="<?=h($r['sh'])?>" data-batch-customer="<?=h($r['company'])?>" data-batch-pallets="<?= (int)$r['pallets'] ?>" data-batch-truck="<?=h((string)($r['planned_truck_plate']??''))?>" data-batch-scannable="<?=$scannable?'1':'0'?>"><span class="muted loading-batch-scan-hint"><?= (int)$r['pallet_total']===0?h(t('loading_batch_no_pallets')):h(t('loading_batch_scanned_of',['done'=>(string)(int)$r['pallet_scanned'],'total'=>(string)(int)$r['pallet_total']])) ?></span></div></td><?php endif;?>
 <td data-label="SH"><div><b><?=h($r['sh'])?></b></div></td>
 <td data-label="<?=h(t('th_customer'))?>"><div class="loading-customer"><?=h($r['company'])?> <span class="muted">(<?=h($r['country_iso'])?>)</span></div></td>
 <td data-label="CRN"><div><?=h($r['crns']?:'—')?></div></td>
 <td data-label="<?=h(t('th_pallets'))?>"><div><?= (int)$r['pallets'] ?></div></td>
 <td data-label="<?=h(t('qty'))?>"><div><?=h(qty_label((int)$r['ctn']))?></div></td>
-<td data-label="<?=h(t('loading_carrier'))?>"><div class="loading-carrier-actions"><span class="loading-carrier-name" title="<?=h($r['planned_carrier']?:t('to_define'))?>"><?=h($r['planned_carrier']?:t('to_define'))?></span><?php if(can('loading.confirm')):?><a class="btn small primary loading-start" href="<?=h(app_url('loading-scan',['sh'=>$r['sh']]))?>"><?=h(t('loading_start'))?></a><?php endif;?></div></td>
+<td data-label="<?=h(t('loading_planned_pickup'))?>"><div><?=h($r['planned_pickup_text']!==''?$r['planned_pickup_text']:'—')?></div></td>
+<td data-label="<?=h(t('loading_carrier'))?>"><div class="loading-carrier-actions"><span class="loading-carrier-name" title="<?=h($r['planned_carrier']?:t('to_define'))?>"><?=h($r['planned_carrier']?:t('to_define'))?><?php foreach($r['planned_transport_lines'] as $transportLine):?><small class="loading-transport-line muted"><?=h($transportLine)?></small><?php endforeach;?></span><?php if(can('loading.confirm')):?><a class="btn small primary loading-start" href="<?=h(app_url('loading-scan',['sh'=>$r['sh']]))?>"><?=h(t('loading_start'))?></a><?php endif;?></div></td>
 </tr><?php endforeach;?>
-<?php if(!$rows):?><tr class="loading-empty"><td colspan="<?=can('loading.confirm')?7:6?>"><?=h(t('no_pending_shipments'))?></td></tr><?php endif;?>
+<?php if(!$rows):?><tr class="loading-empty"><td colspan="<?=can('loading.confirm')?8:7?>"><?=h(t('no_pending_shipments'))?></td></tr><?php endif;?>
 </tbody></table></div>
 <?php if(can('loading.confirm')):?>
 <dialog id="loading-dialog" class="loading-dialog" aria-labelledby="loading-dialog-title">

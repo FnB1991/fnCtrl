@@ -8,9 +8,11 @@ $u=require_perm('loading.confirm');
 $shParam=trim((string)($_GET['sh']??''));
 $shList=array_values(array_unique(array_filter(array_map('trim',explode(',',$shParam)),static fn($v)=>$v!=='')));
 $group=count($shList)>1;
+// v2.2.0: the planned truck plate (migration 027) pre-fills the truck plate of the confirmation form below
+$plannedTruckSql=shipment_planned_transport_ready()?'planned_truck_plate,':"'' planned_truck_plate,";
 if(!$group){
     $sh=$shList[0]??$shParam;
-    $q=db()->prepare("SELECT sh,company,country_iso,pallets,planned_carrier,cmr_status,loading_status FROM shipments WHERE sh=?");$q->execute([$sh]);$s=$q->fetch(PDO::FETCH_ASSOC);
+    $q=db()->prepare("SELECT sh,company,country_iso,pallets,planned_carrier,{$plannedTruckSql}cmr_status,loading_status FROM shipments WHERE sh=?");$q->execute([$sh]);$s=$q->fetch(PDO::FETCH_ASSOC);
     if(!$s||$s['cmr_status']==='Cancelled'||$s['loading_status']!=='Pending'){flash('error',t('err_unavailable_loading'));redirect(app_url('loading'));}
     $state=pallet_scan_state(db(),$sh);
     $shipments=[$s];
@@ -18,7 +20,7 @@ if(!$group){
     $pageTitle=t('scan_title',['sh'=>$sh]);
 }else{
     $placeholders=implode(',',array_fill(0,count($shList),'?'));
-    $q=db()->prepare("SELECT sh,company,country_iso,pallets,planned_carrier,cmr_status,loading_status FROM shipments WHERE sh IN ($placeholders)");$q->execute($shList);
+    $q=db()->prepare("SELECT sh,company,country_iso,pallets,planned_carrier,{$plannedTruckSql}cmr_status,loading_status FROM shipments WHERE sh IN ($placeholders)");$q->execute($shList);
     $rowsBySh=[];foreach($q->fetchAll(PDO::FETCH_ASSOC) as $row)$rowsBySh[$row['sh']]=$row;
     $valid=[];foreach($shList as $candidate)if(($row=$rowsBySh[$candidate]??null)&&$row['cmr_status']!=='Cancelled'&&$row['loading_status']==='Pending')$valid[]=$candidate;
     if(!$valid){flash('error',t('err_unavailable_loading'));redirect(app_url('loading'));}
@@ -64,7 +66,7 @@ page_header($pageTitle);
   <div class="formgrid">
    <label><?=h(t('actual_carrier'))?><select name="carrier_choice" required><option value=""><?=h(t('select_carrier'))?></option><?php foreach($activeCarriers as $carrier):?><option value="<?=h($carrier)?>" <?=(!$group&&$carrier===(string)$shipments[0]['planned_carrier'])?'selected':''?>><?=h($carrier)?></option><?php endforeach;?><option value="__other__"><?=h(t('other'))?></option></select></label>
    <label data-other-carrier hidden><?=h(t('other_carrier'))?><input name="other_carrier" maxlength="150" disabled></label>
-   <label><?=h(t('truck_plate'))?><input name="truck_plate" maxlength="40" autocomplete="off"></label>
+   <?php $truckPrefill=array_values(array_unique(array_map(static fn($ship)=>(string)($ship['planned_truck_plate']??''),$shipments)));$truckPrefill=count($truckPrefill)===1?$truckPrefill[0]:'';?><label><?=h(t('truck_plate'))?><input name="truck_plate" maxlength="40" autocomplete="off" value="<?=h($truckPrefill)?>"></label>
   </div>
   <?php if(!$group):?>
   <label class="dialog-check scan-incomplete" id="scan-incomplete" <?=$state['scanned']>=$state['total']?'hidden':''?>><input type="checkbox" name="confirm_incomplete" value="1" <?=$state['scanned']>=$state['total']?'disabled':'required'?>> <span data-incomplete-text><?=h(t('scan_confirm_incomplete',['missing'=>(string)max(0,$state['total']-$state['scanned'])]))?></span></label>
