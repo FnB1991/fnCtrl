@@ -4,6 +4,7 @@ declare(strict_types=1);
 // admin-only screens and technical fixes are intentionally left out. Dates come from the updater history.
 return [
  ['version'=>'2.2.2','date'=>null,'items'=>[
+  ['type'=>'fixed','en'=>'Outbound: on medium-width screens each shipment is shown as a compact card, so the columns no longer squeeze into each other.','pt'=>'Expedição: em telas de largura média cada envio aparece como um cartão compacto, e as colunas não ficam mais espremidas umas sobre as outras.','nl'=>'Uitgaand: op middelbrede schermen wordt elke zending als compacte kaart getoond, zodat de kolommen niet meer in elkaar worden gedrukt.'],
   ['type'=>'fixed','en'=>'Outbound: the "scanned" count now sits next to the selection box on one line, on every screen size.','pt'=>'Expedição: a contagem de lidos agora fica ao lado da caixa de seleção, na mesma linha, em qualquer tamanho de tela.','nl'=>'Uitgaand: het aantal gescande pallets staat nu op één regel naast het selectievakje, op elk schermformaat.'],
  ]],
  ['version'=>'2.2.1','date'=>null,'items'=>[
