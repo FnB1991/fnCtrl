@@ -358,6 +358,9 @@ function install_demo_data(int $adminId): void
             'instructions' => '', 'goods' => $goods[$i], 'planned_carrier' => $carriers[$i % 3][0], 'truck_plate' => '',
             'crn' => [1 => 'DEMO-' . (1001 + $i)], 'po' => [1 => ''],
             'sh_mode' => 'auto',
+            // 2.2.0: the shipment save requires cmr_date (shipments.cmr_date is NOT NULL); without it --demo stopped
+            // with SQLSTATE 22007. Local date, the same as the New CMR form's default.
+            'cmr_date' => (new DateTimeImmutable('now', new DateTimeZone('Europe/Amsterdam')))->format('Y-m-d'),
         ]);
     }
     unset($_SESSION['uid']);
