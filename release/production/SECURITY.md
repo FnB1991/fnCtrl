@@ -1,4 +1,4 @@
-# fnControl 2.1.2 — security
+# fnCtrl 2.1.3 — security
 
 This document lists the controls in the code, the configuration the owner must check, and the risks that remain.
 It was originally written from the code as it was in 1.7.1 (incident-remediation candidate, 2026-11-23/24 — base
@@ -18,7 +18,11 @@ SEC-01, a real throttle-bypass bug in the login flow (see "Fixed since 1.6.1" be
 what did not) — reviewed again at 2.1.2 (2026-11-29): a CSS fix (`.carrier-address{display:block}` in
 `public/assets/app.css`) and a lang-string fix (the Analytics "By status" footnote, `lang/{en,pt,nl}.php` and
 `app/views/reports.php`) found in a post-release UI/UX audit; neither touches any control, any output-encoding
-path, or any data this document covers — no control below changed. Each control below was read in the source;
+path, or any data this document covers — no control below changed — reviewed again at 2.1.3 (2026-12-01): the
+pallet-scan parser (`pallet_scan_parse()`, `app/core/scanning.php`) now also accepts hyphens in the shipment-number
+part of a pallet code; the HMAC token check for camera scans, the existing-pallet lookup and the wrong-shipment check
+are unchanged, so no scan control is weakened. The other two changes (demo-installer `cmr_date`, visible product name)
+touch no control. Each control below was read in the source;
 where a control depends on a database or a server setting that could not be
 run here, it says so.
 
@@ -130,4 +134,4 @@ run here, it says so.
 ## 5. Reporting a problem
 
 Report suspected vulnerabilities to the supplier. Do not post exploit details in tickets, chat, or the repository.
-Include the version (2.1.2), what you did, and what you saw. Do not include real customer data.
+Include the version (2.1.3), what you did, and what you saw. Do not include real customer data.

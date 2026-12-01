@@ -1,5 +1,32 @@
 # Changelog
 
+## 2.1.3
+
+Three-fix release (PATCH), found while preparing the product video against a fresh 2.1.2 installation. No new
+migration, no new permission. Packages are built for both `2.1.1 → 2.1.3` (production) and `2.1.2 → 2.1.3`.
+
+### Loading / scanning
+- Fixed pallet scans being rejected ("not a pallet label") when the shipment number contains a hyphen.
+  Sequential shipment numbers (`sh_sequence_next()` with marker `-`, e.g. `NL2611-0001`, the default numbering of
+  a new installation until its reference format is learned) and typed manual SH (`[A-Z0-9-]`) give pallet codes
+  such as `NL2611-0001-P01`, which `pallet_scan_parse()` (`app/core/scanning.php`) did not accept. The pattern now
+  allows hyphens after the first character; the code must still exist as a pallet, camera scans still need a valid
+  HMAC token, and the wrong-shipment check is unchanged. Reference-based numbers (`NL2610370010`) are unaffected.
+  Test: `tests/v220_scan_hyphen_sh_test.php`.
+
+### Installer
+- Fixed `bin/fncontrol-install.php --demo` stopping with `SQLSTATE[22007]`: `install_demo_data()`
+  (`app/core/install.php`) now passes `cmr_date` (today, Europe/Amsterdam). Test:
+  `tests/v220_install_demo_cmr_date_test.php`.
+
+### Product name
+- The interface now shows the product name **fnCtrl** instead of the legacy "fnControl": footer and tab titles
+  (`app/core/render.php`, `public/login.php`, `public/privacy.php`), `product_name()`, PWA manifest name, the
+  unavailable/not-configured pages, the TOTP label and issuer for new enrolments, What's new texts and 25 strings
+  in each of `lang/en.php`, `pt.php`, `nl.php`; "FNCTRL Analytics" became "fnCtrl Analytics". Internal identifiers
+  are unchanged on purpose: the update-manifest `app` id `fnControl`, signed licence/update message prefixes,
+  User-Agent strings, cookie/storage keys, log tags and file names. Test: `tests/v220_brand_name_test.php`.
+
 ## 2.1.2
 
 Two-fix release, both found in a post-release UI/UX audit of the live 2.1.1 installation. No new migration, no

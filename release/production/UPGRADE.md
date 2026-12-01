@@ -1,17 +1,21 @@
-# fnControl — upgrade an existing installation to 2.1.2
+# fnCtrl — upgrade an existing installation to 2.1.3
 
-Use this for an installation that already runs fnControl **exactly 2.1.1**: the update engine (format 2 manifests)
-checks every package against the installed tree's file hashes and refuses to apply unless the installed version
-matches the package's declared `requires` version exactly. If your installation is on an earlier version, apply
-the intermediate packages first, in order — do not expect this package to skip versions; see
-`docs/RELEASE_COMPATIBILITY.md` for the full list of supported hops. If you are not sure what version is actually
-installed and running (as opposed to what `VERSION` says), confirm with `cat VERSION` and the System update page's
-integrity check before you start. For a new server, use `INSTALL.md`.
+Two packages are built for 2.1.3. Use the one whose starting version matches the installation **exactly**: the update
+engine (format 2 manifests) checks every package against the installed tree's file hashes and refuses to apply unless
+the installed version matches the package's declared `requires` version exactly.
 
-**2.1.2 contains no new SQL migration.** It is a CSS and copy-only fix (see "What this upgrade adds" below); the
-update-database page should show no pending migrations before or after this upgrade. The most recent migrations
-on a fully up-to-date 2.1.1 installation are `024_saved_filters.sql`, `025_shipments_analytics_indexes.sql` and
-`026_reports_permissions.sql` (introduced in 1.9.0) — do not expect any new one to appear.
+| Installed version | Package | Notes |
+|---|---|---|
+| **2.1.1** (production) | `fnctrl-update-2.1.1-to-2.1.3` | Also contains the 2.1.2 fixes (Carriers address layout, Analytics "By status" wording). |
+| 2.1.2 | `fnctrl-update-2.1.2-to-2.1.3` | Only the 2.1.3 changes. |
+
+If your installation is on an earlier version, apply the intermediate packages first, in order. Confirm what is
+installed with `cat VERSION` and the System update page's integrity check before you start. For a new server, use
+`INSTALL.md`.
+
+**2.1.3 contains no new SQL migration.** The update-database page should show no pending migrations before or after
+this upgrade. The most recent migrations remain `024_saved_filters.sql`, `025_shipments_analytics_indexes.sql` and
+`026_reports_permissions.sql` (introduced in 1.9.0).
 
 ## Before you start
 
@@ -20,8 +24,8 @@ on a fully up-to-date 2.1.1 installation are `024_saved_filters.sql`, `025_shipm
    `storage/backups/` when it applies migrations, but that dump stays on the same server.
 3. Copy `config.php`, the whole `storage/secrets/` folder (especially `totp.key`), and `storage/uploads/` to an
    offline location. Treat these copies as secrets.
-4. Record the current version (Admin, footer shows "fnControl v2.1.1") and the SHA-256 of the package you will
-   install (listed in `CHANGELOG.md`).
+4. Record the current version (Admin, footer shows "fnControl v2.1.1" or "fnControl v2.1.2" before this upgrade)
+   and the SHA-256 of the signed package you will install.
 5. Tell users that the system will be in maintenance mode.
 
 ## Method A — signed update from the admin screens (recommended)
@@ -29,17 +33,16 @@ on a fully up-to-date 2.1.1 installation are `024_saved_filters.sql`, `025_shipm
 The built-in updater (System update page) accepts a ZIP only when its manifest is signed with the product key
 (`product_update_public_keys()` in `app/core/product.php`). A package that is not signed by the supplier is refused.
 
-1. Obtain the signed 2.1.2 package from the supplier. The signature is created with the supplier's own key
-   (`bin/fncontrol-update-sign.php`), which is never stored on the server or in this repository.
-2. Log in as an admin. Open the System update page (route `system-update`) and upload the ZIP. The updater validates the manifest, the signature,
-   and every file's SHA-256 before it changes anything.
-3. Confirm the admin password when asked. The updater enters maintenance mode, takes a database backup, copies the
-   changed files with a verified backup of each original, and records the result.
+1. Obtain the signed 2.1.3 package for your installed version from the supplier. The signature is created with the
+   supplier's own key (`bin/fncontrol-update-sign.php`), which is never stored on the server or in this repository.
+2. Log in as an admin. Open the System update page (route `system-update`) and upload the ZIP. The updater validates
+   the manifest, the signature, and every file's SHA-256 before it changes anything.
+3. Confirm with the admin password. The updater turns on maintenance mode, checks the installed tree against the
+   package's `base`, replaces the changed files with a verified backup of each original, and records the result.
 4. If the updater reports a warning about the integrity baseline (CHECKSUMS), read it before you continue. Warnings
    are not failures, but record them.
-5. Open the update-database page. It should show **no pending migrations** — 2.1.2 adds no new SQL migration. If it
-   lists one, stop and compare it against `sql/migrations/` in this repository before running it; that is not
-   expected for this release.
+5. Open the update-database page. It should show **no pending migrations**. If it lists one, stop and compare it
+   against `sql/migrations/` in this repository before running it; that is not expected for this release.
 6. Leave maintenance mode from the same page (it asks for the admin password again).
 
 ## Method B — manual copy (only if Method A cannot run)
@@ -50,13 +53,13 @@ A manual copy **skips the updater's signature check and its file-level backup**,
     cd /home/<site-user>/htdocs/<site>
     # 1. Turn on maintenance mode (manual toggle on the System update page, route `system-update`) and confirm no session is active.
     # 2. Keep the old tree:
-    cp -a /home/<site-user>/htdocs/<site> /home/<site-user>/htdocs/<site>-backup-2.1.1
+    cp -a /home/<site-user>/htdocs/<site> /home/<site-user>/htdocs/<site>-backup-$(cat VERSION)
     # 3. Copy the release files over the tree. Do NOT copy config.php or anything under storage/.
     #    Replace: app/ bin/ lang/ sql/ public/ data/ docs/ and the root files listed in INSTALL.md section 3.
     # 4. Make sure storage/ and config.php are untouched:
     sha256sum config.php
     # 5. Check the files are readable by the PHP user, and that the release files are the expected version:
-    cat VERSION        # must print 2.1.2
+    cat VERSION        # must print 2.1.3
     php -l app/core/bootstrap.php
     # 6. Open the update-database page, then leave maintenance mode.
 
@@ -64,48 +67,47 @@ Then go to step 5 of Method A.
 
 ## Verify after the upgrade
 
-- Footer shows `fnControl v2.1.2`.
-- Login works, the admin 2FA prompt still works (TOTP secrets were not changed; SEC-01 behaviour from 2.1.1 is
-  unaffected by this release).
-- Carriers: a carrier with a street/postcode/country address shows the address on its own line under the name,
-  not run together with it.
-- Analytics (Reports page): the "By status" footnote under the status table reads as one complete sentence, in
-  whichever language the signed-in user has selected (English, Portuguese, Dutch).
+- The footer shows `fnCtrl v2.1.3` and browser tab titles end in "· fnCtrl".
+- Login works, and the admin 2FA prompt still works (TOTP secrets were not changed). Existing authenticator entries
+  keep working; only new enrolments are labelled "fnCtrl".
+- Outbound: open a pending shipment's scan page and scan (or type) one of its pallet codes; it is accepted as before.
+  If the installation uses sequential shipment numbers with a hyphen (e.g. `NL2612-0001`), those pallets can now be
+  scanned too.
 - A shipment can be opened, and the CMR and label PDFs print.
 - The licence page (route `license`) shows the licence as before.
 - `curl -sI https://<domain>/login.php` shows `X-Content-Type-Options: nosniff` and `Referrer-Policy: same-origin`.
 - Cron still runs both jobs (see `INSTALL.md` section 7).
-- Admin → What's new shows the 2.1.2 entries for the Carriers and Analytics fixes.
+- Admin → What's new shows the 2.1.3 entries.
+- From 2.1.1 only: the 2.1.2 checks also apply (Carriers address on its own line; the Analytics "By status" footnote
+  reads as one complete sentence).
 
 ## What this upgrade adds
 
-- **Carriers: address layout fix.** `app/views/carriers.php` has printed a carrier's optional street/postcode/
-  country address directly after its name, with no separating markup, since before 2.0.0; `public/assets/app.css`
-  never had a rule for the `.carrier-address` class the markup already used, so the browser's default inline
-  display ran the two together on narrow columns or long names. Added `.carrier-address{display:block}`. No
-  markup change, no data change, no change to what address data is stored or how it is composed.
-- **Analytics: "By status" footnote wording fix.** `app/views/reports.php`'s footnote under the status breakdown
-  table built its sentence by concatenating six separate lang keys with hardcoded symbols (`"`, `=`, `+`, `(`,
-  `)`), producing a grammatically broken result in English, Portuguese and Dutch alike. Replaced with one new lang
-  key per language, `report_status_formula`, written as a complete sentence with `{printed}`/`{pending}`/
-  `{partial}`/`{loaded}`/`{cancelled}`/`{share}` placeholders filled in via the existing `t()` substitution
-  mechanism. `report_status_breakdown` (the "By status" heading, used elsewhere on the page) and `report_share`
-  (the "% of total" column header, also used elsewhere) are unchanged. No change to the underlying status counts,
-  the grouping logic, or any calculation.
+- **Pallet scan with hyphenated shipment numbers.** `pallet_scan_parse()` (`app/core/scanning.php`) now accepts a
+  pallet code whose shipment-number part contains hyphens (`NL2611-0001-P01`), as produced by sequential numbering
+  and by typed manual shipment numbers. Before, every such scan was rejected as "not a pallet label". The code must
+  still belong to an existing pallet, camera scans still need a valid HMAC token, and the wrong-shipment check is
+  unchanged. Reference-based numbers (`NL2610370010`) behave exactly as before.
+- **Installer `--demo`.** `install_demo_data()` now passes `cmr_date`; a demonstration install no longer stops with
+  `SQLSTATE[22007]`. Affects new installations only.
+- **Product name.** The interface shows **fnCtrl** instead of the legacy "fnControl" (footer, titles, licence and
+  trial banners, setup wizard, privacy page, error pages, scan messages, What's new, TOTP label for new enrolments).
+  Internal identifiers are deliberately unchanged, including the update-manifest `app` id, so future packages and
+  existing licences keep working.
 
-This upgrade contains **two cosmetic/copy fixes** (above), found in a post-release UI/UX audit of the live 2.1.1
-installation. It does not change any database schema, any permission, any security control, or any calculation —
-see `release/production/SECURITY.md` for confirmation that no control changed.
+It does not change any database schema, any permission, or any calculation. See `release/production/SECURITY.md`.
 
 ## Known limits of this upgrade
 
-- This is a CSS and lang-string change only. If your installation has a local customisation to `app.css` that
-  also defines `.carrier-address`, or to `lang/*.php` that also defines `report_status_formula`, the updater's
-  normal per-file hash check will flag that file as locally modified — resolve the conflict by hand rather than
+- If your installation has a local customisation to `lang/*.php`, `app/core/render.php` or `app/core/scanning.php`,
+  the updater's per-file hash check will flag that file as locally modified; resolve the conflict by hand rather than
   overwriting your customisation.
-- As with 2.1.1, upgrading does not change the 2FA key or any session.
+- Upgrading does not change the 2FA key or any session.
 
 ## Previous upgrades (historical)
+
+**2.1.1 → 2.1.2 (historical):** CSS fix (`.carrier-address{display:block}`) and the Analytics "By status" footnote
+wording (`report_status_formula`), no migration. Included in the 2.1.1 → 2.1.3 package.
 
 The following covers the 1.7.3 → 1.8.0 upgrade and is kept for reference; it does not apply to an installation
 already on 1.8.0 or later. See `docs/RELEASE_COMPATIBILITY.md` for the full table of supported upgrade paths
