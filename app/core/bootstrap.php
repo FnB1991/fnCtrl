@@ -53,7 +53,7 @@ if (!is_file($configFile)) {
     $sendSecurityHeaders(true);
     http_response_code(503);
     header('Content-Type: text/plain; charset=utf-8');
-    exit('fnControl is not configured. Contact the system administrator.');
+    exit('fnCtrl is not configured. Contact the system administrator.');
 }
 $GLOBALS['CONFIG'] = require $configFile;
 if (!empty($GLOBALS['CONFIG']['app']['debug'])) { ini_set('display_errors', '1'); }

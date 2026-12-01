@@ -24,9 +24,9 @@ if (!function_exists('fn_unavailable_response')) {
         $xhr = !empty($_SERVER['HTTP_X_REQUESTED_WITH']) || str_contains($accept, 'application/json');
         $lang = (string)($_SESSION['lang'] ?? 'en');
         $messages = [
-            'en' => 'fnControl is temporarily unavailable. Please try again in a moment.',
-            'pt' => 'O fnControl está temporariamente indisponível. Tente novamente em instantes.',
-            'nl' => 'fnControl is tijdelijk niet beschikbaar. Probeer het straks opnieuw.',
+            'en' => 'fnCtrl is temporarily unavailable. Please try again in a moment.',
+            'pt' => 'O fnCtrl está temporariamente indisponível. Tente novamente em instantes.',
+            'nl' => 'fnCtrl is tijdelijk niet beschikbaar. Probeer het straks opnieuw.',
         ];
         $message = $messages[$lang] ?? $messages['en'];
         if ($debug) { $message .= ' [' . get_class($e) . ': ' . $e->getMessage() . ']'; }
