@@ -1,5 +1,15 @@
 # Changelog
 
+## 2.2.1
+
+Patch release (PATCH), CSS only, no migration. Package: `2.2.0 → 2.2.1`.
+
+### Fixed
+- Outbound: in the batch-select column the scanned count ("0/10 scanned") wrapped under the checkbox on some rows
+  and stayed beside it on others, so rows did not line up. The count now always sits under the checkbox
+  (`.loading-batch-select` is a column), and the 8-column widths give the select column 10% and the carrier column
+  23% (CRN 13%).
+
 ## 2.2.0
 
 Feature release (MINOR) with one additive migration, `027_shipment_planned_transport.sql`. Package:

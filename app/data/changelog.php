@@ -3,6 +3,9 @@ declare(strict_types=1);
 // What's new — one entry per version (patch levels grouped inside). Only changes that everyday users notice;
 // admin-only screens and technical fixes are intentionally left out. Dates come from the updater history.
 return [
+ ['version'=>'2.2.1','date'=>null,'items'=>[
+  ['type'=>'fixed','en'=>'Outbound: the "scanned" count now sits under the selection box on every row, so the rows line up again.','pt'=>'Expedição: a contagem de lidos agora fica abaixo da caixa de seleção em todas as linhas, e as linhas voltam a ficar alinhadas.','nl'=>'Uitgaand: het aantal gescande pallets staat nu op elke rij onder het selectievakje, zodat de rijen weer netjes uitlijnen.'],
+ ]],
  ['version'=>'2.2.0','date'=>null,'items'=>[
   ['type'=>'new','en'=>'New CMR: optional planned pickup date, driver name, truck plate and trailer plate next to the planned carrier. They are not printed on the CMR.','pt'=>'Novo CMR: data de coleta planejada, nome do motorista, placa do caminhão e placa da carreta, opcionais, ao lado da transportadora planejada. Eles não são impressos no CMR.','nl'=>'Nieuwe CMR: optionele geplande ophaaldatum, naam chauffeur, kenteken vrachtwagen en kenteken oplegger naast de geplande vervoerder. Ze worden niet op de CMR afgedrukt.'],
   ['type'=>'improved','en'=>'The CMR date is now set automatically: the day the CMR is created, or the day of its last correction. Reprinting without changes keeps the date.','pt'=>'A data do CMR agora é definida automaticamente: o dia em que o CMR é criado, ou o dia da última correção. Reimprimir sem alterações mantém a data.','nl'=>'De CMR-datum wordt nu automatisch ingesteld: de dag waarop de CMR is aangemaakt, of de dag van de laatste correctie. Opnieuw afdrukken zonder wijzigingen behoudt de datum.'],

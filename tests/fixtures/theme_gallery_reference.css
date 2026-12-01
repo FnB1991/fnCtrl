@@ -539,11 +539,11 @@ label:has(>input[type=checkbox]),label:has(>input[type=radio]){display:inline-fl
  #loading-table.loading-has-select th:nth-child(1),#loading-table.loading-has-select td:nth-child(1){width:10%}
  #loading-table.loading-has-select th:nth-child(2),#loading-table.loading-has-select td:nth-child(2){width:11%}
  #loading-table.loading-has-select th:nth-child(3),#loading-table.loading-has-select td:nth-child(3){width:18%}
- #loading-table.loading-has-select th:nth-child(4),#loading-table.loading-has-select td:nth-child(4){width:14%}
+ #loading-table.loading-has-select th:nth-child(4),#loading-table.loading-has-select td:nth-child(4){width:13%}
  #loading-table.loading-has-select th:nth-child(5),#loading-table.loading-has-select td:nth-child(5){width:6%}
  #loading-table.loading-has-select th:nth-child(6),#loading-table.loading-has-select td:nth-child(6){width:9%}
  #loading-table.loading-has-select th:nth-child(7),#loading-table.loading-has-select td:nth-child(7){width:10%}
- #loading-table.loading-has-select th:nth-child(8),#loading-table.loading-has-select td:nth-child(8){width:22%}
+ #loading-table.loading-has-select th:nth-child(8),#loading-table.loading-has-select td:nth-child(8){width:23%}
 }
 .shipment-ref-list{display:block;min-width:0}
 .shipment-ref-list>span{display:block;overflow-wrap:break-word;word-break:normal}
@@ -996,8 +996,8 @@ body.login .loginbox.privacybox{width:min(720px,100%);max-width:720px}
    narrow/mobile widths they sat flush against each other with no gap -- the focus ring and the touch-sized
    checkbox (see input[type=checkbox] under @media(pointer:coarse)) visually crowded or overlapped the text next
    to it. Gives the pair a proper row with breathing room and lets the hint wrap onto its own line if it has to. */
-.loading-batch-select{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
-.loading-batch-select .loading-batch-scan-hint{flex:1 1 auto;min-width:0}
+.loading-batch-select{display:flex;flex-direction:column;align-items:flex-start;gap:4px}
+.loading-batch-select .loading-batch-scan-hint{line-height:1.3}
 .chart-data{margin-top:10px}
 .chart-data>summary{cursor:pointer;font-size:13px;color:var(--brand-teal,#087F8C);min-height:24px;display:inline-flex;align-items:center}
 .chart-data-table{margin-top:8px;font-size:13px}

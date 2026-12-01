@@ -1,4 +1,13 @@
-# fnCtrl — upgrade an existing installation to 2.2.0
+# fnCtrl — upgrade an existing installation to 2.2.1
+
+**2.2.1** is a CSS-only patch on top of 2.2.0 (Outbound: the scanned count under the selection box lines up on every
+row). Package: `fnctrl-update-2.2.0-to-2.2.1`. It requires exactly **2.2.0**, contains **no SQL migration**, and is
+applied the same way as 2.2.0 (Method A below, or Method B without the update-database step). An installation still on
+2.1.3 applies `fnctrl-update-2.1.3-to-2.2.0` first (the 2.2.0 section below), then this package.
+
+---
+
+## 2.2.0
 
 One package is built for 2.2.0: `fnctrl-update-2.1.3-to-2.2.0`. The update engine (format 2 manifests) checks the
 package against the installed tree's file hashes and refuses to apply unless the installed version is exactly
