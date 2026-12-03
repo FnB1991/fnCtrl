@@ -794,6 +794,7 @@ return [
     'reprint_document' => 'Opnieuw af te drukken document',
     'reprint_reason' => 'Reden voor opnieuw afdrukken',
     'err_correction_no_changes' => 'Geen wijzigingen om op te slaan.',
+    'planned_transport_saved' => 'Gepland transport opgeslagen. De revisie en datum van de CMR zijn ongewijzigd, dus opnieuw afdrukken is niet nodig.',
     'err_reprint_reason' => 'Selecteer het document en geef een reden voor opnieuw afdrukken.',
     'confirm_cancel' => 'Annulering bevestigen',
     'continue' => 'Doorgaan',

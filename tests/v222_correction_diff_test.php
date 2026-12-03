@@ -69,7 +69,7 @@ check('no change: only whitespace / case of a plate is not a change after normal
 // 2. only planned transport changed
 $err = v222_try(v222_payload(['planned_driver_name' => 'M. Dubois', 'planned_trailer_plate' => 'or-45-xy', 'planned_pickup_date' => '']), $sh);
 $row = v222_row($sh);
-check('planned only: saved without error', $err === '');
+check('planned only: saved without error, flagged as planned-only for the form (no print redirect)', $err === '' && ($GLOBALS['FN_LAST_CORRECTION_KIND'] ?? '') === 'planned');
 check('planned only: revision and CMR date kept', (int)$row['rev'] === 1 && $row['cmr_date'] === '2026-11-15');
 check('planned only: planned fields updated (cleared date becomes NULL, plate upper-cased)', $row['planned_driver_name'] === 'M. Dubois' && $row['planned_trailer_plate'] === 'OR-45-XY' && $row['planned_pickup_date'] === null && $row['planned_truck_plate'] === '12-ABC-3');
 check('planned only: references not rewritten', v222_count("SELECT COUNT(*) FROM shipment_refs WHERE sh='$sh'") === $refsBefore);
@@ -84,7 +84,7 @@ check('planned only: recorded by the signed-in user', $ev['user_login'] === 'joa
 $base = v222_payload(['planned_driver_name' => 'M. Dubois', 'planned_trailer_plate' => 'OR-45-XY', 'planned_pickup_date' => '']);
 $err = v222_try(array_merge($base, ['planned_carrier' => 'Southline Transport', 'planned_truck_plate' => '99-XYZ-9']), $sh);
 $row = v222_row($sh);
-check('printed: saved without error', $err === '');
+check('printed: saved without error, not flagged as planned-only', $err === '' && ($GLOBALS['FN_LAST_CORRECTION_KIND'] ?? 'x') === '');
 check('printed: revision + 1 and CMR date = today', (int)$row['rev'] === 2 && $row['cmr_date'] === $today && $row['planned_carrier'] === 'Southline Transport');
 $ev = $pdo->query("SELECT * FROM history WHERE sh='$sh' AND event_type='Correction' ORDER BY id DESC LIMIT 1")->fetch(PDO::FETCH_ASSOC);
 check('printed: "Correction" event with the diff instead of a reason', is_array($ev) && (int)$ev['revision'] === 2 && str_contains((string)$ev['details'], 'Shipment corrected: Planned carrier: Northline Freight B.V. → Southline Transport') && str_contains((string)$ev['details'], 'Planned truck plate: 12-ABC-3 → 99-XYZ-9') && !str_contains((string)$ev['details'], 'Reason:'));
@@ -101,6 +101,12 @@ check('printed: 101 vs 101.00 is not a change', v222_try(array_merge($base3, ['g
 // pure diff helper
 $d = shipment_correction_diff(['company' => 'A', 'pallets' => 2, 'ctn' => 5, 'gross_kg' => '10.00', 'goods' => 'Computer Parts', 'is_amazon' => 0, 'instructions' => "x\r\ny"], [], ['company' => 'A'], ['pallets' => '2', 'ctn' => '5', 'gross_kg' => '10', 'instructions' => "x\ny"], [], false, false);
 check('diff helper: identical values (number format, line endings, default goods) give no change', $d === ['printed' => [], 'planned' => []]);
+$oldRef = [['position' => 1, 'crn' => 'DEMO1001', 'crn_display' => 'DEMO-1001', 'po' => '', 'ref_type' => 'crn', 'ref_value' => 'DEMO1001']];
+$newRef = [['position' => 1, 'crn' => 'DEMO1001', 'typed' => 'DEMO1001', 'po' => '', 'ref_type' => 'crn', 'ref_value' => 'DEMO1001']];
+$d = shipment_correction_diff(['company' => 'A', 'pallets' => 2, 'ctn' => 5, 'gross_kg' => '10.00', 'goods' => 'Computer Parts'], $oldRef, ['company' => 'A'], ['pallets' => '2', 'ctn' => '5', 'gross_kg' => '10'], $newRef, false, false);
+check('diff helper: a reference typed as DEMO-1001 and posted back as DEMO1001 (same canonical value) is not a change', $d['printed'] === []);
+$newRef[0]['po'] = '4500012345';
+check('diff helper: a changed PO is a change', isset(shipment_correction_diff(['company' => 'A', 'pallets' => 2, 'ctn' => 5, 'gross_kg' => '10.00', 'goods' => 'Computer Parts'], $oldRef, ['company' => 'A'], ['pallets' => '2', 'ctn' => '5', 'gross_kg' => '10'], $newRef, false, false)['printed']['References']));
 check('diff text: empty values shown as a dash', shipment_correction_diff_text(['Goods' => ['', 'Toys']]) === 'Goods: — → Toys');
 
 // ---- Part 2: responsible user resolution -----------------------------------------------------------
@@ -140,6 +146,7 @@ foreach (['en', 'pt', 'nl'] as $lang) {
     check("lang $lang: permission labels, no-change error and new history event", !empty($L['perm_shipments_assign_responsible']) && !empty($L['perm_loading_assign_responsible']) && !empty($L['err_correction_no_changes']) && !empty($L['event_planned_transport_updated']) && !isset($L['correction_reason']) && !isset($L['err_correction_reason']));
 }
 check('correction form: no reason field any more', !str_contains($newView, 'correction_reason'));
+check('correction form: planned-only save goes to the shipment page with its own message instead of printing', str_contains($newView, "\$plannedOnly=(\$GLOBALS['FN_LAST_CORRECTION_KIND']??'')==='planned'") && str_contains($newView, "if(\$plannedOnly){flash('ok',\$savedMessage);redirect(app_url('detail',['sh'=>\$sh]));}"));
 check('server: no reason validation any more', !str_contains($shipments, 'correction_reason') && !str_contains($shipments, 'err_correction_reason'));
 check('scan confirmation: Loaded by picker behind loading.assign_responsible', str_contains($scanView, "actor_may_assign_responsible(\$u,'loading.assign_responsible')") && str_contains($scanView, '<select name="responsible">'));
 check('history views label the new event', str_contains((string)file_get_contents("$root/app/views/history.php"), "'Planned transport updated'=>'event_planned_transport_updated'") && str_contains((string)file_get_contents("$root/app/views/detail.php"), "'Planned transport updated'=>'event_planned_transport_updated'"));

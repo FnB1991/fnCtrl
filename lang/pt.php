@@ -794,6 +794,7 @@ return [
     'reprint_document' => 'Documento para reimprimir',
     'reprint_reason' => 'Motivo da reimpressão',
     'err_correction_no_changes' => 'Nenhuma alteração para salvar.',
+    'planned_transport_saved' => 'Transporte planejado salvo. A revisão e a data do CMR não mudaram, então não é preciso reimprimir.',
     'err_reprint_reason' => 'Selecione o documento e informe o motivo da reimpressão.',
     'confirm_cancel' => 'Confirmar cancelamento',
     'continue' => 'Continuar',

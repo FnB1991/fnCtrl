@@ -794,6 +794,7 @@ return [
     'reprint_document' => 'Document to reprint',
     'reprint_reason' => 'Reason for reprint',
     'err_correction_no_changes' => 'No changes to save.',
+    'planned_transport_saved' => 'Planned transport saved. The CMR revision and date are unchanged, so no reprint is needed.',
     'err_reprint_reason' => 'Select a document and enter a reason for reprinting.',
     'confirm_cancel' => 'Confirm cancellation',
     'continue' => 'Continue',

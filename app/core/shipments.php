@@ -118,8 +118,10 @@ function shipment_correction_diff(array $old, array $oldRefs, array $snapshot, a
         foreach ($rows as $r) {
             $typed = trim((string)($r[$typedKey] ?? '')); $value = trim((string)($r['ref_value'] ?? ''));
             $po = trim((string)($r['po'] ?? ''));
-            $key[] = (string)($r['ref_type'] ?? '').'|'.$value.'|'.$typed.'|'.$po;
-            $shown[] = ($typed !== '' ? $typed : $value).($po !== '' ? ' (PO '.$po.')' : '');
+            // compared on the canonical value (what the correction form shows and posts back), not on the typed
+            // display text: an unchanged reference must not count as a change because its display form differs
+            $key[] = (string)($r['ref_type'] ?? '').'|'.$value.'|'.$po;
+            $shown[] = ($value !== '' ? $value : $typed).($po !== '' ? ' (PO '.$po.')' : '');
         }
         return [implode("\n", $key), implode(', ', $shown)];
     };
@@ -162,6 +164,8 @@ function shipment_correction_diff_text(array $changes): string {
 }
 function save_shipment(array $d, ?string $editSh=null, ?string $createToken=null): string {
     $GLOBALS['FN_LAST_CUSTOMER_CREATED']=false;
+    // v2.2.2: 'planned' after a planned-transport-only correction (no new revision, nothing to reprint), else ''
+    $GLOBALS['FN_LAST_CORRECTION_KIND']='';
     if($editSh!==null){$st=db()->prepare('SELECT sh_mode,manual_reason FROM shipments WHERE sh=?');$st->execute([$editSh]);$existing=$st->fetch();if($existing){$d['sh_mode']=$existing['sh_mode']==='manual'?'manual':'auto';if($existing['sh_mode']==='manual'){$d['manual_reason']=$d['manual_reason']??$existing['manual_reason']??'Existing manual shipment';$d['manual_sh_kind']='sequence';}}}
     [$errors,$refs,$sh,$amazon,$manual]=validate_shipment($d,$editSh!==null);
     if($errors)throw new RuntimeException(implode(' ',$errors));
@@ -209,7 +213,7 @@ function save_shipment(array $d, ?string $editSh=null, ?string $createToken=null
           $pdo->prepare('UPDATE shipments SET '.implode(',',$sets).',last_change_at=UTC_TIMESTAMP(),last_change_by=? WHERE sh=?')->execute($params);
           $plannedOld=[];foreach(array_keys($plannedNew) as $col)$plannedOld[$col]=$cur[$col]??null;
           add_history($editSh,'Planned transport updated',$plannedOld,$plannedNew,(int)$cur['rev'],'Planned transport updated (not printed; revision and CMR date kept): '.shipment_correction_diff_text($correctionDiff['planned']));
-          $pdo->query('SELECT RELEASE_LOCK("cmr_shipment_write")');$pdo->commit();return $editSh;
+          $pdo->query('SELECT RELEASE_LOCK("cmr_shipment_write")');$pdo->commit();$GLOBALS['FN_LAST_CORRECTION_KIND']='planned';return $editSh;
         }
       }
       $customerId=find_matching_customer($snapshot,$pdo);$createdCustomer=false;$updatedCustomer=false;$reusedCustomer=$customerId!==null;

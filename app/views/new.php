@@ -95,7 +95,10 @@ if($_SERVER['REQUEST_METHOD']==='POST'){
   $sh=save_shipment($_POST,$edit!==''?$edit:null,$sessionToken);
   if(!empty($GLOBALS['FN_LAST_CUSTOMER_CREATED']))flash('ok',t('customer_auto_saved',['company'=>(string)($_POST['company']??'')]));
   elseif(customer_online_verification_enabled()&&empty($_POST['customer_verified_source'])&&find_matching_customer(customer_snapshot($_POST))===null)flash('warn',!empty($verification['message'])?(string)$verification['message']:t('customer_verify_unavailable'));
-  if($partial){flash('ok',t('shipment_saved'));header('Content-Type: application/json; charset=utf-8');echo json_encode(['ok'=>true,'message'=>t('shipment_saved')]);exit;}
+  // v2.2.2: a planned-transport-only correction keeps the revision and CMR date, so it is not sent to printing
+  $plannedOnly=($GLOBALS['FN_LAST_CORRECTION_KIND']??'')==='planned';$savedMessage=$plannedOnly?t('planned_transport_saved'):t('shipment_saved');
+  if($partial){flash('ok',$savedMessage);header('Content-Type: application/json; charset=utf-8');echo json_encode(['ok'=>true,'message'=>$savedMessage]);exit;}
+  if($plannedOnly){flash('ok',$savedMessage);redirect(app_url('detail',['sh'=>$sh]));}
   if(!can('shipments.print')){flash('ok',t('shipment_saved'));redirect(app_url('shipments'));}$action=(string)($_POST['submit_action']??'both');$only=$action==='cmr'?'cmr':($action==='labels'?'labels':'');redirect(app_url('print-docs',['sh'=>$sh,'only'=>$only,'first'=>1,'auto'=>1]));}
  catch(Throwable $e){if($partial){http_response_code(422);$partialError=$e->getMessage();}else{flash('error',$e->getMessage());}$values=array_merge($values,$_POST);$values['refs']=[];for($i=1;$i<=10;$i++){ $cv=trim((string)($_POST['crn'][$i]??'')); $pv=trim((string)($_POST['po'][$i]??'')); if($cv!==''||$pv!=='')$values['refs'][]=['crn_display'=>$cv,'ref_value'=>$cv,'po'=>$pv]; }}
 }
