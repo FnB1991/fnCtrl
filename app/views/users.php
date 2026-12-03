@@ -4,7 +4,11 @@ $me=require_perm('admin.users');
 $pdo=db();
 function user_role_exists(string $key): bool { $q=db()->prepare('SELECT COUNT(*) FROM roles WHERE `key`=?');$q->execute([$key]);return (int)$q->fetchColumn()>0; }
 function user_is_admin_actor(array $me): bool { return ($me['role']??'')==='admin'; }
-function user_target_guard(array $me,array $target): void { assert_protected_user_target_access((string)($me['login']??''),(string)($target['login']??'')); if($target['role']==='admin'&&!user_is_admin_actor($me))throw new RuntimeException(t('admin_user_admin_only')); }
+function user_target_guard(array $me,array $target): void { assert_protected_user_target_access((string)($me['login']??''),(string)($target['login']??'')); if($target['role']==='admin'&&!user_is_admin_actor($me))throw new RuntimeException(t('admin_user_admin_only'));
+ // v2.2.3 (security F-01): a non-admin user manager may not touch another user who holds any admin.* permission
+ if(!user_is_admin_actor($me)&&(int)($target['id']??0)!==(int)($me['id']??0)&&user_holds_admin_permission($target))throw new RuntimeException(t('admin_user_admin_perm_only')); }
+/** v2.2.3 (security F-01): a non-admin user manager may assign only roles without admin.* permissions. */
+function user_role_assign_guard(array $me,string $role): void { if($role==='admin'&&!user_is_admin_actor($me))throw new RuntimeException(t('admin_role_admin_only')); if(!user_is_admin_actor($me)&&role_grants_admin_permission($role))throw new RuntimeException(t('admin_role_admin_perm_only')); }
 function user_last_admin_guard(PDO $pdo,int $id): void { $q=$pdo->prepare("SELECT COUNT(*) FROM users WHERE active=1 AND role='admin' AND id<>? AND deleted_at IS NULL");$q->execute([$id]);if((int)$q->fetchColumn()<1)throw new RuntimeException(t('last_active_admin')); }
 if($_SERVER['REQUEST_METHOD']==='POST'){
  csrf_check();$action=(string)($_POST['action']??'');
@@ -12,7 +16,7 @@ if($_SERVER['REQUEST_METHOD']==='POST'){
   if($action==='add'){
    $login=mb_strtolower(trim((string)($_POST['login']??'')));$name=trim((string)($_POST['display_name']??''));$role=(string)($_POST['role']??'operator');$pw=(string)($_POST['password']??'');$lang=(string)($_POST['language']??'en');
    if(!preg_match('/^[a-z0-9._-]{2,64}$/',$login)||$name===''||!user_role_exists($role))throw new RuntimeException(t('invalid_user_details'));
-   if($role==='admin'&&!user_is_admin_actor($me))throw new RuntimeException(t('admin_role_admin_only'));
+   user_role_assign_guard($me,$role);
    if(!in_array($lang,['en','pt','nl'],true))$lang='en';if($x=password_problem($pw))throw new RuntimeException($x);
    // v1.4.0-pl6: licence user limit (admins included); the lock keeps two parallel creations from both passing
    license_with_user_slot($pdo,static function() use($pdo,$login,$name,$pw,$role,$lang): void { $pdo->prepare('INSERT INTO users(login,display_name,password_hash,role,language,must_change_pw) VALUES(?,?,?,?,?,1)')->execute([$login,$name,password_hash($pw,PASSWORD_DEFAULT),$role,$lang]); });
@@ -27,7 +31,7 @@ if($_SERVER['REQUEST_METHOD']==='POST'){
     if(!preg_match('/^[a-z0-9._-]{2,64}$/',$login)||$name===''||!in_array($lang,['en','pt','nl'],true))throw new RuntimeException(t('invalid_user_details'));
     $role=$target['role'];$active=(int)$target['active'];$roleChanged=false;
     if($id!==(int)$me['id']){
-     $requested=(string)($_POST['role']??$role);if(!user_role_exists($requested))throw new RuntimeException(t('invalid_role'));if($requested==='admin'&&!user_is_admin_actor($me))throw new RuntimeException(t('admin_role_admin_only'));
+     $requested=(string)($_POST['role']??$role);if(!user_role_exists($requested))throw new RuntimeException(t('invalid_role'));if($requested!==$role)user_role_assign_guard($me,$requested);
      $newActive=$id===(int)$me['id']?$active:(isset($_POST['active'])?1:0);if($target['role']==='admin'&&$active===1&&($requested!=='admin'||$newActive===0))user_last_admin_guard($pdo,$id);
      if($active===0&&$newActive===1)license_assert_user_slot($pdo); // v1.4.0-pl6: reactivating takes a licence seat
      $roleChanged=$requested!==$role;$role=$requested;$active=$newActive;
@@ -98,7 +102,7 @@ if($_SERVER['REQUEST_METHOD']==='POST'){
   }
   if(in_array($action,['edit_user','save_user_permissions','restore_user_permissions'],true)&&str_contains((string)($_SERVER['HTTP_ACCEPT']??''),'application/json')){header('Content-Type: application/json; charset=utf-8');echo json_encode(['ok'=>true,'message'=>t('user_saved')]);exit;}
   redirect(app_url('users'));
- }catch(Throwable $e){if($action==='temporary_password'||(in_array($action,['edit_user','save_user_permissions','restore_user_permissions'],true)&&str_contains((string)($_SERVER['HTTP_ACCEPT']??''),'application/json'))){http_response_code(422);header('Content-Type: application/json; charset=utf-8');echo json_encode(['ok'=>false,'error'=>$e->getMessage()]);return;}flash('error',$e->getMessage());redirect(app_url('users'));}
+ }catch(Throwable $e){if($action==='temporary_password'||(in_array($action,['edit_user','save_user_permissions','restore_user_permissions'],true)&&str_contains((string)($_SERVER['HTTP_ACCEPT']??''),'application/json'))){http_response_code(422);header('Content-Type: application/json; charset=utf-8');echo json_encode(['ok'=>false,'error'=>user_error_message($e,'users')]);return;}flash('error',user_error_message($e,'users'));redirect(app_url('users'));}
 }
 $showDeleted=($_GET['deleted']??'')==='1';$rowsQ=$pdo->prepare('SELECT id,login,display_name,role,active,last_login_at,language,totp_enabled_at FROM users WHERE '.($showDeleted?'deleted_at IS NOT NULL':'deleted_at IS NULL').' ORDER BY active DESC,role,login');$rowsQ->execute();$rows=$rowsQ->fetchAll(PDO::FETCH_ASSOC);
 $roles=roles_all();$recentLoginAttempts=$pdo->query('SELECT ip,login,COUNT(*) failures,MAX(created_at) last_attempt FROM login_attempts WHERE success=0 AND created_at>=UTC_TIMESTAMP()-INTERVAL 15 MINUTE GROUP BY ip,login HAVING COUNT(*)>0 ORDER BY failures DESC,last_attempt DESC LIMIT 100')->fetchAll(PDO::FETCH_ASSOC);

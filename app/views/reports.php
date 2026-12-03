@@ -25,7 +25,7 @@ if($_SERVER['REQUEST_METHOD']==='POST'){
             throw new RuntimeException(t('err_invalid_action'));
         }
     }catch(Throwable $e){
-        flash('error',$e->getMessage());
+        flash('error',user_error_message($e,'reports'));
     }
     redirect(app_url('reports'));
 }
@@ -88,9 +88,9 @@ page_header(t('admin_reports'));
 <button class="btn-secondary f-btn"><?=h(t('report_apply_filter'))?></button>
 </form>
 
-<div class="actions" style="margin:12px 0;display:flex;gap:8px;flex-wrap:wrap">
+<div class="actions report-filter-actions">
 <?php if(can('reports.export')):?><a class="btn btn-secondary" href="<?=h(app_url('reports',array_merge($rawFilters,['export'=>1])))?>"><?=h(t('export_csv'))?></a><?php endif;?>
-<form method="post" action="<?=h(app_url('reports'))?>" style="display:flex;gap:6px;align-items:center">
+<form method="post" action="<?=h(app_url('reports'))?>" class="report-save-filter">
 <?=csrf_field()?><input type="hidden" name="action" value="save_filter">
 <?php foreach($f as $k=>$v):?><input type="hidden" name="filters[<?=h($k)?>]" value="<?=h((string)$v)?>"><?php endforeach;?>
 <input type="text" name="filter_name" maxlength="80" placeholder="<?=h(t('report_filter_name_placeholder'))?>" required>
@@ -101,7 +101,7 @@ page_header(t('admin_reports'));
 <?php if($savedFilters):?><p class="muted"><strong><?=h(t('report_saved_filters'))?>:</strong>
 <?php foreach($savedFilters as $sf):?>
 <a class="btn btn-secondary btn-sm" href="<?=h(app_url('reports',['load_filter'=>$sf['id']]))?>"><?=h($sf['name'])?></a>
-<form method="post" action="<?=h(app_url('reports'))?>" style="display:inline"><?=csrf_field()?><input type="hidden" name="action" value="delete_filter"><input type="hidden" name="filter_id" value="<?=(int)$sf['id']?>"><button class="btn btn-sm" style="color:var(--danger,#b42318)" title="<?=h(t('delete'))?>">×</button></form>
+<form method="post" action="<?=h(app_url('reports'))?>" class="report-saved-filter-delete"><?=csrf_field()?><input type="hidden" name="action" value="delete_filter"><input type="hidden" name="filter_id" value="<?=(int)$sf['id']?>"><button class="btn btn-sm report-filter-delete" title="<?=h(t('delete'))?>">×</button></form>
 <?php endforeach;?></p><?php endif;?>
 
 <section class="dashboard-kpis dashboard-compact-kpis">
@@ -114,8 +114,8 @@ page_header(t('admin_reports'));
 
 <section class="card">
 <h2><?=h(t('report_status_breakdown'))?></h2>
-<div class="tablewrap"><table class="grid"><thead><tr><th><?=h(t('status'))?></th><th><?=h(t('dashboard_shipments'))?></th></tr></thead><tbody>
-<?php foreach($compare['current']['by_status'] as $status=>$n):?><tr><td><?=h(t('status_'.strtolower($status)))?></td><td><?=$n?></td></tr><?php endforeach;?>
+<div class="tablewrap"><table class="grid report-compact-table"><thead><tr><th><?=h(t('status'))?></th><th class="num"><?=h(t('dashboard_shipments'))?></th></tr></thead><tbody>
+<?php foreach($compare['current']['by_status'] as $status=>$n):?><tr><td><?=h(t('status_'.strtolower($status)))?></td><td class="num"><?=$n?></td></tr><?php endforeach;?>
 </tbody></table></div>
 <p class="muted small"><?=h(t('report_status_formula',['printed'=>t('status_printed'),'pending'=>t('status_pending'),'partial'=>t('status_partial'),'loaded'=>t('status_loaded'),'cancelled'=>t('status_cancelled'),'share'=>t('report_share')]))?></p>
 </section>
@@ -124,8 +124,8 @@ page_header(t('admin_reports'));
 <section class="card">
 <h2><?=h(t('report_group_results'))?></h2>
 <?php if(!$compare['current']['groups']):?><p class="muted"><?=h(t('report_no_results'))?></p><?php else:?>
-<div class="tablewrap"><table class="grid"><thead><tr><th><?=h($f['group_by']==='customer'?t('th_customer'):t('loading_carrier'))?></th><th><?=h(t('dashboard_shipments'))?></th><th><?=h(t('th_pallets'))?></th><th><?=h(t('report_share'))?></th></tr></thead><tbody>
-<?php foreach($compare['current']['groups'] as $g):?><tr><td><?=h($g['label'])?></td><td><?=(int)$g['n']?></td><td><?=(int)$g['pallets']?></td><td><?=h(number_format((float)$g['share_pct'],1,'.',','))?>%</td></tr><?php endforeach;?>
+<div class="tablewrap"><table class="grid report-compact-table"><thead><tr><th><?=h($f['group_by']==='customer'?t('th_customer'):t('loading_carrier'))?></th><th class="num"><?=h(t('dashboard_shipments'))?></th><th class="num"><?=h(t('th_pallets'))?></th><th class="num"><?=h(t('report_share'))?></th></tr></thead><tbody>
+<?php foreach($compare['current']['groups'] as $g):?><tr><td><?=h($g['label'])?></td><td class="num"><?=(int)$g['n']?></td><td class="num"><?=(int)$g['pallets']?></td><td class="num"><?=h(number_format((float)$g['share_pct'],1,'.',','))?>%</td></tr><?php endforeach;?>
 </tbody></table></div>
 <?php endif;?>
 </section>

@@ -41,7 +41,7 @@ function page_header(string $title): void {
       // of those routes, and stays highlighted "active" on all of them, not just on ?p=settings itself.
       $fnctrlRoutes=['settings','license','update-database','system-update','integrity'];
       $admPerms=['users'=>'admin.users','settings'=>can('admin.settings')||can('admin.database')||can('admin.updates')||can('admin.integrity'),'page-setup'=>'admin.page_setup','history'=>'history.view'];
-      foreach($admin as $p=>$key){$permOrBool=$admPerms[$p];$allowed=is_bool($permOrBool)?$permOrBool:can($permOrBool);if($allowed){if(!isset($adminStarted)){echo '<div class="navsection">'.h(t('admin_section')).'</div>';$adminStarted=true;}$isActive=$p==='settings'?in_array(($_GET['p']??''),$fnctrlRoutes,true):(($_GET['p']??'')===$p);echo '<a class="'.($isActive?'active':'').'" href="'.h(app_url($p)).'" title="'.h(t($key)).'" aria-label="'.h(t($key)).'"><span class="ico" aria-hidden="true">'.nav_icon($icons[$p]).'</span><span>'.h(t($key)).'</span></a>';}}
+      foreach($admin as $p=>$key){$permOrBool=$admPerms[$p];$allowed=is_bool($permOrBool)?$permOrBool:can($permOrBool);if($allowed){if(!isset($adminStarted)){echo '<div class="navsection">'.h(t('admin_section')).'</div>';$adminStarted=true;}$isActive=$p==='settings'?in_array(($_GET['p']??''),$fnctrlRoutes,true):(($_GET['p']??'')===$p);echo '<a class="'.($isActive?'active':'').'" href="'.h(app_url($p==='settings'?admin_settings_entry_route():$p)).'" title="'.h(t($key)).'" aria-label="'.h(t($key)).'"><span class="ico" aria-hidden="true">'.nav_icon($icons[$p]).'</span><span>'.h(t($key)).'</span></a>';}}
       // v2.0.0: this is now the ONE place for user identity + account actions (change password, logout) --
       // the topbar no longer has its own separate "name ▾" dropdown duplicating it (see top-actions below).
       echo '</nav><div class="sideuser"><span class="avatar">'.h(strtoupper(substr($u['display_name'],0,1))).'</span><span><b>'.h($u['display_name']).'</b><small>'.h(role_label((string)$u['role'])).'</small></span><a class="sideuser-pw" href="'.h(app_url('password')).'" title="'.h(t('change_password')).'">'.nav_icon('key').'</a><form method="post" action="logout.php">'.csrf_field().'<button class="logout-button" title="'.h(t('logout')).'" aria-label="'.h(t('logout')).'">'.nav_icon('logout').'</button></form></div></aside>';
@@ -61,6 +61,15 @@ function nav_icon(string $name): string {
  * place in the UI instead of 4 separate ADMIN sidebar links. $active is one of: company, reference,
  * system, license, system-update, update-database, integrity.
  */
+/**
+ * v2.2.3: the route that "General Settings" (sidebar entry and breadcrumb) opens for the current user: the settings page
+ * itself with admin.settings, otherwise the first fnCtrl tab the user may open (System updates, Database, Integrity).
+ * A custom role holding only admin.updates / admin.database / admin.integrity used to see the entry and get "Forbidden".
+ */
+function admin_settings_entry_route(): string {
+    foreach(['settings'=>'admin.settings','system-update'=>'admin.updates','update-database'=>'admin.database','integrity'=>'admin.integrity'] as $route=>$perm)if(can($perm))return $route;
+    return 'settings';
+}
 function admin_fnctrl_tabs(string $active): void {
     $tabs=[
         'company'=>['label'=>'settings_tab_company','href'=>app_url('settings').'#company','perm'=>'admin.settings'],
@@ -72,7 +81,7 @@ function admin_fnctrl_tabs(string $active): void {
         'integrity'=>['label'=>'admin_integrity','href'=>app_url('integrity'),'perm'=>'admin.integrity'],
     ];
     $activeLabel=$tabs[$active]['label']??'admin_fnctrl_tab';
-    echo '<nav class="admin-breadcrumb" aria-label="'.h(t('breadcrumb')).'"><a href="'.h(app_url('settings')).'">'.h(t('admin_general_settings')).'</a><span aria-hidden="true"> / </span><span>'.h(t('admin_fnctrl_tab')).'</span><span aria-hidden="true"> / </span><span aria-current="page">'.h(t($activeLabel)).'</span></nav>';
+    echo '<nav class="admin-breadcrumb" aria-label="'.h(t('breadcrumb')).'"><a href="'.h(app_url(admin_settings_entry_route())).'">'.h(t('admin_general_settings')).'</a><span aria-hidden="true"> / </span><span>'.h(t('admin_fnctrl_tab')).'</span><span aria-hidden="true"> / </span><span aria-current="page">'.h(t($activeLabel)).'</span></nav>';
     echo '<nav class="admin-fnctrl-tabs" aria-label="'.h(t('admin_fnctrl_tab')).'">';
     foreach($tabs as $key=>$tab){if(!can($tab['perm']))continue;echo '<a class="'.($key===$active?'active':'').'" href="'.h($tab['href']).'">'.h(t($tab['label'])).'</a>';}
     echo '</nav>';

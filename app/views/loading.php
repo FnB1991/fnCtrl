@@ -11,10 +11,10 @@ page_header(t('nav_outbound'));
 $tz=new DateTimeZone('Europe/Amsterdam');$todayStart=(new DateTimeImmutable('today',$tz))->setTimezone(new DateTimeZone('UTC'))->format('Y-m-d H:i:s');
 $loadedTodayStmt=db()->prepare("SELECT COUNT(*) FROM shipments WHERE loading_status='Loaded' AND loaded_at>=?");$loadedTodayStmt->execute([$todayStart]);$loadedTodayCount=(int)$loadedTodayStmt->fetchColumn();
 ?>
-<div class="loading-refresh-bar"><div role="status" aria-live="polite" data-refresh data-loading-refresh class="muted" data-running-text="<?=h(t('server_refresh'))?>" data-paused-text="<?=h(t('loading_refresh_paused'))?>"><?=h(t('server_refresh'))?></div><div style="display:flex;align-items:center;gap:12px"><a class="btn-secondary btn-compact" href="<?=h(app_url('shipments',['period'=>'loaded_today']))?>"><?=h(t('dashboard_view_loaded_today'))?> (<?=$loadedTodayCount?>)</a><button type="button" class="btn-secondary btn-compact" data-loading-pause aria-pressed="false" data-pause-label="<?=h(t('loading_refresh_pause'))?>" data-resume-label="<?=h(t('loading_refresh_resume'))?>"><?=h(t('loading_refresh_pause'))?></button></div></div>
+<div class="loading-refresh-bar"><div role="status" aria-live="polite" data-refresh data-loading-refresh class="muted" data-running-text="<?=h(t('server_refresh'))?>" data-paused-text="<?=h(t('loading_refresh_paused'))?>"><?=h(t('server_refresh'))?></div><div class="loading-refresh-actions"><a class="btn-secondary btn-compact" href="<?=h(app_url('shipments',['period'=>'loaded_today']))?>"><?=h(t('dashboard_view_loaded_today'))?> (<?=$loadedTodayCount?>)</a><button type="button" class="btn-secondary btn-compact" data-loading-pause aria-pressed="false" data-pause-label="<?=h(t('loading_refresh_pause'))?>" data-resume-label="<?=h(t('loading_refresh_resume'))?>"><?=h(t('loading_refresh_pause'))?></button></div></div>
 <?php if(can('loading.confirm')):?>
-<!-- 2026-11-24 (issue #3): batch bar. Invisible (not display:none) while nothing is selected, so it always reserves
-     its own space and the table below it never reflows when the first row is checked (post-release review finding).
+<!-- 2026-11-24 (issue #3): batch bar. 2.2.3 (audit D1): it floats at the bottom of the window while shipments are
+     selected and is hidden otherwise; being out of the flow, the table never reflows when the first row is checked.
      A row's checkbox is always selectable -- "Escanear selecionadas" works on any pending shipment, scanned or not;
      "Confirmar carregamento selecionado" stays disabled unless every CHECKED row is fully scanned (or has no pallets)
      -- "só se estiverem escaneadas". -->

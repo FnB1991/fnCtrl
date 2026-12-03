@@ -24,6 +24,8 @@ function updateLoadingBatchBar(){const bar=document.getElementById('loading-batc
  // row below it the instant the first checkbox was checked -- a fast double-click on two different rows could miss
  // the second one because its checkbox moved out from under the pointer between the two clicks. The bar now always
  // occupies its space (see .loading-batch-bar/.is-empty in app.css); only its visibility and interactivity toggle.
+ // 2.2.3 (audit D1): the bar now floats at the bottom of the window (position:fixed, out of the flow), so showing it
+ // still never moves a row, and the empty bar no longer leaves a blank band above the list.
  bar.classList.toggle('is-empty',checked.length===0);
  bar.setAttribute('aria-hidden',checked.length===0?'true':'false');
  // 2026-11-24 (issue #3, Camada 2): "Escanear selecionadas" works on any selection (scanned or not); "Confirmar

@@ -76,7 +76,8 @@ function dm2_check(string $label, bool $ok, string $detail = ''): void
 // 2026-11-28 (repository cleanup, Phase 3): re-pinned after removing two confirmed-unused, colourless selectors
 // (.field-label, .loading-scan-link) from app.css before the DM-2 block -- the dark-theme block itself is
 // unchanged; only the light-theme prefix byte content shrank.
-const DM2_DM1_APP_CSS_SHA256 = 'dadf29dcaf9abca0610a754b37ec3513298c5d91d3e7dbaaae875c5e1fa0ba29';
+// 2026-12-03 (2.2.3 audit fixes): re-pinned after the colourless layout rules listed in v170_dm1_theme_tokens_test.php.
+const DM2_DM1_APP_CSS_SHA256 = '14f0ac19514a5279060a15f64b9a8b773a74219b373387482841de7e400c3cbe';
 const DM2_BEGIN = '/* 1.7.0 DM-2 dark theme: BEGIN.';
 const DM2_ROOT = ':root[data-theme="dark"]';
 const DM2_PAPER = ':root[data-theme="dark"] :is(.live-label,.cmr-preview-paper,.totp-qr)';

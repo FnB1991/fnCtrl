@@ -6,15 +6,15 @@ function check(string $name,bool $ok):void{global $fail;echo ($ok?'PASS':'FAIL')
 $data=require "$root/app/data/changelog.php";
 $versions=array_column($data,'version');
 check('one entry per version, no separate patch levels',!array_filter($versions,fn($v)=>str_contains($v,'-pl')||str_contains($v,'-alpha'))&&count($versions)===count(array_unique($versions)));
-check('newest first: 2.2.2, 2.2.1, 2.2.0, 2.1.3, 2.1.2, 2.1.1, 2.1.0, 2.0.0, 1.9.0, 1.8.0, 1.7.3',($versions[0]??'')==='2.2.2'&&($versions[1]??'')==='2.2.1'&&($versions[2]??'')==='2.2.0'&&($versions[3]??'')==='2.1.3'&&($versions[4]??'')==='2.1.2'&&($versions[5]??'')==='2.1.1'&&($versions[6]??'')==='2.1.0'&&($versions[7]??'')==='2.0.0'&&($versions[8]??'')==='1.9.0'&&($versions[9]??'')==='1.8.0'&&($versions[10]??'')==='1.7.3');
+check('newest first: 2.2.3, 2.2.2, 2.2.1, 2.2.0, 2.1.3, 2.1.2, 2.1.1, 2.1.0, 2.0.0, 1.9.0, 1.8.0, 1.7.3',($versions[0]??'')==='2.2.3'&&($versions[1]??'')==='2.2.2'&&($versions[2]??'')==='2.2.1'&&($versions[3]??'')==='2.2.0'&&($versions[4]??'')==='2.1.3'&&($versions[5]??'')==='2.1.2'&&($versions[6]??'')==='2.1.1'&&($versions[7]??'')==='2.1.0'&&($versions[8]??'')==='2.0.0'&&($versions[9]??'')==='1.9.0'&&($versions[10]??'')==='1.8.0'&&($versions[11]??'')==='1.7.3');
 $allItems=array_merge(...array_column($data,'items'));
 check('every item has type new/improved/fixed and EN/PT/NL text',!array_filter($allItems,fn($i)=>!in_array($i['type']??'',['new','improved','fixed'],true)||trim($i['en']??'')===''||trim($i['pt']??'')===''||trim($i['nl']??'')===''));
 $adminWords='/\b(admin|admins|administrador|beheerder|updater|update package|atualizaç|database|banco de dados|permission|permiss|protected|protegid|review queue|fila de revis|merge|junção|CSV import|history record|OSM failure|Nominatim|migration|migraç|Page setup|Ajustes de página)\b/iu';
 $userFacingItems=array_filter($allItems,fn($i)=>($i['audience']??'user')==='user');
 $admin=array_filter($userFacingItems,fn($i)=>preg_match($adminWords,$i['en'].' '.$i['pt']));
 check('no admin-only or technical items outside audience=admin'.($admin?': '.implode(' | ',array_map(fn($i)=>$i['en'],$admin)):''),!$admin);
-check('1.2.7 mentions the shipment-page confirmation fix',(bool)array_filter($data[17]['items'],fn($i)=>str_contains($i['en'],'Mark loaded')));
-check('1.6.0 licence-page redesign is admin-only',($data[13]['version']??'')==='1.6.0'&&!array_filter($data[13]['items'],fn($i)=>($i['audience']??'user')==='user'));
+check('1.2.7 mentions the shipment-page confirmation fix',(bool)array_filter($data[18]['items'],fn($i)=>str_contains($i['en'],'Mark loaded')));
+check('1.6.0 licence-page redesign is admin-only',($data[14]['version']??'')==='1.6.0'&&!array_filter($data[14]['items'],fn($i)=>($i['audience']??'user')==='user'));
 // render the page with a simulated updater history
 $GLOBALS['__role']='';
 function require_login():array{return ['id'=>1,'role'=>$GLOBALS['__role']];}

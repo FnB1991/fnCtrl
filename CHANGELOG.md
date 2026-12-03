@@ -1,5 +1,56 @@
 # Changelog
 
+## 2.2.3
+
+Patch release, code only: **no migration, no new permission**. Package: `2.2.2 → 2.2.3`. Fixes from the 2.2.2
+functional audit (bugs 1–7, design items D1, D2, D6) and phase 1 of the 2.2.2 security review (F-01, F-02, F-03,
+F-06, F-11, F-13).
+
+### Fixed
+- **Temporary password page** (`require_login()`): with `must_change_pw=1`, the background endpoints
+  (`session-status`, `keepalive`, `csrf-token`) are no longer redirected to the password page. Before, the session
+  timer polled every second, received a 302, failed to parse it and stacked one more "Please change your temporary
+  password" message per request.
+- **History**: the dd-mm-yyyy formatting of `cmr_date` / `planned_pickup_date` moved from `history_mask_value()`
+  (which had no `$key`, so every row logged an "undefined variable" warning since 2.2.0) to `history_value_text()`.
+- **General Settings for custom roles**: the sidebar entry and the breadcrumb open the first tab the user may use
+  (`admin_settings_entry_route()`: settings, System updates, Database, Integrity), and `?p=settings` redirects there
+  for a user without `admin.settings`, instead of "Forbidden".
+- **CSP**: the last inline `style="…"` attributes (Analytics saved-filter row and delete button, Outbound refresh bar)
+  are CSS classes, so the browser no longer blocks them.
+- **Analytics on phones**: the "By status" and group tables no longer inherit the 900px table minimum width; the
+  counts are right-aligned and stay visible at 360–390px.
+- **"Customer reused" history event**: stored in English (`Existing customer reused (#id)`) and shown translated;
+  older Portuguese entries are translated too.
+- **Actual truck plate** (`mark_loaded()`): trimmed, inner spaces collapsed and upper-cased, like the planned plates
+  (`shipment_plate_normalize()`).
+
+### Design
+- **D1 Outbound batch bar**: no longer reserves an empty band above the list. It floats at the bottom of the window
+  (out of the flow) only while shipments are selected, so rows still never move under the pointer.
+- **D2 Outbound table from 1200px**: content-sized columns; SH, CRN, pallets, quantity and planned pickup stay on one
+  line; the carrier column takes the remaining width and its name wraps instead of being cut off.
+- **D6 Shipment detail**: standard gap between the KPI row and the details card; CMR and loading status shown as the
+  list pills; gross weight as `3,645 kg` (`format_weight_compact()`) under "Gross weight".
+
+### Security
+- **F-01**: a non-admin user manager (`admin.users`) can no longer assign a role carrying any `admin.*` permission,
+  nor edit, reset the password of, change the permissions of or delete another user who effectively holds one
+  (`role_grants_admin_permission()`, `user_holds_admin_permission()`).
+- **F-02**: changing your own password revokes all your other sessions and regenerates the session ID
+  (`session_rotate_after_password_change()`).
+- **F-03**: admin two-step verification fails closed: when it is required but the server cannot read its 2FA keys,
+  an admin sign-in is refused (history event `Login refused`) instead of continuing with the password alone. Emergency
+  opt-out for the server operator only: `'admin_2fa_fail_open' => true` under `app` in `config.php`. The "Require
+  two-step verification for admins" setting can be changed only by an Admin, with their password; for other
+  `admin.settings` holders it is read-only.
+- **F-06**: unexpected errors (above all `PDOException`) are no longer shown to users; they are logged with a
+  reference and the user sees a generic message with that reference (`user_error_message()`). Domain messages are
+  unchanged. The Database and System update admin pages keep their detailed diagnostics.
+- **F-11**: `public/image.php` sends `X-Content-Type-Options: nosniff`; replacing a system logo, label logo or CMR
+  background deletes the previous file (`upload_setting_replace()`), so it is no longer served.
+- **F-13**: an update package whose `manifest.json` declares more than 1 MB is refused before it is decompressed.
+
 ## 2.2.2
 
 Patch release with one additive migration, `028_assign_responsible_permissions.sql`. Package: `2.2.1 → 2.2.2`.
