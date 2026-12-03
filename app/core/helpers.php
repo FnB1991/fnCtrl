@@ -21,15 +21,25 @@ function db_column_exists(string $table, string $column): bool {
     }
 }
 
-/** Active users available to an administrator assigning shipment responsibility. */
+/** Active users available to someone allowed to assign shipment responsibility. */
 function active_responsibility_users(): array {
     return db()->query("SELECT login,display_name FROM users WHERE active=1 AND deleted_at IS NULL ORDER BY display_name,login")->fetchAll(PDO::FETCH_ASSOC);
 }
 
-/** Resolve the responsible login; non-admin input is deliberately ignored. */
-function resolve_shipment_responsible(array $data, array $actor): string {
+/**
+ * v2.2.2: may this actor choose another user as the responsible person? $perm is
+ * 'shipments.assign_responsible' (new CMR) or 'loading.assign_responsible' ("Loaded by"). Admin always may;
+ * any other role only with the permission (role matrix or per-user override, see can()).
+ */
+function actor_may_assign_responsible(array $actor, string $perm): bool {
+    if (($actor['role'] ?? '') === 'admin') return true;
+    return function_exists('can') && can($perm);
+}
+
+/** Resolve the responsible login; the requested user is deliberately ignored without the $perm permission. */
+function resolve_shipment_responsible(array $data, array $actor, string $perm = 'shipments.assign_responsible'): string {
     $login = (string)($actor['login'] ?? '');
-    if (($actor['role'] ?? '') === 'admin') {
+    if (actor_may_assign_responsible($actor, $perm)) {
         $requested = trim((string)($data['responsible'] ?? $login));
         if ($requested === '') $requested = $login;
         $q = db()->prepare('SELECT login FROM users WHERE login=? AND active=1 AND deleted_at IS NULL LIMIT 1 FOR UPDATE');

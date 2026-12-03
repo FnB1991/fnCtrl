@@ -34,14 +34,15 @@ with sync_playwright() as p:
   return pg
  page=setpage('shipments.html',['shipment-form.js','shipments.js'])
  page.locator('[data-shipment-dialog="correct"]').click();page.locator('#shipment-correct-dialog').wait_for(state='visible')
- page.locator('#shipment-correct-content [name="correction_reason"]').fill('Correct fixture reference')
+ # 2.2.2: the correction form no longer has a reason field
+ assert page.locator('#shipment-correct-content [name="correction_reason"]').count()==0
  page.locator('#shipment-correct-content [name="street"]').fill('Updated Street 2')
  page.locator('#shipment-correct-content button[name="submit_action"][value="both"]').click()
  page.wait_for_function("window.__reloadRequested===true")
  assert any(x['method']=='POST' and 'p=new' in x['url'] for x in page.evaluate('window.__fetchCalls'))
  # 422 must replace the form with server-rendered validation and reinitialize it without scripts.
  page.locator('[data-shipment-dialog="correct"]').click()
- page.locator('#shipment-correct-content [name="correction_reason"]').fill('trigger 422')
+ page.locator('#shipment-correct-content [name="street"]').fill('trigger 422')
  page.locator('#shipment-correct-content button[name="submit_action"][value="both"]').click()
  page.locator('#shipment-correct-content').get_by_text('Fixture validation error').wait_for()
  assert page.locator('#shipment-correct-dialog').evaluate('(d)=>d.open')

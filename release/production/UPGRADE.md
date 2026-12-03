@@ -1,9 +1,17 @@
 # fnCtrl — upgrade an existing installation to 2.2.2
 
-**2.2.2** is a CSS-only patch on top of 2.2.1 (Outbound: the scanned count sits beside the selection box on one line,
-on every screen size; compact cards at 900–1199px). Package: `fnctrl-update-2.2.1-to-2.2.2`. It requires exactly **2.2.1**, contains **no SQL
-migration**, and is applied the same way as 2.2.1. An installation still on 2.2.0 applies
+**2.2.2** is a patch on top of 2.2.1: CMR corrections without a reason (the history records what changed; planned
+transport-only changes keep the revision and CMR date; saving without changes is refused), two opt-in permissions for
+choosing another responsible user (New CMR, and "Loaded by" in Outbound and on the scan confirmation), and the
+Outbound layout fixes (scanned count beside the checkbox; compact cards at 900–1199px). Package:
+`fnctrl-update-2.2.1-to-2.2.2`. It requires exactly **2.2.1**. An installation still on 2.2.0 applies
 `fnctrl-update-2.2.0-to-2.2.1` first (the 2.2.1 section below), then this package.
+
+**2.2.2 contains one new SQL migration: `028_assign_responsible_permissions.sql`.** It only inserts two permission
+rows per non-admin role, denied (`INSERT IGNORE`, re-runnable); no table or column changes. The signed updater
+(Method A) runs it itself after the new files are verified and after a database dump; with a manual copy (Method B)
+run it from the update-database page **before** leaving maintenance mode. Until it has run, the new permissions are
+still denied for non-admin roles by `permission_default()`, so nothing changes for Operator or Viewer either way.
 
 ---
 

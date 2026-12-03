@@ -101,9 +101,68 @@ function customer_insert_from_shipment(PDO $pdo,array $snapshot,array $d): int {
     }
     return $newId;
 }
+/**
+ * v2.2.2: what a correction actually changes, compared with the stored shipment (no free-text reason any more).
+ * 'printed' = anything on the printed CMR or the pallet labels (recipient, Amazon flag, pallets, cartons, weights,
+ * goods, instructions, planned carrier = box 16, references) plus the customer VAT number, which keeps the full
+ * correction behaviour; 'planned' = the four planned transport fields from 2.2.0, which are never printed.
+ * Each list is label => [old, new], only for fields whose value differs. Pure function, no database access.
+ */
+function shipment_correction_diff(array $old, array $oldRefs, array $snapshot, array $d, array $refs, bool $amazon, bool $plannedReady, ?string $oldVat = null): array {
+    $text = static fn(mixed $v): string => trim(str_replace(["\r\n", "\r"], "\n", (string)($v ?? '')));
+    $kg = static fn(mixed $v): string => ($v === null || trim((string)$v) === '') ? '' : number_format((float)$v, 2, '.', '');
+    $goods = trim((string)($d['goods'] ?? '')); if ($goods === '') $goods = 'Computer Parts';
+    $refList = static function (array $rows, string $typedKey): array {
+        usort($rows, static fn(array $a, array $b): int => (int)$a['position'] <=> (int)$b['position']);
+        $key = []; $shown = [];
+        foreach ($rows as $r) {
+            $typed = trim((string)($r[$typedKey] ?? '')); $value = trim((string)($r['ref_value'] ?? ''));
+            $po = trim((string)($r['po'] ?? ''));
+            $key[] = (string)($r['ref_type'] ?? '').'|'.$value.'|'.$typed.'|'.$po;
+            $shown[] = ($typed !== '' ? $typed : $value).($po !== '' ? ' (PO '.$po.')' : '');
+        }
+        return [implode("\n", $key), implode(', ', $shown)];
+    };
+    [$oldRefKey, $oldRefText] = $refList($oldRefs, 'crn_display');
+    [$newRefKey, $newRefText] = $refList($refs, 'typed');
+    $printed = [
+        'Company' => [$text($old['company'] ?? ''), $text($snapshot['company'] ?? '')],
+        'Street' => [$text($old['street'] ?? ''), $text($snapshot['street'] ?? '')],
+        'Postcode / city' => [$text($old['postcode_city'] ?? ''), $text($snapshot['postcode_city'] ?? '')],
+        'Country' => [$text($old['country'] ?? ''), $text($snapshot['country'] ?? '')],
+        'Country code' => [$text($old['country_iso'] ?? ''), $text($snapshot['country_iso'] ?? '')],
+        'Amazon shipment' => [(int)($old['is_amazon'] ?? 0) === 1 ? 'yes' : 'no', $amazon ? 'yes' : 'no'],
+        'Pallets' => [(string)(int)($old['pallets'] ?? 0), (string)(int)($d['pallets'] ?? 0)],
+        'Cartons' => [(string)(int)($old['ctn'] ?? 0), (string)(int)($d['ctn'] ?? 0)],
+        'Gross weight (kg)' => [$kg($old['gross_kg'] ?? null), $kg($d['gross_kg'] ?? null)],
+        'Net weight (kg)' => [$kg($old['net_kg_manual'] ?? null), $kg($d['net_kg_manual'] ?? null)],
+        'Goods' => [$text($old['goods'] ?? ''), $goods],
+        'Instructions' => [$text($old['instructions'] ?? ''), $text($d['instructions'] ?? '')],
+        'Planned carrier' => [$text($old['planned_carrier'] ?? ''), $text($d['planned_carrier'] ?? '')],
+    ];
+    if ($oldVat !== null && array_key_exists('customer_vat_number', $d)) $printed['Customer VAT number'] = [$text($oldVat), $text($d['customer_vat_number'])];
+    $printed = array_filter($printed, static fn(array $p): bool => $p[0] !== $p[1]);
+    if ($oldRefKey !== $newRefKey) $printed['References'] = [$oldRefText, $newRefText];
+    $planned = [];
+    if ($plannedReady) {
+        $new = shipment_planned_transport($d);
+        foreach (['planned_pickup_date' => 'Planned pickup date', 'planned_driver_name' => 'Planned driver', 'planned_truck_plate' => 'Planned truck plate', 'planned_trailer_plate' => 'Planned trailer plate'] as $col => $label) {
+            $o = $text($old[$col] ?? ''); $n = $text($new[$col] ?? '');
+            if ($o !== $n) $planned[$label] = [$o, $n];
+        }
+    }
+    return ['printed' => $printed, 'planned' => $planned];
+}
+/** v2.2.2: "Pallets: 2 → 3; Driver: — → J. Smith" for the history log (English, like the rest of the technical log). */
+function shipment_correction_diff_text(array $changes): string {
+    $show = static function (string $v): string { $v = str_replace("\n", ' / ', $v); if ($v === '') return '—'; return mb_strlen($v) > 120 ? mb_substr($v, 0, 117).'...' : $v; };
+    $parts = [];
+    foreach ($changes as $label => [$o, $n]) $parts[] = $label.': '.$show((string)$o).' → '.$show((string)$n);
+    return implode('; ', $parts);
+}
 function save_shipment(array $d, ?string $editSh=null, ?string $createToken=null): string {
     $GLOBALS['FN_LAST_CUSTOMER_CREATED']=false;
-    if($editSh!==null){$reason=trim((string)($d['correction_reason']??''));if(mb_strlen($reason)<3||mb_strlen($reason)>500)throw new RuntimeException(t('err_correction_reason'));$st=db()->prepare('SELECT sh_mode,manual_reason FROM shipments WHERE sh=?');$st->execute([$editSh]);$existing=$st->fetch();if($existing){$d['sh_mode']=$existing['sh_mode']==='manual'?'manual':'auto';if($existing['sh_mode']==='manual'){$d['manual_reason']=$d['manual_reason']??$existing['manual_reason']??'Existing manual shipment';$d['manual_sh_kind']='sequence';}}}
+    if($editSh!==null){$st=db()->prepare('SELECT sh_mode,manual_reason FROM shipments WHERE sh=?');$st->execute([$editSh]);$existing=$st->fetch();if($existing){$d['sh_mode']=$existing['sh_mode']==='manual'?'manual':'auto';if($existing['sh_mode']==='manual'){$d['manual_reason']=$d['manual_reason']??$existing['manual_reason']??'Existing manual shipment';$d['manual_sh_kind']='sequence';}}}
     [$errors,$refs,$sh,$amazon,$manual]=validate_shipment($d,$editSh!==null);
     if($errors)throw new RuntimeException(implode(' ',$errors));
     $needsManualSequence=false;$needsAutoSequence=false;if($editSh!==null){$sh=$editSh;} elseif($manual&&($d['manual_sh_kind']??'sequence')==='sequence'){$needsManualSequence=true;$sh='';} elseif(!$manual&&ref_config()['mode']!=='reference'){$needsAutoSequence=true;$sh='';}
@@ -128,11 +187,32 @@ function save_shipment(array $d, ?string $editSh=null, ?string $createToken=null
       }
       if($needsManualSequence)$sh=sh_manual_next($pdo);
       if($needsAutoSequence)$sh=sh_sequence_next($pdo,'-');
-      $responsible=$editSh===null?resolve_shipment_responsible($d,$actor):$recordedBy;
+      $responsible=$editSh===null?resolve_shipment_responsible($d,$actor,'shipments.assign_responsible'):$recordedBy;
       foreach($refs as $r){if($r['ref_type']!=='crn')continue;$q=$pdo->prepare('SELECT sh FROM shipment_refs WHERE ref_value=? AND ref_type="crn" LIMIT 1 FOR UPDATE');$q->execute([$r['ref_value']]);$owner=$q->fetchColumn();if($owner&&$owner!==$editSh)throw new RuntimeException(str_replace('{sh}',(string)$owner,t('err_crn_owner')));}
       if($sh==='') throw new RuntimeException(t('err_sh_missing'));
       $exists=$pdo->prepare('SELECT 1 FROM shipments WHERE sh=? LIMIT 1 FOR UPDATE');$exists->execute([$sh]);if($editSh===null&&$exists->fetchColumn())throw new RuntimeException(str_replace('{sh}',$sh,t('err_sh_exists')));
-      $snapshot=customer_snapshot($d);$customerId=find_matching_customer($snapshot,$pdo);$createdCustomer=false;$updatedCustomer=false;$reusedCustomer=$customerId!==null;
+      // v2.2.2: a correction is compared with the stored shipment BEFORE anything is written. Nothing changed: refused,
+      // nothing written. Only the planned transport fields (never printed): updated in place, revision and CMR date
+      // kept, no reprint. Anything printed: the full correction below (new revision, CMR date = today).
+      $snapshot=customer_snapshot($d);$correctionDiff=null;
+      if($editSh!==null){
+        $curQ=$pdo->prepare('SELECT * FROM shipments WHERE sh=? FOR UPDATE');$curQ->execute([$editSh]);$cur=$curQ->fetch(PDO::FETCH_ASSOC);
+        if(!$cur||$cur['cmr_status']==='Cancelled')throw new RuntimeException(t('err_cancelled_correct'));if($cur['loading_status']==='Loaded')throw new RuntimeException(t('err_loaded_correct'));
+        $curRefsQ=$pdo->prepare('SELECT position,crn,crn_display,po,ref_type,ref_value FROM shipment_refs WHERE sh=? AND active=1 ORDER BY position');$curRefsQ->execute([$editSh]);$curRefs=$curRefsQ->fetchAll(PDO::FETCH_ASSOC);
+        $curVat=null;if((int)($cur['customer_id']??0)>0&&db_column_exists('customers','vat_number')){$vq=$pdo->prepare('SELECT vat_number FROM customers WHERE id=?');$vq->execute([(int)$cur['customer_id']]);$vv=$vq->fetchColumn();$curVat=$vv===false?null:(string)($vv??'');}
+        $plannedReadyNow=shipment_planned_transport_ready();
+        $correctionDiff=shipment_correction_diff($cur,$curRefs,$snapshot,$d,$refs,(bool)$amazon,$plannedReadyNow,$curVat);
+        if(!$correctionDiff['printed']&&!$correctionDiff['planned'])throw new RuntimeException(t('err_correction_no_changes'));
+        if(!$correctionDiff['printed']){
+          $plannedNew=shipment_planned_transport($d);$sets=[];$params=[];foreach($plannedNew as $col=>$val){$sets[]=$col.'=?';$params[]=$val;}
+          $params[]=$recordedBy;$params[]=$editSh;
+          $pdo->prepare('UPDATE shipments SET '.implode(',',$sets).',last_change_at=UTC_TIMESTAMP(),last_change_by=? WHERE sh=?')->execute($params);
+          $plannedOld=[];foreach(array_keys($plannedNew) as $col)$plannedOld[$col]=$cur[$col]??null;
+          add_history($editSh,'Planned transport updated',$plannedOld,$plannedNew,(int)$cur['rev'],'Planned transport updated (not printed; revision and CMR date kept): '.shipment_correction_diff_text($correctionDiff['planned']));
+          $pdo->query('SELECT RELEASE_LOCK("cmr_shipment_write")');$pdo->commit();return $editSh;
+        }
+      }
+      $customerId=find_matching_customer($snapshot,$pdo);$createdCustomer=false;$updatedCustomer=false;$reusedCustomer=$customerId!==null;
       if($editSh!==null){
         $oldCustomerQ=$pdo->prepare('SELECT customer_id FROM shipments WHERE sh=? FOR UPDATE');$oldCustomerQ->execute([$editSh]);$oldCustomerId=(int)($oldCustomerQ->fetchColumn()?:0);
         if($customerId===null && $oldCustomerId>0){
@@ -180,7 +260,7 @@ function save_shipment(array $d, ?string $editSh=null, ?string $createToken=null
       $ins=$pdo->prepare("INSERT INTO pallets(sh,pallet_no,code,status) VALUES(?,?,?,'active') ON DUPLICATE KEY UPDATE status='active'");
       for($i=1;$i<=(int)$d['pallets'];$i++)$ins->execute([$sh,$i,$sh.'-P'.str_pad((string)$i,$digits,'0',STR_PAD_LEFT)]);
       if($editSh!==null){$pdo->prepare("UPDATE pallets SET status='void' WHERE sh=? AND pallet_no>?")->execute([$sh,(int)$d['pallets']]);$newSnapshot=array_merge($snapshot,['pallets'=>(int)$d['pallets'],'ctn'=>(int)$d['ctn'],'gross_kg'=>number_format((float)$d['gross_kg'],2,'.',''),'goods'=>(trim((string)($d['goods']??''))!==''?trim((string)$d['goods']):'Computer Parts'),'planned_carrier'=>trim((string)($d['planned_carrier']??'')),'cmr_date'=>$cmrDate]+$plannedHistory);
-        add_history($sh,'Correction',['shipment'=>$old,'refs'=>$oldRefs],['shipment'=>$newSnapshot,'refs'=>$refs],(int)$rev,'Shipment corrected; previous references preserved in history; pallet records reconciled. Reason: '.trim((string)($d['correction_reason']??'')));
+        add_history($sh,'Correction',['shipment'=>$old,'refs'=>$oldRefs],['shipment'=>$newSnapshot,'refs'=>$refs],(int)$rev,'Shipment corrected: '.shipment_correction_diff_text(array_merge($correctionDiff['printed']??[],$correctionDiff['planned']??[])).'; previous references preserved in history; pallet records reconciled.');
         
       }
       else {add_history($sh,'CMR created',null,array_merge($snapshot,['pallets'=>(int)$d['pallets'],'ctn'=>(int)$d['ctn'],'gross_kg'=>number_format((float)$d['gross_kg'],2,'.',''),'goods'=>(trim((string)($d['goods']??''))!==''?trim((string)$d['goods']):'Computer Parts'),'planned_carrier'=>trim((string)($d['planned_carrier']??'')),'cmr_date'=>$cmrDate]+$plannedHistory),1,'CMR created; '.$pallets=(int)$d['pallets'].' pallet records created'.($manual?'; SH Manual Created: '.trim((string)$d['manual_reason']):'').($responsible!==$recordedBy?'; '.'[responsibility:'.$responsible.'|recorded:'.$recordedBy.']':''));if($manual)add_history($sh,'SH Manual Created',null,$sh,1,trim((string)$d['manual_reason']));}
@@ -323,7 +403,7 @@ function mark_loaded(string $sh,array $d,?string $eventId=null): void {
         if($scanTotal>0&&$scanDone<$scanTotal&&(string)($d['confirm_incomplete']??'')!=='1')throw new RuntimeException(t('scan_confirm_required',['missing'=>(string)($scanTotal-$scanDone)]));
         $printedAt=new DateTimeImmutable((string)$s['printed_at'],$utcZone);$printedAtMinute=$printedAt->setTime((int)$printedAt->format('H'),(int)$printedAt->format('i'),0);
         if($loadedUtc<$printedAtMinute) throw new RuntimeException(t('err_loaded_at_before_print'));
-        $id=$eventId??uuidv4();$actor=current_user()??[];$responsible=resolve_shipment_responsible($d,$actor);$recordedBy=(string)($actor['login']??'');
+        $id=$eventId??uuidv4();$actor=current_user()??[];$responsible=resolve_shipment_responsible($d,$actor,'loading.assign_responsible');$recordedBy=(string)($actor['login']??'');
         $set='loading_status="Loaded",loaded_at=?,loaded_recorded_at=UTC_TIMESTAMP(),loaded_by=?,loaded_carrier=?,truck_plate=?,load_notes=?,loaded_source="web",loading_event_id=?';
         $params=[$loadedSql,$responsible,trim((string)$d['loaded_carrier']),trim((string)$d['truck_plate']),trim((string)$d['load_notes']),$id];
         if(db_column_exists('shipments','loaded_recorded_by')){$set.=',loaded_recorded_by=?';$params[]=$recordedBy;}

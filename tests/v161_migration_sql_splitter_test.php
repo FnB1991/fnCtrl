@@ -155,7 +155,8 @@ function sp_legacy_installer(string $sql): array
 }
 $sources = glob($repo . '/sql/migrations/*.sql') ?: [];
 // 2.2.0: 027_shipment_planned_transport.sql added (planned transport details, 4 statements)
-sp_check('28 migration files found', count($sources) === 28, (string)count($sources));
+// 2.2.2: 028_assign_responsible_permissions.sql added (two opt-in permissions, 2 statements)
+sp_check('29 migration files found', count($sources) === 29, (string)count($sources));
 $sources[] = $repo . '/sql/schema.sql';
 $counts = [];
 foreach ($sources as $file) {

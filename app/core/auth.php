@@ -228,7 +228,7 @@ function logout_user(): void { destroy_user_session(false); redirect('login.php'
 
 
 function permission_catalog(): array {
-    return ['dashboard.view','shipments.view','shipments.create','shipments.print','shipments.correct','shipments.cancel','shipments.export','loading.view','loading.confirm','customers.view','customers.edit','customers.export','carriers.view','carriers.edit','carriers.export','history.view','reports.view','reports.export','admin.users','admin.settings','admin.updates','admin.database','admin.integrity','admin.page_setup'];
+    return ['dashboard.view','shipments.view','shipments.create','shipments.assign_responsible','shipments.print','shipments.correct','shipments.cancel','shipments.export','loading.view','loading.confirm','loading.assign_responsible','customers.view','customers.edit','customers.export','carriers.view','carriers.edit','carriers.export','history.view','reports.view','reports.export','admin.users','admin.settings','admin.updates','admin.database','admin.integrity','admin.page_setup'];
 }
 function permission_default(string $role, string $perm): bool {
     if ($role === 'admin') return true;
@@ -239,6 +239,9 @@ function permission_default(string $role, string $perm): bool {
     // (it runs before any role/user permission is even consulted, see can()).
     if (str_starts_with($perm, 'reports.')) return false;
     if (str_ends_with($perm, '.export')) return false;
+    // v2.2.2: choosing another user as the responsible person (new CMR) or as "Loaded by" is Admin-only by
+    // default; any other role records the signed-in user unless an admin grants it (migration 028).
+    if (str_ends_with($perm, '.assign_responsible')) return false;
     if ($role === 'viewer') return $perm === 'dashboard.view';
     return $role === 'operator';
 }
@@ -248,6 +251,8 @@ function permission_dependencies(string $perm): array {
     if (in_array($perm, ['carriers.edit','carriers.export'], true)) return ['carriers.view'];
     if ($perm === 'shipments.export') return ['shipments.view'];
     if ($perm === 'loading.confirm') return ['loading.view'];
+    if ($perm === 'shipments.assign_responsible') return ['shipments.create'];
+    if ($perm === 'loading.assign_responsible') return ['loading.confirm'];
     if ($perm === 'reports.export') return ['reports.view'];
     return [];
 }

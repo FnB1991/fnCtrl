@@ -223,8 +223,8 @@ $GLOBALS['pdo']->exec("INSERT INTO settings(setting_key,setting_value) VALUES('r
 $shNoToken = save_shipment(fn_base_payload(['crn' => [1 => 'NOTOKENREF1']])); // 2-arg call, like install.php's seeding
 check('12. no token at all (existing-installation call shape): creates the shipment normally', $shNoToken !== '' && fn_count($GLOBALS['pdo'], 'shipments') === 1);
 check('12. no token at all: the attempts table is untouched (no row written for this shipment)', fn_count($GLOBALS['pdo'], 'shipment_create_attempts') === 0);
-$editReason = 'Testing the correction/edit path, which must ignore any create_token entirely';
-$shEdited = save_shipment(fn_base_payload(['crn' => [1 => 'NOTOKENREF1'], 'correction_reason' => $editReason]), $shNoToken, bin2hex(random_bytes(16)));
+// 2.2.2: no correction reason any more, and a correction must change something (here the cartons) or it is refused
+$shEdited = save_shipment(fn_base_payload(['crn' => [1 => 'NOTOKENREF1'], 'ctn' => '11']), $shNoToken, bin2hex(random_bytes(16)));
 check('12. edit/correction path ignores create_token entirely, even if one is (incorrectly) passed', $shEdited === $shNoToken && fn_count($GLOBALS['pdo'], 'shipment_create_attempts') === 0);
 
 // Call-site compatibility with the new optional 3rd parameter, confirmed by source inspection (the
