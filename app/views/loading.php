@@ -11,10 +11,10 @@ page_header(t('nav_outbound'));
 $tz=new DateTimeZone('Europe/Amsterdam');$todayStart=(new DateTimeImmutable('today',$tz))->setTimezone(new DateTimeZone('UTC'))->format('Y-m-d H:i:s');
 $loadedTodayStmt=db()->prepare("SELECT COUNT(*) FROM shipments WHERE loading_status='Loaded' AND loaded_at>=?");$loadedTodayStmt->execute([$todayStart]);$loadedTodayCount=(int)$loadedTodayStmt->fetchColumn();
 ?>
-<div class="loading-refresh-bar"><div role="status" aria-live="polite" data-refresh data-loading-refresh class="muted" data-running-text="<?=h(t('server_refresh'))?>" data-paused-text="<?=h(t('loading_refresh_paused'))?>"><?=h(t('server_refresh'))?></div><div style="display:flex;align-items:center;gap:12px"><a class="btn-secondary btn-compact" href="<?=h(app_url('shipments',['period'=>'loaded_today']))?>"><?=h(t('dashboard_view_loaded_today'))?> (<?=$loadedTodayCount?>)</a><button type="button" class="btn-secondary btn-compact" data-loading-pause aria-pressed="false" data-pause-label="<?=h(t('loading_refresh_pause'))?>" data-resume-label="<?=h(t('loading_refresh_resume'))?>"><?=h(t('loading_refresh_pause'))?></button></div></div>
+<div class="loading-refresh-bar"><div role="status" aria-live="polite" data-refresh data-loading-refresh class="muted" data-running-text="<?=h(t('server_refresh'))?>" data-paused-text="<?=h(t('loading_refresh_paused'))?>"><?=h(t('server_refresh'))?></div><div class="loading-refresh-actions"><a class="btn-secondary btn-compact" href="<?=h(app_url('shipments',['period'=>'loaded_today']))?>"><?=h(t('dashboard_view_loaded_today'))?> (<?=$loadedTodayCount?>)</a><button type="button" class="btn-secondary btn-compact" data-loading-pause aria-pressed="false" data-pause-label="<?=h(t('loading_refresh_pause'))?>" data-resume-label="<?=h(t('loading_refresh_resume'))?>"><?=h(t('loading_refresh_pause'))?></button></div></div>
 <?php if(can('loading.confirm')):?>
-<!-- 2026-11-24 (issue #3): batch bar. Invisible (not display:none) while nothing is selected, so it always reserves
-     its own space and the table below it never reflows when the first row is checked (post-release review finding).
+<!-- 2026-11-24 (issue #3): batch bar. 2.2.3 (audit D1): it floats at the bottom of the window while shipments are
+     selected and is hidden otherwise; being out of the flow, the table never reflows when the first row is checked.
      A row's checkbox is always selectable -- "Escanear selecionadas" works on any pending shipment, scanned or not;
      "Confirmar carregamento selecionado" stays disabled unless every CHECKED row is fully scanned (or has no pallets)
      -- "só se estiverem escaneadas". -->
@@ -28,7 +28,7 @@ $loadedTodayStmt=db()->prepare("SELECT COUNT(*) FROM shipments WHERE loading_sta
 <?php if(can('loading.confirm')):?><td data-label="<?=h(t('loading_batch_select'))?>"><div class="loading-batch-select"><input type="checkbox" class="loading-batch-check" data-batch-sh="<?=h($r['sh'])?>" data-batch-customer="<?=h($r['company'])?>" data-batch-pallets="<?= (int)$r['pallets'] ?>" data-batch-truck="<?=h((string)($r['planned_truck_plate']??''))?>" data-batch-scannable="<?=$scannable?'1':'0'?>"><span class="muted loading-batch-scan-hint"><?= (int)$r['pallet_total']===0?h(t('loading_batch_no_pallets')):h(t('loading_batch_scanned_of',['done'=>(string)(int)$r['pallet_scanned'],'total'=>(string)(int)$r['pallet_total']])) ?></span></div></td><?php endif;?>
 <td data-label="SH"><div><b><?=h($r['sh'])?></b></div></td>
 <td data-label="<?=h(t('th_customer'))?>"><div class="loading-customer"><?=h($r['company'])?> <span class="muted">(<?=h($r['country_iso'])?>)</span></div></td>
-<td data-label="CRN"><div><?=h($r['crns']?:'—')?></div></td>
+<td data-label="CRN"><?php if($r['crns']):?><div class="loading-crns"><?=implode(', ',array_map(static fn(string $ref): string=>'<span class="loading-crn">'.h($ref).'</span>',explode(', ',(string)$r['crns'])))?></div><?php else:?><div>—</div><?php endif;?></td>
 <td data-label="<?=h(t('th_pallets'))?>"><div><?= (int)$r['pallets'] ?></div></td>
 <td data-label="<?=h(t('qty'))?>"><div><?=h(qty_label((int)$r['ctn']))?></div></td>
 <td data-label="<?=h(t('loading_planned_pickup'))?>"><div><?=h($r['planned_pickup_text']!==''?$r['planned_pickup_text']:'—')?></div></td>

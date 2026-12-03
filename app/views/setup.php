@@ -54,7 +54,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             redirect(app_url('dashboard'));
         }
     } catch (Throwable $e) {
-        flash('error', $e->getMessage());
+        flash('error', user_error_message($e,'setup'));
         redirect(app_url('setup', ['step' => $step]));
     }
 }

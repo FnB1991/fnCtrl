@@ -61,6 +61,10 @@ function history_display_details(string $details): string {
     if ($details === 'Loading registered' || str_starts_with($details, 'Loading registered;')) {
         $details = t('history_loading_registered');
     }
+    // v2.2.3: "Customer reused" is stored in English (2.2.2 and older wrote it in Portuguese); both show in the UI language
+    if (preg_match('/^(?:Existing customer reused|cliente existente reutilizado) \(#(\d+)\)$/i', $details, $m)) {
+        $details = t('customer_existing_reused', ['id'=>$m[1]]);
+    }
     if ($annotation !== '') $details = $details !== '' ? $details.' · '.$annotation : $annotation;
     return $details;
 }
@@ -183,6 +187,29 @@ function current_lang(): string {
     }
     if (!empty($_SESSION['lang']) && in_array($_SESSION['lang'], $allowed, true)) return $_SESSION['lang'];
     return 'en';
+}
+/**
+ * v2.2.3 (security F-06): the text shown to the user for a caught exception. Domain errors (RuntimeException and
+ * InvalidArgumentException, whose messages come from t()) are shown as they are. Anything else -- above all a
+ * PDOException, which extends RuntimeException and carries table, column and constraint names -- is written to the
+ * server log with a reference, and the user sees a generic message with that reference.
+ */
+function user_error_message(Throwable $e, string $context = 'app'): string {
+    if (!($e instanceof PDOException) && ($e instanceof RuntimeException || $e instanceof InvalidArgumentException)) return $e->getMessage();
+    $ref = bin2hex(random_bytes(6));
+    error_log('[fnControl][' . $context . '][' . $ref . '] ' . get_class($e) . ': ' . $e->getMessage() . ' @ ' . basename($e->getFile()) . ':' . $e->getLine());
+    return t('err_unexpected', ['ref' => $ref]);
+}
+/**
+ * v2.2.3 (security F-11): stores a new upload path in a setting and deletes the file it replaces, so a replaced logo or
+ * CMR background is no longer reachable through public/image.php (which serves storage/uploads without a session).
+ */
+function upload_setting_replace(string $key, string $newRelative): void {
+    $old = setting($key, '');
+    save_setting($key, $newRelative);
+    if ($old === '' || $old === $newRelative || !str_starts_with($old, 'storage/uploads/') || basename($old) !== substr($old, 16)) return;
+    $path = dirname(__DIR__, 2) . '/' . $old;
+    if (is_file($path) && !is_link($path)) @unlink($path);
 }
 function t(string $key, array $vars = []): string { global $T; $value=(string)($T[$key] ?? $key); foreach($vars as $k=>$v){$value=str_replace('{'.$k.'}',(string)$v,$value);} return $value; }
 function app_url(string $page = 'dashboard', array $params = []): string { return 'index.php?' . http_build_query(['p'=>$page] + $params); }
@@ -418,6 +445,13 @@ function add_print_history_once(string $sh,string $eventType): void { $u=current
 function ini_bytes(string $key): int { $value=trim((string)ini_get($key)); if($value==='')return PHP_INT_MAX; $unit=strtolower(substr($value,-1)); $number=(float)$value; return (int)match($unit){'g'=>(int)($number*1024*1024*1024),'m'=>(int)($number*1024*1024),'k'=>(int)($number*1024),default=>(int)$number}; }
 
 
+/** v2.2.3: weight for a KPI card: thousands separator, decimals only when there are any ("3,645 kg", "1,250.5 kg"; PT/NL "3.645 kg"). */
+function format_weight_compact(mixed $value): string {
+    $en = current_lang()==='en';
+    $v = round((float)$value, 2);
+    $decimals = abs($v - round($v)) < 0.005 ? 0 : (abs($v * 10 - round($v * 10)) < 0.05 ? 1 : 2);
+    return number_format($v, $decimals, $en ? '.' : ',', $en ? ',' : '.').' kg';
+}
 function format_weight(mixed $value, bool $unit = true): string {
     $decimal = current_lang()==='en' ? '.' : ',';
     $formatted = number_format((float)$value, 2, $decimal, '');

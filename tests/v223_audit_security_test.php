@@ -1,0 +1,119 @@
+<?php
+declare(strict_types=1);
+/*
+ * 2.2.3: fixes from the 2.2.2 functional audit (bugs 1-7, design D1/D2/D6) and phase 1 of the 2.2.2 security review
+ * (F-01, F-02, F-03, F-06, F-11, F-13). Code only: no migration, no new permission.
+ *
+ * Part 1 runs the real helpers (user_error_message, format_weight_compact, shipment_plate_normalize,
+ * history_display_details) and the real auth.php permission/2FA helpers against SQLite.
+ * Part 2 is static wiring for the view-level changes (requests, CSS, routes) that need a web server to execute.
+ * SQLite only: nothing here is MariaDB or a real HTTP request.
+ */
+$root = dirname(__DIR__); $fail = 0;
+function check(string $name, bool $ok): void { global $fail; echo ($ok ? 'PASS' : 'FAIL') . " $name\n"; if (!$ok) $fail++; }
+$read = static fn(string $p): string => (string)file_get_contents($root . '/' . $p);
+if (!extension_loaded('pdo_sqlite')) { echo "SKIP v223_audit_security (pdo_sqlite not available)\n"; exit(0); }
+
+// ---- Part 1: real code ---------------------------------------------------------------------------------
+ini_set('error_log', sys_get_temp_dir() . '/fn-v223-test-error.log'); // user_error_message() logs; keep the test output clean
+$pdo = new PDO('sqlite::memory:', null, null, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC]);
+$pdo->exec('CREATE TABLE settings(setting_key TEXT PRIMARY KEY, setting_value TEXT, description TEXT)');
+$pdo->exec('CREATE TABLE role_permissions(role_key TEXT, perm TEXT, allowed INTEGER, PRIMARY KEY(role_key,perm))');
+$pdo->exec('CREATE TABLE user_permissions(user_id INTEGER, perm TEXT, allowed INTEGER, PRIMARY KEY(user_id,perm))');
+$GLOBALS['pdo'] = $pdo;
+function db(): PDO { return $GLOBALS['pdo']; }
+$T = require $root . '/lang/en.php';
+require $root . '/app/core/helpers.php';
+require $root . '/app/core/planned_transport.php';
+require $root . '/app/core/auth.php';
+$GLOBALS['CONFIG'] = ['app' => []];
+
+// F-06
+$generic = user_error_message(new PDOException("SQLSTATE[23000]: Duplicate entry 'x' for key 'uniq_users_login'"));
+check('F-06: a PDOException is replaced by the generic message with a reference', str_starts_with($generic, 'Something went wrong.') && !str_contains($generic, 'SQLSTATE') && preg_match('/reference: [0-9a-f]{12}\.$/', $generic) === 1);
+check('F-06: a domain RuntimeException keeps its own (translated) message', user_error_message(new RuntimeException(t('admin_role_admin_only'))) === t('admin_role_admin_only'));
+check('F-06: an InvalidArgumentException keeps its message', user_error_message(new InvalidArgumentException('Bad value')) === 'Bad value');
+check('F-06: an Error (TypeError) is generic', str_starts_with(user_error_message(new TypeError('Argument #1 must be of type string')), 'Something went wrong.'));
+
+// D6
+check('D6: weight KPI "3,645 kg" in English', format_weight_compact('3645.00') === '3,645 kg');
+check('D6: weight KPI keeps real decimals', format_weight_compact('1250.50') === '1,250.5 kg' && format_weight_compact('12.25') === '12.25 kg');
+
+// bug 7
+check('bug 7: actual truck plate is trimmed, spaces collapsed, upper-cased', shipment_plate_normalize("  ab-123  c ") === 'AB-123 C');
+check('bug 7: planned plates use the same normalisation', shipment_planned_transport(['planned_truck_plate' => ' xy-12 ', 'planned_trailer_plate' => 'or-9'])['planned_truck_plate'] === 'XY-12');
+
+// bug 6
+check('bug 6: "Customer reused" is shown in the UI language (new English entry)', history_display_details('Existing customer reused (#5)') === 'Existing customer reused (#5)');
+check('bug 6: older Portuguese entries are translated as well', history_display_details('cliente existente reutilizado (#7)') === 'Existing customer reused (#7)');
+
+// F-01
+$pdo->exec("INSERT INTO role_permissions VALUES ('custom-a','admin.updates',1),('custom-a','shipments.view',1),('custom-b','shipments.view',1),('custom-b','admin.users',0)");
+check('F-01: a role carrying admin.updates grants an admin permission', role_grants_admin_permission('custom-a'));
+check('F-01: Operator / Viewer / a plain custom role grant none', !role_grants_admin_permission('operator') && !role_grants_admin_permission('viewer') && !role_grants_admin_permission('custom-b'));
+check('F-01: the Admin role always grants them', role_grants_admin_permission('admin'));
+$pdo->exec("INSERT INTO user_permissions VALUES (11,'admin.database',1),(12,'admin.updates',0)");
+check('F-01: a user with a per-user admin.database exception holds an admin permission', user_holds_admin_permission(['id' => 11, 'role' => 'operator']));
+check('F-01: a per-user denial removes the role\'s admin permission', !user_holds_admin_permission(['id' => 12, 'role' => 'custom-a']));
+check('F-01: a user of an admin-carrying role holds one', user_holds_admin_permission(['id' => 13, 'role' => 'custom-a']));
+check('F-01: a plain Operator holds none', !user_holds_admin_permission(['id' => 14, 'role' => 'operator']));
+
+// F-03
+$GLOBALS['FN_TOTP_STORAGE_AVAILABLE'] = false;
+$pdo->exec("INSERT INTO settings(setting_key,setting_value) VALUES('admin_2fa_required','1')");
+check('F-03: required 2FA with unreadable keys refuses the admin sign-in', admin_2fa_fail_closed_refusal());
+$GLOBALS['CONFIG']['app']['admin_2fa_fail_open'] = true;
+check('F-03: only the config.php opt-out lets it through', !admin_2fa_fail_closed_refusal());
+$GLOBALS['CONFIG']['app'] = [];
+$GLOBALS['FN_TOTP_STORAGE_AVAILABLE'] = true;
+check('F-03: with readable keys nothing is refused', !admin_2fa_fail_closed_refusal());
+
+// ---- Part 2: static wiring -----------------------------------------------------------------------------
+$auth = $read('app/core/auth.php');
+check('bug 1: must_change_pw exempts session-status, keepalive and csrf-token', str_contains($auth, "!in_array((string)(\$_GET['p']??''),['password','keepalive','session-status','csrf-token'],true)) { flash('warn',t('temporary_password_change'))"));
+$history = $read('app/views/history.php');
+preg_match('/function history_mask_value\(.*?\n}\n/s', $history, $mask);
+check('bug 2: history_mask_value() no longer reads an undefined $key', isset($mask[0]) && !str_contains($mask[0], '$key'));
+check('bug 2: history_value_text() formats cmr_date / planned_pickup_date as dd-mm-yyyy', (bool)preg_match("/function history_value_text\(string \\\$key.*?'cmr_date','planned_pickup_date'.*?date\('d-m-Y'/s", $history));
+$render = $read('app/core/render.php'); $index = $read('public/index.php');
+check('bug 3: sidebar entry and breadcrumb use admin_settings_entry_route()', substr_count($render, 'admin_settings_entry_route()') >= 2 && str_contains($render, "\$p==='settings'?admin_settings_entry_route():\$p"));
+check('bug 3: ?p=settings redirects users without admin.settings to their first tab', str_contains($index, "if(\$p==='settings'){require_login();if(!can('admin.settings')&&admin_settings_entry_route()!=='settings')redirect(app_url(admin_settings_entry_route()));}"));
+$inline = [];
+foreach (array_merge(glob($root . '/app/views/*.php') ?: [], glob($root . '/app/views/partials/*.php') ?: [], [$root . '/app/core/render.php']) as $f) {
+    $code = (string)preg_replace('#/\*.*?\*/|<!--.*?-->#s', '', (string)file_get_contents($f));
+    if (preg_match('/\sstyle="/', $code)) $inline[] = basename($f);
+}
+check('bug 4: no view renders an inline style="..." attribute (CSP style-src has no unsafe-inline)' . ($inline ? ': ' . implode(', ', $inline) : ''), $inline === []);
+$css = $read('public/assets/app.css'); $light = substr($css, 0, (int)strpos($css, '/* 1.7.0 DM-2 dark theme: BEGIN.'));
+check('bug 4: the replacement classes exist in app.css', str_contains($light, '.report-filter-actions{') && str_contains($light, '.report-save-filter{') && str_contains($light, '.report-filter-delete{') && str_contains($light, '.loading-refresh-actions{'));
+$reports = $read('app/views/reports.php');
+check('bug 5: both Analytics tables use the compact table without the 900px minimum', substr_count($reports, 'class="grid report-compact-table"') === 2 && str_contains($light, '.grid.report-compact-table{min-width:0'));
+check('bug 6: new "Customer reused" entries are stored in English', str_contains($read('app/core/shipments.php'), "'Existing customer reused (#'.\$customerId.')'") && !str_contains($read('app/core/shipments.php'), 'cliente existente'));
+check('bug 7: mark_loaded() stores the normalised plate', str_contains($read('app/core/shipments.php'), "\$truckPlate=shipment_plate_normalize((string)(\$d['truck_plate']??''));"));
+check('D1: the empty batch bar takes no space and the bar floats out of the flow', str_contains($light, '.loading-batch-bar.is-empty{display:none}') && str_contains($light, '.loading-batch-bar{position:fixed;') && !str_contains($light, '.loading-batch-bar.is-empty{visibility:hidden}'));
+check('D2: from 1280px the Outbound table sizes columns to content; SH/quantity/pickup on one line, CRNs unbreakable', str_contains($light, "@media(min-width:1280px){\n #loading-table{table-layout:auto}") && str_contains($light, '@media(min-width:900px) and (max-width:1279px){') && str_contains($light, '#loading-table .loading-crn{white-space:nowrap}') && str_contains($light, '#loading-table .loading-carrier-name{white-space:normal;'));
+check('D2: server and auto-refresh rows render one span per CRN', str_contains($read('app/views/loading.php'), '<span class="loading-crn">') && str_contains($read('public/assets/app.js'), "s.className='loading-crn'"));
+$detail = $read('app/views/detail.php');
+check('D6: detail KPI row has its gap, status pills and the compact weight', str_contains($detail, 'class="cards detail-kpis"') && substr_count($detail, 'detail-kpi-pill') === 3 && str_contains($detail, "format_weight_compact(\$s['gross_kg'])") && str_contains($light, '.cards.detail-kpis{margin-bottom:16px}'));
+$users = $read('app/views/users.php');
+check('F-01: add and role change go through user_role_assign_guard()', substr_count($users, 'user_role_assign_guard($me,') === 2);
+check('F-01: user_target_guard() refuses other users holding admin.* to a non-admin', str_contains($users, "user_holds_admin_permission(\$target))throw new RuntimeException(t('admin_user_admin_perm_only'))"));
+$password = $read('app/views/password.php');
+check('F-02: own password change rotates the session and revokes the others', str_contains($password, 'session_rotate_after_password_change((int)$u[\'id\'])') && (bool)preg_match("/function session_rotate_after_password_change.*?DELETE FROM user_sessions WHERE user_id=\?.*?session_regenerate_id\(true\).*?INSERT INTO user_sessions/s", $auth));
+check('F-03: attempt_login() refuses an admin when 2FA keys are unavailable, before the success is recorded', (bool)preg_match("/admin_2fa_fail_closed_refusal\(\)\) \{.*?return t\('admin_2fa_unavailable_login'\);\s*\}\s*login_attempt_record\(\\\$ip,\\\$login,true\);/s", $auth));
+$settings = $read('app/views/settings.php');
+check('F-03: the 2FA policy change needs the Admin role and password, checked before anything is saved', (bool)preg_match("/csrf_check\(\);try\{.*?\\\$new2fa=\(\\\$u\['role'\]\?\?''\)==='admin'.*?password_verify\(\(string\)\(\\\$_POST\['admin_2fa_confirm_password'\].*?if\(isset\(\\\$_POST\['remove_system_logo'\]\)\)/s", $settings));
+$views = '';
+foreach (['detail', 'reports', 'settings', 'customers-review', 'password', 'references', 'setup', 'users', 'new', 'customers', 'carriers', 'page-setup', 'shipments'] as $v) $views .= $read("app/views/$v.php");
+check('F-06: no user-facing flash or JSON error echoes a raw exception message', !preg_match("/flash\('error',\\\$e->getMessage\(\)\)|'(?:error|message)'=>\\\$e->getMessage\(\)|\\\$partialError=\\\$e->getMessage\(\)/", $views . $index));
+$image = $read('public/image.php');
+check('F-11: image.php sends nosniff', str_contains($image, "header('X-Content-Type-Options: nosniff');"));
+check('F-11: upload_setting_replace() deletes only a previous file inside storage/uploads', (bool)preg_match('/function upload_setting_replace.*?str_starts_with\(\$old, \'storage\/uploads\/\'\).*?basename\(\$old\) !== substr\(\$old, 16\).*?@unlink/s', $read('app/core/helpers.php')));
+check('F-11: logo / background uploads replace through upload_setting_replace()', str_contains($settings, "upload_setting_replace(\$settingKey,") && str_contains($read('app/views/page-setup.php'), 'upload_setting_replace($key,'));
+$updates = $read('app/core/system_updates.php');
+check('F-13: the manifest size is checked before it is decompressed', (bool)preg_match("/statName\('manifest.json'\).*?1048576.*?getFromName\('manifest.json'\)/s", $updates));
+check('no migration in 2.2.3: latest is still 028', basename((string)max(glob($root . '/sql/migrations/*.sql') ?: [''])) === '028_assign_responsible_permissions.sql');
+check('VERSION is 2.2.3', trim($read('VERSION')) === '2.2.3');
+
+echo $fail === 0 ? "v223 audit/security: all checks passed\n" : "v223 audit/security: $fail check(s) FAILED\n";
+exit($fail === 0 ? 0 : 1);

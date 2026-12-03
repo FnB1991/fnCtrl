@@ -1147,10 +1147,9 @@ body.login .loginbox.privacybox{width:min(720px,100%);max-width:720px}
 .field-error{display:block;color:var(--danger-text-b42318-uc);font-size:12px;font-weight:500;margin-top:4px}
 .loading-refresh-bar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin:0 0 10px}
 .loading-refresh-bar .btn-compact{min-height:32px;padding:4px 12px;font-size:13px}
-/* 2026-11-24 (post-release review): always reserves its height (visibility, not display) so checking the first row
-   in the Loading table never shifts the rows below it -- see updateLoadingBatchBar() in app.js. */
+/* 2026-11-24 (post-release review): checking the first row must never shift the rows below it -- see
+   updateLoadingBatchBar() in app.js. 2.2.3 (D1): achieved by floating the bar out of the flow (rules further down). */
 .loading-batch-bar{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:0 0 10px;min-height:32px}
-.loading-batch-bar.is-empty{visibility:hidden}
 /* 2026-11-24 (post-release review): the checkbox and its "x/y scanned" hint had no layout of their own, so on
    narrow/mobile widths they sat flush against each other with no gap -- the focus ring and the touch-sized
    checkbox (see input[type=checkbox] under @media(pointer:coarse)) visually crowded or overlapped the text next
@@ -1161,10 +1160,10 @@ body.login .loginbox.privacybox{width:min(720px,100%);max-width:720px}
 .loading-batch-select{display:flex;flex-direction:row;align-items:center;gap:6px;flex-wrap:nowrap;min-width:0}
 .loading-batch-select .loading-batch-check{flex:0 0 auto;margin:0}
 .loading-batch-select .loading-batch-scan-hint{flex:0 1 auto;min-width:0;font-size:var(--fs-sm,13px);line-height:1.3;white-space:nowrap}
-/* 2.2.2: between 900px and 1199px the eight Outbound columns (with the fixed select column) do not fit side by side --
+/* 2.2.2 (2.2.3: range widened to 1279px, see D2 below): between 900px and 1199px the eight Outbound columns (with the fixed select column) do not fit side by side --
    SH ran into Customer and the headers overlapped. In that range each shipment is a compact card: the cells sit in a
    four-column grid, each with its own label above the value (the same data-label the <900px cards use). */
-@media(min-width:900px) and (max-width:1199px){
+@media(min-width:900px) and (max-width:1279px){
  #loading-table{table-layout:auto;border:0}
  #loading-table thead{display:none}
  #loading-table tbody{display:block;width:100%}
@@ -1415,6 +1414,43 @@ main table.grid.users-table tbody td .user-row-actions-inner{grid-template-colum
 .cmr-date-auto input[readonly]{background:var(--surface-2);color:var(--muted);cursor:default}
 .field-note{display:block;margin-top:4px;font-size:var(--fs-xs);color:var(--muted);font-weight:400}
 .loading-transport-line{display:block;font-size:var(--fs-xs);white-space:normal;overflow-wrap:anywhere;line-height:1.35}
+/* 2.2.3 (audit fix, bug 4): the last inline style="..." attributes (Analytics saved-filter row, Outbound refresh bar)
+   were blocked by the CSP (style-src has no 'unsafe-inline') and lost their layout; they are classes now. */
+.report-filter-actions{margin:12px 0;display:flex;gap:8px;flex-wrap:wrap}
+.report-save-filter{display:flex;gap:6px;align-items:center}
+.report-saved-filter-delete{display:inline}
+.report-filter-delete{color:var(--danger-text-b42318)}
+.loading-refresh-actions{display:flex;align-items:center;gap:12px}
+/* 2.2.3 (audit fix, bug 5): Analytics "By status" and group tables keep their numbers on screen on phones (the generic
+   .grid minimum width pushed the count column out of the scroll box at 390px). */
+.grid.report-compact-table{min-width:0;width:100%}
+.report-compact-table th.num,.report-compact-table td.num{text-align:right;white-space:nowrap;width:1%}
+/* 2.2.3 (audit fix, D1): the Outbound batch bar no longer reserves an empty band above the list. It floats at the bottom
+   of the window only while shipments are selected; being out of the flow, it still never moves a row under the pointer. */
+.loading-batch-bar{position:fixed;left:272px;right:24px;bottom:16px;z-index:25;margin:0;padding:10px 16px;background:var(--surface);border:1px solid var(--line);border-radius:12px;box-shadow:0 8px 24px var(--overlay-shadow-14263d33)}
+.loading-batch-bar.is-empty{display:none}
+main:has(.loading-batch-bar:not(.is-empty)) .loading-table-wrap{padding-bottom:72px}
+@media(max-width:1100px){.loading-batch-bar{left:92px}}
+@media(max-width:899px){.loading-batch-bar{left:12px;right:12px;bottom:calc(76px + env(safe-area-inset-bottom))}main:has(.loading-batch-bar:not(.is-empty)) .loading-table-wrap{padding-bottom:120px}}
+/* 2.2.3 (audit fix, D2): the full Outbound table starts at 1280px (the compact cards above now cover 900-1279px, since
+   the eight columns do not fit below that) and sizes its columns to their content. SH, pallets, quantity and planned
+   pickup stay on one line, each CRN is unbreakable (a list wraps only between references), and customer and carrier
+   names wrap instead of being cut off; planned driver and plates stay on their own second line. */
+@media(min-width:1280px){
+ #loading-table{table-layout:auto}
+ #loading-table th:nth-child(n),#loading-table td:nth-child(n),#loading-table.loading-has-select th:nth-child(n),#loading-table.loading-has-select td:nth-child(n){width:auto}
+ #loading-table.loading-has-select th:nth-child(1),#loading-table.loading-has-select td:nth-child(1){width:164px}
+ #loading-table:not(.loading-has-select) td:is(:nth-child(1),:nth-child(4),:nth-child(5),:nth-child(6)),#loading-table.loading-has-select td:is(:nth-child(2),:nth-child(5),:nth-child(6),:nth-child(7)){white-space:nowrap}
+ #loading-table .loading-crn{white-space:nowrap}
+ #loading-table td,#loading-table td>div,#loading-table .loading-customer{overflow-wrap:normal;word-break:normal}
+ #loading-table th,#loading-table td{padding-left:10px;padding-right:10px}
+ #loading-table .loading-carrier-name{white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:break-word}
+}
+/* 2.2.3 (audit fix, D6): shipment detail KPI row: the standard card gap above the details card, and the CMR / loading
+   status shown as the same pills used in the lists instead of large text. */
+.cards.detail-kpis{margin-bottom:16px}
+.detail-kpis .stat .detail-kpi-pill{display:inline-flex;width:fit-content;max-width:100%;align-self:flex-start;margin:2px 0 6px;font-size:var(--fs-sm,13px)}
+.detail-kpis .stat>span:not(.pill){display:block}
 /* 1.7.0 DM-2 dark theme: BEGIN. Runs to the end of the file. Active only under <html data-theme="dark">; the light theme above is untouched. Values: DM-2 technical plan Revision 6, Appendix A. */
 :root[data-theme="dark"]{
  --accent:#4CC4CD;

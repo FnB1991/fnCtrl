@@ -97,6 +97,8 @@ function can(string $permission): bool { return true; }
 function current_user(): array { return ['id'=>1,'login'=>'pl2-test','display_name'=>'PL2 Test','role'=>'admin']; }
 function current_lang(): string { return 'en'; }
 function format_weight(mixed $value,bool $unit=true): string { $v=number_format((float)$value,2,'.','');return $unit?$v.' kg':$v; }
+function format_weight_compact(mixed $value): string { return number_format((float)$value,0,'.',',').' kg'; } // v2.2.3: detail KPI weight
+function user_error_message(Throwable $e,string $context='app'): string { return $e->getMessage(); }
 function display_user_identity(string $login): array { return ['name'=>$login,'login'=>$login]; }
 function setting(string $key,string $default=''): string { return $default; }
 // v1.4.0-pl4: new.php shows the installation's reference format (references.php is loaded by bootstrap in the app)
@@ -123,7 +125,7 @@ function t(string $key,array $vars=[]): string {
         'request_failed'=>'Request failed','reprint_document'=>'Document',
         'print_labels'=>'Labels','both'=>'Both','reprint_reason'=>'Reason',
         'continue'=>'Continue','cancel_reason'=>'Reason','cmr_status'=>'CMR status',
-        'loading_status'=>'Loading status','pallets'=>'Pallets','gross_kg'=>'Gross weight (kg)',
+        'loading_status'=>'Loading status','pallets'=>'Pallets','gross_kg'=>'Gross weight (kg)','gross_weight'=>'Gross weight',
         'shipment'=>'Shipment','shipment_details'=>'Shipment details','customer'=>'Customer',
         'street'=>'Street','postcode_city'=>'Postcode / City','country'=>'Country','iso'=>'ISO',
         'cmr_date'=>'CMR date','qty'=>'Quantity','goods'=>'Goods','instructions'=>'Instructions',
@@ -191,7 +193,7 @@ if ($view==='dashboard') {
         $html=implode("\n",$lines); $lines=[];
         $ok=$code===0 && str_contains($html,'<!doctype html>');
         if($name==='shipments') $ok=$ok && str_contains($html,'class="pill cancelled">Cancelled</span>') && !preg_match('/class="pill pending">Pending<\/span>/',$html);
-        if($name==='detail') $ok=$ok && str_contains($html,'<strong>Cancelled</strong>') && !str_contains($html,'<strong>Pending</strong>');
+        if($name==='detail') $ok=$ok && str_contains($html,'detail-kpi-pill">Cancelled</span>') && !str_contains($html,'detail-kpi-pill">Pending</span>') && str_contains($html,'<strong>120 kg</strong>'); // v2.2.3 (D6): statuses as list pills, compact weight
         if($name==='dashboard') $ok=$ok && str_contains($html,'class="pill cancelled">Cancelled</span>') && !preg_match('/class="pill pending">Pending<\/span>/',$html);
         if($name==='customers') $ok=$ok && str_contains($html,'Example Customer BV');
         if($name==='carriers') $ok=$ok && str_contains($html,'DHL');

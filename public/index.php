@@ -90,7 +90,7 @@ if ($p==='loading-save') {
         $data['confirm_incomplete']=(string)($_POST['confirm_incomplete']??'');
         mark_loaded($sh,$data); flash('ok',t('shipment_marked_loaded'));
         echo json_encode(['ok'=>true]);
-    } catch(Throwable $e) { http_response_code(422); echo json_encode(['ok'=>false,'error'=>$e->getMessage()]); }
+    } catch(Throwable $e) { http_response_code(422); echo json_encode(['ok'=>false,'error'=>user_error_message($e,'loading-save')]); }
     exit;
 }
 if ($p==='loading-save-batch') {
@@ -113,8 +113,8 @@ if ($p==='loading-save-batch') {
         $result=mark_loaded_batch($shList,$data);
         flash('ok',t('shipments_marked_loaded',['n'=>(string)count($result['loaded'])]));
         echo json_encode(['ok'=>true,'loaded'=>$result['loaded']]);
-    } catch(BatchLoadException $e) { http_response_code(422); echo json_encode(['ok'=>false,'error'=>$e->getMessage(),'loaded'=>$e->loaded]); }
-    catch(Throwable $e) { http_response_code(422); echo json_encode(['ok'=>false,'error'=>$e->getMessage()]); }
+    } catch(BatchLoadException $e) { http_response_code(422); echo json_encode(['ok'=>false,'error'=>user_error_message($e,'loading-save-batch'),'loaded'=>$e->loaded]); }
+    catch(Throwable $e) { http_response_code(422); echo json_encode(['ok'=>false,'error'=>user_error_message($e,'loading-save-batch')]); }
     exit;
 }
 if($p==='customers-verify-batch'){
@@ -160,6 +160,8 @@ try {
  }
  if($p==='view')$p='shipments';
  $routePerms=['license'=>'admin.settings','dashboard'=>'dashboard.view','new'=>'shipments.create','shipments'=>'shipments.view','loading'=>'loading.view','loading-scan'=>'loading.confirm','print-docs'=>'shipments.print','customers'=>'customers.view','customers-review'=>'customers.view','carriers'=>'carriers.view','users'=>'admin.users','settings'=>'admin.settings','history'=>'history.view','reports'=>'reports.view','update-database'=>'admin.database','system-update'=>'admin.updates','integrity'=>'admin.integrity','label-test'=>'admin.page_setup','page-setup'=>'admin.page_setup','detail'=>'shipments.view'];
+ // v2.2.3: a user who may open some General Settings tabs but not the settings page itself goes to the first one allowed
+ if($p==='settings'){require_login();if(!can('admin.settings')&&admin_settings_entry_route()!=='settings')redirect(app_url(admin_settings_entry_route()));}
  if(isset($routePerms[$p])) { $perm=$routePerms[$p]; if($p==='new' && isset($_GET['edit']))$perm='shipments.correct'; require_perm($perm); }
  $file=dirname(__DIR__).'/app/views/'.$p.'.php';
  if(!is_file($file))$file=dirname(__DIR__).'/app/views/not-found.php';

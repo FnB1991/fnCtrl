@@ -14,9 +14,11 @@ function shipment_planned_transport_ready(): bool { return db_column_exists('shi
 function shipment_planned_transport(array $d): array {
     $text=static fn(string $k): string=>clean_spaces((string)($d[$k]??''));
     $date=$text('planned_pickup_date');$driver=$text('planned_driver_name');
-    $truck=mb_strtoupper($text('planned_truck_plate'),'UTF-8');$trailer=mb_strtoupper($text('planned_trailer_plate'),'UTF-8');
+    $truck=shipment_plate_normalize((string)($d['planned_truck_plate']??''));$trailer=shipment_plate_normalize((string)($d['planned_trailer_plate']??''));
     return ['planned_pickup_date'=>$date===''?null:$date,'planned_driver_name'=>$driver===''?null:$driver,'planned_truck_plate'=>$truck===''?null:$truck,'planned_trailer_plate'=>$trailer===''?null:$trailer];
 }
+/** v2.2.3: one vehicle plate as stored: trimmed, inner whitespace collapsed, upper-case (planned plates and the actual truck plate). */
+function shipment_plate_normalize(string $plate): string { return mb_strtoupper(trim((string)preg_replace('/\s+/u',' ',$plate)),'UTF-8'); }
 /** v2.2.0: the CMR date is always the installation's local date of the save (creation or valid correction), never a form value. */
 function shipment_cmr_date_today(): string { return date('Y-m-d'); }
 

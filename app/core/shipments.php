@@ -237,7 +237,7 @@ function save_shipment(array $d, ?string $editSh=null, ?string $createToken=null
       }
       if($customerId===null){$customerId=customer_insert_from_shipment($pdo,$snapshot,$d);$createdCustomer=true;$quality=customer_normalize($snapshot);foreach($quality['warnings'] as $warning)customer_review_enqueue($customerId,$warning,$snapshot,[]);$afterCustomerQ=$pdo->prepare('SELECT * FROM customers WHERE id=?');$afterCustomerQ->execute([$customerId]);audit_party_change('customer',$customerId,null,$afterCustomerQ->fetch(PDO::FETCH_ASSOC)?:null,'Customer created',$sh,'created automatically by SH '.$sh);}
       customer_quality_record_review((int)$customerId,$snapshot,'cmr');
-      if($editSh===null && $reusedCustomer){add_history($sh,'Customer reused',null,['customer_id'=>$customerId],null,'cliente existente reutilizado (#'.$customerId.')','auto');}
+      if($editSh===null && $reusedCustomer){add_history($sh,'Customer reused',null,['customer_id'=>$customerId],null,'Existing customer reused (#'.$customerId.')','auto');}
       $net=trim((string)($d['net_kg_manual']??''));$netValue=$net===''?null:number_format((float)$net,2,'.','');
       // v2.2.0: the CMR date is set here, never taken from the form: creation date, or the date of this valid correction
       $cmrDate=shipment_cmr_date_today();
@@ -409,11 +409,13 @@ function mark_loaded(string $sh,array $d,?string $eventId=null): void {
         if($loadedUtc<$printedAtMinute) throw new RuntimeException(t('err_loaded_at_before_print'));
         $id=$eventId??uuidv4();$actor=current_user()??[];$responsible=resolve_shipment_responsible($d,$actor,'loading.assign_responsible');$recordedBy=(string)($actor['login']??'');
         $set='loading_status="Loaded",loaded_at=?,loaded_recorded_at=UTC_TIMESTAMP(),loaded_by=?,loaded_carrier=?,truck_plate=?,load_notes=?,loaded_source="web",loading_event_id=?';
-        $params=[$loadedSql,$responsible,trim((string)$d['loaded_carrier']),trim((string)$d['truck_plate']),trim((string)$d['load_notes']),$id];
+        // v2.2.3: the actual truck plate gets the same normalisation as the planned plates (trimmed, inner spaces collapsed, upper-case)
+        $truckPlate=shipment_plate_normalize((string)($d['truck_plate']??''));
+        $params=[$loadedSql,$responsible,trim((string)$d['loaded_carrier']),$truckPlate,trim((string)$d['load_notes']),$id];
         if(db_column_exists('shipments','loaded_recorded_by')){$set.=',loaded_recorded_by=?';$params[]=$recordedBy;}
         $params[]=$sh;$pdo->prepare('UPDATE shipments SET '.$set.' WHERE sh=?')->execute($params);
         $recordedQ=$pdo->prepare('SELECT loaded_recorded_at FROM shipments WHERE sh=?');$recordedQ->execute([$sh]);$recordedAt=(string)$recordedQ->fetchColumn();
-        $historyAfter=['loaded_at'=>$loadedSql,'loaded_recorded_at'=>$recordedAt,'loaded_at_local'=>$local->format('Y-m-d H:i'),'loaded_carrier'=>trim((string)$d['loaded_carrier']),'truck_plate'=>trim((string)($d['truck_plate']??'')),'load_notes'=>trim((string)($d['load_notes']??'')),'loaded_by'=>$responsible];
+        $historyAfter=['loaded_at'=>$loadedSql,'loaded_recorded_at'=>$recordedAt,'loaded_at_local'=>$local->format('Y-m-d H:i'),'loaded_carrier'=>trim((string)$d['loaded_carrier']),'truck_plate'=>$truckPlate,'load_notes'=>trim((string)($d['load_notes']??'')),'loaded_by'=>$responsible];
         $historyDetails='Loading registered; actual time and recorded time stored'.($responsible!==$recordedBy?'; '.'[responsibility:'.$responsible.'|recorded:'.$recordedBy.']':'');
         add_history($sh,'Loaded',['planned_carrier'=>(string)($s['planned_carrier']??'')],$historyAfter,(int)$s['rev'],$historyDetails,'web',$id);
         if($scanTotal>0&&$scanDone<$scanTotal)add_history($sh,'Loaded with unscanned pallets',null,['scanned'=>$scanDone,'total'=>$scanTotal],(int)$s['rev'],'Confirmed with '.$scanDone.' of '.$scanTotal.' pallets scanned','web');

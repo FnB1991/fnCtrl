@@ -21,6 +21,8 @@ return [
         'installed' => true,
         'app_secret' => 'GENERATE_A_RANDOM_64_CHARACTER_SECRET',
         // 'debug' => false, // v1.6.1: true only while diagnosing a problem: PHP errors would then appear in the page.
+        // 'admin_2fa_fail_open' => false, // v2.2.3: emergency only. true lets admins sign in with the password alone while
+        //                                 // this server cannot read its 2FA keys (sodium / storage/secrets). Remove it again.
     ],
     // Optional (v1.2.7-pl22): require signed update packages. Create the key pair on your own computer with
     // php bin/fncontrol-update-sign.php keygen <secret-key-file>, then paste the printed public key here.

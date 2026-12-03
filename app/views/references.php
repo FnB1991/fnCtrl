@@ -10,7 +10,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if ($res['saved']) { flash('ok', t('ref_saved')); redirect(app_url('settings') . '#references'); }
         $refState = $res['state'];
     } catch (Throwable $e) {
-        flash('error', $e->getMessage());
+        flash('error', user_error_message($e,'references'));
         redirect(app_url('references'));
     }
 }

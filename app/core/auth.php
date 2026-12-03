@@ -73,11 +73,26 @@ function enforce_session_registration(): void {
         }
     }
 }
+/**
+ * v2.2.3 (security F-02): after a user changes their own password, every other session of that user is revoked and this
+ * browser gets a fresh session ID, registered again. Before, a stolen session survived the victim's password change.
+ */
+function session_rotate_after_password_change(int $userId): void {
+    db()->prepare('DELETE FROM user_sessions WHERE user_id=?')->execute([$userId]);
+    if (session_status() === PHP_SESSION_ACTIVE) session_regenerate_id(true);
+    $version = (int)($_SESSION['session_version'] ?? session_global_version());
+    db()->prepare('INSERT INTO user_sessions(session_hash,user_id,session_version,created_at,last_seen_at) VALUES(?,?,?,?,UTC_TIMESTAMP()) ON DUPLICATE KEY UPDATE user_id=VALUES(user_id),session_version=VALUES(session_version),last_seen_at=UTC_TIMESTAMP()')
+        ->execute([hash('sha256', session_id()), $userId, $version, gmdate('Y-m-d H:i:s')]);
+    $_SESSION['session_version'] = $version; $_SESSION['session_registered'] = 1;
+}
 function require_login(): array {
     enforce_session_lifetime();
     $u=current_user();
     if (!$u) redirect('login.php');
-    if ((int)$u['must_change_pw']===1 && ($_GET['p']??'')!=='password') { flash('warn',t('temporary_password_change')); redirect(app_url('password')); }
+    // v2.2.3: the background endpoints (session timer poll, keep-alive, CSRF renewal) are exempt, as they already are for
+    // the 2FA enrolment check below. Before, the session-status poll on the password page got a 302 every second, the
+    // JSON parse failed in the browser and each poll stacked one more "change your temporary password" message.
+    if ((int)$u['must_change_pw']===1 && !in_array((string)($_GET['p']??''),['password','keepalive','session-status','csrf-token'],true)) { flash('warn',t('temporary_password_change')); redirect(app_url('password')); }
     if (!in_array((string)($_GET['p']??''),['password','keepalive','session-status','update-database'],true) && admin_2fa_enrollment_required($u)) { flash('warn',t('admin_2fa_required_message')); redirect(app_url('password')); }
     if (($u['role']??'')==='admin' && setting('admin_2fa_required','1')==='1' && empty($_SESSION['admin_2fa_unavailable_warned']) && !totp_storage_available()) { $_SESSION['admin_2fa_unavailable_warned']=1; flash('warn',t('admin_2fa_unavailable')); }
     // v1.4.0-pl1: a new installation opens the first-access wizard for admins until it is completed or skipped
@@ -104,11 +119,16 @@ function admin_2fa_policy_active(): bool {
             $last = (int)setting('admin_2fa_unavailable_logged_at','0');
             if ($last <= time()-3600) {
                 save_setting('admin_2fa_unavailable_logged_at',(string)time());
-                error_log('[fnControl][security] admin 2FA is required by policy but cannot be enforced right now (sodium or the TOTP key storage is unavailable) -- admin logins are proceeding WITHOUT 2FA until this is fixed');
+                error_log('[fnControl][security] admin 2FA is required by policy but cannot be enforced right now (sodium or the TOTP key storage is unavailable) -- admin sign-ins are refused until this is fixed (unless admin_2fa_fail_open is set in config.php)');
             }
         } catch (Throwable $e) { /* logging this must never block login */ }
     }
     return $required && $storageOk;
+}
+/** v2.2.3 (security F-03): true when an admin sign-in must be refused: 2FA is required by policy, the keys are unavailable, and config.php does not opt out. */
+function admin_2fa_fail_closed_refusal(): bool {
+    if (setting('admin_2fa_required','1')!=='1' || totp_storage_available()) return false;
+    return empty($GLOBALS['CONFIG']['app']['admin_2fa_fail_open']);
 }
 /** True when this server can create/read the TOTP encryption key (sodium + storage/secrets usable). Cached per request. */
 function totp_storage_available(): bool {
@@ -204,6 +224,13 @@ function attempt_login(string $login,string $password,bool $adminOnly=false): ?s
         }
         return t('wrong_login_password');
     }
+    // v2.2.3 (security F-03): admin two-step verification fails closed. When the policy requires it but this server cannot
+    // store or read 2FA keys (sodium missing, storage/secrets unreadable), an admin is refused instead of signed in with the
+    // password alone. Escape hatch for the server operator only: 'admin_2fa_fail_open' => true under 'app' in config.php.
+    if (($u['role']??'')==='admin' && admin_2fa_fail_closed_refusal()) {
+        login_security_history($login,'Login refused','Admin 2FA required but 2FA keys are unavailable on this server',$ip);
+        return t('admin_2fa_unavailable_login');
+    }
     login_attempt_record($ip,$login,true);
     // The failure counter is cleared only when the sign-in is complete. Clearing it after the password alone let
     // wrong 2FA codes (counted in the same table) be reset by re-entering the password, so the limit was never reached.
@@ -266,6 +293,37 @@ function role_permission_default(string $role, string $perm): bool {
     if($role==='admin')return true;
     try{$st=db()->prepare('SELECT allowed FROM role_permissions WHERE role_key=? AND perm=?');$st->execute([$role,$perm]);$v=$st->fetchColumn();if($v!==false)return (int)$v===1;}catch(Throwable $e){}
     return permission_default($role,$perm);
+}
+/**
+ * v2.2.3 (security F-01): true when the role carries at least one admin.* permission (role matrix or default).
+ * A non-admin user manager may not hand out such a role: it would give database backups, settings or updates.
+ */
+function role_grants_admin_permission(string $role): bool {
+    if ($role === 'admin') return true;
+    foreach (permission_catalog() as $perm) {
+        if (str_starts_with($perm, 'admin.') && role_permission_default($role, $perm)) return true;
+    }
+    return false;
+}
+/**
+ * v2.2.3 (security F-01): true when the user effectively holds at least one admin.* permission, through the role or
+ * through a per-user override. A non-admin user manager may not edit, reset, re-permission or delete such a user.
+ * @param array{id?:int|string,role?:string} $user
+ */
+function user_holds_admin_permission(array $user): bool {
+    $role = (string)($user['role'] ?? '');
+    if ($role === 'admin') return true;
+    $overrides = [];
+    try {
+        $q = db()->prepare("SELECT perm,allowed FROM user_permissions WHERE user_id=? AND perm LIKE 'admin.%'");
+        $q->execute([(int)($user['id'] ?? 0)]);
+        foreach ($q->fetchAll(PDO::FETCH_ASSOC) as $r) $overrides[(string)$r['perm']] = (int)$r['allowed'] === 1;
+    } catch (Throwable $e) { return true; /* fail closed: the overrides cannot be read */ }
+    foreach (permission_catalog() as $perm) {
+        if (!str_starts_with($perm, 'admin.')) continue;
+        if ($overrides[$perm] ?? role_permission_default($role, $perm)) return true;
+    }
+    return false;
 }
 function can(string $perm): bool {
     static $cache=[];

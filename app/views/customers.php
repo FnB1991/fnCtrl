@@ -161,7 +161,7 @@ if($_SERVER['REQUEST_METHOD']==='POST'){
             throw new RuntimeException(t('err_invalid_action'));
         }
 
-    }catch(Throwable $e){flash('error',$e->getMessage());}
+    }catch(Throwable $e){flash('error',user_error_message($e,'customers'));}
     if(!$verificationReview){$rid=(int)($_POST['id']??0);$result=(string)($verifyOutcome??($verifyPostResult??''));redirect($returnUrl($rid,$result));}
 }
 

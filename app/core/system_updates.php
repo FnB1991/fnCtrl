@@ -47,6 +47,9 @@ function update_manifest(string $zipPath): array {
  if(!class_exists(ZipArchive::class))throw new RuntimeException(t('err_zip_required'));
  $z=new ZipArchive();if($z->open($zipPath)!==true)throw new RuntimeException(t('err_zip_corrupt'));
  try {
+  // v2.2.3 (security F-13): the manifest is read only when its declared size is sane, so a crafted ZIP cannot exhaust
+  // memory before the signature is checked. A real manifest of a full release is well under 1 MB.
+  $mst=$z->statName('manifest.json');if($mst===false)throw new RuntimeException(t('err_manifest_missing'));if((int)$mst['size']>1048576)throw new RuntimeException(t('err_manifest_structure'));
   $raw=$z->getFromName('manifest.json');if($raw===false)throw new RuntimeException(t('err_manifest_missing'));
   update_verify_signature($raw,$z->getFromName('manifest.sig'));
   $m=json_decode($raw,true,32,JSON_THROW_ON_ERROR);

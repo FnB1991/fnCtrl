@@ -24,8 +24,8 @@ if($_SERVER['REQUEST_METHOD']==='POST'){
   flash('ok',t('action_completed'));
   if($ajax){header('Content-Type: application/json; charset=utf-8');echo json_encode(['ok'=>true,'message'=>t('action_completed')]);exit;}
  }catch(Throwable $e){
-  if($ajax){http_response_code(422);header('Content-Type: application/json; charset=utf-8');echo json_encode(['ok'=>false,'message'=>$e->getMessage()]);exit;}
-  flash('error',$e->getMessage());
+  if($ajax){http_response_code(422);header('Content-Type: application/json; charset=utf-8');echo json_encode(['ok'=>false,'message'=>user_error_message($e,'shipments')]);exit;}
+  flash('error',user_error_message($e,'shipments'));
  }
  redirect(app_url('shipments'));
 }

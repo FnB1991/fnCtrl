@@ -1,4 +1,25 @@
-# fnCtrl — upgrade an existing installation to 2.2.2
+# fnCtrl — upgrade an existing installation to 2.2.3
+
+**2.2.3** is a code-only patch on top of 2.2.2 with the fixes from the 2.2.2 functional audit and phase 1 of the 2.2.2
+security review (see `CHANGELOG.md`). Package: `fnctrl-update-2.2.2-to-2.2.3`. It requires exactly **2.2.2**, contains
+**no SQL migration** and **no new permission**, and is applied the same way as 2.2.1 (Method A below, or Method B
+without the update-database step). An installation still on 2.2.1 applies `fnctrl-update-2.2.1-to-2.2.2` first (the
+2.2.2 section below), then this package.
+
+Behaviour changes to know before installing:
+- **Admin 2FA now fails closed.** When "Require two-step verification for admins" is on and the server cannot read
+  its 2FA keys (PHP `sodium` missing, `storage/secrets` unreadable), admin sign-in is refused instead of continuing
+  with the password alone. Before installing, make sure no "cannot store 2FA keys" warning appears in the admin
+  screens (on a server where admins already use 2FA, it does not). Emergency opt-out, server operator only: add `'admin_2fa_fail_open' => true,` under
+  `'app'` in `config.php`, sign in, fix the key storage, then remove the line again.
+- **Changing that 2FA requirement** now needs an Admin and their password (General Settings → System).
+- **Changing your own password** signs you out everywhere else.
+- **Non-admin user managers** (a custom role with `admin.users`) can no longer assign roles carrying `admin.*`
+  permissions or manage users who hold them. Admins are not affected.
+
+---
+
+## 2.2.2
 
 **2.2.2** is a patch on top of 2.2.1: CMR corrections without a reason (the history records what changed; planned
 transport-only changes keep the revision and CMR date; saving without changes is refused), two opt-in permissions for

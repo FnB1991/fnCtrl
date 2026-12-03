@@ -31,7 +31,6 @@ if($partial){
 
 function history_mask_value(?string $value): string {
     if($value===null||$value==='')return '—';
-    if(in_array($key,['cmr_date','planned_pickup_date'],true)&&preg_match('/^\d{4}-\d{2}-\d{2}$/',(string)$value))return date('d-m-Y',strtotime((string)$value));
     $decoded=json_decode($value,true);
     if(!is_array($decoded))return app_relative_path_text($value);
     $sensitive=['street','address','postcode_city','postal_code','email','phone','recipient_address'];
@@ -69,6 +68,9 @@ function history_value_text(string $key,mixed $value): string {
     if($key==='ctn')return qty_label((int)($value??0));
     if(in_array($key,['loaded_carrier','planned_carrier'],true)&&trim((string)$value)==='')return t('to_define');
     if($value===null||$value==='')return '—';
+    // v2.2.3: CMR date and planned pickup date as dd-mm-yyyy. Since 2.2.0 this check sat in history_mask_value(), which
+    // has no $key: every History row logged an "undefined variable" warning and the dates were never formatted.
+    if(in_array($key,['cmr_date','planned_pickup_date'],true)&&is_string($value)&&preg_match('/^\d{4}-\d{2}-\d{2}$/',$value))return date('d-m-Y',(int)strtotime($value));
     if(in_array($key,['cmr_status','loading_status'],true)){
         $statusKey='status_'.strtolower((string)$value);
         return t($statusKey);

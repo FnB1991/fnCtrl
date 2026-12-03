@@ -36,7 +36,7 @@ if($_SERVER['REQUEST_METHOD']==='POST'){
         }elseif($action==='undo_auto'){
             customer_undo_auto_event((int)($_POST['history_id']??0));flash('ok',t('customer_undo_done'));
         }else throw new RuntimeException(t('err_invalid_action'));
-    }catch(Throwable $e){flash('error',$e->getMessage());}
+    }catch(Throwable $e){flash('error',user_error_message($e,'customers-review'));}
     redirect(app_url('customers-review'));
 }
 $status=(string)($_GET['status']??'open');if(!in_array($status,['open','accepted','rejected','all'],true))$status='open';
