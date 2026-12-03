@@ -28,8 +28,10 @@ F-06, F-11, F-13).
 ### Design
 - **D1 Outbound batch bar**: no longer reserves an empty band above the list. It floats at the bottom of the window
   (out of the flow) only while shipments are selected, so rows still never move under the pointer.
-- **D2 Outbound table from 1200px**: content-sized columns; SH, CRN, pallets, quantity and planned pickup stay on one
-  line; the carrier column takes the remaining width and its name wraps instead of being cut off.
+- **D2 Outbound table**: the full table starts at 1280px (the 2.2.2 compact cards now cover 900–1279px, where the
+  eight columns do not fit) and sizes its columns to their content. SH, pallets, quantity and planned pickup stay on
+  one line, each CRN is unbreakable (a list wraps only between references), and customer and carrier names wrap at
+  word boundaries instead of being cut off.
 - **D6 Shipment detail**: standard gap between the KPI row and the details card; CMR and loading status shown as the
   list pills; gross weight as `3,645 kg` (`format_weight_compact()`) under "Gross weight".
 

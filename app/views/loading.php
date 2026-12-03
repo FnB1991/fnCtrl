@@ -28,7 +28,7 @@ $loadedTodayStmt=db()->prepare("SELECT COUNT(*) FROM shipments WHERE loading_sta
 <?php if(can('loading.confirm')):?><td data-label="<?=h(t('loading_batch_select'))?>"><div class="loading-batch-select"><input type="checkbox" class="loading-batch-check" data-batch-sh="<?=h($r['sh'])?>" data-batch-customer="<?=h($r['company'])?>" data-batch-pallets="<?= (int)$r['pallets'] ?>" data-batch-truck="<?=h((string)($r['planned_truck_plate']??''))?>" data-batch-scannable="<?=$scannable?'1':'0'?>"><span class="muted loading-batch-scan-hint"><?= (int)$r['pallet_total']===0?h(t('loading_batch_no_pallets')):h(t('loading_batch_scanned_of',['done'=>(string)(int)$r['pallet_scanned'],'total'=>(string)(int)$r['pallet_total']])) ?></span></div></td><?php endif;?>
 <td data-label="SH"><div><b><?=h($r['sh'])?></b></div></td>
 <td data-label="<?=h(t('th_customer'))?>"><div class="loading-customer"><?=h($r['company'])?> <span class="muted">(<?=h($r['country_iso'])?>)</span></div></td>
-<td data-label="CRN"><div><?=h($r['crns']?:'—')?></div></td>
+<td data-label="CRN"><?php if($r['crns']):?><div class="loading-crns"><?=implode(', ',array_map(static fn(string $ref): string=>'<span class="loading-crn">'.h($ref).'</span>',explode(', ',(string)$r['crns'])))?></div><?php else:?><div>—</div><?php endif;?></td>
 <td data-label="<?=h(t('th_pallets'))?>"><div><?= (int)$r['pallets'] ?></div></td>
 <td data-label="<?=h(t('qty'))?>"><div><?=h(qty_label((int)$r['ctn']))?></div></td>
 <td data-label="<?=h(t('loading_planned_pickup'))?>"><div><?=h($r['planned_pickup_text']!==''?$r['planned_pickup_text']:'—')?></div></td>
