@@ -5,6 +5,7 @@ declare(strict_types=1);
 // several shipments going on the same truck, opened from the Loading list's "Escanear selecionadas" button. A
 // single SH keeps the exact same markup and behaviour as before (see the $group===false branches below).
 $u=require_perm('loading.confirm');
+$responsibilityUsers=(function_exists('actor_may_assign_responsible')&&actor_may_assign_responsible($u,'loading.assign_responsible')&&function_exists('active_responsibility_users'))?active_responsibility_users():[];
 $shParam=trim((string)($_GET['sh']??''));
 $shList=array_values(array_unique(array_filter(array_map('trim',explode(',',$shParam)),static fn($v)=>$v!=='')));
 $group=count($shList)>1;
@@ -67,6 +68,7 @@ page_header($pageTitle);
    <label><?=h(t('actual_carrier'))?><select name="carrier_choice" required><option value=""><?=h(t('select_carrier'))?></option><?php foreach($activeCarriers as $carrier):?><option value="<?=h($carrier)?>" <?=(!$group&&$carrier===(string)$shipments[0]['planned_carrier'])?'selected':''?>><?=h($carrier)?></option><?php endforeach;?><option value="__other__"><?=h(t('other'))?></option></select></label>
    <label data-other-carrier hidden><?=h(t('other_carrier'))?><input name="other_carrier" maxlength="150" disabled></label>
    <?php $truckPrefill=array_values(array_unique(array_map(static fn($ship)=>(string)($ship['planned_truck_plate']??''),$shipments)));$truckPrefill=count($truckPrefill)===1?$truckPrefill[0]:'';?><label><?=h(t('truck_plate'))?><input name="truck_plate" maxlength="40" autocomplete="off" value="<?=h($truckPrefill)?>"></label>
+   <?php /* v2.2.2: "Loaded by" picker, only with loading.assign_responsible (Admin by default); without it the server records the signed-in user */ if($responsibilityUsers):?><label><?=h(t('loaded_by'))?><select name="responsible"><?php foreach($responsibilityUsers as $responsibleUser):?><option value="<?=h($responsibleUser['login'])?>" <?=$responsibleUser['login']===$u['login']?'selected':''?>><?=h($responsibleUser['login'].' · '.$responsibleUser['display_name'])?></option><?php endforeach;?></select></label><?php endif;?>
   </div>
   <?php if(!$group):?>
   <label class="dialog-check scan-incomplete" id="scan-incomplete" <?=$state['scanned']>=$state['total']?'hidden':''?>><input type="checkbox" name="confirm_incomplete" value="1" <?=$state['scanned']>=$state['total']?'disabled':'required'?>> <span data-incomplete-text><?=h(t('scan_confirm_incomplete',['missing'=>(string)max(0,$state['total']-$state['scanned'])]))?></span></label>

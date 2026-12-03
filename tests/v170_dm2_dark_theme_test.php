@@ -76,7 +76,7 @@ function dm2_check(string $label, bool $ok, string $detail = ''): void
 // 2026-11-28 (repository cleanup, Phase 3): re-pinned after removing two confirmed-unused, colourless selectors
 // (.field-label, .loading-scan-link) from app.css before the DM-2 block -- the dark-theme block itself is
 // unchanged; only the light-theme prefix byte content shrank.
-const DM2_DM1_APP_CSS_SHA256 = '3e39fd71f385c8fc64e794391f310e779d3f98f2b1004f5bd13beb5442b3b55a';
+const DM2_DM1_APP_CSS_SHA256 = 'dadf29dcaf9abca0610a754b37ec3513298c5d91d3e7dbaaae875c5e1fa0ba29';
 const DM2_BEGIN = '/* 1.7.0 DM-2 dark theme: BEGIN.';
 const DM2_ROOT = ':root[data-theme="dark"]';
 const DM2_PAPER = ':root[data-theme="dark"] :is(.live-label,.cmr-preview-paper,.totp-qr)';

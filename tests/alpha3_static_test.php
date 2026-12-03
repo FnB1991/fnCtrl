@@ -25,7 +25,7 @@ $checks=[
  'partial correction retains server permission'=>str_contains($new,"require_perm(\$edit!==''?'shipments.correct':'shipments.create')"),
  'partial correction retains CSRF'=>str_contains($new,'csrf_field()')&&str_contains($new,'csrf_check()'),
  'partial mode skips page chrome'=>str_contains($new,'if(!$partial)page_header')&&str_contains($new,'if($partial):?></div><?php else:')&&str_contains($history,'if(!$partial)page_header'),
- 'correction reason server validation 3..500'=>str_contains($core,'mb_strlen($reason)<3||mb_strlen($reason)>500'),
+ 'correction refused when nothing changed (2.2.2: no reason field any more)'=>str_contains($core,"t('err_correction_no_changes')")&&!str_contains($core,'correction_reason'),
  'reprint reason server validation 3..500'=>str_contains($ship,'mb_strlen($reason)<3||mb_strlen($reason)>500'),
  'cancel action uses cancel_shipment'=>str_contains($ship,'cancel_shipment($sh,$reason)'),
  'successful actions reload list after closing dialog'=>str_contains($shipJs,'close(dialog);')&&str_contains($shipJs,'window.location.reload()'),

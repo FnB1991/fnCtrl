@@ -71,8 +71,10 @@ check('validation: a trailer plate over 40 characters is refused', str_contains(
 check('validation: limits are inclusive (100-character driver, 40-character plates accepted)', v220_throws(v220_payload(['crn' => [1 => '2611NNR370013'], 'planned_driver_name' => str_repeat('a', 100), 'planned_truck_plate' => str_repeat('A', 40), 'planned_trailer_plate' => str_repeat('B', 40)])) === '');
 
 // correction: the CMR date becomes the date of the valid correction; planned details can be changed or cleared
+// (2.2.2: no correction reason any more, and the correction must change a printed field -- here the cartons -- for
+// the CMR date to move; a planned-only change keeps it, see tests/v222_correction_diff_test.php)
 $GLOBALS['pdo']->prepare('UPDATE shipments SET cmr_date=? WHERE sh=?')->execute(['2026-11-15', $sh]);
-save_shipment(v220_payload(['crn' => [1 => '2611NNR370011'], 'correction_reason' => 'Driver changed by the carrier', 'cmr_date' => '2026-11-15',
+save_shipment(v220_payload(['crn' => [1 => '2611NNR370011'], 'ctn' => '12', 'cmr_date' => '2026-11-15',
     'planned_pickup_date' => '2026-12-04', 'planned_driver_name' => 'M. Dubois', 'planned_truck_plate' => '12-ABC-3', 'planned_trailer_plate' => '']), $sh);
 $row = v220_row($sh);
 check('correction: CMR date is set to the correction date (was 2026-11-15)', $row['cmr_date'] === $today);

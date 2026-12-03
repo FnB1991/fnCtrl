@@ -85,7 +85,7 @@ function dm1_check(string $label, bool $ok, string $detail = ''): void
 // 2026-11-28 (repository cleanup, Phase 3): re-pinned after removing two confirmed-unused, colourless selectors
 // (.field-label, .loading-scan-link) from app.css and the identical lines from the reference fixture -- no DM-1/
 // DM-2 token or colour change.
-const DM1_REFERENCE_SHA256 = '6616440e29a0862dcfec963117d269396c3d3e1308d9aa7af77882de1ac89a37';
+const DM1_REFERENCE_SHA256 = '734c9723b96a5f9721047743dc3f62907ba328464529f8e006b61e2756d02d2d';
 const DM1_BEGIN = '/* 1.7.0 DM-1 colour tokens: BEGIN.';
 const DM1_END = "/* 1.7.0 DM-1 colour tokens: END */\n";
 const DM1_FIRST_RULE = "[hidden]{display:none!important}\n";

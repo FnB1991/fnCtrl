@@ -1,5 +1,38 @@
 # Changelog
 
+## 2.2.2
+
+Patch release with one additive migration, `028_assign_responsible_permissions.sql`. Package: `2.2.1 → 2.2.2`.
+
+### CMR correction
+- The "Correction reason" field is removed (form, validation and server). A correction is now compared with the
+  stored shipment before anything is written (`shipment_correction_diff()` in `app/core/shipments.php`):
+  - **nothing changed**: refused with "No changes to save."; nothing is written;
+  - **only the planned transport details** (planned pickup date, driver, truck plate, trailer plate, never printed):
+    updated in place, revision and CMR date kept, no reprint; history event `Planned transport updated` with each
+    field's old → new value;
+  - **any printed field** (recipient, Amazon flag, pallets, cartons, weights, goods, instructions, planned carrier =
+    CMR box 16, references) or the customer VAT number: full correction as before (revision + 1, CMR date = today);
+    the `Correction` history details now list each changed field (old → new) instead of the reason.
+
+### Permissions
+- New `shipments.assign_responsible` ("Assign responsible user on new CMR", Shipments group, depends on
+  `shipments.create`) and `loading.assign_responsible` ("Assign 'Loaded by' user", Loading group, depends on
+  `loading.confirm`). They replace the hard-coded Admin check for the responsible-user picker on New CMR and the
+  "Loaded by" picker in the Outbound single and batch dialogs; the "Loaded by" picker is now also on the mobile scan
+  confirmation. Without the permission the server records the signed-in user (`resolve_shipment_responsible()`).
+- Migration 028 seeds both as denied for every non-admin role (Operator, Viewer and custom roles); Admin always has
+  them. Both are write permissions under a read-only licence.
+
+### Fixed
+- Outbound: the scanned count ("0/10 scanned") in the batch-select column now always sits on the same line as the
+  checkbox, on desktop and in the mobile card view, instead of under it. The hint is one step smaller (13px instead
+  of 14px) and never wraps; on desktop the select column has a fixed 164px width, wide enough for the longest hint in
+  EN/PT/NL ("10/10 escaneados").
+- Outbound, desktop widths 900–1199px: the eight columns no longer fit side by side (SH ran into Customer and the
+  headers overlapped). In that range each shipment is now a compact card with its cells in a four-column grid, each
+  labelled; the full table is used from 1200px, and the single-column cards below 900px are unchanged.
+
 ## 2.2.1
 
 Patch release (PATCH), CSS only, no migration. Package: `2.2.0 → 2.2.1`.
