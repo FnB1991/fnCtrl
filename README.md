@@ -1,4 +1,4 @@
-# FNCTRL (fnControl)
+# fnCtrl
 
 Warehouse Dispatch Documentation & Loading Control: CMR, pallet labels, loading dock, lookup and history.
 *Precision in Every Operation.* Private repository, proprietary code.
@@ -33,8 +33,9 @@ The empty `storage/` folders are kept with `.gitkeep`.
 
     php bin/run-tests.php
 
-Prints the current pass/fail count directly (PHP tests, run against SQLite, no external dependencies). A separate
-Playwright (Python) end-to-end suite exists but is not part of this command or any CI pipeline; it is run manually
-when needed.
+Runs the PHP lint, the PHP test suite (against SQLite, no external dependencies) and PHPStan when it is installed
+(`composer install`). CI (`.github/workflows/ci.yml`) runs this command on every push and pull request, checks the
+bundled third-party hashes (`bin/fncontrol-third-party.php`), and in a separate job runs the Chromium browser tests
+listed in `tests/browser-tests.txt`.
 
 This repository does not authorize any release or deployment. Production is never touched from here.
