@@ -15,7 +15,14 @@ $langNames=['en'=>'English','pt'=>'Português','nl'=>'Nederlands'];
 <ul class="privacy-list"><li><?=h(t('privacy_data_account'))?></li><li><?=h(t('privacy_data_history'))?></li><li><?=h(t('privacy_data_logins'))?></li><li><?=h(t('privacy_data_business'))?></li></ul>
 <h2><?=h(t('privacy_purpose_h'))?></h2><p><?=h(t('privacy_purpose'))?></p>
 <h2><?=h(t('privacy_cookies_h'))?></h2><p><?=h(t('privacy_cookies'))?></p>
-<h2><?=h(t('privacy_services_h'))?></h2><p><?=h(t('privacy_services'))?></p>
-<h2><?=h(t('privacy_rights_h'))?></h2><p><?=h(t('privacy_rights'))?></p>
+<?php /* 2.3.0 (F-10, F-12, S1): processors, licence check fields, legal basis, retention and the configured authority */
+$privacySetting=static function(string $k,string $d=''):string{try{return setting($k,$d);}catch(Throwable $e){return $d;}};
+$behindCloudflare=$privacySetting('client_ip_header','')==='cf-connecting-ip';$authority=trim($privacySetting('privacy_authority',''));
+$backupDays=(int)$privacySetting('backup_retention_days','30');if($backupDays<1)$backupDays=30; ?>
+<h2><?=h(t('privacy_services_h'))?></h2><p><?=h(t('privacy_services'))?><?php if($behindCloudflare):?> <?=h(t('privacy_services_cloudflare'))?><?php endif;?></p>
+<h2><?=h(t('privacy_licence_h'))?></h2><p><?=h(t('privacy_licence'))?></p>
+<h2><?=h(t('privacy_legal_h'))?></h2><p><?=h(t('privacy_legal'))?></p>
+<h2><?=h(t('privacy_retention_h'))?></h2><p><?=h(t('privacy_retention',['days'=>(string)$backupDays]))?></p>
+<h2><?=h(t('privacy_rights_h'))?></h2><p><?=h(t('privacy_rights',['authority'=>$authority!==''?$authority:t('privacy_authority_default')]))?></p>
 <p><a class="btn btn-secondary" href="<?=h($backHref)?>"><?=h(t('privacy_back'))?></a></p>
 </div><footer class="login-footer">fnCtrl v<?=h(trim((string)@file_get_contents(dirname(__DIR__).'/VERSION')))?> · <?=h(t('developed_by_fnb'))?> · © <?=date('Y')?> FNB</footer></main></body></html>

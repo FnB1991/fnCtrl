@@ -192,6 +192,9 @@ function license_online_maybe_check(): void
 {
     if (PHP_SAPI === 'cli') return;
     if (setting('license_text', '') === '') return;
+    // 2.3.0 (security F-10): when the cron job (bin/fncontrol-license-check.php) is running, pages never wait for the
+    // licence server; they only read the stored state. Without cron, pages keep checking as before.
+    if ((int)setting('license_online_cron_at', '0') > time() - 900) return;
     license_online_check(false);
 }
 

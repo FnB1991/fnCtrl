@@ -8,6 +8,8 @@ declare(strict_types=1);
  */
 if (PHP_SAPI !== 'cli') { http_response_code(404); exit("Not found\n"); }
 require dirname(__DIR__).'/app/core/bootstrap.php';
+// 2.3.0 (F-10): tells page requests that cron does the online check, so they stop calling the licence server
+try { save_setting('license_online_cron_at', (string)time()); } catch (Throwable $e) {}
 $r = license_online_check(true);
 echo $r, "\n";
 exit(str_starts_with($r, 'error') ? 1 : 0);

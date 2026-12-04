@@ -380,6 +380,10 @@ function history_ip_for_storage(?string $ip): ?string {
 function privacy_housekeeping(): void {
     try { db()->exec("DELETE FROM login_attempts WHERE created_at < UTC_TIMESTAMP() - INTERVAL 30 DAY"); } catch (Throwable $e) {}
     try { db()->exec("DELETE FROM trusted_devices WHERE expires_at < UTC_TIMESTAMP()"); } catch (Throwable $e) { /* migration 015 may not have run yet */ }
+    // 2.3.0 (S3): sessions nobody used for 2 days are past every session limit (at most 24 hours) and are removed
+    try { db()->exec("DELETE FROM user_sessions WHERE last_seen_at < UTC_TIMESTAMP() - INTERVAL 2 DAY"); } catch (Throwable $e) {}
+    // 2.3.0 (F-05): backups past their retention are removed even when no new backup is made
+    try { require_once __DIR__ . '/backup_crypto.php'; backup_prune(dirname(__DIR__, 2) . '/storage/backups', backup_retention_days()); } catch (Throwable $e) {}
 }
 /** Runs privacy_housekeeping() at most once a day from normal traffic; bin/fncontrol-housekeeping.php covers idle days via cron. */
 function privacy_housekeeping_daily(): void {
