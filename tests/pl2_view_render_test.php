@@ -146,6 +146,7 @@ function asset_url(string $path):string{return $path.'?v=fixture';}
 function qty_label(int $n): string { return $n.' cartons'; }
 function country_display_name(string $c,string $i=''):string{return $c;} // v2.3.0
 require_once dirname(__DIR__).'/app/core/history_text.php'; // v2.3.0: shared History renderer
+if(!function_exists('admin_2fa_policy_active')){function admin_2fa_policy_active():bool{return false;}} // v2.3.0 (bug 8) stub
 function fmt_local(?string $v): string { return $v??'—'; }
 function parse_csv_rows(string $file): array {
     $rows=[];$fh=fopen($file,'rb');if(!$fh)return $rows;$headers=fgetcsv($fh);if(!$headers){fclose($fh);return $rows;}

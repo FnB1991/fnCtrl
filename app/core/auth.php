@@ -26,6 +26,20 @@ function destroy_user_session(bool $expired=false): void {
     if(ini_get('session.use_cookies')) { $p=session_get_cookie_params(); setcookie(session_name(),'',time()-42000,$p['path'],$p['domain'],$p['secure'],$p['httponly']); }
     if(session_status()===PHP_SESSION_ACTIVE) session_destroy();
 }
+/** 2.3.0 (U3): the page to return to after signing in, as a relative "index.php?..." link (never another site). */
+function login_return_target(string $raw): string {
+    if ($raw === '' || strlen($raw) > 500 || !preg_match('#^index\.php(\?[A-Za-z0-9_\-.%=&+]*)?$#D', $raw)) return 'index.php';
+    parse_str((string)parse_url($raw, PHP_URL_QUERY), $q);
+    if (in_array((string)($q['p'] ?? ''), ['session-status', 'keepalive', 'csrf-token', 'loading-data', 'logout'], true) || isset($q['auto'])) return 'index.php';
+    return $raw;
+}
+/** 2.3.0 (U3): "next" parameter for a redirect to the login page, taken from the current GET request. */
+function login_return_param(): string {
+    if (($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'GET' || basename((string)($_SERVER['SCRIPT_NAME'] ?? '')) !== 'index.php') return '';
+    $q = $_GET; unset($q['lang']);
+    $target = login_return_target($q ? 'index.php?' . http_build_query($q) : 'index.php');
+    return $target === 'index.php' ? '' : '&next=' . rawurlencode($target);
+}
 function enforce_session_lifetime(): void {
     if (empty($_SESSION['uid'])) return;
     [$idle,$absolute]=session_limits(); $now=time();
@@ -33,7 +47,7 @@ function enforce_session_lifetime(): void {
     if (($now-$last)>=$idle || ($now-$login)>=$absolute) {
         $lang=(string)($_SESSION['lang']??'en'); destroy_user_session(true);
         if ((($_GET['auto']??'')==='1') || (($_GET['p']??'')==='session-status') || ((($_SERVER['REQUEST_METHOD']??'GET')==='POST') && str_contains((string)($_SERVER['HTTP_ACCEPT']??''),'application/json'))) { http_response_code(401); header('Content-Type: application/json'); echo json_encode(['ok'=>false,'expired'=>true,'remaining_seconds'=>0]); exit; }
-        redirect('login.php?expired=1&lang='.rawurlencode(in_array($lang,['en','pt','nl'],true)?$lang:'en'));
+        redirect('login.php?expired=1&lang='.rawurlencode(in_array($lang,['en','pt','nl'],true)?$lang:'en').login_return_param());
     }
     $automatic = (($_GET['auto'] ?? '') === '1');
     if (!$automatic) $_SESSION['last_activity']=$now;
@@ -88,7 +102,7 @@ function session_rotate_after_password_change(int $userId): void {
 function require_login(): array {
     enforce_session_lifetime();
     $u=current_user();
-    if (!$u) redirect('login.php');
+    if (!$u) { $next=login_return_param(); redirect('login.php'.($next!==''?'?'.ltrim($next,'&'):'')); }
     // v2.2.3: the background endpoints (session timer poll, keep-alive, CSRF renewal) are exempt, as they already are for
     // the 2FA enrolment check below. Before, the session-status poll on the password page got a 302 every second, the
     // JSON parse failed in the browser and each poll stacked one more "change your temporary password" message.

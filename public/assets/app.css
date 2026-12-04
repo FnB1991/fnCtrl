@@ -1451,6 +1451,51 @@ main:has(.loading-batch-bar:not(.is-empty)) .loading-table-wrap{padding-bottom:7
 .cards.detail-kpis{margin-bottom:16px}
 .detail-kpis .stat .detail-kpi-pill{display:inline-flex;width:fit-content;max-width:100%;align-self:flex-start;margin:2px 0 6px;font-size:var(--fs-sm,13px)}
 .detail-kpis .stat>span:not(.pill){display:block}
+/* 2.3.0 (D3/U1): tablets no longer get the phone layout stretched to full width. From 600px up to the full table, each
+   shipment is a compact card with the cells in a grid (label above value): Shipments up to 1100px (where its table
+   starts), Outbound 600-899px (900-1279px already uses the 2.2.2 compact cards), Customers and Carriers two cards per row. */
+.sh-cell{display:inline-flex;flex-wrap:wrap;align-items:baseline;gap:0 8px}
+@media(min-width:600px) and (max-width:1100px){
+ .shipments-table tr{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr) minmax(0,1fr) minmax(0,1fr);grid-template-areas:'sh customer customer status' 'refs refs qty date' 'actions actions actions actions';gap:10px 18px;padding:12px 16px}
+ .shipments-table td{display:block;padding:0;background:transparent}
+ .shipments-table td:before{display:block;margin:0 0 2px}
+ .shipments-table td:nth-child(1){grid-area:sh}.shipments-table td:nth-child(2){grid-area:customer}.shipments-table td:nth-child(3){grid-area:refs}
+ .shipments-table td:nth-child(4){grid-area:status}.shipments-table td:nth-child(5){grid-area:qty}.shipments-table td:nth-child(6){grid-area:date}
+ .shipments-table td.shipment-actions-cell{grid-area:actions;display:flex!important;justify-content:flex-start;padding-top:8px;border-top:1px solid var(--line)}
+ .shipments-table td.shipment-actions-cell:before{display:none}
+ .shipments-table td[colspan]{grid-column:1/-1}
+}
+@media(min-width:600px) and (max-width:899px){
+ #loading-table tr{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px 16px;padding:12px 16px}
+ #loading-table td,#loading-table.loading-has-select td{display:block;width:auto!important;padding:0}
+ #loading-table td:before{display:block;margin:0 0 2px}
+ #loading-table td[colspan],#loading-table td:last-child{grid-column:1/-1}
+ .customers-table tbody,.carriers-table tbody{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+ .customers-table tr,.carriers-table tr{margin:0}
+ .customers-table td[colspan],.carriers-table td[colspan]{grid-column:1/-1}
+}
+/* 2.3.0 (D5): phone shipment cards: Rev sits beside the SH, and the actions start at the left edge like "Correct". */
+@media(max-width:899px){
+ .shipments-table .shipment-actionbar{grid-template-columns:max-content max-content;justify-content:start}
+ .shipments-table .shipment-actionbar>details{justify-self:start}
+}
+/* 2.3.0 (D4): phones keep the whole top bar for search; the theme switch moves into the "More" sheet. */
+.mobile-sheet-theme{display:none}
+@media(max-width:760px){.topbar .topbar-theme{display:none}.mobile-sheet-theme{display:flex;margin-top:0;border-top:0}.mobile-sheet-theme .theme-switch{display:inline-flex}.mobile-sheet-theme .theme-option{min-width:44px;min-height:44px}}
+/* 2.3.0 (D10): theme and language stay at the right edge when the role has no search box. */
+.top-actions{margin-left:auto}
+/* 2.3.0 (D11): sidebar footer buttons use the sidebar's ghost style instead of a white square. */
+/* !important: the generic button:not(...) chain above is far more specific than any sidebar selector */
+.sideuser .logout-button,.sideuser-pw{background:transparent!important;color:var(--slate-text-dce5ed)!important;border:1px solid var(--mobilebar-border-ffffff24)!important;border-radius:8px;box-shadow:none}
+.sideuser .logout-button:hover,.sideuser-pw:hover{background:var(--mobilebar-border-ffffff24)!important}
+/* 2.3.0 (U5): collapsible filter panel; on wide screens the summary is hidden and the filters always show. */
+.filter-disclosure>summary{cursor:pointer;font-weight:600;padding:8px 0;color:var(--ink)}
+@media(min-width:900px){.filter-disclosure>summary{display:none}}
+/* 2.3.0 (U2): Outbound search row and cap note */
+.loading-search{margin:0 0 12px}
+.loading-cap-note{margin:0 0 12px}
+/* 2.3.0 (D9): space between the user list and the cards that now follow it */
+.users-table-wrap{margin-bottom:16px}
 /* 1.7.0 DM-2 dark theme: BEGIN. Runs to the end of the file. Active only under <html data-theme="dark">; the light theme above is untouched. Values: DM-2 technical plan Revision 6, Appendix A. */
 :root[data-theme="dark"]{
  --accent:#4CC4CD;

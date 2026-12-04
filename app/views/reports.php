@@ -93,7 +93,7 @@ page_header(t('admin_reports'));
 <form method="post" action="<?=h(app_url('reports'))?>" class="report-save-filter">
 <?=csrf_field()?><input type="hidden" name="action" value="save_filter">
 <?php foreach($f as $k=>$v):?><input type="hidden" name="filters[<?=h($k)?>]" value="<?=h((string)$v)?>"><?php endforeach;?>
-<input type="text" name="filter_name" maxlength="80" placeholder="<?=h(t('report_filter_name_placeholder'))?>" required>
+<input type="text" name="filter_name" maxlength="80" placeholder="<?=h(t('report_filter_name_placeholder'))?>" aria-label="<?=h(t('report_filter_name_placeholder'))?>" required>
 <button class="btn btn-secondary btn-sm"><?=h(t('report_save_filter'))?></button>
 </form>
 </div>

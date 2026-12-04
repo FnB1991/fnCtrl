@@ -29,7 +29,7 @@ check('view: the batch dialog posts every selected SH and reuses the real confir
 
 // 2.2.0: the Outbound query moved to loading_pending_rows() (app/core/planned_transport.php), shared by the page and loading-data
 $shipCore=(string)file_get_contents("$root/app/core/planned_transport.php");
-check('loading-data JSON now exposes pallet_total/pallet_scanned for the batch checkbox',str_contains($idx,'$rows=loading_pending_rows();')&&str_contains($shipCore,"pallet_total,(SELECT COUNT(*) FROM pallets p WHERE p.sh=s.sh AND p.status='active' AND p.scanned_at IS NOT NULL) pallet_scanned"));
+check('loading-data JSON now exposes pallet_total/pallet_scanned for the batch checkbox',str_contains($idx,'$rows=loading_pending_rows($loadingQ);')&&str_contains($shipCore,"pallet_total,(SELECT COUNT(*) FROM pallets p WHERE p.sh=s.sh AND p.status='active' AND p.scanned_at IS NOT NULL) pallet_scanned"));
 
 check('JS: refreshLoadingTable() rebuilds the batch checkbox column on every poll, not just on first load',str_contains($js,'loadingBatchScannable(x)')&&str_contains($js,"cb.className='loading-batch-check'"));
 // 2026-11-24 (issue #3, "Camada 2"): a refresh now restores a checked row regardless of scannability -- the checkbox

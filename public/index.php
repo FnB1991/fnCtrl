@@ -26,9 +26,9 @@ if ($p==='country-iso') {
 }
 if ($p==='loading-data') {
     require_perm('loading.view');
-    $rows=loading_pending_rows();
+    $loadingQ=mb_substr(trim((string)($_GET['q']??'')),0,100);$rows=loading_pending_rows($loadingQ);$loadingTotal=loading_pending_count($loadingQ);
     foreach($rows as &$row){$row['qty_text']=qty_label((int)$row['ctn']);unset($row['ctn'],$row['planned_pickup_date'],$row['planned_driver_name'],$row['planned_trailer_plate']);$row['planned_truck_plate']=(string)($row['planned_truck_plate']??'');$row['pallet_total']=(int)$row['pallet_total'];$row['pallet_scanned']=(int)$row['pallet_scanned'];}unset($row);
-    header('Content-Type: application/json; charset=utf-8'); header('Cache-Control: no-store'); echo json_encode(['ok'=>true,'rows'=>$rows],JSON_UNESCAPED_UNICODE|JSON_INVALID_UTF8_SUBSTITUTE); exit;
+    header('Content-Type: application/json; charset=utf-8'); header('Cache-Control: no-store'); echo json_encode(['ok'=>true,'rows'=>$rows,'total'=>$loadingTotal,'limit'=>FN_OUTBOUND_LIMIT],JSON_UNESCAPED_UNICODE|JSON_INVALID_UTF8_SUBSTITUTE); exit;
 }
 if ($p==='loading-scan') {
     // v1.3.0-pl1: the camera is allowed on this page only; every other page keeps camera=() from bootstrap.
