@@ -22,6 +22,7 @@ function uuidv4():string{return bin2hex(random_bytes(16));}
 function db_column_exists(string $t,string $c):bool{return false;}
 function add_history(?string $sh,string $type,mixed ...$r):string{db()->prepare('INSERT INTO history(sh,event_type) VALUES(?,?)')->execute([$sh,$type]);return 'x';}
 require "$root/app/core/shipments.php";
+date_default_timezone_set('Europe/Amsterdam'); // 2.3.0: as bootstrap does with the default app.timezone
 
 function seed(string $sh,string $status='Pending',string $cmrStatus='Printed',?array $pallets=null):void{
     $pdo=db();$pdo->prepare("INSERT INTO shipments(sh,cmr_status,loading_status,printed_at) VALUES(?,?,?,datetime('now','-1 hour'))")->execute([$sh,$cmrStatus,$status]);

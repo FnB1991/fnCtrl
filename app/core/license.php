@@ -1,5 +1,7 @@
 <?php
 declare(strict_types=1);
+require_once __DIR__ . '/errors.php';
+require_once __DIR__ . '/timezone.php';
 /*
  * v1.4.0-pl6: licence (plans, modules, users, validity).
  *
@@ -23,7 +25,7 @@ const FN_LICENSE_GRACE_DAYS = 14;
 const FN_LICENSE_PLANS = ['cmr', 'cmr_labels'];
 const FN_LICENSE_MODULES = ['dock', 'verification', 'analytics'];
 /** Permissions that create or change data: refused while read-only. Reprinting (shipments.print) stays allowed. */
-const FN_LICENSE_WRITE_PERMS = ['shipments.create', 'shipments.assign_responsible', 'shipments.correct', 'shipments.cancel', 'loading.confirm', 'loading.assign_responsible', 'customers.edit', 'customers.review', 'customers.merge', 'carriers.edit'];
+const FN_LICENSE_WRITE_PERMS = ['shipments.create', 'shipments.assign_responsible', 'shipments.correct', 'shipments.cancel', 'loading.confirm', 'loading.assign_responsible', 'loading.manual_entry', 'customers.edit', 'customers.review', 'customers.merge', 'carriers.edit'];
 /** Never a valid licence domain (characters a domain cannot have): returned when the request's host is not the canonical one. */
 const FN_LICENSE_HOST_MISMATCH = '!host-mismatch';
 const FN_LICENSE_DOMAIN_RE = '/^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$/';
@@ -43,7 +45,7 @@ function license_install_code(): string
     db()->prepare('INSERT IGNORE INTO settings(setting_key,setting_value) VALUES(?,?)')->execute(['install_id', $new]);
     $st = db()->prepare('SELECT setting_value FROM settings WHERE setting_key=?'); $st->execute(['install_id']);
     $stored = (string)$st->fetchColumn();
-    if (!preg_match('/^FNC(-[0-9A-HJKMNP-TV-Z]{4}){4}$/', $stored)) throw new RuntimeException('installation code unavailable');
+    if (!preg_match('/^FNC(-[0-9A-HJKMNP-TV-Z]{4}){4}$/', $stored)) throw new FnInternalError('installation code unavailable');
     $GLOBALS['_settings_cache']['install_id'] = $stored;
     return $stored;
 }
@@ -149,9 +151,9 @@ function license_state(): array
             db()->prepare('INSERT IGNORE INTO settings(setting_key,setting_value) VALUES(?,?)')->execute(['license_trial_started', (string)time()]);
             $st = db()->prepare('SELECT setting_value FROM settings WHERE setting_key=?'); $st->execute(['license_trial_started']);
             $start = (int)$st->fetchColumn(); $GLOBALS['_settings_cache']['license_trial_started'] = (string)$start;
-            if ($start <= 0) throw new RuntimeException('trial start unavailable');
+            if ($start <= 0) throw new FnInternalError('trial start unavailable');
         }
-        $today = (new DateTimeImmutable('now', new DateTimeZone('Europe/Amsterdam')))->format('Y-m-d');
+        $today = (new DateTimeImmutable('now', app_timezone()))->format('Y-m-d');
         $state = license_compute_state($lic, $start, time(), $today) + ['install_code' => $code, 'error' => $error];
         if ($lic !== null) $state = license_apply_online($state, license_online_stored(), time()); // v1.5.0
     } catch (Throwable $e) {

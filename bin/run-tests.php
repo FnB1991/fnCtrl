@@ -60,7 +60,9 @@ if ($bad) $failed[] = 'tests (' . implode(', ', $bad) . ')';
 
 // 3. optional static analysis / Pest
 foreach (['phpstan' => 'vendor/bin/phpstan analyse --no-progress --memory-limit=1G', 'pest' => 'vendor/bin/pest'] as $tool => $cmd) {
-    if (!is_file($root . '/vendor/bin/' . $tool)) { echo "{$tool}: not installed (skipped)\n"; continue; }
+    // 2.3.0 (C1): CI sets FN_REQUIRE_TOOLS=phpstan, so a missing analyser fails the run instead of being skipped quietly
+    $required = in_array($tool, array_filter(array_map('trim', explode(',', (string)getenv('FN_REQUIRE_TOOLS')))), true);
+    if (!is_file($root . '/vendor/bin/' . $tool)) { echo "{$tool}: not installed (" . ($required ? 'REQUIRED' : 'skipped') . ")\n"; if ($required) $failed[] = $tool . ' missing'; continue; }
     $rc = fn_run($cmd, $o); echo $o . "\n{$tool}: " . ($rc === 0 ? 'ok' : 'FAILED') . "\n";
     if ($rc !== 0) $failed[] = $tool;
 }

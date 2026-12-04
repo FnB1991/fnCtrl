@@ -19,6 +19,7 @@ function t(string $key,array $vars=[]):string{$catalog=$GLOBALS['totp_view_catal
 function h(mixed $v):string{return htmlspecialchars((string)$v,ENT_QUOTES|ENT_SUBSTITUTE,'UTF-8');}
 function csrf_field():string{return '<input type="hidden" name="_csrf" value="fixture">';}
 function asset_url(string $p):string{return $p.'?v=fixture';}
+if(!function_exists('admin_2fa_policy_active')){function admin_2fa_policy_active():bool{return false;}} // v2.3.0 (bug 8) stub
 function fmt_local(?string $v):string{return $v??'—';}
 function app_url(string $p='dashboard',array $params=[]):string{return 'index.php?p='.$p;}
 function page_header(string $title):void{echo '<!doctype html><html><head><title>'.h($title).'</title></head><body><h1>'.h($title).'</h1>';}

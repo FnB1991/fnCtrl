@@ -15,6 +15,8 @@ class Pl7ReviewPDO extends PDO {
 function db():PDO{static $pdo;return $pdo??=new Pl7ReviewPDO();}
 function require_perm(string $perm):array{return ['id'=>1,'login'=>'admin','role'=>'admin'];}
 function can(string $perm):bool{return true;}
+function is_admin_role_user(?array $u=null):bool{return true;} // v2.3.0 (F-14) stub
+const FN_ADMIN_ROLE_ONLY='@admin-role';
 function setting(string $key,string $default=''):string{return $key==='customer_bulk_verify'?'1':$default;}
 function current_user():array{return ['id'=>1,'login'=>'admin'];}
 function t(string $key,array $vars=[]):string{return $key;}

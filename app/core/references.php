@@ -1,5 +1,6 @@
 <?php
 declare(strict_types=1);
+require_once __DIR__ . '/timezone.php';
 /*
  * v1.4.0-pl4: configurable reference format and shipment numbering.
  *
@@ -213,7 +214,7 @@ function sh_from_reference(string $reference, array $cfg, string $prefix): strin
  * in practice). Used only as a fallback when sh_from_reference() would otherwise refuse the reference outright --
  * it keeps the SH in the same prefix+YYMM+6-char family instead of falling through to the unrelated, disconnected
  * sh_counters sequence (sh_sequence_next()/sh_manual_next()), which is what produced the "wrong sequence" symptom.
- * YYMM is always today's date (Europe/Amsterdam) -- same as sh_sequence_next() -- not read from the reference, so
+ * YYMM is always today's date (app timezone) -- same as sh_sequence_next() -- not read from the reference, so
  * this works even for a reference with no date of its own. The last 6 characters of the reference (after the
  * reference's own leading YYMM-looking date is stripped, if there is one) become the suffix, letters included.
  */
@@ -221,7 +222,7 @@ function sh_from_reference_tail(string $reference, string $prefix): string
 {
     $n = normalize_crn($reference);
     if ($n === '') throw new RuntimeException(t('err_invalid_crn', ['example' => 'ABC2611001']));
-    $yyNow = (int)((new DateTimeImmutable('now', new DateTimeZone('Europe/Amsterdam')))->format('y'));
+    $yyNow = (int)((new DateTimeImmutable('now', app_timezone()))->format('y'));
     if (preg_match('/^(\d{2})(0[1-9]|1[0-2])(.*)$/', $n, $m) && (int)$m[1] >= $yyNow - 5 && (int)$m[1] <= $yyNow + 1) {
         $rest = $m[3];
     } else {
@@ -230,7 +231,7 @@ function sh_from_reference_tail(string $reference, string $prefix): string
     $tail = mb_substr($rest, -6);
     if ($tail === '') $tail = mb_substr($n, -6);
     if (mb_strlen($tail) < 6) $tail = str_pad($tail, 6, '0', STR_PAD_LEFT);
-    $period = (new DateTimeImmutable('now', new DateTimeZone('Europe/Amsterdam')))->format('ym');
+    $period = (new DateTimeImmutable('now', app_timezone()))->format('ym');
     return $prefix . $period . $tail;
 }
 
@@ -238,7 +239,7 @@ function sh_from_reference_tail(string $reference, string $prefix): string
 function sh_sequence_next(PDO $pdo, string $marker): string
 {
     if (!$pdo->inTransaction()) throw new LogicException('sh_sequence_next() must run inside the shipment transaction');
-    $period = (new DateTimeImmutable('now', new DateTimeZone('Europe/Amsterdam')))->format('ym');
+    $period = (new DateTimeImmutable('now', app_timezone()))->format('ym');
     $prefix = setting('sh_prefix', 'NL');
     $pdo->prepare('INSERT IGNORE INTO sh_counters(period,last_no) VALUES(?,0)')->execute([$period]);
     $q = $pdo->prepare('SELECT last_no FROM sh_counters WHERE period=? FOR UPDATE');
@@ -359,7 +360,7 @@ function ref_example_text(array $cfg): string
     $out = '';
     foreach ($cfg['segments'] as $s) {
         switch ($s['t']) {
-            case 'date': $out .= (new DateTimeImmutable('now', new DateTimeZone('Europe/Amsterdam')))->format('ym'); break;
+            case 'date': $out .= (new DateTimeImmutable('now', app_timezone()))->format('ym'); break;
             case 'lit': $out .= (string)$s['v']; break;
             case 'num': $out .= str_pad('1', max(1, (int)$s['min']), '0', STR_PAD_LEFT); break;
             case 'alpha': $out .= str_repeat('A', max(1, (int)$s['min'])); break;

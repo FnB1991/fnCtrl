@@ -1,0 +1,53 @@
+<?php
+declare(strict_types=1);
+/*
+ * 2.3.0 (security F-16): inventory of the bundled third-party components (third_party.json).
+ *   php bin/fncontrol-third-party.php           lists each component and checks every file against its SHA-256
+ *   php bin/fncontrol-third-party.php --write   rewrites the hashes after a deliberate library update
+ * A changed, missing or extra file fails the check (exit 1), so a library cannot change without the inventory saying so.
+ * OSV identifiers (ecosystem/package) let anyone look up known vulnerabilities: https://osv.dev
+ */
+if (PHP_SAPI !== 'cli') { http_response_code(404); exit("Not found\n"); }
+$root = dirname(__DIR__);
+$file = "$root/third_party.json";
+$inv = json_decode((string)file_get_contents($file), true);
+if (!is_array($inv) || !is_array($inv['components'] ?? null)) { fwrite(STDERR, "third_party.json is missing or invalid\n"); exit(1); }
+
+/** Files of one component: a single file, or every file under a folder except the listed exclusions. */
+function third_party_files(string $root, array $c): array
+{
+    $path = rtrim((string)$c['path'], '/');
+    if (is_file("$root/$path")) return [$path];
+    $out = [];
+    $it = new RecursiveIteratorIterator(new RecursiveDirectoryIterator("$root/$path", FilesystemIterator::SKIP_DOTS));
+    foreach ($it as $f) {
+        if (!$f->isFile()) continue;
+        $rel = substr($f->getPathname(), strlen($root) + 1);
+        foreach ((array)($c['exclude'] ?? []) as $ex) if (str_starts_with($rel, $path . '/' . $ex)) continue 2;
+        $out[] = $rel;
+    }
+    sort($out);
+    return $out;
+}
+
+$write = in_array('--write', $argv, true);
+$bad = 0;
+foreach ($inv['components'] as $i => $c) {
+    $files = third_party_files($root, $c);
+    $now = [];
+    foreach ($files as $f) $now[$f] = hash_file('sha256', "$root/$f");
+    echo sprintf("%-12s %-8s %-14s %s (%d files)", $c['name'], $c['version'], $c['license'], $c['path'], count($now)),
+        isset($c['osv']) ? '  osv: ' . $c['osv']['ecosystem'] . '/' . $c['osv']['package'] : '', "\n";
+    if ($write) { $inv['components'][$i]['sha256'] = $now; continue; }
+    $want = (array)($c['sha256'] ?? []);
+    foreach (array_diff_key($want, $now) as $f => $_) { echo "  MISSING $f\n"; $bad++; }
+    foreach (array_diff_key($now, $want) as $f => $_) { echo "  NOT LISTED $f\n"; $bad++; }
+    foreach (array_intersect_key($now, $want) as $f => $h) if (!hash_equals((string)$want[$f], $h)) { echo "  CHANGED $f\n"; $bad++; }
+}
+if ($write) {
+    file_put_contents($file, json_encode($inv, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES) . "\n");
+    echo "third_party.json updated\n";
+    exit(0);
+}
+echo $bad ? "$bad problem(s)\n" : "All bundled files match third_party.json\n";
+exit($bad ? 1 : 0);

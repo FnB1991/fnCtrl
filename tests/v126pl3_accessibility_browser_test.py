@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+import os  # 2.3.0 (C2): CHROMIUM_PATH picks the browser; empty uses Playwright's own
 from pathlib import Path
 from playwright.sync_api import sync_playwright
 ROOT=Path(__file__).resolve().parents[1]
@@ -21,7 +22,7 @@ def contrast(fg,bg):
     a,b=sorted([lum(fg),lum(bg)],reverse=True)
     return (a+.05)/(b+.05)
 with sync_playwright() as p:
-    browser=p.chromium.launch(executable_path='/usr/bin/chromium',headless=True,args=['--no-sandbox'])
+    browser=p.chromium.launch(executable_path=os.environ.get('CHROMIUM_PATH') or None,headless=True,args=['--no-sandbox'])
     for lang in ['pt','en','nl']:
       for width in [1280,390]:
         page=browser.new_page(viewport={'width':width,'height':900})

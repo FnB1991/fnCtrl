@@ -177,15 +177,15 @@ function customer_review_resolve(int $reviewId,string $status): void {
         ->execute([$status,(int)(current_user()['id']??0),$reviewId]);
 }
 function customer_merge_records(int $sourceId,int $targetId): void {
-    if($sourceId<1||$targetId<1||$sourceId===$targetId)throw new RuntimeException('Choose two different customers');
+    if($sourceId<1||$targetId<1||$sourceId===$targetId)throw new RuntimeException(t('err_merge_same_customer'));
     $pdo=db();$pdo->beginTransaction();
     try{
         $q=$pdo->prepare('SELECT * FROM customers WHERE id IN (?,?) ORDER BY id FOR UPDATE');$q->execute([$sourceId,$targetId]);$rows=[];
         foreach($q->fetchAll(PDO::FETCH_ASSOC) as $r)$rows[(int)$r['id']]=$r;
-        if(!isset($rows[$sourceId],$rows[$targetId]))throw new RuntimeException('Customer not found');
+        if(!isset($rows[$sourceId],$rows[$targetId]))throw new RuntimeException(t('err_customer_not_found'));
         $source=$rows[$sourceId];$target=$rows[$targetId];
-        if((int)$source['active']!==1)throw new RuntimeException('Source customer is already inactive');
-        if((int)$target['active']!==1)throw new RuntimeException('Target customer must be active');
+        if((int)$source['active']!==1)throw new RuntimeException(t('err_merge_source_inactive'));
+        if((int)$target['active']!==1)throw new RuntimeException(t('err_merge_target_inactive'));
         // Only the foreign key is relinked. Historical shipment snapshots are intentionally untouched.
         $pdo->prepare('UPDATE shipments SET customer_id=? WHERE customer_id=?')->execute([$targetId,$sourceId]);
         $relinked=(int)$pdo->query('SELECT ROW_COUNT()')->fetchColumn();
@@ -202,20 +202,20 @@ function customer_undo_auto_event(int $historyId): void {
     $pdo=db();$pdo->beginTransaction();
     try{
         $q=$pdo->prepare('SELECT * FROM history WHERE id=? FOR UPDATE');$q->execute([$historyId]);$event=$q->fetch(PDO::FETCH_ASSOC);
-        if(!$event||($event['source']??'')!=='auto')throw new RuntimeException('Only automatic customer changes can be undone');
-        if(!in_array((string)$event['event_type'],['Customer updated','Customer address normalized'],true))throw new RuntimeException('This event cannot be undone');
-        if(!preg_match('/customer #(\d+)/',(string)$event['details'],$m))throw new RuntimeException('Customer ID missing from event');
+        if(!$event||($event['source']??'')!=='auto')throw new RuntimeException(t('err_undo_only_automatic'));
+        if(!in_array((string)$event['event_type'],['Customer updated','Customer address normalized'],true))throw new RuntimeException(t('err_undo_not_possible'));
+        if(!preg_match('/customer #(\d+)/',(string)$event['details'],$m))throw new RuntimeException(t('err_undo_no_customer'));
         $id=(int)$m[1];$before=json_decode((string)$event['previous_value'],true);$after=json_decode((string)$event['new_value'],true);
-        if(!is_array($before)||!is_array($after))throw new RuntimeException('Event does not contain reversible values');
+        if(!is_array($before)||!is_array($after))throw new RuntimeException(t('err_undo_no_values'));
         $curQ=$pdo->prepare('SELECT * FROM customers WHERE id=? FOR UPDATE');$curQ->execute([$id]);$current=$curQ->fetch(PDO::FETCH_ASSOC);
-        if(!$current)throw new RuntimeException('Customer no longer exists');
+        if(!$current)throw new RuntimeException(t('err_customer_gone'));
         foreach($after as $field=>$value)if(array_key_exists($field,$current)){
             $now=$current[$field];
-            if(($now===null)!==($value===null) || ($now!==null && (string)$now!==(string)$value))throw new RuntimeException('Customer has changed since this event; undo refused');
+            if(($now===null)!==($value===null) || ($now!==null && (string)$now!==(string)$value))throw new RuntimeException(t('err_undo_customer_changed'));
         }
         $fields=['company','street','postcode_city','country','country_iso','vat_number','active'];
         $sets=[];$vals=[];foreach($fields as $field)if(array_key_exists($field,$before)&&db_column_exists('customers',$field)){$sets[]=$field.'=?';$vals[]=$before[$field];}
-        if(!$sets)throw new RuntimeException('No reversible customer fields');
+        if(!$sets)throw new RuntimeException(t('err_undo_no_fields'));
         if(db_column_exists('customers','identity_key')){$sets[]='identity_key=?';$vals[]=customer_identity_key(array_merge($current,$before));}
         $vals[]=$id;$pdo->prepare('UPDATE customers SET '.implode(',',$sets).' WHERE id=?')->execute($vals);
         add_history(null,'Customer undo',$current,$before,null,'undo of history event #'.$historyId.' for customer #'.$id,'web');
@@ -306,13 +306,13 @@ function customer_review_apply_item(int $reviewId):void {
     $pdo=db();$pdo->beginTransaction();
     try{
         $q=$pdo->prepare("SELECT * FROM customer_review_items WHERE id=? AND status='open' FOR UPDATE");$q->execute([$reviewId]);$item=$q->fetch(PDO::FETCH_ASSOC);
-        if(!$item)throw new RuntimeException('Review item not found');
+        if(!$item)throw new RuntimeException(t('err_review_item_not_found'));
         $suggested=json_decode((string)$item['suggested_value'],true);
-        if((string)$item['item_type']==='duplicate_suspect')throw new RuntimeException('Duplicate suspects must be resolved through customer merge');
-        if(!customer_review_type_applicable((string)$item['item_type']))throw new RuntimeException('This item type cannot be applied');
-        if(!is_array($suggested)||!$suggested)throw new RuntimeException('This item has no usable suggestion');
+        if((string)$item['item_type']==='duplicate_suspect')throw new RuntimeException(t('err_review_use_merge'));
+        if(!customer_review_type_applicable((string)$item['item_type']))throw new RuntimeException(t('err_review_type_not_applicable'));
+        if(!is_array($suggested)||!$suggested)throw new RuntimeException(t('err_review_no_suggestion'));
         $cq=$pdo->prepare('SELECT * FROM customers WHERE id=? FOR UPDATE');$cq->execute([(int)$item['customer_id']]);$before=$cq->fetch(PDO::FETCH_ASSOC);
-        if(!$before)throw new RuntimeException('Customer not found');
+        if(!$before)throw new RuntimeException(t('err_customer_not_found'));
         $allowed=['company','street','postcode_city','country','country_iso','vat_number'];$sets=[];$values=[];
         $unresolved=!empty($suggested['postcode_found'])||!empty($suggested['city_found']);
         if($unresolved)unset($allowed[array_search('postcode_city',$allowed,true)]); // pl16: a flagged postcode/city is never changed indirectly
@@ -323,7 +323,7 @@ function customer_review_apply_item(int $reviewId):void {
         }
         if(!$unresolved&&!empty($suggested['_verified_at'])&&isset($suggested['_verified_source'])&&db_column_exists('customers','verified_source')){$sets[]='verified_source=?';$values[]=$suggested['_verified_source'];}
         if(db_column_exists('customers','identity_key')){$sets[]='identity_key=?';$values[]=customer_identity_key(array_merge($before,array_intersect_key($suggested,array_flip($allowed))));}
-        if(!$sets)throw new RuntimeException('No applicable fields in suggestion');
+        if(!$sets)throw new RuntimeException(t('err_review_no_fields'));
         $values[]=(int)$item['customer_id'];$pdo->prepare('UPDATE customers SET '.implode(',',$sets).' WHERE id=?')->execute($values);
         $aq=$pdo->prepare('SELECT * FROM customers WHERE id=?');$aq->execute([(int)$item['customer_id']]);$after=$aq->fetch(PDO::FETCH_ASSOC);
         audit_party_change('customer',(int)$item['customer_id'],$before,$after,'Customer updated',null,'review item #'.$reviewId.' suggestion accepted');

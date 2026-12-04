@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Desktop/mobile regression smoke test for v1.2.5 customer and carrier tables."""
+import os  # 2.3.0 (C2): CHROMIUM_PATH picks the browser; empty uses Playwright's own
 from pathlib import Path
 from playwright.sync_api import sync_playwright
 
@@ -18,7 +19,7 @@ html = f'''<!doctype html><html><head><meta charset="utf-8"><style>{CSS}</style>
 </main></div></body></html>'''
 
 with sync_playwright() as p:
-    browser = p.chromium.launch(executable_path='/usr/bin/chromium', headless=True, args=['--no-sandbox'])
+    browser = p.chromium.launch(executable_path=os.environ.get('CHROMIUM_PATH') or None, headless=True, args=['--no-sandbox'])
     page = browser.new_page()
     for width in (1280, 1568):
         page.set_viewport_size({"width": width, "height": 900})

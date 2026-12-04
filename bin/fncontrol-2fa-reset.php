@@ -15,6 +15,7 @@ if(!$user){fwrite(STDERR,"User not found: {$login}\n");exit(3);}
 db()->beginTransaction();
 try{
     db()->prepare('UPDATE users SET totp_secret_enc=NULL,totp_enabled_at=NULL,totp_last_step=NULL WHERE id=?')->execute([$user['id']]);
+    if(function_exists('totp_clear_failures'))totp_clear_failures((int)$user['id']); // 2.3.0 (F-07)
     try { if((int)db()->query('SELECT COUNT(*) FROM users WHERE totp_secret_enc IS NOT NULL')->fetchColumn()===0) save_setting('totp_key_missing_reported',''); } catch(Throwable $e) {} // v1.4.0-pl6
     db()->prepare('DELETE FROM trusted_devices WHERE user_id=?')->execute([$user['id']]);
     add_history(null,'2FA reset via CLI',null,(string)$user['id'],null,'2FA reset via CLI for '.$user['login'],'cli');

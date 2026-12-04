@@ -29,8 +29,10 @@ if($_SERVER['REQUEST_METHOD']==='POST'){
  }
  redirect(app_url('shipments'));
 }
-$q=trim((string)($_GET['q']??''));$status=(string)($_GET['status']??'');$dateFrom=(string)($_GET['from']??'');$dateTo=(string)($_GET['to']??'');$dateField=(string)($_GET['date_field']??'cmr');$period=(string)($_GET['period']??'');
-$tz=new DateTimeZone('Europe/Amsterdam');$utc=new DateTimeZone('UTC');$today=new DateTimeImmutable('today',$tz);$tomorrow=$today->modify('+1 day');$monthStart=$today->modify('first day of this month');
+$q=trim((string)($_GET['q']??''));$status=(string)($_GET['status']??'');$dateFrom=(string)($_GET['from']??'');$dateTo=(string)($_GET['to']??'');
+// 2.3.0 (V5): an invalid date in the URL is ignored instead of breaking the page
+$validYmd=static function(string $v):string{return (preg_match('/^(\d{4})-(\d{2})-(\d{2})$/',$v,$m)&&checkdate((int)$m[2],(int)$m[3],(int)$m[1]))?$v:'';};$dateFrom=$validYmd($dateFrom);$dateTo=$validYmd($dateTo);$dateField=(string)($_GET['date_field']??'cmr');$period=(string)($_GET['period']??'');
+$tz=app_timezone();$utc=new DateTimeZone('UTC');$today=new DateTimeImmutable('today',$tz);$tomorrow=$today->modify('+1 day');$monthStart=$today->modify('first day of this month');
 $utcValue=static fn(DateTimeImmutable $d):string=>$d->setTimezone($utc)->format('Y-m-d H:i:s');
 $reprintSearchDays=(int)setting('reprint_search_days','90');
 $usingDefaultWindow=($period===''&&$dateFrom===''&&$dateTo==='');
@@ -41,6 +43,7 @@ $activeFilterLabel='';
 if($period==='loaded_today'){$sql.=' AND s.cmr_status=\'Printed\' AND s.loading_status=\'Loaded\' AND s.loaded_at>=? AND s.loaded_at<?';$args[]=$utcValue($today);$args[]=$utcValue($tomorrow);$activeFilterLabel=t('dashboard_filter_loaded_today').' · '.$today->format('d-m-Y');}
 elseif($period==='created_today'){$sql.=' AND s.printed_at>=? AND s.printed_at<?';$args[]=$utcValue($today);$args[]=$utcValue($tomorrow);$activeFilterLabel=t('dashboard_filter_created_today').' · '.$today->format('d-m-Y');}
 elseif($period==='created_month'){$sql.=' AND s.printed_at>=? AND s.printed_at<?';$args[]=$utcValue($monthStart);$args[]=$utcValue($tomorrow);$activeFilterLabel=t('dashboard_filter_created_month').' · '.$monthStart->format('d-m-Y').' – '.$today->format('d-m-Y');}
+elseif($period==='overdue'){$sql.=' AND s.cmr_status=\'Printed\' AND s.loading_status=\'Pending\' AND s.printed_at<UTC_TIMESTAMP()-INTERVAL ? DAY';$args[]=stale_pending_days();$activeFilterLabel=t('dashboard_overdue_title_n',['days'=>(string)stale_pending_days()]);}
 elseif($period==='partial'){$sql.=' AND s.cmr_status=\'Printed\' AND s.loading_status=\'Partial\'';$activeFilterLabel=t('dashboard_filter_partial');}
 else {
  $dateColumn=match($dateField){'loaded'=>'s.loaded_at','created'=>'s.printed_at',default=>'s.cmr_date'};
@@ -84,7 +87,7 @@ page_header(t('shipments'));
 <th><?=h(t('th_sh_rev'))?></th><th><?=h(t('th_customer'))?></th><th><?=h(t('th_reference'))?></th><th><?=h(t('status'))?></th><th title="<?=h(t('th_pallets').' · '.t('th_qty'))?>"><?=h(t('pallets_qty_short'))?></th><th><?=h(t('th_date'))?></th><th class="col-actions"><?=h(t('actions'))?></th>
 </tr></thead><tbody>
 <?php foreach($rows as $r):$referenceItems=array_values(array_filter(array_map('trim',explode(', ',(string)$r['crns']))));?><tr class="<?=$r['cmr_status']==='Cancelled'?'inactive':''?>">
-<td data-label="SH"><a class="sh-link" href="<?=h(app_url('detail',['sh'=>$r['sh']]))?>"><b><?=h($r['sh'])?></b></a><br><span class="muted shipment-revision">Rev <?=$r['rev']?></span></td>
+<td data-label="SH"><span class="sh-cell"><a class="sh-link" href="<?=h(app_url('detail',['sh'=>$r['sh']]))?>"><b><?=h($r['sh'])?></b></a> <span class="muted shipment-revision">Rev <?=$r['rev']?></span></span></td>
 <td class="shipment-customer" data-label="<?=h(t('th_customer'))?>"><span class="shipment-customer-name"><?=h($r['company'])?></span><small class="muted"><?=h($r['country_iso'])?></small></td>
 <td data-label="<?=h(t('th_reference'))?>" class="small shipment-reference"><div class="shipment-ref-list"><?php foreach($referenceItems as $reference):?><span><?=h($reference)?></span><?php endforeach;?></div></td>
 <td data-label="<?=h(t('status'))?>"><div class="shipment-status-stack"><?php if($r['cmr_status']==='Cancelled'):?><span class="pill cancelled"><?=h(t('status_cancelled'))?></span><?php else:?><span class="pill <?=strtolower($r['cmr_status'])?>"><?=h(t('status_'.strtolower($r['cmr_status'])))?></span><span class="pill <?=strtolower($r['loading_status'])?>"><?=h(t('status_'.strtolower($r['loading_status'])))?></span><?php endif;?></div></td>

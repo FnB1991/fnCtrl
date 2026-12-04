@@ -115,7 +115,13 @@ Reload the web server after changes.
     # Online licence check (required). Runs every minute.
     * * * * * php /home/<site-user>/htdocs/<site>/bin/fncontrol-license-check.php >/dev/null 2>&1
 
-Install both. Without the licence check, the installation's licence state is not refreshed.
+    # Optional (2.3.0): daily fnCtrl database backup in storage/backups, encrypted when a backup public key is set
+    # and pruned after the retention. Hosting panel backups remain the main copy.
+    40 2 * * * php /home/<site-user>/htdocs/<site>/bin/fncontrol-backup.php >/dev/null 2>&1
+
+Install the first two. Without the licence check, the installation's licence state is not refreshed (and every page
+then checks the licence server itself). General Settings → System health shows when each job last ran. Uptime
+monitors can call `https://<site>/health.php`.
 
 ## 8. Verify the installation
 

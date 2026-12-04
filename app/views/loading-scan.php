@@ -1,8 +1,8 @@
 <?php
 declare(strict_types=1);
 // v1.3.0-pl1: load a shipment by scanning its pallet labels (phone camera, jsQR) or typing the pallet number.
-// 2026-11-24 (issue #3, "Camada 2"): sh can also be a comma-separated list of 2+ SH -- a combined scan session for
-// several shipments going on the same truck, opened from the Loading list's "Escanear selecionadas" button. A
+// 2026-11-24 (issue #3, layer 2): sh can also be a comma-separated list of 2+ SH -- a combined scan session for
+// several shipments going on the same truck, opened from the Outbound list's "Scan selected" button. A
 // single SH keeps the exact same markup and behaviour as before (see the $group===false branches below).
 $u=require_perm('loading.confirm');
 $responsibilityUsers=(function_exists('actor_may_assign_responsible')&&actor_may_assign_responsible($u,'loading.assign_responsible')&&function_exists('active_responsibility_users'))?active_responsibility_users():[];
@@ -34,7 +34,7 @@ if(!$group){
     $pageTitle=t('scan_title_group',['n'=>(string)count($shList)]);
 }
 $activeCarriers=db()->query('SELECT name FROM carriers WHERE active=1 ORDER BY name')->fetchAll(PDO::FETCH_COLUMN);
-$loadedAtDefault=(new DateTimeImmutable('now',new DateTimeZone('Europe/Amsterdam')))->format('Y-m-d\TH:i');
+$loadedAtDefault=(new DateTimeImmutable('now',app_timezone()))->format('Y-m-d\TH:i');
 page_header($pageTitle);
 ?>
 <section class="card scan-page" id="scan-page" data-sh="<?=h($scope)?>" data-group="<?=$group?'1':'0'?>" data-api="<?=h(app_url('loading-scan-api'))?>" data-save="<?=h(app_url($group?'loading-save-batch':'loading-save'))?>" data-token-url="<?=h(app_url('csrf-token'))?>" data-reset="<?=h(app_url('loading-scan-reset'))?>" data-msg-incomplete="<?=h(t('scan_confirm_incomplete',['missing'=>'{missing}']))?>" data-user="<?=h((string)($u['login']??''))?>" data-msg-other-user="<?=h(t('scan_other_user'))?>" data-msg-session="<?=h(t('scan_session_expired'))?>" data-back="<?=h(app_url('loading'))?>"
@@ -54,7 +54,7 @@ page_header($pageTitle);
   <button type="button" class="primary scan-start" id="scan-start"><?=h(t('scan_start_camera'))?></button>
   <button type="button" class="btn-secondary scan-stop" id="scan-stop" hidden><?=h(t('scan_stop_camera'))?></button>
  </div>
- <form id="scan-manual" class="scan-manual" method="post" autocomplete="off"><label><?=h(t('scan_manual_label'))?><input name="code" inputmode="text" autocapitalize="characters" spellcheck="false" placeholder="<?=h($group?$shList[0]:$sh)?>-P01"></label><button type="submit" class="btn-secondary"><?=h(t('scan_manual_add'))?></button></form>
+ <?php if(can('loading.manual_entry')): /* 2.3.0 (F-09): typed codes need their own permission */ ?><form id="scan-manual" class="scan-manual" method="post" autocomplete="off"><label><?=h(t('scan_manual_label'))?><input name="code" inputmode="text" autocapitalize="characters" spellcheck="false" placeholder="<?=h($group?$shList[0]:$sh)?>-P01"></label><button type="submit" class="btn-secondary"><?=h(t('scan_manual_add'))?></button></form><?php endif;?>
  <?php if(!$group):?>
  <ol class="scan-pallets" id="scan-pallets"><?php foreach($state['pallets'] as $p):?><li data-pallet-no="<?=(int)$p['pallet_no']?>" data-scan-key="<?=h($sh)?>|<?=(int)$p['pallet_no']?>" class="<?=$p['scanned_at']!==null?'scanned':''?>"><span class="scan-pallet-no"><?=h(t('pallet_n',['n'=>(string)(int)$p['pallet_no']]))?></span><span class="scan-pallet-state"><?=h($p['scanned_at']!==null?t('scan_state_done'):t('scan_state_missing'))?></span></li><?php endforeach;?></ol>
  <?php else:?>

@@ -28,9 +28,22 @@ function shipment_cmr_date_today(): string { return date('Y-m-d'); }
  * migration 027 has run; before that they come back as null.
  * @return list<array<string,mixed>>
  */
-function loading_pending_rows(): array {
+/** 2.3.0 (U2): pending shipments matching an optional search, used by the Outbound page and its refresh. */
+function loading_pending_filter(string $q): array {
+    $q=trim($q);if($q==='')return ['',[]];$like='%'.$q.'%';
+    return [' AND (s.sh LIKE ? OR s.company LIKE ? OR s.planned_carrier LIKE ? OR EXISTS(SELECT 1 FROM shipment_refs r2 WHERE r2.sh=s.sh AND (r2.crn LIKE ? OR r2.crn_display LIKE ? OR r2.ref_value LIKE ? OR r2.po LIKE ?)))',array_fill(0,7,$like)];
+}
+/** 2.3.0 (U2): how many shipments are pending (with the same optional search), so the page can say when the list is capped. */
+function loading_pending_count(string $q=''): int {
+    [$where,$args]=loading_pending_filter($q);
+    $st=db()->prepare("SELECT COUNT(*) FROM shipments s WHERE s.cmr_status='Printed' AND s.loading_status='Pending'".$where);$st->execute($args);return (int)$st->fetchColumn();
+}
+/** 2.3.0 (U2): the Outbound list is capped (oldest CMR date first) so a large backlog no longer renders and refreshes every row. */
+const FN_OUTBOUND_LIMIT = 300;
+function loading_pending_rows(string $q='', int $limit=FN_OUTBOUND_LIMIT): array {
+    [$where,$args]=loading_pending_filter($q);$limit=max(1,min(2000,$limit));
     $planned=shipment_planned_transport_ready()?'s.planned_pickup_date,s.planned_driver_name,s.planned_truck_plate,s.planned_trailer_plate,':'NULL planned_pickup_date,NULL planned_driver_name,NULL planned_truck_plate,NULL planned_trailer_plate,';
-    $rows=db()->query("SELECT s.sh,s.company,s.country_iso,s.pallets,s.ctn,s.planned_carrier,".$planned."GROUP_CONCAT(COALESCE(NULLIF(r.crn_display,''), r.ref_value) ORDER BY r.position SEPARATOR ', ') crns,(SELECT COUNT(*) FROM pallets p WHERE p.sh=s.sh AND p.status='active') pallet_total,(SELECT COUNT(*) FROM pallets p WHERE p.sh=s.sh AND p.status='active' AND p.scanned_at IS NOT NULL) pallet_scanned FROM shipments s LEFT JOIN shipment_refs r ON r.sh=s.sh WHERE s.cmr_status='Printed' AND s.loading_status='Pending' GROUP BY s.sh ORDER BY s.cmr_date,s.sh")->fetchAll(PDO::FETCH_ASSOC);
+    $st=db()->prepare("SELECT s.sh,s.company,s.country_iso,s.pallets,s.ctn,s.planned_carrier,".$planned."GROUP_CONCAT(COALESCE(NULLIF(r.crn_display,''), r.ref_value) ORDER BY r.position SEPARATOR ', ') crns,(SELECT COUNT(*) FROM pallets p WHERE p.sh=s.sh AND p.status='active') pallet_total,(SELECT COUNT(*) FROM pallets p WHERE p.sh=s.sh AND p.status='active' AND p.scanned_at IS NOT NULL) pallet_scanned FROM shipments s LEFT JOIN shipment_refs r ON r.sh=s.sh WHERE s.cmr_status='Printed' AND s.loading_status='Pending'".$where." GROUP BY s.sh ORDER BY s.cmr_date,s.sh LIMIT ".$limit);$st->execute($args);$rows=$st->fetchAll(PDO::FETCH_ASSOC);
     foreach($rows as &$row){
         $pickup=(string)($row['planned_pickup_date']??'');
         $row['planned_pickup_text']=$pickup!==''?date('d-m-Y',strtotime($pickup)):'';

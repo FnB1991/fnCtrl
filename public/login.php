@@ -3,11 +3,14 @@ declare(strict_types=1);
 if(!defined('FNCONTROL_TEST_BOOTSTRAP'))require dirname(__DIR__).'/app/core/bootstrap.php';
 require_once dirname(__DIR__).'/app/core/lang_links.php';
 if (isset($_GET['expired']) && in_array(($_GET['lang']??''),['en','pt','nl'],true)) { $T=require dirname(__DIR__).'/lang/'.$_GET['lang'].'.php'; }
-try { $existingUser=current_user(); if($existingUser && (!maintenance_active() || $existingUser['role']==='admin'))redirect('index.php'); } catch(Throwable $e) { $error='Database is unavailable. Check the connection or contact the Admin.'; }
+try { $existingUser=current_user(); if($existingUser && (!maintenance_active() || $existingUser['role']==='admin'))redirect('index.php'); } catch(Throwable $e) { $error=t('err_database_unavailable'); }
 $error=$error??'';
 $lang=current_lang();$T=require dirname(__DIR__).'/lang/'.$lang.'.php';
 $maintenance=maintenance_active();$adminAccess=isset($_GET['admin'])&&$_GET['admin']==='1';
 $step=(string)($_GET['step']??'');
+// 2.3.0 (U3): remember the page the user was sent here from, through the two-step verification step too
+if(isset($_GET['next'])&&($_SERVER['REQUEST_METHOD']??'GET')==='GET'){$nextTarget=login_return_target((string)$_GET['next']);if($nextTarget!=='index.php')$_SESSION['login_next']=$nextTarget;else unset($_SESSION['login_next']);}
+$afterLogin=static function():never{$t=login_return_target((string)($_SESSION['login_next']??''));unset($_SESSION['login_next']);redirect($t);};
 if($step!=='2fa' && is_array($_SESSION['pending_2fa']??null)) { $pendingExisting=$_SESSION['pending_2fa']; if(time()-(int)($pendingExisting['started_at']??0)<=300)redirect('login.php?step=2fa'.($adminAccess?'&admin=1':'')); unset($_SESSION['pending_2fa']); $error=t('totp_invalid_or_expired'); }
 if($step==='2fa') {
     $pending=$_SESSION['pending_2fa']??null;
@@ -23,9 +26,12 @@ if($_SERVER['REQUEST_METHOD']==='POST'){
         else {
             $login=(string)($pending['login']??'');$ip=client_ip()??'0.0.0.0';
             $keyProblem=false;
-            try {$ok=totp_verify_pending_login((string)($_POST['code']??''),isset($_POST['remember_device']));}
+            // 2.3.0 (F-07): a user locked after too many wrong codes cannot try again until the lock ends
+            $lockLeft=totp_lock_remaining((int)($pending['user_id']??0));
+            if($lockLeft>0){unset($_SESSION['pending_2fa']);$step='';$error=t('totp_locked',['minutes'=>(string)max(1,(int)ceil($lockLeft/60))]);$ok=false;}
+            else try {$ok=totp_verify_pending_login((string)($_POST['code']??''),isset($_POST['remember_device']));}
             catch(Throwable $e){error_log('[fnControl][totp-login] '.$e);$ok=false;$keyProblem=!totp_storage_available()||in_array($e->getMessage(),[t('totp_storage_unavailable'),t('totp_sodium_unavailable')],true);}
-            if($ok)redirect('index.php');
+            if($ok)$afterLogin();
             if($keyProblem){
                 // v1.2.7-pl22: the server cannot read the 2FA key, so no code can ever be accepted. Not the user's fault:
                 // do not count it as a failed attempt, keep the step open and show the recovery procedure.
@@ -44,6 +50,10 @@ if($_SERVER['REQUEST_METHOD']==='POST'){
                     finally{if($locked){try{$rl=db()->prepare('SELECT RELEASE_LOCK(?)');$rl->execute([$lockName]);}catch(Throwable $e3){}}}
                 }
                 $step='2fa';$error=t('totp_key_unavailable_login');
+            } elseif($lockLeft>0) {
+            // already answered above
+            } elseif(!empty($GLOBALS['totp_now_locked'])) {
+            login_attempt_record($ip,$login,false);unset($_SESSION['pending_2fa']);$step='';$error=t('totp_locked',['minutes'=>(string)FN_TOTP_LOCK_MINUTES]);
             } else {
             login_attempt_record($ip,$login,false);login_record_threshold_events($ip,$login);
             $pending['attempts']=(int)($pending['attempts']??0)+1;
@@ -53,7 +63,7 @@ if($_SERVER['REQUEST_METHOD']==='POST'){
         }
     } else {
         $error=attempt_login((string)($_POST['login']??''),(string)($_POST['password']??''),$maintenance)??'';
-        if($error===''){if(!empty($_SESSION['pending_2fa']))redirect('login.php?step=2fa'.($adminAccess?'&admin=1':''));redirect('index.php');}
+        if($error===''){if(!empty($_SESSION['pending_2fa']))redirect('login.php?step=2fa'.($adminAccess?'&admin=1':''));$afterLogin();}
     }
 }
 require_once dirname(__DIR__) . '/app/core/product.php'; $appName=product_name(); /* v1.4.0-pl5: fixed by the author, never a setting */$systemLogo=setting('system_logo_path','');$brandSrc=$systemLogo!==''?'image.php?name='.rawurlencode(basename($systemLogo)):asset_url('assets/img/brand/fnctrl-mark.svg');

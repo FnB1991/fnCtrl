@@ -1,14 +1,22 @@
 <?php
 declare(strict_types=1);
+require_once __DIR__ . '/timezone.php';
 require_once __DIR__.'/planned_transport.php'; // v2.2.0: planned transport details, automatic CMR date, Outbound rows
 
 function validate_shipment(array $d, bool $editing=false): array {
     $errors=[];$company=trim((string)($d['company']??''));
     if($company==='')$errors[]=t('err_company_required');
+    // v2.3.0 (V1): the consignee's full address is required on the server too (CMR Convention art. 6: name and address of
+    // the consignee), not only by the browser's "required" attribute
+    foreach(['street'=>'street_label','postcode_city'=>'postcode_city_label','country'=>'country_label'] as $addrKey=>$addrLabel)if(trim((string)($d[$addrKey]??''))==='')$errors[]=t('err_field_required',['field'=>t($addrLabel)]);
+    // v2.3.0 (V4): values longer than their database columns get a field message instead of a database error
+    foreach(['company'=>[190,'company_label'],'street'=>[190,'street_label'],'postcode_city'=>[190,'postcode_city_label'],'country'=>[100,'country_label'],'goods'=>[200,'goods'],'instructions'=>[500,'hf_instructions'],'planned_carrier'=>[150,'planned_carrier_label']] as $lenKey=>[$lenMax,$lenLabel])if(mb_strlen(trim((string)($d[$lenKey]??'')))>$lenMax)$errors[]=t('err_field_too_long',['field'=>t($lenLabel),'max'=>$lenMax]);
     $p=filter_var($d['pallets']??null,FILTER_VALIDATE_INT);if($p===false||$p<1||$p>99)$errors[]=t('err_pallets');
-    $ctn=filter_var($d['ctn']??null,FILTER_VALIDATE_INT);if($ctn===false||$ctn<0)$errors[]=t('err_qty');
-    if(!is_numeric($d['gross_kg']??null)||(float)$d['gross_kg']<0)$errors[]=t('err_gross');
-    $net=trim((string)($d['net_kg_manual']??''));if($net!==''&&(!is_numeric($net)||(float)$net<0))$errors[]=t('err_net');
+    $ctn=filter_var($d['ctn']??null,FILTER_VALIDATE_INT);if($ctn===false||$ctn<0||$ctn>9999999)$errors[]=t('err_qty');
+    // v2.3.0 (V1/V4): the gross weight is printed on the CMR, so it must be above zero and fit the column (10,2)
+    if(!is_numeric($d['gross_kg']??null)||(float)$d['gross_kg']<=0||(float)$d['gross_kg']>99999999.99)$errors[]=t('err_gross');
+    $net=trim((string)($d['net_kg_manual']??''));if($net!==''&&(!is_numeric($net)||(float)$net<0||(float)$net>99999999.99))$errors[]=t('err_net');
+    elseif($net!==''&&is_numeric($d['gross_kg']??null)&&(float)$net>(float)$d['gross_kg'])$errors[]=t('err_net_above_gross');
     $lines=array_values(array_filter(array_map('trim',explode("\n",(string)($d['instructions']??'')))));if(count($lines)>4)$errors[]=t('err_instructions');
     // v2.2.0: optional planned transport details -- only their format is checked, none of them is required
     $planned=shipment_planned_transport($d);
@@ -202,6 +210,9 @@ function save_shipment(array $d, ?string $editSh=null, ?string $createToken=null
       if($editSh!==null){
         $curQ=$pdo->prepare('SELECT * FROM shipments WHERE sh=? FOR UPDATE');$curQ->execute([$editSh]);$cur=$curQ->fetch(PDO::FETCH_ASSOC);
         if(!$cur||$cur['cmr_status']==='Cancelled')throw new RuntimeException(t('err_cancelled_correct'));if($cur['loading_status']==='Loaded')throw new RuntimeException(t('err_loaded_correct'));
+        // v2.3.0 (V3): optimistic locking. The correction form posts the revision and last-change time it was opened with;
+        // when someone else saved the shipment in between, this save is refused instead of silently reverting their work.
+        if(isset($d['expected_rev'])&&((string)$d['expected_rev']!==(string)$cur['rev']||(string)($d['expected_change']??'')!==(string)($cur['last_change_at']??'')))throw new RuntimeException(t('err_correction_conflict',['user'=>display_user_identity((string)($cur['last_change_by']??''))['name']?:'—','time'=>fmt_local($cur['last_change_at']??null)]));
         $curRefsQ=$pdo->prepare('SELECT position,crn,crn_display,po,ref_type,ref_value FROM shipment_refs WHERE sh=? AND active=1 ORDER BY position');$curRefsQ->execute([$editSh]);$curRefs=$curRefsQ->fetchAll(PDO::FETCH_ASSOC);
         $curVat=null;if((int)($cur['customer_id']??0)>0&&db_column_exists('customers','vat_number')){$vq=$pdo->prepare('SELECT vat_number FROM customers WHERE id=?');$vq->execute([(int)$cur['customer_id']]);$vv=$vq->fetchColumn();$curVat=$vv===false?null:(string)($vv??'');}
         $plannedReadyNow=shipment_planned_transport_ready();
@@ -264,7 +275,7 @@ function save_shipment(array $d, ?string $editSh=null, ?string $createToken=null
       $ins=$pdo->prepare("INSERT INTO pallets(sh,pallet_no,code,status) VALUES(?,?,?,'active') ON DUPLICATE KEY UPDATE status='active'");
       for($i=1;$i<=(int)$d['pallets'];$i++)$ins->execute([$sh,$i,$sh.'-P'.str_pad((string)$i,$digits,'0',STR_PAD_LEFT)]);
       if($editSh!==null){$pdo->prepare("UPDATE pallets SET status='void' WHERE sh=? AND pallet_no>?")->execute([$sh,(int)$d['pallets']]);$newSnapshot=array_merge($snapshot,['pallets'=>(int)$d['pallets'],'ctn'=>(int)$d['ctn'],'gross_kg'=>number_format((float)$d['gross_kg'],2,'.',''),'goods'=>(trim((string)($d['goods']??''))!==''?trim((string)$d['goods']):'Computer Parts'),'planned_carrier'=>trim((string)($d['planned_carrier']??'')),'cmr_date'=>$cmrDate]+$plannedHistory);
-        add_history($sh,'Correction',['shipment'=>$old,'refs'=>$oldRefs],['shipment'=>$newSnapshot,'refs'=>$refs],(int)$rev,'Shipment corrected: '.shipment_correction_diff_text(array_merge($correctionDiff['printed']??[],$correctionDiff['planned']??[])).'; previous references preserved in history; pallet records reconciled.');
+        add_history($sh,'Correction',['shipment'=>$old,'refs'=>$oldRefs],['shipment'=>$newSnapshot,'refs'=>$refs],(int)$rev,'Shipment corrected: '.shipment_correction_diff_text(array_merge($correctionDiff['printed'],$correctionDiff['planned']??[])).'; previous references preserved in history; pallet records reconciled.');
         
       }
       else {add_history($sh,'CMR created',null,array_merge($snapshot,['pallets'=>(int)$d['pallets'],'ctn'=>(int)$d['ctn'],'gross_kg'=>number_format((float)$d['gross_kg'],2,'.',''),'goods'=>(trim((string)($d['goods']??''))!==''?trim((string)$d['goods']):'Computer Parts'),'planned_carrier'=>trim((string)($d['planned_carrier']??'')),'cmr_date'=>$cmrDate]+$plannedHistory),1,'CMR created; '.$pallets=(int)$d['pallets'].' pallet records created'.($manual?'; SH Manual Created: '.trim((string)$d['manual_reason']):'').($responsible!==$recordedBy?'; '.'[responsibility:'.$responsible.'|recorded:'.$recordedBy.']':''));if($manual)add_history($sh,'SH Manual Created',null,$sh,1,trim((string)$d['manual_reason']));}
@@ -390,7 +401,7 @@ function mark_loaded(string $sh,array $d,?string $eventId=null): void {
     if(trim((string)($d['loaded_carrier']??''))==='') throw new RuntimeException(t('err_actual_carrier'));
     require_perm('loading.confirm');
     $localInput=trim((string)($d['loaded_at_local']??''));
-    $localZone=new DateTimeZone('Europe/Amsterdam');$utcZone=new DateTimeZone('UTC');
+    $localZone=app_timezone();$utcZone=new DateTimeZone('UTC');
     $local=DateTimeImmutable::createFromFormat('!Y-m-d\\TH:i',$localInput,$localZone);
     $dateErrors=DateTimeImmutable::getLastErrors();
     if($localInput===''||$local===false||($dateErrors!==false&&($dateErrors['warning_count']>0||$dateErrors['error_count']>0))||$local->format('Y-m-d\\TH:i')!==$localInput) throw new RuntimeException(t('err_loaded_at_invalid'));

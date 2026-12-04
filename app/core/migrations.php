@@ -10,10 +10,11 @@ function migration_files(): array {
 function migration_table_ready(): void {
     db()->exec("CREATE TABLE IF NOT EXISTS schema_migrations (version VARCHAR(120) PRIMARY KEY, applied_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP, checksum CHAR(64) NOT NULL) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
 }
-function migration_backup(): string {
+/** Full database dump into storage/backups. $kind 'scheduled' is used by bin/fncontrol-backup.php (2.3.0, M4). */
+function migration_backup(string $kind = 'before-migrations', string $source = 'web'): string {
     $pdo=db(); $dir=dirname(__DIR__,2).'/storage/backups';
     if(!is_dir($dir) && !mkdir($dir,0750,true) && !is_dir($dir)) throw new RuntimeException(t('err_backup_dir'));
-    $name='cmr-before-migrations-'.date('Ymd-His').'.sql.gz'; $path=$dir.'/'.$name;
+    $name='cmr-'.($kind==='scheduled'?'scheduled':'before-migrations').'-'.date('Ymd-His').'.sql.gz'; $path=$dir.'/'.$name;
     $gz=gzopen($path,'wb9'); if(!$gz) throw new RuntimeException(t('err_backup_db'));
     try {
       $tables=$pdo->query('SHOW FULL TABLES WHERE Table_type="BASE TABLE"')->fetchAll(PDO::FETCH_NUM);
@@ -22,7 +23,18 @@ function migration_backup(): string {
         while($r=$rows->fetch(PDO::FETCH_ASSOC)){ $cols=array_map(fn($c)=>'`'.str_replace('`','``',$c).'`',array_keys($r));$vals=array_map(fn($v)=>$v===null?'NULL':$pdo->quote((string)$v),array_values($r));gzwrite($gz,'INSERT INTO `'.$table.'` ('.implode(',',$cols).') VALUES ('.implode(',',$vals).");\n"); }
       }
     } finally {gzclose($gz);}
-    chmod($path,0640); return $name;
+    chmod($path,0640);
+    require_once __DIR__ . '/backup_crypto.php';
+    // 2.3.0 (security F-05): encrypted to the configured public key (the plain file is removed), then old backups pruned
+    $publicKey=backup_public_key();$encrypted=false;
+    if($publicKey!==null){
+      if(!backup_crypto_available())throw new RuntimeException(t('err_backup_encryption_unavailable'));
+      try{backup_encrypt_file($path,$path.'.fncb',$publicKey);}catch(Throwable $e){@unlink($path.'.fncb');@unlink($path);throw $e;}
+      @unlink($path);$name.='.fncb';$path.='.fncb';chmod($path,0640);$encrypted=true;
+    }
+    try{backup_prune($dir,backup_retention_days());}catch(Throwable $e){error_log('[fnControl][backup] prune failed: '.$e->getMessage());}
+    if(function_exists('add_history')){try{add_history(null,'Backup created',null,$name,null,$encrypted?'Encrypted backup created':'',$source);}catch(Throwable $e){}}
+    return $name;
 }
 /**
  * Runs the pending migrations in file-name order. v1.6.1 (1C.3b): every pending file is read and split with the
@@ -41,7 +53,7 @@ function run_pending_migrations(): array
     $sqlMode = sql_session_mode($pdo);
     $got = $pdo->query("SELECT GET_LOCK('fncontrol_migrations', 0)")->fetchColumn();
     if ((int)$got !== 1) {
-        throw new RuntimeException('Database update already running in another session; wait for it to finish and try again.');
+        throw new RuntimeException(t('err_db_update_running'));
     }
     try {
         return run_pending_migrations_locked($pdo, $sqlMode);

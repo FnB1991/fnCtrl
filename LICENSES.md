@@ -7,10 +7,12 @@ fnControl is custom PHP written for this project. The application itself uses no
 |---|---|---|---|---|
 | FPDF | 1.9 | `app/Lib/FPDF/` | FPDF license (permissive, free use, copy, modify, distribute) | `app/Lib/FPDF/license.txt` |
 | PHP QR Code | 1.1.4 | `app/Lib/QR/` | GNU LGPL 3.0 or later | `app/Lib/QR/LICENSE` |
-| jsQR (cozmo/jsQR) | bundled UMD build | `public/assets/vendor/jsQR.js` | Apache License 2.0 | `public/assets/vendor/jsQR.LICENSE` |
+| jsQR (cozmo/jsQR) | 1.4.0 (identical to the npm `dist/jsQR.js`) | `public/assets/vendor/jsQR.js` | Apache License 2.0 | `public/assets/vendor/jsQR.LICENSE` |
 | Inter typeface | — | `public/assets/fonts/` | SIL Open Font License 1.1 | `public/assets/fonts/OFL.txt` |
 
 Notes:
+- `third_party.json` lists every bundled file with its SHA-256; `php bin/fncontrol-third-party.php` checks them (CI runs it)
+  and prints the OSV identifiers used to look up known vulnerabilities (2.3.0).
 - PDF output uses the bundled `MiniPDF` class (custom) and FPDF with the PDF base fonts (Helvetica, Courier, Times).
 - The upstream files of FPDF and PHP QR Code are included unchanged. PHP QR Code is distributed as readable PHP source,
   so it can be replaced or modified as the LGPL requires.

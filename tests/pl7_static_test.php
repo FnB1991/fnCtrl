@@ -25,7 +25,7 @@ $checks["F-14: style-src has no 'unsafe-inline'"] = $cspLine !== '' && !str_cont
 $checks['F-14: style-src carries the per-request nonce'] = (bool)preg_match("/style-src 'self' 'nonce-\\\" \\. \\\$GLOBALS\\['CSP_NONCE'\\] \\. \\\"'/", $bootstrap);
 $checks['missing config.php 503 path sends complete CSP directly'] = preg_match('/if\s*\(!is_file\(\$configFile\)\)\s*\{\s*\/\/[^\n]*\s*\$sendSecurityHeaders\(true\);\s*http_response_code\(503\);/s', $bootstrap) === 1;
 $checks['config.sample documents csp_enforce true'] = preg_match("/'csp_enforce'\s*=>\s*true\s*,/", $configSample) === 1;
-$checks['config.sample explains Report-Only diagnostic mode'] = str_contains($configSample, 'false = só relatório (Report-Only), usar apenas para diagnóstico');
+$checks['config.sample explains Report-Only diagnostic mode'] = str_contains($configSample, 'false = report only (Content-Security-Policy-Report-Only); use only for diagnosis') /* 2.3.0 (C4): comment in English */;
 foreach ([
     'Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=()',
     'Cross-Origin-Opener-Policy: same-origin',

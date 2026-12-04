@@ -91,7 +91,9 @@ function dm1_check(string $label, bool $ok, string $detail = ''): void
 // .detail-kpis (D6)) and regenerating the reference fixture. .report-filter-delete uses the existing token
 // var(--danger-text-b42318) and the batch bar var(--overlay-shadow-14263d33), expanded to their light literals in the
 // reference as everywhere else -- no DM-1/DM-2 token added or changed.
-const DM1_REFERENCE_SHA256 = 'f7dd4cc4d57af04d3851e2f7987ab7269eba273e13de33e7dab4e84be1e53d03';
+// 2026-12-04 (2.3.0 layout D3/U1, D4, D5, D9, D10, D11, U2, U5): re-pinned after adding layout rules that reuse existing tokens
+// (--line, --ink, --slate-text-dce5ed, --mobilebar-border-ffffff24) and regenerating the reference fixture; no token added or changed.
+const DM1_REFERENCE_SHA256 = '662b1f0ae721391530d6557619057158794d2cd4dd66229f146bb9758ab99762';
 const DM1_BEGIN = '/* 1.7.0 DM-1 colour tokens: BEGIN.';
 const DM1_END = "/* 1.7.0 DM-1 colour tokens: END */\n";
 const DM1_FIRST_RULE = "[hidden]{display:none!important}\n";

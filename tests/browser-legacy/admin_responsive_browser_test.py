@@ -7,7 +7,7 @@ try:
 except Exception:
     print('SKIP: Playwright is not installed')
     raise SystemExit(0)
-root=Path(__file__).resolve().parents[1]
+root=Path(__file__).resolve().parents[2]
 render=Path(tempfile.gettempdir())/'fncontrol_111_render'
 for case in ['users_view','users_view_attempts','matrix_view','user_dialog_create','user_dialog_edit','user_dialog_delete','database_view','database_view_pending','system_update_view','login_maintenance']:
     subprocess.run(['php',str(root/'tests/admin_view_action_test.php'),case],check=True,stdout=subprocess.DEVNULL)

@@ -1,7 +1,8 @@
+import os  # 2.3.0 (C2): CHROMIUM_PATH picks the browser; empty uses Playwright's own
 from playwright.sync_api import sync_playwright
 from pathlib import Path
 import json,re
-ROOT=Path(__file__).resolve().parents[1]
+ROOT=Path(__file__).resolve().parents[2]
 ASSETS=ROOT/'public/assets'
 CSS=(ASSETS/'app.css').read_text()
 def render(name):
@@ -20,7 +21,7 @@ partial=render('new_partial').replace('action="index.php?', 'action="http://fixt
 partial422=partial.replace('<div class="shipment-correction-partial">','<div class="shipment-correction-partial"><div class="alert error">Fixture validation error</div>',1)
 mock_fetch="""window.__fetchCalls=[];window.fetch=async(input,init={})=>{const raw=typeof input==='string'?input:input.url;const u=new URL(raw,'http://fixture.local/');window.__fetchCalls.push({url:u.href,method:init.method||'GET'});if(u.searchParams.get('force409')==='1')return new Response('Shipment cannot be corrected.',{status:409});if(u.searchParams.get('p')==='new'&&u.searchParams.get('partial')==='1'&&(!init.method||init.method==='GET'))return new Response(__PARTIAL__,{status:200});if(u.searchParams.get('p')==='history')return new Response('<section><h3>Shipment history</h3><p>Fixture history entry: shipment created</p></section>',{status:200});if(u.searchParams.get('p')==='country-iso')return new Response(JSON.stringify({iso:'NL'}),{status:200});if(u.searchParams.get('p')==='new'){if(init.body instanceof FormData&&init.body.get('correction_reason')==='trigger 422')return new Response(__PARTIAL422__,{status:422});return new Response(JSON.stringify({ok:true,message:'Correction saved'}),{status:200});}if(u.searchParams.get('p')==='shipments'){const action=init.body instanceof FormData?init.body.get('action'):'';return new Response(JSON.stringify({ok:true,message:'Action completed',...(action==='reprint'?{url:'about:blank'}:{})}),{status:200});}return new Response('Not found',{status:404});};window.open=()=>({location:{set href(v){window.__popupUrl=v;}},close(){window.__popupClosed=true;}});""".replace('__PARTIAL422__',json.dumps(partial422)).replace('__PARTIAL__',json.dumps(partial))
 with sync_playwright() as p:
- b=p.chromium.launch(executable_path='/usr/bin/chromium',headless=True,args=['--no-sandbox'])
+ b=p.chromium.launch(executable_path=os.environ.get('CHROMIUM_PATH') or None,headless=True,args=['--no-sandbox'])
  ctx=b.new_context()
  ctx.add_init_script("window.__cspViolations=[];document.addEventListener('securitypolicyviolation',e=>window.__cspViolations.push({directive:e.violatedDirective,blocked:e.blockedURI}));")
  errors=[]

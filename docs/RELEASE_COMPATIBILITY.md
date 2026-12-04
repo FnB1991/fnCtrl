@@ -25,13 +25,14 @@
 | 2.2.0 → 2.2.1 | Yes | PATCH, direct, CSS only, no new migration (Outbound batch-select column alignment). |
 | 2.2.1 → 2.2.2 | Yes | PATCH, direct, one additive migration (`028_assign_responsible_permissions.sql`): CMR correction by diff without a reason, two opt-in assign-responsible permissions, Outbound layout fixes. |
 | 2.2.2 → 2.2.3 | Yes | PATCH, direct, code only, no new migration, no new permission (2.2.2 audit fixes: bugs 1–7, D1/D2/D6, security phase 1). Current `UPGRADE.md` |
+| 2.2.3 → 2.3.0 | Yes | MINOR, direct, one migration (`029_security_hardening.sql`: two `users` columns, `client_ip_header` kept for existing installs, `loading.manual_entry` copied from `loading.confirm`, orphan `admin.label_test` rows removed); one new permission. Current `UPGRADE.md` |
 | Skipping two or more MINOR versions in one package | Not built or tested | The update engine's `requires` check (exact-string match, see `VERSIONING_POLICY.md` §5) refuses this by construction; always apply the latest package for each intermediate version |
 
 ## Environment requirements by release
 
 | Version range | PHP | Database | Required PHP extensions |
 |---|---|---|---|
-| 1.6.0 – 2.2.3 | 8.3+ | MariaDB 11.8 (production) | `pdo_mysql`, `sodium`, `mbstring`, `gd`, `zlib`, `json`, `posix`, `zip`, `fileinfo` — enforced by `FN_INSTALL_EXTENSIONS` in `app/core/install.php` and by the update engine's extension preflight. Unchanged through 2.0.0, 2.1.0, 2.1.1, 2.1.2, 2.1.3 and 2.2.0 — none of those releases added a dependency on a PHP extension not already in this list. |
+| 1.6.0 – 2.3.0 | 8.3+ | MariaDB 11.8 (production) | `pdo_mysql`, `sodium`, `mbstring`, `gd`, `zlib`, `json`, `posix`, `zip`, `fileinfo` — enforced by `FN_INSTALL_EXTENSIONS` in `app/core/install.php` and by the update engine's extension preflight. Unchanged through 2.0.0, 2.1.0, 2.1.1, 2.1.2, 2.1.3 and 2.2.0 — none of those releases added a dependency on a PHP extension not already in this list. |
 
 **Branch status, as of this revision (2026-12-01):** `origin/main` carries 2.0.0 through 2.1.3 (PR #6, PR #8); 2.2.0 (PR #9) is merged; 2.2.1 (PR #10) is merged; 2.2.2 is on its own branch until it is merged. **2.1.1
 is the version currently running in production** (from project records, not verified on the server); 2.1.2 was
@@ -75,6 +76,7 @@ action is needed for this range. This section exists so a future change has some
 | 2.2.1 | None | Outbound CSS alignment fix; no schema change |
 | 2.2.2 | **One: `028_assign_responsible_permissions.sql`** | Data only: `INSERT IGNORE` of `shipments.assign_responsible` and `loading.assign_responsible` as denied (`allowed=0`) for every non-admin role; no table or column change. Safe to leave in place after a files-only rollback to 2.2.1 (2.2.1 does not know these permissions and ignores the rows) |
 | 2.2.3 | None | Audit and security fixes in PHP, CSS, JS and language files; no schema change, no new permission rows |
+| 2.3.0 | **One: `029_security_hardening.sql`** | Additive: `users.totp_failed`, `users.totp_locked_until` (defaults); `settings.client_ip_header` only on installs with users; `loading.manual_entry` rows copied from `loading.confirm`; `admin.label_test` rows deleted. Safe to leave in place after a files-only rollback to 2.2.3 (see `ROLLBACK.md`). `ls sql/migrations/*.sql \| wc -l` = **30** |
 
 **Process note (added 2026-11-25):** the line above was wrong for several commits because a later change added a
 migration to an already-labelled "1.8.0" branch without this file being revisited. Before any release is tagged

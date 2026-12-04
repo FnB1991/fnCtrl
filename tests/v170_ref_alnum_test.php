@@ -75,7 +75,7 @@ check('nl has the alnum segment texts', isset($Tnl['ref_seg_alnum_min'], $Tnl['r
 //    not from the disconnected sh_counters sequence (no "NL2611-0002"-style number for any of them)
 $cfg = ['mode' => 'reference', 'segments' => $inf['segments'], 'extra' => true, 'examples' => []];
 $setCfg((string)json_encode($cfg));
-$base = ['company' => 'X', 'pallets' => '1', 'ctn' => '1', 'gross_kg' => '1', 'po' => []];
+$base = ['company' => 'X', 'street' => 'S 1', 'postcode_city' => '1000 AA', 'country' => 'Netherlands', 'pallets' => '1', 'ctn' => '1', 'gross_kg' => '1', 'po' => []];
 [$e1, $r1, $sh1] = validate_shipment($base + ['crn' => [1 => '2611NNR700120']]);
 check('validate_shipment: pure-digit counter example -> SH built from its own reference', $e1 === [] && $sh1 === 'NL2611700120' && $r1[0]['ref_type'] === 'crn');
 [$e2, $r2, $sh2] = validate_shipment($base + ['crn' => [1 => '2512NNR370016']]);

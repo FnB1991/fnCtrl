@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
+import os  # 2.3.0 (C2): CHROMIUM_PATH picks the browser; empty uses Playwright's own
 from pathlib import Path
 from playwright.sync_api import sync_playwright
-ROOT=Path(__file__).resolve().parents[1]
+ROOT=Path(__file__).resolve().parents[2]
 CSS=(ROOT/'public/assets/app.css').read_text()
 RENDER=(ROOT/'app/core/render.php').read_text()
 assert 'mobile-language-segment' in RENDER and 'aria-current=' in RENDER
 with sync_playwright() as p:
-    browser=p.chromium.launch(executable_path='/usr/bin/chromium',headless=True,args=['--no-sandbox'])
+    browser=p.chromium.launch(executable_path=os.environ.get('CHROMIUM_PATH') or None,headless=True,args=['--no-sandbox'])
     for lang in ['en','pt','nl']:
         page=browser.new_page(viewport={'width':390,'height':844})
         page.set_content(f'''<!doctype html><html lang="{lang}"><head><style>{CSS}</style></head><body><nav class="mobile-nav"><a>Dashboard</a><details class="mobile-more" open><summary>More</summary><div class="mobile-more-sheet"><div class="mobile-more-links"><a><span class="mobile-more-icon">◈</span><span>Customers</span></a><a><span class="mobile-more-icon">◈</span><span>Carriers</span></a></div><div class="mobile-sheet-language"><span>Language</span><div class="mobile-language-segment"><a>EN</a><a class="active" aria-current="true">PT</a><a>NL</a></div></div><a class="mobile-more-account"><span class="mobile-more-icon">◈</span><span>Change password</span></a><form><button class="mobile-logout"><span class="mobile-more-icon">↗</span><span>Log out</span></button></form></div></details></nav></body></html>''')

@@ -53,7 +53,9 @@ if (!is_file($configFile)) {
     $sendSecurityHeaders(true);
     http_response_code(503);
     header('Content-Type: text/plain; charset=utf-8');
-    exit('fnCtrl is not configured. Contact the system administrator.');
+    // v2.3.0: no session or language file yet, so the browser's preferred language picks the text
+    $accept = strtolower(substr((string)($_SERVER['HTTP_ACCEPT_LANGUAGE'] ?? 'en'), 0, 2));
+    exit(['pt' => 'O fnCtrl não está configurado. Fale com o administrador do sistema.', 'nl' => 'fnCtrl is niet geconfigureerd. Neem contact op met de systeembeheerder.'][$accept] ?? 'fnCtrl is not configured. Contact the system administrator.');
 }
 $GLOBALS['CONFIG'] = require $configFile;
 if (!empty($GLOBALS['CONFIG']['app']['debug'])) { ini_set('display_errors', '1'); }
@@ -78,6 +80,7 @@ session_set_cookie_params(['lifetime'=>0,'path'=>'/','secure'=>true,'httponly'=>
 if (session_status()!==PHP_SESSION_ACTIVE) session_start();
 require_once __DIR__.'/db.php';
 require_once __DIR__.'/helpers.php';
+require_once __DIR__.'/history_text.php';
 require_once __DIR__.'/references.php';
 require_once __DIR__.'/customer_verification.php';
 require_once __DIR__.'/customer_quality.php';

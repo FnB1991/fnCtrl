@@ -1,6 +1,7 @@
 <?php
 declare(strict_types=1);
-$root=dirname(__DIR__);$history=(string)file_get_contents($root.'/app/views/history.php');$map=preg_match('/\$map=\[(.*?)\];/s',$history,$m)?$m[1]:'';
+$root=dirname(__DIR__);// v2.3.0: the event map moved to the shared registry history_event_registry() in app/core/history_text.php
+$history=(string)file_get_contents($root.'/app/core/history_text.php');$map=preg_match('/function history_event_registry\(\).*?\n\}/s',$history,$m)?$m[0]:'';
 $events=['Customer address normalized','Customer verification failed','System update started','System update applied','System update migration_failed','System update failed','System update rolled back','System update maintenance_disabled','2FA enabled','2FA disabled','Trusted device removed','All trusted devices removed','CMR created','Correction','SH Manual Created','Loaded','Loading reverted','Reprint requested','Customer created','Customer updated','Customer active changed','Customers imported','Carrier created','Carrier updated','Carriers imported','User created','User deleted','User profile updated','User permissions changed','User status changed','User role changed','Temporary password generated','Role created','Role renamed','Role deleted','Role permissions changed','Maintenance enabled','Maintenance disabled','Settings changed','Password changed','Logout','Session expired','Login attempts unblocked'];
 foreach($events as $event){$ok=str_contains($map,"'".$event."'");echo ($ok?'PASS ':'FAIL ').'history event mapped: '.$event."\n";if(!$ok)exit(1);}
 

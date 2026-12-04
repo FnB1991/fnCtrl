@@ -1,8 +1,9 @@
+import os  # 2.3.0 (C2): CHROMIUM_PATH picks the browser; empty uses Playwright's own
 from pathlib import Path
 import subprocess
 from playwright.sync_api import sync_playwright
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2]
 CSS = (ROOT / 'public/assets/app.css').read_text()
 
 
@@ -21,7 +22,7 @@ html = render_loading()
 failures = []
 
 with sync_playwright() as pw:
-    browser = pw.chromium.launch(executable_path='/usr/bin/chromium', headless=True, args=['--no-sandbox'])
+    browser = pw.chromium.launch(executable_path=os.environ.get('CHROMIUM_PATH') or None, headless=True, args=['--no-sandbox'])
 
     mobile = browser.new_page(viewport={'width': 390, 'height': 844}, device_scale_factor=1)
     mobile.set_content(html)

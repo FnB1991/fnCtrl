@@ -1,6 +1,6 @@
 <?php
 declare(strict_types=1);
-// v1.9.0 Fase 2: FNCTRL Analytics. The route itself is already gated twice before this file ever loads
+// v1.9.0 phase 2: fnCtrl Analytics. The route itself is already gated twice before this file ever loads
 // (public/index.php checks license_feature('analytics') and require_perm('reports.view')), and can()
 // checks the licence again independently of role/permission -- so by the time execution reaches this
 // line, access is already confirmed both by permission and by licence, for every entry point including a
@@ -38,7 +38,7 @@ if(isset($_GET['load_filter'])){
     if($loaded){$decoded=json_decode((string)$loaded['filters'],true);if(is_array($decoded))$rawFilters=$decoded;}
 }
 $f=report_filters_normalize($rawFilters);
-$compare=report_compare($f);
+$compare=report_compare($f);$lead=report_lead_time($f);
 
 if(isset($_GET['export'])){
     require_perm('reports.export');
@@ -48,7 +48,7 @@ if(isset($_GET['export'])){
 $customers=db()->query("SELECT id,company FROM customers WHERE active=1 ORDER BY company LIMIT 500")->fetchAll(PDO::FETCH_ASSOC);
 $carriers=db()->query("SELECT name FROM carriers WHERE active=1 ORDER BY name LIMIT 500")->fetchAll(PDO::FETCH_ASSOC);
 $savedFilters=report_saved_filters((int)$u['id']);
-// Fase 3: report_pct_label()/report_pct_class() live in app/core/reports.php so this view and the
+// Phase 3: report_pct_label()/report_pct_class() live in app/core/reports.php so this view and the
 // Dashboard's period-comparison panel share one formatting rule instead of two copies.
 $pctLabel=static fn(?float $pct,int $current):string=>report_pct_label($pct,$current);
 $pctClass=static fn(?float $pct):string=>report_pct_class($pct);
@@ -93,7 +93,7 @@ page_header(t('admin_reports'));
 <form method="post" action="<?=h(app_url('reports'))?>" class="report-save-filter">
 <?=csrf_field()?><input type="hidden" name="action" value="save_filter">
 <?php foreach($f as $k=>$v):?><input type="hidden" name="filters[<?=h($k)?>]" value="<?=h((string)$v)?>"><?php endforeach;?>
-<input type="text" name="filter_name" maxlength="80" placeholder="<?=h(t('report_filter_name_placeholder'))?>" required>
+<input type="text" name="filter_name" maxlength="80" placeholder="<?=h(t('report_filter_name_placeholder'))?>" aria-label="<?=h(t('report_filter_name_placeholder'))?>" required>
 <button class="btn btn-secondary btn-sm"><?=h(t('report_save_filter'))?></button>
 </form>
 </div>
@@ -118,6 +118,18 @@ page_header(t('admin_reports'));
 <?php foreach($compare['current']['by_status'] as $status=>$n):?><tr><td><?=h(t('status_'.strtolower($status)))?></td><td class="num"><?=$n?></td></tr><?php endforeach;?>
 </tbody></table></div>
 <p class="muted small"><?=h(t('report_status_formula',['printed'=>t('status_printed'),'pending'=>t('status_pending'),'partial'=>t('status_partial'),'loaded'=>t('status_loaded'),'cancelled'=>t('status_cancelled'),'share'=>t('report_share')]))?></p>
+</section>
+
+<section class="card report-lead-time">
+<h2><?=h(t('report_lead_time_title'))?></h2>
+<?php if($lead['n']===0):?><p class="muted"><?=h(t('report_lead_time_none'))?></p><?php else:?>
+<div class="tablewrap"><table class="grid report-compact-table"><tbody>
+<tr><th scope="row"><?=h(t('report_lead_time_median'))?></th><td class="num"><?=h(report_duration_label($lead['median']))?></td></tr>
+<tr><th scope="row"><?=h(t('report_lead_time_avg'))?></th><td class="num"><?=h(report_duration_label($lead['avg']))?></td></tr>
+<tr><th scope="row"><?=h(t('report_lead_time_24h'))?></th><td class="num"><?=h(number_format((float)$lead['within_24h_pct'],1,'.',','))?>%</td></tr>
+</tbody></table></div>
+<p class="muted small"><?=h(t('report_lead_time_note',['n'=>(string)$lead['n']]))?></p>
+<?php endif;?>
 </section>
 
 <?php if($f['group_by']!==''):?>

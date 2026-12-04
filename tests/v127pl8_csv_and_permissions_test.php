@@ -12,7 +12,7 @@ $checks=[
  'missing Status preserves active state'=>str_contains($import,"array_key_exists('status',\$x)")&&str_contains($import,"'active'=>array_key_exists"),
  'CSV import normalization is source=import and not auto'=>str_contains($import,'customer_record_auto_normalization')&&str_contains($import,"'CSV import','import'")&&str_contains($read('app/core/helpers.php'),"source='web'"),
  'bulk verification setting enforced in endpoint and helper'=>str_contains($index,"setting('customer_bulk_verify','1')!=='1'")&&str_contains($quality,"setting('customer_bulk_verify','1')!=='1'"),
- 'merge actions require customers.merge'=>substr_count($review,"require_perm('customers.merge')")>=2,
+ 'merge actions require the Admin role (2.3.0 F-14: explicit check instead of the uncatalogued customers.merge)'=>substr_count($review,"require_perm(FN_ADMIN_ROLE_ONLY)")>=3,
  // F-14: the <col> width was an inline style="..." attribute, which forced style-src to allow 'unsafe-inline'.
  // It's now the legacy, non-CSS <col width="..."> presentational attribute instead, which CSP's style-src
  // never governs (that only covers the style="..." attribute and <style> elements), so no CSP change needed here.

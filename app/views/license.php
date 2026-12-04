@@ -82,7 +82,7 @@ page_header(t('admin_license'));admin_fnctrl_tabs('license');
 <section class="card lic-card">
   <div class="lic-head"><h2><?= h(t('license_online_title')) ?></h2><?= $pill($onTone, $on['status'] !== '' ? t('license_online_status_' . $on['status']) : t('license_online_status_none')) ?></div>
   <dl class="lic-dl">
-    <?= $row(t('license_online_last_ok'), h((int)$on['ok_at'] > 0 ? (new DateTimeImmutable('@' . (int)$on['ok_at']))->setTimezone(new DateTimeZone('Europe/Amsterdam'))->format('d/m/Y H:i:s') : '—')) ?>
+    <?= $row(t('license_online_last_ok'), h((int)$on['ok_at'] > 0 ? (new DateTimeImmutable('@' . (int)$on['ok_at']))->setTimezone(app_timezone())->format('d/m/Y H:i:s') : '—')) ?>
     <?= $onErr !== '' ? $row(t('license_online_last_error'), '<span class="lic-err">' . h($onErr) . '</span>') : '' ?>
   </dl>
   <p class="field-help"><?= h(t('license_online_help', ['days' => (string)FN_LICENSE_ONLINE_BLOCK_DAYS])) ?></p>
@@ -98,7 +98,8 @@ page_header(t('admin_license'));admin_fnctrl_tabs('license');
     <?= $row(t('phone'), h($sup['phone'] ?? '')) ?>
     <?= ($sup['website'] ?? '') !== '' && preg_match('#^https?://#i', (string)$sup['website']) ? $row(t('license_website'), '<a href="' . h($sup['website']) . '" target="_blank" rel="noopener">' . h(preg_replace('#^https?://#i', '', (string)$sup['website'])) . '</a>') : $row(t('license_website'), h($sup['website'] ?? '')) ?>
     <?= $row(t('license_install_code'), '<code class="license-code" data-copy-text>' . h((string)$s['install_code']) . '</code>') ?>
-    <?= $row(t('license_domain'), '<code>' . h((string)(license_current_host() ?? '')) . '</code>') ?>
+    <?php /* v2.3.0: the internal "host mismatch" marker is explained instead of shown raw */ $licenseHost = (string)(license_current_host() ?? ''); ?>
+    <?= $row(t('license_domain'), $licenseHost === FN_LICENSE_HOST_MISMATCH ? h(t('license_host_mismatch')) : '<code>' . h($licenseHost) . '</code>') ?>
     <?= $row(t('license_version'), h(product_version())) ?>
   </dl>
   <?php if (!license_base_url_configured()): ?><div class="alert warn"><?= h(t('license_base_url_missing')) ?></div><?php endif; ?>

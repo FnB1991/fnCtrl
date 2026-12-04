@@ -5,7 +5,7 @@ declare(strict_types=1);
  * The web installer writes config.php automatically outside public/.
  */
 return [
-    // false = só relatório (Report-Only), usar apenas para diagnóstico
+    // false = report only (Content-Security-Policy-Report-Only); use only for diagnosis
     'csp_enforce' => true,
     'db' => [
         'host' => '127.0.0.1',

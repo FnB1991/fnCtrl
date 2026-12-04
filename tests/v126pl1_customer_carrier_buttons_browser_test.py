@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Localized customer/carrier action buttons must not clip at 1280px."""
+import os  # 2.3.0 (C2): CHROMIUM_PATH picks the browser; empty uses Playwright's own
 from pathlib import Path
 from playwright.sync_api import sync_playwright
 ROOT=Path(__file__).resolve().parents[1]
@@ -23,7 +24,7 @@ def html(labels):
  </tbody></table>
  </main></body></html>'''
 with sync_playwright() as p:
- browser=p.chromium.launch(executable_path='/usr/bin/chromium',headless=True,args=['--no-sandbox'])
+ browser=p.chromium.launch(executable_path=os.environ.get('CHROMIUM_PATH') or None,headless=True,args=['--no-sandbox'])
  page=browser.new_page(viewport={'width':1280,'height':900})
  for lang,labels in LANGS.items():
   page.set_content(html(labels))

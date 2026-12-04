@@ -34,7 +34,7 @@ $names=['en'=>'Check customers','pt'=>'Checar clientes','nl'=>'Klanten controler
 foreach($names as $l=>$n){$L=require "$root/lang/$l.php";check("$l: review is called \"$n\"",($L['customer_review_title']??'')===$n);}
 // 4. merge buttons
 $rev=$read('app/views/customers-review.php');
-check('duplicates: two clear "merge, keep #id" buttons (no hidden selects)',str_contains($rev,"t('customer_merge_keep'")&&!str_contains($rev,'<label class="sr-only"><?=h(t(\'customer_merge_source\'))?><select')&&str_contains($rev,"can('customers.merge')"));
+check('duplicates: two clear "merge, keep #id" buttons (no hidden selects)',str_contains($rev,"t('customer_merge_keep'")&&!str_contains($rev,'<label class="sr-only"><?=h(t(\'customer_merge_source\'))?><select')&&str_contains($rev,'is_admin_role_user($u)'));
 // 6. status pill
 $set=$read('app/views/settings.php');
 check('online verification shows a coloured status (available / paused / unavailable)',str_contains($set,'verification-status-<?=h($vsState)?>')&&str_contains($set,"t('status_available')")&&str_contains($read('public/assets/app.css'),'.verification-status-ok .status-dot{background:#16A34A'));

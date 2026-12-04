@@ -1,4 +1,54 @@
-# fnCtrl — upgrade an existing installation to 2.2.3
+# fnCtrl — upgrade an existing installation to 2.3.0
+
+**2.3.0** is a MINOR release on top of 2.2.3 (see `CHANGELOG.md`). Package: `fnctrl-update-2.2.3-to-2.3.0`. It
+requires exactly **2.2.3** and contains **one SQL migration, `029_security_hardening.sql`**, and **one new
+permission, `loading.manual_entry`**. Apply it with Method A below (the updater runs migration 029 after the files),
+or Method B followed by the update-database page. An installation still on 2.2.2 applies
+`fnctrl-update-2.2.2-to-2.2.3` first (the 2.2.3 section below), then this package.
+
+What migration 029 does (additive, safe to re-run):
+- adds `users.totp_failed` and `users.totp_locked_until` (defaults; existing rows untouched);
+- on an installation that already has users, sets `client_ip_header = cf-connecting-ip`, so the client address is
+  read exactly as before (see "Behaviour changes" below);
+- copies every `loading.confirm` grant (roles and user overrides) to `loading.manual_entry`, so nobody loses manual
+  pallet entry;
+- removes the orphan `admin.label_test` permission rows.
+
+Behaviour changes to know before installing:
+- **Client address behind a proxy.** The `CF-Connecting-IP` header is now used only when "Behind Cloudflare" is ticked
+  in General Settings → System. The migration ticks it for existing installations. If the site is **not** behind
+  Cloudflare, untick it after the upgrade: a direct client could otherwise choose the address used for lockouts and
+  the audit log. Check with your hosting/vhost configuration which header carries the real client address.
+- **Manual pallet entry** is a separate permission. Remove `loading.manual_entry` from roles that must scan labels.
+- **Passwords** are rehashed with Argon2id at each user's next sign-in (automatic). Passwords longer than 128
+  characters are no longer accepted when set.
+- **2FA lock**: 10 wrong codes lock two-step verification for that user for 15 minutes.
+  `php bin/fncontrol-2fa-reset.php <login>` clears it.
+- **Backups**: database dumps made by the updater are pruned after the retention (General Settings → System,
+  default 30 days; the newest three are always kept). Downloading one needs the Admin role and the password. To
+  encrypt them, run `php bin/fncontrol-backup-key.php` **on your own computer**, keep the private key file there, and
+  paste the public key in General Settings → System. Restore with `bin/fncontrol-backup-decrypt.php` (see
+  `ROLLBACK.md` §4).
+- **Licence cron**: while `bin/fncontrol-license-check.php` runs from cron, pages no longer call the licence server.
+- **Outbound** lists the 300 oldest pending shipments; use its search for the others.
+
+Optional new cron job (daily fnCtrl backup, see `INSTALL.md` §7):
+
+    40 2 * * * php /home/<site-user>/htdocs/<site>/bin/fncontrol-backup.php >/dev/null 2>&1
+
+Verify after the upgrade:
+- Footer shows `fnCtrl v2.3.0`; the update-database page shows no pending migration and lists
+  `029_security_hardening.sql`.
+- General Settings → **System health** shows green or amber lines only, each amber line says what to do.
+- `https://<site>/health.php` answers `{"status":"ok"}`.
+- Switch the language to Português and to Nederlands: History, the shipment page and messages show no English (CMR
+  and labels stay English by design).
+- Open a pending shipment: *Scan pallets* is shown (with `loading.confirm`); on a loaded one, *Revert loading*.
+- Roles: `loading.manual_entry` appears in the role matrix and is granted wherever `loading.confirm` was.
+
+---
+
+## 2.2.3
 
 **2.2.3** is a code-only patch on top of 2.2.2 with the fixes from the 2.2.2 functional audit and phase 1 of the 2.2.2
 security review (see `CHANGELOG.md`). Package: `fnctrl-update-2.2.2-to-2.2.3`. It requires exactly **2.2.2**, contains

@@ -1,0 +1,12 @@
+# 2.3.0 (C2): Chromium tests run by CI (job "browser"). Each renders real views through the PHP test fixtures,
+# so no database or web server is needed. One file per line.
+pl4_topbar_search_test.py
+totp_cli_guard_test.py
+v125_customer_carrier_layout_browser_test.py
+v126_dashboard_page_setup_browser_test.py
+v126pl1_customer_carrier_buttons_browser_test.py
+v126pl2_shipments_brand_browser_test.py
+v126pl2_update_search_browser_test.py
+v126pl3_accessibility_browser_test.py
+v126pl3_shipments_menu_browser_test.py
+v126pl6_customer_verify_fragment_browser_test.py

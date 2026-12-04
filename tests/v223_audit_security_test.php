@@ -32,7 +32,7 @@ $GLOBALS['CONFIG'] = ['app' => []];
 $generic = user_error_message(new PDOException("SQLSTATE[23000]: Duplicate entry 'x' for key 'uniq_users_login'"));
 check('F-06: a PDOException is replaced by the generic message with a reference', str_starts_with($generic, 'Something went wrong.') && !str_contains($generic, 'SQLSTATE') && preg_match('/reference: [0-9a-f]{12}\.$/', $generic) === 1);
 check('F-06: a domain RuntimeException keeps its own (translated) message', user_error_message(new RuntimeException(t('admin_role_admin_only'))) === t('admin_role_admin_only'));
-check('F-06: an InvalidArgumentException keeps its message', user_error_message(new InvalidArgumentException('Bad value')) === 'Bad value');
+check('F-06 (2.3.0): an InvalidArgumentException is a programming check, so it is generic too', str_starts_with(user_error_message(new InvalidArgumentException('Bad value')), 'Something went wrong.'));
 check('F-06: an Error (TypeError) is generic', str_starts_with(user_error_message(new TypeError('Argument #1 must be of type string')), 'Something went wrong.'));
 
 // D6
@@ -72,9 +72,8 @@ check('F-03: with readable keys nothing is refused', !admin_2fa_fail_closed_refu
 $auth = $read('app/core/auth.php');
 check('bug 1: must_change_pw exempts session-status, keepalive and csrf-token', str_contains($auth, "!in_array((string)(\$_GET['p']??''),['password','keepalive','session-status','csrf-token'],true)) { flash('warn',t('temporary_password_change'))"));
 $history = $read('app/views/history.php');
-preg_match('/function history_mask_value\(.*?\n}\n/s', $history, $mask);
-check('bug 2: history_mask_value() no longer reads an undefined $key', isset($mask[0]) && !str_contains($mask[0], '$key'));
-check('bug 2: history_value_text() formats cmr_date / planned_pickup_date as dd-mm-yyyy', (bool)preg_match("/function history_value_text\(string \\\$key.*?'cmr_date','planned_pickup_date'.*?date\('d-m-Y'/s", $history));
+check('bug 2 (2.3.0): the History view no longer defines its own value formatter', !str_contains($history, 'function history_mask_value('));
+check('bug 2: history_value_text() formats cmr_date / planned_pickup_date as dd-mm-yyyy', (bool)preg_match("/function history_value_text\(string \\\$key.*?'cmr_date', 'planned_pickup_date'.*?date\('d-m-Y'/s", $read('app/core/history_text.php')));
 $render = $read('app/core/render.php'); $index = $read('public/index.php');
 check('bug 3: sidebar entry and breadcrumb use admin_settings_entry_route()', substr_count($render, 'admin_settings_entry_route()') >= 2 && str_contains($render, "\$p==='settings'?admin_settings_entry_route():\$p"));
 check('bug 3: ?p=settings redirects users without admin.settings to their first tab', str_contains($index, "if(\$p==='settings'){require_login();if(!can('admin.settings')&&admin_settings_entry_route()!=='settings')redirect(app_url(admin_settings_entry_route()));}"));
@@ -87,7 +86,7 @@ check('bug 4: no view renders an inline style="..." attribute (CSP style-src has
 $css = $read('public/assets/app.css'); $light = substr($css, 0, (int)strpos($css, '/* 1.7.0 DM-2 dark theme: BEGIN.'));
 check('bug 4: the replacement classes exist in app.css', str_contains($light, '.report-filter-actions{') && str_contains($light, '.report-save-filter{') && str_contains($light, '.report-filter-delete{') && str_contains($light, '.loading-refresh-actions{'));
 $reports = $read('app/views/reports.php');
-check('bug 5: both Analytics tables use the compact table without the 900px minimum', substr_count($reports, 'class="grid report-compact-table"') === 2 && str_contains($light, '.grid.report-compact-table{min-width:0'));
+check('bug 5: both Analytics tables use the compact table without the 900px minimum', substr_count($reports, 'class="grid report-compact-table"') === 3 /* 2.3.0: + lead time */ && str_contains($light, '.grid.report-compact-table{min-width:0'));
 check('bug 6: new "Customer reused" entries are stored in English', str_contains($read('app/core/shipments.php'), "'Existing customer reused (#'.\$customerId.')'") && !str_contains($read('app/core/shipments.php'), 'cliente existente'));
 check('bug 7: mark_loaded() stores the normalised plate', str_contains($read('app/core/shipments.php'), "\$truckPlate=shipment_plate_normalize((string)(\$d['truck_plate']??''));"));
 check('D1: the empty batch bar takes no space and the bar floats out of the flow', str_contains($light, '.loading-batch-bar.is-empty{display:none}') && str_contains($light, '.loading-batch-bar{position:fixed;') && !str_contains($light, '.loading-batch-bar.is-empty{visibility:hidden}'));
@@ -112,8 +111,8 @@ check('F-11: upload_setting_replace() deletes only a previous file inside storag
 check('F-11: logo / background uploads replace through upload_setting_replace()', str_contains($settings, "upload_setting_replace(\$settingKey,") && str_contains($read('app/views/page-setup.php'), 'upload_setting_replace($key,'));
 $updates = $read('app/core/system_updates.php');
 check('F-13: the manifest size is checked before it is decompressed', (bool)preg_match("/statName\('manifest.json'\).*?1048576.*?getFromName\('manifest.json'\)/s", $updates));
-check('no migration in 2.2.3: latest is still 028', basename((string)max(glob($root . '/sql/migrations/*.sql') ?: [''])) === '028_assign_responsible_permissions.sql');
-check('VERSION is 2.2.3', trim($read('VERSION')) === '2.2.3');
+check('2.2.3 added no migration (028 is the 2.2.2 one; 029 belongs to 2.3.0)', is_file($root . '/sql/migrations/028_assign_responsible_permissions.sql') && count(glob($root . '/sql/migrations/029_*.sql') ?: []) <= 1 && !glob($root . '/sql/migrations/03[0-9]_*.sql'));
+check('VERSION is 2.2.3 or later', version_compare(trim($read('VERSION')), '2.2.3', '>='));
 
 echo $fail === 0 ? "v223 audit/security: all checks passed\n" : "v223 audit/security: $fail check(s) FAILED\n";
 exit($fail === 0 ? 0 : 1);

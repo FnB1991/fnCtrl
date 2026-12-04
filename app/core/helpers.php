@@ -1,5 +1,6 @@
 <?php
 declare(strict_types=1);
+require_once __DIR__ . '/timezone.php';
 require_once __DIR__ . '/product.php';
 require_once __DIR__ . '/license.php'; // v1.4.0-pl6
 
@@ -53,6 +54,8 @@ function resolve_shipment_responsible(array $data, array $actor, string $perm = 
 
 
 function history_display_details(string $details): string {
+    // v2.3.0: the full translation catalogue lives in history_text.php; this stays for callers loaded without it
+    if (function_exists('history_detail_text')) return history_detail_text(['details' => $details]);
     $annotation = '';
     if (preg_match('/\[responsibility:([a-z0-9._-]+)\|recorded:([a-z0-9._-]+)\]/i', $details, $m)) {
         $annotation = t('history_responsibility_detail', ['responsible'=>$m[1], 'recorded_by'=>$m[2]]);
@@ -123,7 +126,7 @@ function csrf_field(): string { return '<input type="hidden" name="_csrf" value=
 function csrf_check(): void {
     if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $t = (string)($_POST['_csrf'] ?? '');
-        if (!hash_equals(csrf_token(), $t)) { http_response_code(419); exit('Invalid CSRF token. Reload and try again.'); }
+        if (!hash_equals(csrf_token(), $t)) { http_response_code(419); header('Content-Type: text/plain; charset=utf-8'); exit(function_exists('t') && isset($GLOBALS['T']) ? t('err_csrf_invalid') : 'Invalid CSRF token. Reload and try again.'); }
     }
 }
 function flash(string $type, string $message): void { $_SESSION['_flash'][] = [$type, $message]; }
@@ -194,8 +197,11 @@ function current_lang(): string {
  * PDOException, which extends RuntimeException and carries table, column and constraint names -- is written to the
  * server log with a reference, and the user sees a generic message with that reference.
  */
+require_once __DIR__ . '/errors.php'; // v2.3.0: FnInternalError
 function user_error_message(Throwable $e, string $context = 'app'): string {
-    if (!($e instanceof PDOException) && ($e instanceof RuntimeException || $e instanceof InvalidArgumentException)) return $e->getMessage();
+    // v2.3.0: only domain errors are shown, and those carry translated text (t()). Internal errors (FnInternalError,
+    // InvalidArgumentException from programming checks, PDOException) are logged with a reference instead.
+    if (!($e instanceof PDOException) && !($e instanceof FnInternalError) && $e instanceof RuntimeException) return $e->getMessage();
     $ref = bin2hex(random_bytes(6));
     error_log('[fnControl][' . $context . '][' . $ref . '] ' . get_class($e) . ': ' . $e->getMessage() . ' @ ' . basename($e->getFile()) . ':' . $e->getLine());
     return t('err_unexpected', ['ref' => $ref]);
@@ -213,7 +219,7 @@ function upload_setting_replace(string $key, string $newRelative): void {
 }
 function t(string $key, array $vars = []): string { global $T; $value=(string)($T[$key] ?? $key); foreach($vars as $k=>$v){$value=str_replace('{'.$k.'}',(string)$v,$value);} return $value; }
 function app_url(string $page = 'dashboard', array $params = []): string { return 'index.php?' . http_build_query(['p'=>$page] + $params); }
-function require_post(): void { if ($_SERVER['REQUEST_METHOD'] !== 'POST') { http_response_code(405); exit('Method not allowed'); } }
+function require_post(): void { if ($_SERVER['REQUEST_METHOD'] !== 'POST') { http_response_code(405); exit(isset($GLOBALS['T']) ? t('err_method_not_allowed') : 'Method not allowed'); } }
 function country_iso_map(): array {
     static $map = [
         'netherlands'=>'NL','the netherlands'=>'NL','nederland'=>'NL','países baixos'=>'NL','holanda'=>'NL',
@@ -239,6 +245,25 @@ function country_name_from_iso(string $iso): string {
     if($iso==='')return '';
     foreach(country_iso_map() as $name=>$code) if($code===$iso) return ucwords($name);
     return '';
+}
+/**
+ * v2.3.0: a country as typed or stored ("Netherlands", "Nederland", "NL") shown in the user's language on screen
+ * ("Países Baixos" in Portuguese). Only names the ISO map knows, or a two-letter code, are translated; anything else is
+ * shown as stored. Printed documents (CMR, labels) keep the stored text. Needs the intl extension, else unchanged.
+ */
+function country_display_name(string $country, string $iso = ''): string {
+    $country = trim($country); $iso = strtoupper(trim($iso));
+    if ($iso === '' || !preg_match('/^[A-Z]{2}$/', $iso)) {
+        $key = mb_strtolower($country);
+        $map = country_iso_map();
+        if (isset($map[$key])) $iso = $map[$key];
+        elseif (preg_match('/^[A-Za-z]{2}$/', $country)) $iso = strtoupper($country);
+        else return $country;
+    }
+    if (!class_exists('Locale')) return $country !== '' ? $country : $iso;
+    $locale = ['en' => 'en', 'pt' => 'pt_BR', 'nl' => 'nl'][function_exists('current_lang') ? current_lang() : 'en'] ?? 'en';
+    $name = (string)Locale::getDisplayRegion('und_' . $iso, $locale);
+    return ($name === '' || $name === $iso || $name === 'Unknown Region') ? ($country !== '' ? $country : $iso) : $name;
 }
 function normalize_address_commas(string $value): string {
     $characters = preg_split('//u', $value, -1, PREG_SPLIT_NO_EMPTY);
@@ -273,16 +298,16 @@ function sh_from_crn(string $crn, ?string $prefix = null): string {
  */
 /** Installed version (VERSION file), e.g. "1.4.0-pl5". */
 function is_amazon_name(string $name): bool { return (bool)preg_match('/amazon|amzn|amz/i', $name); }
-function local_now(): string { return (new DateTimeImmutable('now', new DateTimeZone('Europe/Amsterdam')))->format('Y-m-d H:i:s'); }
+function local_now(): string { return (new DateTimeImmutable('now', app_timezone()))->format('Y-m-d H:i:s'); }
 function local_day_utc_bounds(): array {
-    $tz=new DateTimeZone('Europe/Amsterdam');$utc=new DateTimeZone('UTC');
+    $tz=app_timezone();$utc=new DateTimeZone('UTC');
     $start=(new DateTimeImmutable('today',$tz))->setTimezone($utc);
     $end=$start->modify('+1 day');
     return [$start->format('Y-m-d H:i:s'),$end->format('Y-m-d H:i:s')];
 }
 function fmt_local(?string $utc): string {
     if(!$utc)return '—';
-    try{return (new DateTimeImmutable($utc,new DateTimeZone('UTC')))->setTimezone(new DateTimeZone('Europe/Amsterdam'))->format('d-m-Y H:i');}
+    try{return (new DateTimeImmutable($utc,new DateTimeZone('UTC')))->setTimezone(app_timezone())->format('d-m-Y H:i');}
     catch(Throwable){return $utc;}
 }
 function trusted_proxy_list(?string $configured = null): array {
@@ -295,11 +320,18 @@ function trusted_proxy_list(?string $configured = null): array {
     }
     return array_values(array_unique($valid));
 }
-function client_ip_from_server(array $server, array $trustedProxies): ?string {
+/**
+ * 2.3.0 (security F-04): the forwarded client address (Cloudflare's CF-Connecting-IP) is used only when the installation
+ * says it sits behind Cloudflare (setting client_ip_header = 'cf-connecting-ip') AND the request comes from a trusted
+ * proxy. New installations default to the direct connection address; migration 029 keeps the previous behaviour for
+ * existing installations, so nobody's lockouts or audit addresses change on upgrade.
+ */
+function client_ip_header_mode(): string { $m = function_exists('setting') ? setting('client_ip_header', '') : ''; return $m === 'cf-connecting-ip' ? $m : ''; }
+function client_ip_from_server(array $server, array $trustedProxies, ?string $headerMode = null): ?string {
     $remote = trim((string)($server['REMOTE_ADDR'] ?? ''));
     if ($remote === '' || filter_var($remote, FILTER_VALIDATE_IP) === false) return null;
     $trusted = array_map('strtolower', $trustedProxies);
-    if (in_array(strtolower($remote), $trusted, true)) {
+    if (($headerMode ?? client_ip_header_mode()) === 'cf-connecting-ip' && in_array(strtolower($remote), $trusted, true)) {
         $forwarded = trim((string)($server['HTTP_CF_CONNECTING_IP'] ?? ''));
         if ($forwarded !== '' && filter_var($forwarded, FILTER_VALIDATE_IP) !== false) return $forwarded;
     }
@@ -314,10 +346,10 @@ function client_ip_info(?array $server = null): array {
     return ['remote_addr' => $remote !== '' && filter_var($remote, FILTER_VALIDATE_IP) !== false ? $remote : '—',
         'trusted_proxy' => $isTrusted, 'client_ip' => client_ip_from_server($server, $trusted) ?? '—'];
 }
-function client_ip(?array $server = null, ?array $trustedProxies = null): ?string {
+function client_ip(?array $server = null, ?array $trustedProxies = null, ?string $headerMode = null): ?string {
     $server ??= $_SERVER;
     $trustedProxies ??= trusted_proxy_list();
-    return client_ip_from_server($server, $trustedProxies);
+    return client_ip_from_server($server, $trustedProxies, $headerMode);
 }
 
 /**
@@ -345,9 +377,18 @@ function history_ip_for_storage(?string $ip): ?string {
 }
 /** All retention rules in one place: login attempts 30 days, expired trusted devices. History IPs are
  *  truncated at write time (history_ip_for_storage()) and need no later cleanup; see the note above. */
+/** 2.3.0 (M1): days after which a printed, not loaded shipment counts as overdue (Settings, 1-60, default 2). */
+function stale_pending_days(): int {
+    $d=(int)setting('stale_pending_days','2');
+    return max(1,min(60,$d?:2));
+}
 function privacy_housekeeping(): void {
     try { db()->exec("DELETE FROM login_attempts WHERE created_at < UTC_TIMESTAMP() - INTERVAL 30 DAY"); } catch (Throwable $e) {}
     try { db()->exec("DELETE FROM trusted_devices WHERE expires_at < UTC_TIMESTAMP()"); } catch (Throwable $e) { /* migration 015 may not have run yet */ }
+    // 2.3.0 (S3): sessions nobody used for 2 days are past every session limit (at most 24 hours) and are removed
+    try { db()->exec("DELETE FROM user_sessions WHERE last_seen_at < UTC_TIMESTAMP() - INTERVAL 2 DAY"); } catch (Throwable $e) {}
+    // 2.3.0 (F-05): backups past their retention are removed even when no new backup is made
+    try { require_once __DIR__ . '/backup_crypto.php'; backup_prune(dirname(__DIR__, 2) . '/storage/backups', backup_retention_days()); } catch (Throwable $e) {}
 }
 /** Runs privacy_housekeeping() at most once a day from normal traffic; bin/fncontrol-housekeeping.php covers idle days via cron. */
 function privacy_housekeeping_daily(): void {
@@ -400,8 +441,10 @@ function password_fold_for_weak_check(string $pw): string {
     $folded = strtolower(str_replace(['_','-','.',' '],'',$pw));
     return strtr($folded, ['0'=>'o','1'=>'i','3'=>'e','4'=>'a','5'=>'s','7'=>'t','@'=>'a','$'=>'s']);
 }
+require_once __DIR__ . '/passwords.php'; // 2.3.0 (F-08): fn_password_hash() and friends
 function password_problem(string $pw): ?string {
     if (strlen($pw) < 10) return t('password_too_short');
+    if (strlen($pw) > FN_PASSWORD_MAX_LENGTH) return t('password_too_long', ['max' => FN_PASSWORD_MAX_LENGTH]);
     if (!preg_match('/[A-Za-z]/',$pw) || !preg_match('/[0-9]/',$pw)) return t('password_letters_numbers');
     $folded = password_fold_for_weak_check($pw);
     foreach (FN_WEAK_PASSWORDS as $weak) { if ($folded === password_fold_for_weak_check($weak)) return t('password_too_common'); }
@@ -432,7 +475,7 @@ function pallet_token(string $code): string {
  */
 function sh_manual_next(PDO $pdo): string {
     if(!$pdo->inTransaction())throw new LogicException('sh_manual_next() must run inside the shipment transaction');
-    $period=(new DateTimeImmutable('now',new DateTimeZone('Europe/Amsterdam')))->format('ym');
+    $period=(new DateTimeImmutable('now',app_timezone()))->format('ym');
     $prefix=setting('sh_prefix','NL');
     $pdo->prepare('INSERT IGNORE INTO sh_counters(period,last_no) VALUES(?,0)')->execute([$period]);
     $q=$pdo->prepare('SELECT last_no FROM sh_counters WHERE period=? FOR UPDATE');$q->execute([$period]);$n=(int)$q->fetchColumn()+1;

@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
+import os  # 2.3.0 (C2): CHROMIUM_PATH picks the browser; empty uses Playwright's own
 from pathlib import Path
 from playwright.sync_api import sync_playwright
 ROOT=Path(__file__).resolve().parents[1]
 CSS=(ROOT/'public/assets/app.css').read_text()
 JS=(ROOT/'public/assets/system-update.js').read_text()
 with sync_playwright() as p:
- b=p.chromium.launch(executable_path='/usr/bin/chromium',headless=True,args=['--no-sandbox'])
+ b=p.chromium.launch(executable_path=os.environ.get('CHROMIUM_PATH') or None,headless=True,args=['--no-sandbox'])
  page=b.new_page(viewport={'width':1280,'height':900})
  page.set_content(f'''<!doctype html><html><head><style>{CSS}</style></head><body>
  <button data-open-update-dialog>Apply</button>

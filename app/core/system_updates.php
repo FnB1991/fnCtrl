@@ -1,5 +1,7 @@
 <?php
 declare(strict_types=1);
+// v2.3.0: FnInternalError (also in errors.php); declared here so the updater runs on its own, without other core files
+if (!class_exists('FnInternalError', false)) { class FnInternalError extends RuntimeException {} }
 
 class UpdateMigrationFailure extends RuntimeException {}
 /** 1C.2: the files were restored and verified, but the history entry could not be persisted (maintenance stays on). */
@@ -116,7 +118,7 @@ function update_integrity_baseline(string $version): array
             $sha = @hash_file('sha256', $f->getPathname());
             if ($sha === false) {
                 // An empty hash must never enter the baseline: stop before either CHECKSUMS file is written.
-                throw new RuntimeException('cannot hash ' . $rel);
+                throw new FnInternalError('cannot hash ' . $rel);
             }
             $lines[] = $sha . '  ' . $rel;
         }

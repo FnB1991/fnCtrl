@@ -1,0 +1,120 @@
+<?php
+declare(strict_types=1);
+/*
+ * 2.3.0 (security F-05): encrypted, pruned database backups.
+ *
+ * A backup holds every table: password hashes, the QR signing secret, the licence and the audit history. When the
+ * setting backup_public_key holds an X25519 public key, each new backup is encrypted to it, so a copy taken from the
+ * server is useless without the private key, which is kept OFF the server (bin/fncontrol-backup-key.php creates the
+ * pair; bin/fncontrol-backup-decrypt.php restores a .sql.gz on the machine that holds the private key).
+ *
+ * File format (".sql.gz.fncb"): "FNCB1" | sealed box of the 32-byte stream key (80 bytes) | secretstream header (24 bytes)
+ * | chunks, each a 4-byte big-endian length followed by that many bytes of XChaCha20-Poly1305 secretstream output; the last
+ * chunk carries the FINAL tag, so a truncated file is detected.
+ *
+ * Retention: backups older than backup_retention_days (default 30) are removed when a new one is made, but the newest
+ * three are always kept.
+ */
+const FN_BACKUP_MAGIC = 'FNCB1';
+const FN_BACKUP_CHUNK = 65536;
+const FN_BACKUP_KEEP_NEWEST = 3;
+// 2.3.0 (M4): "cmr-scheduled-" backups come from bin/fncontrol-backup.php (cron)
+const FN_BACKUP_NAME_RE = '/^cmr-(before-migrations|scheduled)-[0-9A-Za-z-]+\.sql\.gz(\.fncb)?$/';
+
+function backup_crypto_available(): bool
+{
+    return function_exists('sodium_crypto_box_seal') && function_exists('sodium_crypto_secretstream_xchacha20poly1305_init_push');
+}
+
+/** The configured public key (32 raw bytes), or null when backups are not encrypted. */
+function backup_public_key(?string $configured = null): ?string
+{
+    $b64 = trim($configured ?? (function_exists('setting') ? setting('backup_public_key', '') : ''));
+    if ($b64 === '') return null;
+    $raw = base64_decode($b64, true);
+    return ($raw !== false && strlen($raw) === 32) ? $raw : null;
+}
+
+function backup_public_key_valid(string $b64): bool
+{
+    return trim($b64) === '' || backup_public_key($b64) !== null;
+}
+
+/** Encrypts $src into $dst for the holder of the secret key that matches $publicKey. */
+function backup_encrypt_file(string $src, string $dst, string $publicKey): void
+{
+    if (!backup_crypto_available()) throw new FnInternalError('sodium is not available for backup encryption');
+    $in = fopen($src, 'rb'); $out = fopen($dst, 'xb');
+    if (!$in || !$out) throw new FnInternalError('backup encryption: cannot open files');
+    try {
+        $key = sodium_crypto_secretstream_xchacha20poly1305_keygen();
+        [$state, $header] = sodium_crypto_secretstream_xchacha20poly1305_init_push($key);
+        fwrite($out, FN_BACKUP_MAGIC . sodium_crypto_box_seal($key, $publicKey) . $header);
+        sodium_memzero($key);
+        $chunk = fread($in, FN_BACKUP_CHUNK);
+        while (true) {
+            $next = feof($in) ? '' : (string)fread($in, FN_BACKUP_CHUNK);
+            $last = $next === '' && feof($in);
+            $c = sodium_crypto_secretstream_xchacha20poly1305_push($state, (string)$chunk, '', $last ? SODIUM_CRYPTO_SECRETSTREAM_XCHACHA20POLY1305_TAG_FINAL : SODIUM_CRYPTO_SECRETSTREAM_XCHACHA20POLY1305_TAG_MESSAGE);
+            fwrite($out, pack('N', strlen($c)) . $c);
+            if ($last) break;
+            $chunk = $next;
+        }
+    } finally { fclose($in); fclose($out); }
+}
+
+/** Decrypts a .fncb file with the 64-byte X25519 key pair (secret key + public key). */
+function backup_decrypt_file(string $src, string $dst, string $keyPair): void
+{
+    if (!backup_crypto_available()) throw new FnInternalError('sodium is not available for backup decryption');
+    $in = fopen($src, 'rb');
+    if (!$in) throw new FnInternalError('backup decryption: cannot open ' . $src);
+    $out = null;
+    try {
+        if (fread($in, 5) !== FN_BACKUP_MAGIC) throw new FnInternalError('not an fnCtrl encrypted backup');
+        $key = sodium_crypto_box_seal_open((string)fread($in, 32 + SODIUM_CRYPTO_BOX_SEALBYTES), $keyPair);
+        if ($key === false) throw new FnInternalError('this key does not open the backup');
+        $state = sodium_crypto_secretstream_xchacha20poly1305_init_pull((string)fread($in, SODIUM_CRYPTO_SECRETSTREAM_XCHACHA20POLY1305_HEADERBYTES), $key);
+        $out = fopen($dst, 'xb');
+        if (!$out) throw new FnInternalError('backup decryption: cannot create ' . $dst);
+        $final = false;
+        while (!$final) {
+            $len = fread($in, 4);
+            if ($len === false || strlen($len) !== 4) throw new FnInternalError('backup is truncated');
+            $n = unpack('N', $len)[1];
+            if ($n < 17 || $n > FN_BACKUP_CHUNK + 17) throw new FnInternalError('backup is damaged');
+            $res = sodium_crypto_secretstream_xchacha20poly1305_pull($state, (string)fread($in, $n));
+            if ($res === false) throw new FnInternalError('backup is damaged or was changed');
+            [$plain, $tag] = $res;
+            fwrite($out, $plain);
+            $final = $tag === SODIUM_CRYPTO_SECRETSTREAM_XCHACHA20POLY1305_TAG_FINAL;
+        }
+        if (fread($in, 1) !== '') throw new FnInternalError('backup has data after its end');
+    } catch (Throwable $e) {
+        if ($out) { fclose($out); $out = null; @unlink($dst); }
+        throw $e;
+    } finally { fclose($in); if ($out) fclose($out); }
+}
+
+/** Removes backups older than $days, always keeping the newest FN_BACKUP_KEEP_NEWEST. Returns how many were removed. */
+function backup_prune(string $dir, int $days, ?int $now = null): int
+{
+    $now ??= time();
+    $files = [];
+    foreach (glob(rtrim($dir, '/') . '/cmr-*') ?: [] as $f) {
+        if (is_file($f) && preg_match(FN_BACKUP_NAME_RE, basename($f))) $files[$f] = (int)filemtime($f);
+    }
+    arsort($files);
+    $removed = 0; $i = 0;
+    foreach ($files as $f => $mtime) {
+        if ($i++ < FN_BACKUP_KEEP_NEWEST) continue;
+        if ($mtime < $now - max(1, $days) * 86400 && @unlink($f)) $removed++;
+    }
+    return $removed;
+}
+
+function backup_retention_days(): int
+{
+    $d = function_exists('setting') ? (int)setting('backup_retention_days', '30') : 30;
+    return max(1, min(3650, $d ?: 30));
+}

@@ -10,7 +10,7 @@ $shipments=(string)file_get_contents($root.'/app/core/shipments.php');
 $check('actual loaded_at is supplied UTC and recorded timestamp uses UTC_TIMESTAMP',str_contains($shipments,'loaded_at=?,loaded_recorded_at=UTC_TIMESTAMP()'));
 $check('revert clears loaded_recorded_at',str_contains($shipments,'loaded_recorded_at=NULL'));
 $check('history includes actual and recorded timestamps',str_contains($shipments,"'loaded_at'=>")&&str_contains($shipments,"'loaded_recorded_at'=>"));
-$check('loading validates Amsterdam input, future tolerance, print time and seven-day window',str_contains($shipments,"new DateTimeZone('Europe/Amsterdam')")&&str_contains($shipments,"modify('+5 minutes')")&&str_contains($shipments,"modify('-7 days')")&&str_contains($shipments,'$loadedUtc<$printedAt'));
+$check('loading validates local (app timezone) input, future tolerance, print time and seven-day window',str_contains($shipments,'$localZone=app_timezone()')&&str_contains($shipments,"modify('+5 minutes')")&&str_contains($shipments,"modify('-7 days')")&&str_contains($shipments,'$loadedUtc<$printedAt'));
 $loading=(string)file_get_contents($root.'/app/views/loading.php');
 $check('loading dialog exposes required datetime-local input and review summary',str_contains($loading,'type="datetime-local"')&&str_contains($loading,'name="loaded_at_local"')&&str_contains($loading,'data-review-loaded-at'));
 $js=(string)file_get_contents($root.'/public/assets/app.js');

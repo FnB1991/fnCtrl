@@ -24,6 +24,7 @@ function uuidv4():string{return bin2hex(random_bytes(16));}
 function db_column_exists(string $t,string $c):bool{return false;}
 function add_history(?string $sh,string $type,mixed ...$r):string{db()->prepare('INSERT INTO history(sh,event_type) VALUES(?,?)')->execute([$sh,$type]);return 'x';}
 require "$root/app/core/shipments.php";
+date_default_timezone_set('Europe/Amsterdam'); // 2.3.0: as bootstrap does with the default app.timezone
 $now=(new DateTimeImmutable('now',new DateTimeZone('Europe/Amsterdam')))->format('Y-m-d\TH:i');
 $base=['loaded_carrier'=>'DSV','truck_plate'=>'','load_notes'=>'','loaded_at_local'=>$now];
 $e='none';try{mark_loaded('S1',$base);}catch(RuntimeException $x){$e=$x->getMessage();}

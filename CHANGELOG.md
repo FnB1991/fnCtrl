@@ -1,5 +1,99 @@
 # Changelog
 
+## 2.3.0
+
+MINOR release. Package: `2.2.3 → 2.3.0`. **One migration (`029_security_hardening.sql`), one new permission
+(`loading.manual_entry`, granted wherever `loading.confirm` is granted today).** Scope approved by Felipe on
+2026-12-04: full interface translation, the 2.2.3 improvement analysis (V1–V5, U1–U6, S1–S3, C1–C4, M1–M5), the rest
+of the 2.2.2 audit (bugs 8–9, D3–D5, D7–D11, navigation suggestions) and phases 2–3 of the 2.2.2 security review.
+CMR and pallet labels stay in English by design (international document). Text typed by users is not translated.
+
+### Language
+- **History in the selected language.** One event registry (`app/core/history_text.php`) gives every event a
+  translated label and category; stored English details (and legacy Portuguese ones) are rebuilt from a template
+  catalogue in the reader's language, and before/after values are translated. Used by History, the shipment page and
+  search. Stored rows are never rewritten (history stays append-only, in English).
+- The History event filter is a translated list instead of free English text.
+- Hard-coded English exceptions, flash messages, JSON errors and plain error pages moved to the language files.
+  Internal errors (`FnInternalError`, `InvalidArgumentException`) are logged with a reference and never shown raw.
+- Scripts read their texts from a per-page catalogue (`#fn-i18n`, a JSON block the CSP allows).
+- Countries are shown in the user's language from the ISO code on screens (documents keep the stored text).
+- The search page heading names the query (U4). The licence page explains the host-mismatch marker.
+- `tests/v230_i18n_test.php`: registry coverage, PT/NL rendering and a static guard against literal messages.
+
+### Data quality
+- **V1**: consignee street, postcode/city and country are required on the server; gross weight must be above zero
+  and net weight not above gross weight.
+- **V2**: one operating time zone (`app_timezone()`, from `config.php` `app.timezone`) instead of 24 hard-coded
+  `Europe/Amsterdam`; the installer applies the chosen zone.
+- **V3**: a CMR correction is refused when someone else changed the shipment after the form was opened (expected
+  revision and last change).
+- **V4**: length limits that match the database columns, so long values give a message instead of a database error.
+- **V5**: an invalid date in the Shipments filter is ignored instead of causing an error page.
+
+### Layout and navigation
+- **D3/U1**: compact cards from 600 px (Shipments up to 1100 px, Outbound 600–899 px, Customers and Carriers two per
+  row). **D5**: revision beside the SH; card actions left-aligned.
+- **D4**: on phones the theme switch is in the More sheet, so the search keeps the full top bar.
+- **D7**: cancelling from the shipment page uses the same confirmation dialog as the list.
+- **D8**: pallet status reads Scanned / Not scanned; the scanner is shown by display name.
+- **D9**: Users page lists users first; "Recent failed sign-in attempts". **D10/D11**: top actions stay right;
+  sidebar buttons keep their ghost style; the password key has a label.
+- **U2**: Outbound shows the 300 oldest pending shipments with a search field and a count note (it used to render and
+  refresh every pending shipment).
+- **U3**: after signing in (and 2FA) the user returns to the page they asked for (validated, same-site only).
+- **U5**: History filters fold away on phones. **U6**: missing labels on Outbound checkboxes and the Analytics filter
+  name.
+- **Shipment page as a hub**: *Scan pallets* (with `loading.confirm`) and *Revert loading* (reason required, logged as
+  "Loading reverted"; the function existed since 1.x but had no screen). The print page offers *Next: scan pallets*.
+  The shipment page still never confirms a loading by itself.
+- **Search** opens the shipment of an exact pallet code.
+- Audit **bug 8**: admins see that 2FA is required for them; "server terminal" instead of "VM terminal".
+
+### Operations
+- **M1**: "Overdue" starts after a configurable number of days (General Settings → System, default 2); the Dashboard
+  shows the real count and links to a new Shipments filter.
+- **M2**: General Settings → **System health**: PHP, pending migrations, licence cron, housekeeping, latest backup and
+  its encryption, free disk space, storage permissions and sodium, each with what to do.
+- **M3**: `health.php` answers `{"status":"ok"}` (200) or `{"status":"unavailable"}` (503) for uptime monitors. It
+  starts no session and reveals no version.
+- **M4**: optional `bin/fncontrol-backup.php` for a daily `cmr-scheduled-*` backup (encrypted and pruned like the
+  others). The hosting panel backups remain the main copy.
+- **M5**: Analytics shows the median and average time from CMR print to loading and the share loaded within 24 hours.
+
+### Security (2.2.2 review, phases 2 and 3)
+- **F-04**: `CF-Connecting-IP` is used only in Cloudflare mode (General Settings → System). Migration 029 keeps it on
+  for existing installations, so lockouts and audit addresses do not change on upgrade; new installations start with
+  the direct address.
+- **F-05**: backups can be encrypted to an offline X25519 key (`bin/fncontrol-backup-key.php`,
+  `bin/fncontrol-backup-decrypt.php`; sealed box + XChaCha20-Poly1305 secretstream, truncation detected). Backups
+  older than the retention (default 30 days) are removed, keeping the newest three. Download is POST, Admin role only,
+  password confirmed, and logged.
+- **F-07**: 10 wrong 2FA codes lock two-step verification for that user for 15 minutes (stored per user, not per
+  session). `bin/fncontrol-2fa-reset.php` clears the lock.
+- **F-08**: Argon2id (bcrypt cost 12 where Argon2id is missing); hashes are upgraded at the next sign-in; passwords
+  are limited to 128 characters; the unknown-login dummy hash uses the current algorithm.
+- **F-09**: new permission `loading.manual_entry` for typing a pallet code by hand (no signed label token),
+  enforced on the server. Migration 029 grants it wherever `loading.confirm` is granted.
+- **F-10**: while the licence cron runs, page requests no longer call the licence server.
+- **F-12/S1**: the privacy statement matches what is stored (IP shortened at write, kept with the log), and names the
+  licence data, legal basis, retention and a configurable supervisory authority.
+- **F-14**: customer review and merge use an explicit Admin-role check.
+- **F-15**: GitHub Actions pinned to commit SHAs; Dependabot keeps them (and PHPStan) current.
+- **F-16**: `third_party.json` records every bundled library file with its SHA-256 (FPDF 1.9, PHP QR Code 1.1.4,
+  jsQR 1.4.0 identical to npm, Inter); `bin/fncontrol-third-party.php` checks them in CI.
+- **S2**: recent searches are kept per user and cleared at sign-out. **S3**: sessions unused for 2 days are removed.
+- Audit **bug 9**: the dead label-test view and its orphan permission rows are removed.
+
+### Engineering
+- **C1**: PHPStan 2.3.7 (pinned) runs in CI and a missing analyser fails the run (`FN_REQUIRE_TOOLS`). Six findings
+  fixed; one closure false positive ignored by identifier.
+- **C2**: a CI job runs the current Chromium tests (`tests/browser-tests.txt`). Eight tests written for replaced
+  screens, which already failed on 2.2.3, moved to `tests/browser-legacy/` with the reason for each.
+- **C3**: user-visible messages come from the language files (see Language).
+- **C4**: Portuguese code comments translated; `FnInternalError`, passwords, time zone and backup crypto in small
+  files that load on their own.
+
 ## 2.2.3
 
 Patch release, code only: **no migration, no new permission**. Package: `2.2.2 → 2.2.3`. Fixes from the 2.2.2

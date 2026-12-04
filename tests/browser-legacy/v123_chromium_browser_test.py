@@ -1,8 +1,9 @@
+import os  # 2.3.0 (C2): CHROMIUM_PATH picks the browser; empty uses Playwright's own
 from pathlib import Path
 import subprocess
 from playwright.sync_api import sync_playwright
 
-ROOT=Path(__file__).resolve().parents[1]
+ROOT=Path(__file__).resolve().parents[2]
 ASSETS=ROOT/'public/assets'
 CSS=(ASSETS/'app.css').read_text()
 APP=(ASSETS/'app.js').read_text()
@@ -21,7 +22,7 @@ def fixture_html(view):
 
 failures=[]
 with sync_playwright() as pw:
-    browser=pw.chromium.launch(executable_path='/usr/bin/chromium',headless=True,args=['--no-sandbox'])
+    browser=pw.chromium.launch(executable_path=os.environ.get('CHROMIUM_PATH') or None,headless=True,args=['--no-sandbox'])
     context=browser.new_context()
     for view in ['dashboard','loading','new']:
         page=context.new_page()

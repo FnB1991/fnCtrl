@@ -1,5 +1,6 @@
 <?php
 declare(strict_types=1);
+require_once __DIR__ . '/passwords.php';
 require_once __DIR__ . '/license.php'; // v1.4.0-pl6
 
 function current_user(): ?array {
@@ -26,6 +27,20 @@ function destroy_user_session(bool $expired=false): void {
     if(ini_get('session.use_cookies')) { $p=session_get_cookie_params(); setcookie(session_name(),'',time()-42000,$p['path'],$p['domain'],$p['secure'],$p['httponly']); }
     if(session_status()===PHP_SESSION_ACTIVE) session_destroy();
 }
+/** 2.3.0 (U3): the page to return to after signing in, as a relative "index.php?..." link (never another site). */
+function login_return_target(string $raw): string {
+    if ($raw === '' || strlen($raw) > 500 || !preg_match('#^index\.php(\?[A-Za-z0-9_\-.%=&+]*)?$#D', $raw)) return 'index.php';
+    parse_str((string)parse_url($raw, PHP_URL_QUERY), $q);
+    if (in_array((string)($q['p'] ?? ''), ['session-status', 'keepalive', 'csrf-token', 'loading-data', 'logout'], true) || isset($q['auto'])) return 'index.php';
+    return $raw;
+}
+/** 2.3.0 (U3): "next" parameter for a redirect to the login page, taken from the current GET request. */
+function login_return_param(): string {
+    if (($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'GET' || basename((string)($_SERVER['SCRIPT_NAME'] ?? '')) !== 'index.php') return '';
+    $q = $_GET; unset($q['lang']);
+    $target = login_return_target($q ? 'index.php?' . http_build_query($q) : 'index.php');
+    return $target === 'index.php' ? '' : '&next=' . rawurlencode($target);
+}
 function enforce_session_lifetime(): void {
     if (empty($_SESSION['uid'])) return;
     [$idle,$absolute]=session_limits(); $now=time();
@@ -33,7 +48,7 @@ function enforce_session_lifetime(): void {
     if (($now-$last)>=$idle || ($now-$login)>=$absolute) {
         $lang=(string)($_SESSION['lang']??'en'); destroy_user_session(true);
         if ((($_GET['auto']??'')==='1') || (($_GET['p']??'')==='session-status') || ((($_SERVER['REQUEST_METHOD']??'GET')==='POST') && str_contains((string)($_SERVER['HTTP_ACCEPT']??''),'application/json'))) { http_response_code(401); header('Content-Type: application/json'); echo json_encode(['ok'=>false,'expired'=>true,'remaining_seconds'=>0]); exit; }
-        redirect('login.php?expired=1&lang='.rawurlencode(in_array($lang,['en','pt','nl'],true)?$lang:'en'));
+        redirect('login.php?expired=1&lang='.rawurlencode(in_array($lang,['en','pt','nl'],true)?$lang:'en').login_return_param());
     }
     $automatic = (($_GET['auto'] ?? '') === '1');
     if (!$automatic) $_SESSION['last_activity']=$now;
@@ -88,7 +103,7 @@ function session_rotate_after_password_change(int $userId): void {
 function require_login(): array {
     enforce_session_lifetime();
     $u=current_user();
-    if (!$u) redirect('login.php');
+    if (!$u) { $next=login_return_param(); redirect('login.php'.($next!==''?'?'.ltrim($next,'&'):'')); }
     // v2.2.3: the background endpoints (session timer poll, keep-alive, CSRF renewal) are exempt, as they already are for
     // the 2FA enrolment check below. Before, the session-status poll on the password page got a 302 every second, the
     // JSON parse failed in the browser and each poll stacked one more "change your temporary password" message.
@@ -212,8 +227,8 @@ function attempt_login(string $login,string $password,bool $adminOnly=false): ?s
     }
 
     $st=db()->prepare('SELECT * FROM users WHERE login=?'); $st->execute([$login]); $u=$st->fetch();
-    $dummy='$2y$10$usesomesillystringfore7hnbRJHxXVLeakoG8K30oukPsA.ztMG';
-    $validPassword=password_verify($password,(string)($u['password_hash']??$dummy));
+    // 2.3.0 (F-08): the dummy hash uses the current algorithm, so unknown logins take as long as known ones
+    $validPassword=password_verify($password,(string)($u['password_hash']??fn_password_dummy_hash()));
     if (!$u || !(int)$u['active'] || !empty($u['deleted_at']) || !$validPassword || ($u['locked_until'] && strtotime($u['locked_until'].' UTC')>time()) || ($adminOnly && ($u['role']??'')!=='admin')) {
         login_attempt_record($ip,$login,false);
         login_record_threshold_events($ip,$login);
@@ -224,6 +239,8 @@ function attempt_login(string $login,string $password,bool $adminOnly=false): ?s
         }
         return t('wrong_login_password');
     }
+    // 2.3.0 (F-08): upgrade an older hash (bcrypt cost 10) to the current algorithm while the plain password is at hand
+    if (fn_password_needs_rehash((string)$u['password_hash'])) { try { db()->prepare('UPDATE users SET password_hash=? WHERE id=?')->execute([fn_password_hash($password), (int)$u['id']]); } catch (Throwable $e) { error_log('[fnControl][auth] password rehash failed: ' . $e->getMessage()); } }
     // v2.2.3 (security F-03): admin two-step verification fails closed. When the policy requires it but this server cannot
     // store or read 2FA keys (sodium missing, storage/secrets unreadable), an admin is refused instead of signed in with the
     // password alone. Escape hatch for the server operator only: 'admin_2fa_fail_open' => true under 'app' in config.php.
@@ -255,7 +272,7 @@ function logout_user(): void { destroy_user_session(false); redirect('login.php'
 
 
 function permission_catalog(): array {
-    return ['dashboard.view','shipments.view','shipments.create','shipments.assign_responsible','shipments.print','shipments.correct','shipments.cancel','shipments.export','loading.view','loading.confirm','loading.assign_responsible','customers.view','customers.edit','customers.export','carriers.view','carriers.edit','carriers.export','history.view','reports.view','reports.export','admin.users','admin.settings','admin.updates','admin.database','admin.integrity','admin.page_setup'];
+    return ['dashboard.view','shipments.view','shipments.create','shipments.assign_responsible','shipments.print','shipments.correct','shipments.cancel','shipments.export','loading.view','loading.confirm','loading.assign_responsible','loading.manual_entry','customers.view','customers.edit','customers.export','carriers.view','carriers.edit','carriers.export','history.view','reports.view','reports.export','admin.users','admin.settings','admin.updates','admin.database','admin.integrity','admin.page_setup'];
 }
 function permission_default(string $role, string $perm): bool {
     if ($role === 'admin') return true;
@@ -280,6 +297,7 @@ function permission_dependencies(string $perm): array {
     if ($perm === 'loading.confirm') return ['loading.view'];
     if ($perm === 'shipments.assign_responsible') return ['shipments.create'];
     if ($perm === 'loading.assign_responsible') return ['loading.confirm'];
+    if ($perm === 'loading.manual_entry') return ['loading.confirm']; // 2.3.0 (F-09)
     if ($perm === 'reports.export') return ['reports.view'];
     return [];
 }
@@ -362,9 +380,16 @@ function enforce_maintenance_access(): void {
     if($jsonRequest){http_response_code(503);header('Retry-After: 60');header('Content-Type: application/json; charset=utf-8');echo json_encode(['ok'=>false,'error'=>t('maintenance_unavailable')]);exit;}
     redirect('login.php?maintenance=1');
 }
+/**
+ * 2.3.0 (security F-14): customer review and merge are Admin-role actions. They used to be checked as the permissions
+ * customers.review / customers.merge, which are not in permission_catalog() and so worked only because can() denies
+ * unknown keys for everyone but Admin. The explicit check below says what is meant and cannot be opened by a catalog change.
+ */
+const FN_ADMIN_ROLE_ONLY = '@admin-role';
+function is_admin_role_user(?array $u = null): bool { $u ??= current_user(); return is_array($u) && ($u['role'] ?? '') === 'admin' && license_perm_allowed('customers.review'); }
 function require_perm(string $perm): array {
     $u=require_login();
-    if (!can($perm)) {
+    if ($perm === FN_ADMIN_ROLE_ONLY ? !is_admin_role_user($u) : !can($perm)) {
         http_response_code(403);
         if (str_contains((string)($_SERVER['HTTP_ACCEPT']??''),'application/json')) { header('Content-Type: application/json; charset=utf-8'); echo json_encode(['ok'=>false,'error'=>t('permission_denied')]); exit; }
         page_header(t('forbidden')); echo '<div class="alert error">'.h(t('permission_denied')).'</div>'; page_footer(); exit;

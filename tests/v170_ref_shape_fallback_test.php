@@ -61,7 +61,7 @@ check('sh_from_reference_tail: short remainder after the date is zero-padded to 
 check('sh_from_reference_tail: no parseable date -> whole normalized reference is used, still padded/truncated to 6', sh_from_reference_tail('AB12', 'BE') === 'BE' . $today . '00AB12');
 
 // 3) end to end through validate_shipment(): the fallback applies, and only to references that still have the shape
-$base = ['company' => 'X', 'pallets' => '1', 'ctn' => '1', 'gross_kg' => '1', 'po' => []];
+$base = ['company' => 'X', 'street' => 'S 1', 'postcode_city' => '1000 AA', 'country' => 'Netherlands', 'pallets' => '1', 'ctn' => '1', 'gross_kg' => '1', 'po' => []];
 [$e1, $r1, $sh1] = validate_shipment($base + ['crn' => [1 => '2611NNR370011']]);
 check('exact match: unaffected, SH from sh_from_reference() as before', $e1 === [] && $sh1 === 'NL2611370011' && $r1[0]['ref_type'] === 'crn');
 [$e2, $r2, $sh2] = validate_shipment($base + ['crn' => [1 => '2611XYZ370099']]);

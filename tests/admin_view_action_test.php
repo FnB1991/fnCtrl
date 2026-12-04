@@ -86,6 +86,7 @@ function app_relative_path_text(string $value):string{return str_replace(dirname
 function asset_url(string $path):string{return $path.'?v=fixture';}
 function current_lang():string{return $GLOBALS['test_lang']??'en';}
 function current_user():?array{return null;}
+function login_return_target(string $r):string{return 'index.php';} // v2.3.0 (U3) stub
 function protected_user_logins():array{$raw=(string)($GLOBALS['admin_settings']['protected_user_logins']??'[]');$v=json_decode($raw,true);return is_array($v)?array_values(array_filter(array_map('strtolower',$v),'is_string')):[];}
 function is_protected_user_login(string $login):bool{return in_array(strtolower(trim($login)),protected_user_logins(),true);}
 function assert_protected_user_target_access(string $actorLogin,string $targetLogin,?array $protectedLogins=null):void{$list=$protectedLogins??protected_user_logins();$list=array_map('strtolower',$list);if(in_array(strtolower(trim($targetLogin)),$list,true)&&strtolower(trim($actorLogin))!==strtolower(trim($targetLogin)))throw new RuntimeException(t('protected_user_locked'));}
@@ -118,6 +119,8 @@ function normalize_permission_selection(array $selected):array{$deps=['shipments
 function add_history(?string $sh,string $type,mixed $before=null,mixed $after=null,?int $rev=null,string $details='',string $source='web',?string $eventId=null):string{$GLOBALS['admin_history'][]=['type'=>$type,'details'=>$details,'before'=>$before,'after'=>$after];return 'event';}
 function setting(string $k,string $d=''):string{return (string)($GLOBALS['admin_settings'][$k]??$d);}
 require_once dirname(__DIR__).'/app/core/license.php'; // v1.4.0-pl6: licence seat lock used by users.php
+require_once dirname(__DIR__).'/app/core/history_text.php'; // v2.3.0: shared History renderer used by history.php
+require_once dirname(__DIR__).'/app/core/passwords.php'; // v2.3.0 (F-08): fn_password_hash() used by users.php
 function save_setting(string $k,string $v):void{$GLOBALS['admin_settings'][$k]=$v;}
 function maintenance_message():string{return setting('maintenance_message','');}
 function maintenance_active():bool{return setting('maintenance_mode','0')==='1'||is_file(update_storage('maintenance.flag'));}

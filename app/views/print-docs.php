@@ -25,7 +25,7 @@ page_header(t('print_docs_title',['sh'=>$sh]));
   </li>
  <?php endforeach;?>
  </ol>
- <div class="actions"><a class="btn btn-secondary" href="<?=h(app_url('shipments'))?>"><?=h(t('shipments'))?></a><a class="btn btn-secondary" href="<?=h(app_url('new'))?>"><?=h(t('new_cmr'))?></a></div>
+ <div class="actions"><a class="btn btn-secondary" href="<?=h(app_url('shipments'))?>"><?=h(t('shipments'))?></a><a class="btn btn-secondary" href="<?=h(app_url('new'))?>"><?=h(t('new_cmr'))?></a><?php /* 2.3.0: after printing, the next step is loading */ if($s['cmr_status']==='Printed'&&$s['loading_status']!=='Loaded'&&can('loading.confirm')):?><a class="btn btn-secondary" href="<?=h(app_url('loading-scan',['sh'=>$sh]))?>"><?=h(t('print_docs_next_scan'))?></a><?php endif;?></div>
 </section>
 <script src="<?=h(asset_url('assets/print-docs.js'))?>"></script>
 <?php page_footer();
