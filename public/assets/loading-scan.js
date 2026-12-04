@@ -83,7 +83,7 @@
  function stop(){if(timer){clearInterval(timer);timer=null;}if(stream){stream.getTracks().forEach(t=>t.stop());stream=null;}video.srcObject=null;video.hidden=true;startBtn.hidden=complete;stopBtn.hidden=true;if(live)live.hidden=true;}
  startBtn.addEventListener('click',start);stopBtn.addEventListener('click',stop);
  document.addEventListener('visibilitychange',()=>{if(document.hidden)stop();});
- document.getElementById('scan-manual').addEventListener('submit',e=>{e.preventDefault();const i=e.target.elements.code;const v=i.value.trim();if(v){enqueue(v,'manual');i.value='';i.focus();}});
+ document.getElementById('scan-manual')?.addEventListener('submit',e=>{e.preventDefault();const i=e.target.elements.code;const v=i.value.trim();if(v){enqueue(v,'manual');i.value='';i.focus();}});
  const form=document.getElementById('scan-confirm-form'),err=document.getElementById('scan-confirm-error');
  const sel=form.elements.carrier_choice,otherWrap=form.querySelector('[data-other-carrier]'),other=form.elements.other_carrier;
  sel.addEventListener('change',()=>{const o=sel.value==='__other__';otherWrap.hidden=!o;other.disabled=!o;other.required=o;});

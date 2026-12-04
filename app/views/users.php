@@ -19,7 +19,7 @@ if($_SERVER['REQUEST_METHOD']==='POST'){
    user_role_assign_guard($me,$role);
    if(!in_array($lang,['en','pt','nl'],true))$lang='en';if($x=password_problem($pw))throw new RuntimeException($x);
    // v1.4.0-pl6: licence user limit (admins included); the lock keeps two parallel creations from both passing
-   license_with_user_slot($pdo,static function() use($pdo,$login,$name,$pw,$role,$lang): void { $pdo->prepare('INSERT INTO users(login,display_name,password_hash,role,language,must_change_pw) VALUES(?,?,?,?,?,1)')->execute([$login,$name,password_hash($pw,PASSWORD_DEFAULT),$role,$lang]); });
+   license_with_user_slot($pdo,static function() use($pdo,$login,$name,$pw,$role,$lang): void { $pdo->prepare('INSERT INTO users(login,display_name,password_hash,role,language,must_change_pw) VALUES(?,?,?,?,?,1)')->execute([$login,$name,fn_password_hash($pw),$role,$lang]); });
    add_history(null,'User created',null,$login,null,$name);flash('ok',t('action_completed'));
   }elseif($action==='edit_user'){
    $id=(int)($_POST['id']??0);if($id<1)throw new RuntimeException(t('invalid_user_action'));if($id===(int)$me['id']&&(array_key_exists('role',$_POST)||array_key_exists('active',$_POST)))throw new RuntimeException(t('permissions_self_denied'));
@@ -58,7 +58,7 @@ if($_SERVER['REQUEST_METHOD']==='POST'){
   }elseif($action==='temporary_password'){
    $id=(int)($_POST['id']??0);if($id<1||$id===(int)$me['id'])throw new RuntimeException(t('invalid_user_action'));
    $q=$pdo->prepare('SELECT id,login,role FROM users WHERE id=? AND deleted_at IS NULL');$q->execute([$id]);$target=$q->fetch(PDO::FETCH_ASSOC);if(!$target)throw new RuntimeException(t('user_not_found'));user_target_guard($me,$target);
-   $temporary='Fn!'.bin2hex(random_bytes(6));$pdo->prepare('UPDATE users SET password_hash=?,must_change_pw=1,failed_logins=0,locked_until=NULL WHERE id=?')->execute([password_hash($temporary,PASSWORD_DEFAULT),$id]);
+   $temporary='Fn!'.bin2hex(random_bytes(6));$pdo->prepare('UPDATE users SET password_hash=?,must_change_pw=1,failed_logins=0,locked_until=NULL WHERE id=?')->execute([fn_password_hash($temporary),$id]);
    $pdo->prepare('DELETE FROM user_sessions WHERE user_id=?')->execute([$id]);$pdo->prepare('DELETE FROM trusted_devices WHERE user_id=?')->execute([$id]);add_history(null,'Temporary password generated',null,(string)$id,null,'Temporary password issued');
    header('Content-Type: application/json; charset=utf-8');echo json_encode(['ok'=>true,'password'=>$temporary]);return;
   }elseif($action==='delete_user'){
@@ -108,7 +108,7 @@ $showDeleted=($_GET['deleted']??'')==='1';$rowsQ=$pdo->prepare('SELECT id,login,
 $roles=roles_all();$recentLoginAttempts=$pdo->query('SELECT ip,login,COUNT(*) failures,MAX(created_at) last_attempt FROM login_attempts WHERE success=0 AND created_at>=UTC_TIMESTAMP()-INTERVAL 15 MINUTE GROUP BY ip,login HAVING COUNT(*)>0 ORDER BY failures DESC,last_attempt DESC LIMIT 100')->fetchAll(PDO::FETCH_ASSOC);
 $permRows=$pdo->query('SELECT user_id,perm,allowed FROM user_permissions')->fetchAll(PDO::FETCH_ASSOC);$permissionsByUser=[];foreach($permRows as $r)$permissionsByUser[(int)$r['user_id']][$r['perm']]=(int)$r['allowed'];
 $rolePermRows=$pdo->query('SELECT role_key,perm,allowed FROM role_permissions')->fetchAll(PDO::FETCH_ASSOC);$rolePerms=[];foreach($rolePermRows as $r)$rolePerms[$r['role_key']][$r['perm']]=(int)$r['allowed'];
-$groups=['dashboard'=>['dashboard.view'],'shipments'=>['shipments.view','shipments.create','shipments.assign_responsible','shipments.print','shipments.correct','shipments.cancel','shipments.export'],'loading'=>['loading.view','loading.confirm','loading.assign_responsible'],'customers'=>['customers.view','customers.edit','customers.export'],'carriers'=>['carriers.view','carriers.edit','carriers.export'],'history'=>['history.view'],'reports'=>['reports.view','reports.export'],'admin'=>['admin.users','admin.settings','admin.updates','admin.database','admin.integrity','admin.page_setup']];
+$groups=['dashboard'=>['dashboard.view'],'shipments'=>['shipments.view','shipments.create','shipments.assign_responsible','shipments.print','shipments.correct','shipments.cancel','shipments.export'],'loading'=>['loading.view','loading.confirm','loading.assign_responsible','loading.manual_entry'],'customers'=>['customers.view','customers.edit','customers.export'],'carriers'=>['carriers.view','carriers.edit','carriers.export'],'history'=>['history.view'],'reports'=>['reports.view','reports.export'],'admin'=>['admin.users','admin.settings','admin.updates','admin.database','admin.integrity','admin.page_setup']];
 $pageTab=(($_GET['tab']??'')==='matrix'&&user_is_admin_actor($me))?'matrix':'users';page_header(t('admin_users'));
 ?>
 <nav class="admin-tabs"><a class="<?= $pageTab==='users'?'active':'' ?>" href="<?=h(app_url('users'))?>"><?=h(t('users_tab'))?></a><?php if(user_is_admin_actor($me)):?><a class="<?= $pageTab==='matrix'?'active':'' ?>" href="<?=h(app_url('users',['tab'=>'matrix']))?>"><?=h(t('roles_matrix_tab'))?></a><?php endif;?></nav>

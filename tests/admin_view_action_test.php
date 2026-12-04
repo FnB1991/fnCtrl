@@ -120,6 +120,7 @@ function add_history(?string $sh,string $type,mixed $before=null,mixed $after=nu
 function setting(string $k,string $d=''):string{return (string)($GLOBALS['admin_settings'][$k]??$d);}
 require_once dirname(__DIR__).'/app/core/license.php'; // v1.4.0-pl6: licence seat lock used by users.php
 require_once dirname(__DIR__).'/app/core/history_text.php'; // v2.3.0: shared History renderer used by history.php
+require_once dirname(__DIR__).'/app/core/passwords.php'; // v2.3.0 (F-08): fn_password_hash() used by users.php
 function save_setting(string $k,string $v):void{$GLOBALS['admin_settings'][$k]=$v;}
 function maintenance_message():string{return setting('maintenance_message','');}
 function maintenance_active():bool{return setting('maintenance_mode','0')==='1'||is_file(update_storage('maintenance.flag'));}

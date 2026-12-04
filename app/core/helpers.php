@@ -320,11 +320,18 @@ function trusted_proxy_list(?string $configured = null): array {
     }
     return array_values(array_unique($valid));
 }
-function client_ip_from_server(array $server, array $trustedProxies): ?string {
+/**
+ * 2.3.0 (security F-04): the forwarded client address (Cloudflare's CF-Connecting-IP) is used only when the installation
+ * says it sits behind Cloudflare (setting client_ip_header = 'cf-connecting-ip') AND the request comes from a trusted
+ * proxy. New installations default to the direct connection address; migration 029 keeps the previous behaviour for
+ * existing installations, so nobody's lockouts or audit addresses change on upgrade.
+ */
+function client_ip_header_mode(): string { $m = function_exists('setting') ? setting('client_ip_header', '') : ''; return $m === 'cf-connecting-ip' ? $m : ''; }
+function client_ip_from_server(array $server, array $trustedProxies, ?string $headerMode = null): ?string {
     $remote = trim((string)($server['REMOTE_ADDR'] ?? ''));
     if ($remote === '' || filter_var($remote, FILTER_VALIDATE_IP) === false) return null;
     $trusted = array_map('strtolower', $trustedProxies);
-    if (in_array(strtolower($remote), $trusted, true)) {
+    if (($headerMode ?? client_ip_header_mode()) === 'cf-connecting-ip' && in_array(strtolower($remote), $trusted, true)) {
         $forwarded = trim((string)($server['HTTP_CF_CONNECTING_IP'] ?? ''));
         if ($forwarded !== '' && filter_var($forwarded, FILTER_VALIDATE_IP) !== false) return $forwarded;
     }
@@ -339,10 +346,10 @@ function client_ip_info(?array $server = null): array {
     return ['remote_addr' => $remote !== '' && filter_var($remote, FILTER_VALIDATE_IP) !== false ? $remote : '—',
         'trusted_proxy' => $isTrusted, 'client_ip' => client_ip_from_server($server, $trusted) ?? '—'];
 }
-function client_ip(?array $server = null, ?array $trustedProxies = null): ?string {
+function client_ip(?array $server = null, ?array $trustedProxies = null, ?string $headerMode = null): ?string {
     $server ??= $_SERVER;
     $trustedProxies ??= trusted_proxy_list();
-    return client_ip_from_server($server, $trustedProxies);
+    return client_ip_from_server($server, $trustedProxies, $headerMode);
 }
 
 /**
@@ -425,8 +432,10 @@ function password_fold_for_weak_check(string $pw): string {
     $folded = strtolower(str_replace(['_','-','.',' '],'',$pw));
     return strtr($folded, ['0'=>'o','1'=>'i','3'=>'e','4'=>'a','5'=>'s','7'=>'t','@'=>'a','$'=>'s']);
 }
+require_once __DIR__ . '/passwords.php'; // 2.3.0 (F-08): fn_password_hash() and friends
 function password_problem(string $pw): ?string {
     if (strlen($pw) < 10) return t('password_too_short');
+    if (strlen($pw) > FN_PASSWORD_MAX_LENGTH) return t('password_too_long', ['max' => FN_PASSWORD_MAX_LENGTH]);
     if (!preg_match('/[A-Za-z]/',$pw) || !preg_match('/[0-9]/',$pw)) return t('password_letters_numbers');
     $folded = password_fold_for_weak_check($pw);
     foreach (FN_WEAK_PASSWORDS as $weak) { if ($folded === password_fold_for_weak_check($weak)) return t('password_too_common'); }

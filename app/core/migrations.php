@@ -22,7 +22,18 @@ function migration_backup(): string {
         while($r=$rows->fetch(PDO::FETCH_ASSOC)){ $cols=array_map(fn($c)=>'`'.str_replace('`','``',$c).'`',array_keys($r));$vals=array_map(fn($v)=>$v===null?'NULL':$pdo->quote((string)$v),array_values($r));gzwrite($gz,'INSERT INTO `'.$table.'` ('.implode(',',$cols).') VALUES ('.implode(',',$vals).");\n"); }
       }
     } finally {gzclose($gz);}
-    chmod($path,0640); return $name;
+    chmod($path,0640);
+    require_once __DIR__ . '/backup_crypto.php';
+    // 2.3.0 (security F-05): encrypted to the configured public key (the plain file is removed), then old backups pruned
+    $publicKey=backup_public_key();$encrypted=false;
+    if($publicKey!==null){
+      if(!backup_crypto_available())throw new RuntimeException(t('err_backup_encryption_unavailable'));
+      try{backup_encrypt_file($path,$path.'.fncb',$publicKey);}catch(Throwable $e){@unlink($path.'.fncb');@unlink($path);throw $e;}
+      @unlink($path);$name.='.fncb';$path.='.fncb';chmod($path,0640);$encrypted=true;
+    }
+    try{backup_prune($dir,backup_retention_days());}catch(Throwable $e){error_log('[fnControl][backup] prune failed: '.$e->getMessage());}
+    if(function_exists('add_history')){try{add_history(null,'Backup created',null,$name,null,$encrypted?'Encrypted backup created':'','web');}catch(Throwable $e){}}
+    return $name;
 }
 /**
  * Runs the pending migrations in file-name order. v1.6.1 (1C.3b): every pending file is read and split with the

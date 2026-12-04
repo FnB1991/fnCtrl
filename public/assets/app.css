@@ -1496,6 +1496,8 @@ main:has(.loading-batch-bar:not(.is-empty)) .loading-table-wrap{padding-bottom:7
 .loading-cap-note{margin:0 0 12px}
 /* 2.3.0 (D9): space between the user list and the cards that now follow it */
 .users-table-wrap{margin-bottom:16px}
+/* 2.3.0 (F-04): a settings checkbox with its help text underneath */
+.settings-check-field{display:flex;flex-direction:column;gap:4px;align-self:end}
 /* 1.7.0 DM-2 dark theme: BEGIN. Runs to the end of the file. Active only under <html data-theme="dark">; the light theme above is untouched. Values: DM-2 technical plan Revision 6, Appendix A. */
 :root[data-theme="dark"]{
  --accent:#4CC4CD;

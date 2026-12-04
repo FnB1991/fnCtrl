@@ -22,10 +22,15 @@ $tests = [
 ];
 $failed = 0;
 foreach ($tests as $name => [$server, $expected]) {
-    $actual = client_ip($server, $trusted);
+    $actual = client_ip($server, $trusted, 'cf-connecting-ip'); // 2.3.0 (F-04): the header is used only in Cloudflare mode
     $ok = $actual === $expected;
     printf("%s %s\n", $ok ? 'PASS' : 'FAIL', $name);
     if (!$ok) { printf("  expected: %s; actual: %s\n", var_export($expected,true), var_export($actual,true)); $failed++; }
+}
+// 2.3.0 (security F-04): without Cloudflare mode (the default for new installations) the header is never used
+foreach ([['10.97.0.1','198.51.100.7'],['::1','2001:db8::1234']] as [$remote,$forged]) {
+    $actual = client_ip(['REMOTE_ADDR'=>$remote,'HTTP_CF_CONNECTING_IP'=>$forged], $trusted, '');
+    $ok = $actual === $remote; printf("%s direct mode ignores CF header from trusted %s\n", $ok ? 'PASS' : 'FAIL', $remote); if (!$ok) $failed++;
 }
 $proxyList = trusted_proxy_list('127.0.0.1, ::1, 10.97.0.1, invalid, 10.97.0.1');
 $expectedList = ['127.0.0.1','::1','10.97.0.1'];

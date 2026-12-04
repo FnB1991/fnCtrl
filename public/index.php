@@ -42,6 +42,9 @@ if ($p==='csrf-token') {
 if ($p==='loading-scan-api') {
     // v1.3.0-pl1: one pallet scan (camera or typed). JSON in/out, idempotent per client_event_id.
     require_post(); $scanUser=require_perm('loading.confirm'); csrf_check();
+    // 2.3.0 (security F-09): typing a code by hand skips the label's signed token, so it needs its own permission;
+    // without loading.manual_entry the entry is treated as a camera scan, which requires the token.
+    $scanSource=(string)($_POST['source']??'camera');if($scanSource==='manual'&&!can('loading.manual_entry'))$scanSource='camera';
     header('Content-Type: application/json; charset=utf-8'); header('Cache-Control: no-store');
     // A queued scan belongs to the user who made it: never record it under a different signed-in user (409, kept queued).
     if((string)($_POST['expected_user']??'')!==(string)($scanUser['login']??'')){http_response_code(409);echo json_encode(['ok'=>false,'user_mismatch'=>true,'error'=>t('scan_other_user')]);exit;}
@@ -50,8 +53,8 @@ if ($p==='loading-scan-api') {
     $scanShList=array_values(array_filter(array_map('trim',explode(',',trim((string)($_POST['sh']??'')))),static fn($v)=>$v!==''));
     try {
         $scanResult=count($scanShList)>1
-            ?pallet_scan_record_group(db(),$scanShList,(string)($_POST['code']??''),(string)($_POST['source']??'camera'),(string)($_POST['client_event_id']??''),(string)($scanUser['login']??''))
-            :pallet_scan_record(db(),trim((string)($_POST['sh']??'')),(string)($_POST['code']??''),(string)($_POST['source']??'camera'),(string)($_POST['client_event_id']??''),(string)($scanUser['login']??''));
+            ?pallet_scan_record_group(db(),$scanShList,(string)($_POST['code']??''),$scanSource,(string)($_POST['client_event_id']??''),(string)($scanUser['login']??''))
+            :pallet_scan_record(db(),trim((string)($_POST['sh']??'')),(string)($_POST['code']??''),$scanSource,(string)($_POST['client_event_id']??''),(string)($scanUser['login']??''));
         echo json_encode($scanResult,JSON_UNESCAPED_UNICODE);
     }
     // 422 only for a bad request (the client drops it); any other failure (deadlock, DB down…) is 503 so the
@@ -118,7 +121,7 @@ if ($p==='loading-save-batch') {
     exit;
 }
 if($p==='customers-verify-batch'){
-    require_post();require_perm('customers.review');csrf_check();
+    require_post();require_perm(FN_ADMIN_ROLE_ONLY);csrf_check();
     if(((current_user()['role']??'')!=='admin')){http_response_code(403);header('Content-Type: application/json; charset=utf-8');echo json_encode(['ok'=>false,'error'=>t('err_admins_only')]);exit;} // v1.3.0-pl7
     if(!license_feature('verification')){require_login();license_module_denied('verification');} // v1.4.0-pl6
     if(!license_writable()){require_login();http_response_code(403);header('Content-Type: application/json; charset=utf-8');echo json_encode(['ok'=>false,'error'=>t('license_readonly_action')]);exit;} // v1.4.0-pl6: read-only = no writes
@@ -151,8 +154,14 @@ try {
  if($p==='calibration'){require_perm('admin.page_setup');calibration_pdf();}
  if($p==='pdf-label-test'){require_perm('admin.page_setup');label_test_pdf();}
  if($p==='label-test-pdf'){require_perm('admin.page_setup');label_test_pdf();}
- if($p==='download-backup'){require_perm('admin.database');$f=basename((string)($_GET['file']??''));$path=dirname(__DIR__).'/storage/backups/'.$f;if(!str_ends_with($f,'.sql.gz')||!is_file($path)){http_response_code(404);exit(h(t('err_not_found_plain')));}header('Content-Type: application/gzip');header('Content-Disposition: attachment; filename="'.$f.'"');header('Content-Length: '.filesize($path));readfile($path);exit;}
- $routes=['dashboard','setup','references','license','new','shipments','loading','loading-scan','print-docs','customers','customers-review','customers-verify-batch','carriers','users','settings','history','reports','password','update-database','system-update','integrity','label-test','page-setup','changelog','search','pdf-label-test','download-backup','view','api-customers','loading-data','loading-save','loading-save-batch','session-status','both','detail','print-cmr','print-labels','print-event'];
+ // 2.3.0 (security F-05): a backup holds every password hash and secret, so downloading one needs the Admin role and the
+ // account password again (POST + CSRF); every download is recorded in the history.
+ if($p==='download-backup'){$dlUser=require_perm('admin.database');require_post();csrf_check();if(($dlUser['role']??'')!=='admin'){http_response_code(403);exit(h(t('permission_denied')));}
+  $f=basename((string)($_POST['file']??''));$path=dirname(__DIR__).'/storage/backups/'.$f;require_once dirname(__DIR__).'/app/core/backup_crypto.php';if(!preg_match(FN_BACKUP_NAME_RE,$f)||!is_file($path)){http_response_code(404);exit(h(t('err_not_found_plain')));}
+  $pq=db()->prepare('SELECT password_hash FROM users WHERE id=?');$pq->execute([(int)$dlUser['id']]);if(!password_verify((string)($_POST['confirm_password']??''),(string)$pq->fetchColumn())){flash('error',t('totp_password_incorrect'));redirect(app_url('update-database',['backup'=>$f]));}
+  try{add_history(null,'Backup downloaded',null,$f,null,'Backup downloaded','web');}catch(Throwable $e){}
+  header('Content-Type: '.(str_ends_with($f,'.fncb')?'application/octet-stream':'application/gzip'));header('Content-Disposition: attachment; filename="'.$f.'"');header('Content-Length: '.filesize($path));header('Cache-Control: no-store');readfile($path);exit;}
+ $routes=['dashboard','setup','references','license','new','shipments','loading','loading-scan','print-docs','customers','customers-review','customers-verify-batch','carriers','users','settings','history','reports','password','update-database','system-update','integrity','page-setup','changelog','search','pdf-label-test','download-backup','view','api-customers','loading-data','loading-save','loading-save-batch','session-status','both','detail','print-cmr','print-labels','print-event'];
  if(!in_array($p,$routes,true)){http_response_code(404);$p='not-found';}
  if($p==='api-customers'){
    require_perm('customers.view');header('Content-Type: application/json');$q='%'.trim((string)($_GET['q']??'')).'%';

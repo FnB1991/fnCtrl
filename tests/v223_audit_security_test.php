@@ -111,7 +111,7 @@ check('F-11: upload_setting_replace() deletes only a previous file inside storag
 check('F-11: logo / background uploads replace through upload_setting_replace()', str_contains($settings, "upload_setting_replace(\$settingKey,") && str_contains($read('app/views/page-setup.php'), 'upload_setting_replace($key,'));
 $updates = $read('app/core/system_updates.php');
 check('F-13: the manifest size is checked before it is decompressed', (bool)preg_match("/statName\('manifest.json'\).*?1048576.*?getFromName\('manifest.json'\)/s", $updates));
-check('no migration in 2.2.3: latest is still 028', basename((string)max(glob($root . '/sql/migrations/*.sql') ?: [''])) === '028_assign_responsible_permissions.sql');
+check('2.2.3 added no migration (028 is the 2.2.2 one; 029 belongs to 2.3.0)', is_file($root . '/sql/migrations/028_assign_responsible_permissions.sql') && count(glob($root . '/sql/migrations/029_*.sql') ?: []) <= 1 && !glob($root . '/sql/migrations/03[0-9]_*.sql'));
 check('VERSION is 2.2.3', trim($read('VERSION')) === '2.2.3');
 
 echo $fail === 0 ? "v223 audit/security: all checks passed\n" : "v223 audit/security: $fail check(s) FAILED\n";

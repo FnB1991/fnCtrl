@@ -25,7 +25,7 @@ const FN_LICENSE_GRACE_DAYS = 14;
 const FN_LICENSE_PLANS = ['cmr', 'cmr_labels'];
 const FN_LICENSE_MODULES = ['dock', 'verification', 'analytics'];
 /** Permissions that create or change data: refused while read-only. Reprinting (shipments.print) stays allowed. */
-const FN_LICENSE_WRITE_PERMS = ['shipments.create', 'shipments.assign_responsible', 'shipments.correct', 'shipments.cancel', 'loading.confirm', 'loading.assign_responsible', 'customers.edit', 'customers.review', 'customers.merge', 'carriers.edit'];
+const FN_LICENSE_WRITE_PERMS = ['shipments.create', 'shipments.assign_responsible', 'shipments.correct', 'shipments.cancel', 'loading.confirm', 'loading.assign_responsible', 'loading.manual_entry', 'customers.edit', 'customers.review', 'customers.merge', 'carriers.edit'];
 /** Never a valid licence domain (characters a domain cannot have): returned when the request's host is not the canonical one. */
 const FN_LICENSE_HOST_MISMATCH = '!host-mismatch';
 const FN_LICENSE_DOMAIN_RE = '/^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$/';

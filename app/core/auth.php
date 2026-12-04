@@ -1,5 +1,6 @@
 <?php
 declare(strict_types=1);
+require_once __DIR__ . '/passwords.php';
 require_once __DIR__ . '/license.php'; // v1.4.0-pl6
 
 function current_user(): ?array {
@@ -226,8 +227,8 @@ function attempt_login(string $login,string $password,bool $adminOnly=false): ?s
     }
 
     $st=db()->prepare('SELECT * FROM users WHERE login=?'); $st->execute([$login]); $u=$st->fetch();
-    $dummy='$2y$10$usesomesillystringfore7hnbRJHxXVLeakoG8K30oukPsA.ztMG';
-    $validPassword=password_verify($password,(string)($u['password_hash']??$dummy));
+    // 2.3.0 (F-08): the dummy hash uses the current algorithm, so unknown logins take as long as known ones
+    $validPassword=password_verify($password,(string)($u['password_hash']??fn_password_dummy_hash()));
     if (!$u || !(int)$u['active'] || !empty($u['deleted_at']) || !$validPassword || ($u['locked_until'] && strtotime($u['locked_until'].' UTC')>time()) || ($adminOnly && ($u['role']??'')!=='admin')) {
         login_attempt_record($ip,$login,false);
         login_record_threshold_events($ip,$login);
@@ -238,6 +239,8 @@ function attempt_login(string $login,string $password,bool $adminOnly=false): ?s
         }
         return t('wrong_login_password');
     }
+    // 2.3.0 (F-08): upgrade an older hash (bcrypt cost 10) to the current algorithm while the plain password is at hand
+    if (fn_password_needs_rehash((string)$u['password_hash'])) { try { db()->prepare('UPDATE users SET password_hash=? WHERE id=?')->execute([fn_password_hash($password), (int)$u['id']]); } catch (Throwable $e) { error_log('[fnControl][auth] password rehash failed: ' . $e->getMessage()); } }
     // v2.2.3 (security F-03): admin two-step verification fails closed. When the policy requires it but this server cannot
     // store or read 2FA keys (sodium missing, storage/secrets unreadable), an admin is refused instead of signed in with the
     // password alone. Escape hatch for the server operator only: 'admin_2fa_fail_open' => true under 'app' in config.php.
@@ -269,7 +272,7 @@ function logout_user(): void { destroy_user_session(false); redirect('login.php'
 
 
 function permission_catalog(): array {
-    return ['dashboard.view','shipments.view','shipments.create','shipments.assign_responsible','shipments.print','shipments.correct','shipments.cancel','shipments.export','loading.view','loading.confirm','loading.assign_responsible','customers.view','customers.edit','customers.export','carriers.view','carriers.edit','carriers.export','history.view','reports.view','reports.export','admin.users','admin.settings','admin.updates','admin.database','admin.integrity','admin.page_setup'];
+    return ['dashboard.view','shipments.view','shipments.create','shipments.assign_responsible','shipments.print','shipments.correct','shipments.cancel','shipments.export','loading.view','loading.confirm','loading.assign_responsible','loading.manual_entry','customers.view','customers.edit','customers.export','carriers.view','carriers.edit','carriers.export','history.view','reports.view','reports.export','admin.users','admin.settings','admin.updates','admin.database','admin.integrity','admin.page_setup'];
 }
 function permission_default(string $role, string $perm): bool {
     if ($role === 'admin') return true;
@@ -294,6 +297,7 @@ function permission_dependencies(string $perm): array {
     if ($perm === 'loading.confirm') return ['loading.view'];
     if ($perm === 'shipments.assign_responsible') return ['shipments.create'];
     if ($perm === 'loading.assign_responsible') return ['loading.confirm'];
+    if ($perm === 'loading.manual_entry') return ['loading.confirm']; // 2.3.0 (F-09)
     if ($perm === 'reports.export') return ['reports.view'];
     return [];
 }
@@ -376,9 +380,16 @@ function enforce_maintenance_access(): void {
     if($jsonRequest){http_response_code(503);header('Retry-After: 60');header('Content-Type: application/json; charset=utf-8');echo json_encode(['ok'=>false,'error'=>t('maintenance_unavailable')]);exit;}
     redirect('login.php?maintenance=1');
 }
+/**
+ * 2.3.0 (security F-14): customer review and merge are Admin-role actions. They used to be checked as the permissions
+ * customers.review / customers.merge, which are not in permission_catalog() and so worked only because can() denies
+ * unknown keys for everyone but Admin. The explicit check below says what is meant and cannot be opened by a catalog change.
+ */
+const FN_ADMIN_ROLE_ONLY = '@admin-role';
+function is_admin_role_user(?array $u = null): bool { $u ??= current_user(); return is_array($u) && ($u['role'] ?? '') === 'admin' && license_perm_allowed('customers.review'); }
 function require_perm(string $perm): array {
     $u=require_login();
-    if (!can($perm)) {
+    if ($perm === FN_ADMIN_ROLE_ONLY ? !is_admin_role_user($u) : !can($perm)) {
         http_response_code(403);
         if (str_contains((string)($_SERVER['HTTP_ACCEPT']??''),'application/json')) { header('Content-Type: application/json; charset=utf-8'); echo json_encode(['ok'=>false,'error'=>t('permission_denied')]); exit; }
         page_header(t('forbidden')); echo '<div class="alert error">'.h(t('permission_denied')).'</div>'; page_footer(); exit;

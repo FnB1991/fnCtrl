@@ -3,6 +3,7 @@ declare(strict_types=1);
 require_once __DIR__ . '/timezone.php';
 
 require_once __DIR__ . '/sql_statements.php';
+require_once __DIR__ . '/passwords.php'; // 2.3.0 (F-08)
 
 /*
  * fnControl installation recipe (v1.4.0-pl1). One recipe, used by bin/fncontrol-install.php (and later by the
@@ -235,7 +236,7 @@ function install_run(string $root, array $in, callable $log, bool $demo = false)
     $log('install_step_admin');
     $password = install_temporary_password();
     $ins = $pdo->prepare('INSERT INTO users(login,display_name,password_hash,role,active,must_change_pw,language) VALUES(?,?,?,"admin",1,1,?)');
-    $ins->execute([(string)$in['admin_login'], trim((string)$in['admin_name']), password_hash($password, PASSWORD_DEFAULT), (string)$in['lang']]);
+    $ins->execute([(string)$in['admin_login'], trim((string)$in['admin_name']), fn_password_hash($password), (string)$in['lang']]);
     $adminId = (int)$pdo->lastInsertId();
     // the owner account cannot be changed by other admins (same protection as bin/fncontrol-protect-user.php)
     save_setting('protected_user_logins', (string)json_encode([(string)$in['admin_login']]));

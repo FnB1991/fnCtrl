@@ -93,7 +93,7 @@ function dm1_check(string $label, bool $ok, string $detail = ''): void
 // reference as everywhere else -- no DM-1/DM-2 token added or changed.
 // 2026-12-04 (2.3.0 layout D3/U1, D4, D5, D9, D10, D11, U2, U5): re-pinned after adding layout rules that reuse existing tokens
 // (--line, --ink, --slate-text-dce5ed, --mobilebar-border-ffffff24) and regenerating the reference fixture; no token added or changed.
-const DM1_REFERENCE_SHA256 = 'd7a736b9fb20c15f457fb3bb5043bb1cde7be755e3b0c7aefb901fc47516d1b5';
+const DM1_REFERENCE_SHA256 = 'c375e1d2338d1c297149aa2d05e0dc0bd481823c5728d4985b882311bc9cf907';
 const DM1_BEGIN = '/* 1.7.0 DM-1 colour tokens: BEGIN.';
 const DM1_END = "/* 1.7.0 DM-1 colour tokens: END */\n";
 const DM1_FIRST_RULE = "[hidden]{display:none!important}\n";
