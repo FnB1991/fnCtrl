@@ -97,7 +97,7 @@ require_once __DIR__.'/migrations.php';
 require_once __DIR__.'/system_updates.php';
 
 $T = require dirname(__DIR__, 2) . '/lang/' . current_lang() . '.php';
-if (session_status()===PHP_SESSION_ACTIVE && !empty($_SESSION['uid'])) { enforce_session_lifetime(); }
+if (session_status()===PHP_SESSION_ACTIVE && !empty($_SESSION['uid'])) { enforce_session_instance(); enforce_session_lifetime(); }
 enforce_maintenance_access();
 
 

@@ -354,6 +354,7 @@ function install_demo_data(int $adminId): void
     }
     // A few shipments through the real code path
     $_SESSION['uid'] = $adminId;
+    if (function_exists('install_fingerprint')) $_SESSION['install_fp'] = install_fingerprint();
     $goods = ['Computer parts', 'Electronics', 'Spare parts', 'Accessories'];
     foreach (array_slice($customers, 0, 4) as $i => $r) {
         save_shipment([

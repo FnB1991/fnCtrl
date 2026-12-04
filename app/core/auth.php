@@ -14,6 +14,29 @@ function current_user(): ?array {
     }
     return $user;
 }
+/**
+ * SaaS foundation: bind a signed-in session to THIS installation. In the hosted model several fnCtrl instances
+ * may run on one server; if they ever shared a PHP session.save_path (or a session file leaked between them), a
+ * cookie minted on instance A could otherwise be loaded on instance B and sign the visitor into the wrong tenant.
+ * The fingerprint is derived from this install's own secret (config app.app_secret), which differs per instance.
+ * This is defense in depth on top of the per-site PHP-FPM pool/user/save_path the hosting setup provides.
+ *
+ * Backward compatible: an unconfigured install (no real secret yet) and a legacy session minted before this
+ * existed both keep today's behaviour — the legacy session simply adopts the current stamp on its next request.
+ */
+function install_fingerprint(): string {
+    $secret = (string)($GLOBALS['CONFIG']['app']['app_secret'] ?? '');
+    if (strlen($secret) < 32) return '';
+    return hash('sha256', 'fnc-install-fp:' . $secret);
+}
+function enforce_session_instance(): void {
+    if (empty($_SESSION['uid'])) return;
+    $fp = install_fingerprint();
+    if ($fp === '') return;                                   // not configured yet: nothing to bind to
+    $seen = (string)($_SESSION['install_fp'] ?? '');
+    if ($seen === '') { $_SESSION['install_fp'] = $fp; return; } // legacy session on this install: adopt the stamp
+    if (!hash_equals($fp, $seen)) { $_SESSION = []; }          // foreign session file: drop it, never serve another tenant
+}
 function session_limits(): array {
     $idle=max(5,min(480,(int)setting('session_idle_minutes','60')))*60;
     $absolute=max(1,min(24,(int)setting('session_max_hours','12')))*3600;
