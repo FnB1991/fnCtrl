@@ -129,6 +129,8 @@ function csp_nonce(): string { return 'pl2-render-test-nonce'; }
 function app_relative_path_text(string $value): string { return str_replace(dirname(__DIR__),'.',$value); }
 function asset_url(string $path):string{return $path.'?v=fixture';}
 function qty_label(int $n): string { return $n.' cartons'; }
+function country_display_name(string $c,string $i=''):string{return $c;} // v2.3.0
+require_once dirname(__DIR__).'/app/core/history_text.php'; // v2.3.0: shared History renderer
 function fmt_local(?string $v): string { return $v??'—'; }
 function parse_csv_rows(string $file): array {
     $rows=[];$fh=fopen($file,'rb');if(!$fh)return $rows;$headers=fgetcsv($fh);if(!$headers){fclose($fh);return $rows;}

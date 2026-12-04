@@ -62,7 +62,7 @@ for ($i = 0; $i < 40000; $i++) {
     if ($oldIs !== (ref_match($s, $cfg, false) !== null) || $oldFirst !== (ref_match($s, $cfg, true) !== null) || $oldSh !== $newSh) $diff++;
 }
 check("learned rules identical to the old ones on 40 000 references ($valid valid first references), 0 differences", $diff === 0 && $valid > 500);
-[$errors, $refs, $sh] = validate_shipment(['company' => 'X', 'pallets' => '1', 'ctn' => '1', 'gross_kg' => '1', 'crn' => [1 => '2611NNR370099', 2 => 'PO-777'], 'po' => []]);
+[$errors, $refs, $sh] = validate_shipment(['company' => 'X', 'street' => 'S 1', 'postcode_city' => '1000 AA', 'country' => 'Netherlands', 'pallets' => '1', 'ctn' => '1', 'gross_kg' => '1', 'crn' => [1 => '2611NNR370099', 2 => 'PO-777'], 'po' => []]);
 check('first installation after learning: SH from the first reference, PO as additional reference', $errors === [] && $sh === 'NL2611370099' && $refs[0]['ref_type'] === 'crn' && $refs[1]['ref_type'] === 'other');
 $keepPdo = $pdo; $GLOBALS['pdo'] = new RefSqlitePdo('sqlite::memory:', null, null, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
 $setCfg(null);
@@ -94,7 +94,7 @@ $raced = ref_config_learn_once();
 check('learning never overwrites a format saved meanwhile by an admin, and uses the stored one', $pdo->query("SELECT setting_value FROM settings WHERE setting_key='ref_config'")->fetchColumn() === $admin && ref_describe($raced['segments']) === ref_describe(json_decode($admin, true)['segments']) && !$raced['extra']);
 check('the request that lost the race records nothing in the history', (int)$pdo->query("SELECT COUNT(*) FROM history WHERE event_type='Reference format learned'")->fetchColumn() === 0);
 $setCfg((string)json_encode(['mode' => 'reference', 'segments' => $late['segments'], 'extra' => true, 'examples' => $late['examples']]));
-$oldShip = ['company' => 'X', 'pallets' => '1', 'ctn' => '1', 'gross_kg' => '1', 'crn' => [1 => 'OLDFMT-123'], 'po' => []];
+$oldShip = ['company' => 'X', 'street' => 'S 1', 'postcode_city' => '1000 AA', 'country' => 'Netherlands', 'pallets' => '1', 'ctn' => '1', 'gross_kg' => '1', 'crn' => [1 => 'OLDFMT-123'], 'po' => []];
 [$newErr] = validate_shipment($oldShip); [$editErr] = validate_shipment($oldShip, true);
 check('a new shipment must follow the format, an edited old one with an older-format reference is accepted', $newErr !== [] && $editErr === []);
 $shipCode = (string)file_get_contents($root . '/app/core/shipments.php');
@@ -129,19 +129,19 @@ check('date + letters + number: SH from the reference = prefix + YYMM + number',
 
 // 3) shipments with a configured format
 $setCfg((string)json_encode(['mode' => 'sequential', 'segments' => $po['segments'], 'extra' => false, 'examples' => ['PO-12345', 'PO-12346', 'PO-20001']]));
-[$e1, $r1, $sh1] = validate_shipment(['company' => 'X', 'pallets' => '1', 'ctn' => '1', 'gross_kg' => '1', 'crn' => [1 => 'po 12399'], 'po' => []]);
+[$e1, $r1, $sh1] = validate_shipment(['company' => 'X', 'street' => 'S 1', 'postcode_city' => '1000 AA', 'country' => 'Netherlands', 'pallets' => '1', 'ctn' => '1', 'gross_kg' => '1', 'crn' => [1 => 'po 12399'], 'po' => []]);
 check('sequential format: valid reference accepted, SH left to the transaction', $e1 === [] && $sh1 === '' && $r1[0]['ref_type'] === 'crn' && $r1[0]['ref_value'] === 'PO12399');
-[$e2] = validate_shipment(['company' => 'X', 'pallets' => '1', 'ctn' => '1', 'gross_kg' => '1', 'crn' => [1 => 'PO-12399', 2 => 'XYZ'], 'po' => []]);
+[$e2] = validate_shipment(['company' => 'X', 'street' => 'S 1', 'postcode_city' => '1000 AA', 'country' => 'Netherlands', 'pallets' => '1', 'ctn' => '1', 'gross_kg' => '1', 'crn' => [1 => 'PO-12399', 2 => 'XYZ'], 'po' => []]);
 check('without additional references, a reference outside the format is refused with the format and an example', count($e2) === 1 && str_contains($e2[0], 'Reference 2') && str_contains($e2[0], 'PO-12345'));
 $setCfg((string)json_encode(['mode' => 'sequential', 'segments' => $po['segments'], 'extra' => true, 'examples' => []]));
-[$e3, $r3] = validate_shipment(['company' => 'X', 'pallets' => '1', 'ctn' => '1', 'gross_kg' => '1', 'crn' => [1 => 'PO-12399', 2 => 'XYZ'], 'po' => []]);
+[$e3, $r3] = validate_shipment(['company' => 'X', 'street' => 'S 1', 'postcode_city' => '1000 AA', 'country' => 'Netherlands', 'pallets' => '1', 'ctn' => '1', 'gross_kg' => '1', 'crn' => [1 => 'PO-12399', 2 => 'XYZ'], 'po' => []]);
 check('with additional references, it is accepted as "other"', $e3 === [] && $r3[1]['ref_type'] === 'other');
 $setCfg((string)json_encode(['mode' => 'reference', 'segments' => $custom['segments'], 'extra' => true, 'examples' => []]));
-[$e4, , $sh4] = validate_shipment(['company' => 'X', 'pallets' => '1', 'ctn' => '1', 'gross_kg' => '1', 'crn' => [1 => '2611-ABC-09'], 'po' => []]);
-[$e5, , $sh5] = validate_shipment(['company' => 'X', 'pallets' => '1', 'ctn' => '1', 'gross_kg' => '1', 'crn' => [1 => 'ABC'], 'po' => []]);
+[$e4, , $sh4] = validate_shipment(['company' => 'X', 'street' => 'S 1', 'postcode_city' => '1000 AA', 'country' => 'Netherlands', 'pallets' => '1', 'ctn' => '1', 'gross_kg' => '1', 'crn' => [1 => '2611-ABC-09'], 'po' => []]);
+[$e5, , $sh5] = validate_shipment(['company' => 'X', 'street' => 'S 1', 'postcode_city' => '1000 AA', 'country' => 'Netherlands', 'pallets' => '1', 'ctn' => '1', 'gross_kg' => '1', 'crn' => [1 => 'ABC'], 'po' => []]);
 check('reference mode: SH from the first reference; wrong first reference = message, no crash', $e4 === [] && $sh4 === 'NL261109' && count($e5) === 1 && $sh5 === '' && str_contains($e5[0], 'manual SH'));
 $setCfg('{"mode":"sequential","segments":[],"extra":true,"examples":[]}');
-[$e6, $r6, $sh6] = validate_shipment(['company' => 'X', 'pallets' => '1', 'ctn' => '1', 'gross_kg' => '1', 'crn' => [1 => 'anything / 123'], 'po' => []]);
+[$e6, $r6, $sh6] = validate_shipment(['company' => 'X', 'street' => 'S 1', 'postcode_city' => '1000 AA', 'country' => 'Netherlands', 'pallets' => '1', 'ctn' => '1', 'gross_kg' => '1', 'crn' => [1 => 'anything / 123'], 'po' => []]);
 check('free references (new installation): anything accepted, SH sequential', $e6 === [] && $sh6 === '' && $r6[0]['ref_type'] === 'other');
 check('broken setting falls back to free references (never to a built-in format)', (static function () use ($setCfg): bool { $setCfg('{"mode":"reference","segments":[{"t":"lit","v":"<script>"}]}'); $c = ref_config(); return $c['segments'] === [] && $c['mode'] === 'sequential'; })());
 

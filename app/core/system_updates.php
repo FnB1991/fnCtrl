@@ -1,5 +1,7 @@
 <?php
 declare(strict_types=1);
+// v2.3.0: FnInternalError (also in errors.php); declared here so the updater runs on its own, without other core files
+if (!class_exists('FnInternalError', false)) { class FnInternalError extends RuntimeException {} }
 
 class UpdateMigrationFailure extends RuntimeException {}
 /** 1C.2: the files were restored and verified, but the history entry could not be persisted (maintenance stays on). */

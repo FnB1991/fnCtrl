@@ -29,8 +29,10 @@ if($_SERVER['REQUEST_METHOD']==='POST'){
  }
  redirect(app_url('shipments'));
 }
-$q=trim((string)($_GET['q']??''));$status=(string)($_GET['status']??'');$dateFrom=(string)($_GET['from']??'');$dateTo=(string)($_GET['to']??'');$dateField=(string)($_GET['date_field']??'cmr');$period=(string)($_GET['period']??'');
-$tz=new DateTimeZone('Europe/Amsterdam');$utc=new DateTimeZone('UTC');$today=new DateTimeImmutable('today',$tz);$tomorrow=$today->modify('+1 day');$monthStart=$today->modify('first day of this month');
+$q=trim((string)($_GET['q']??''));$status=(string)($_GET['status']??'');$dateFrom=(string)($_GET['from']??'');$dateTo=(string)($_GET['to']??'');
+// 2.3.0 (V5): an invalid date in the URL is ignored instead of breaking the page
+$validYmd=static function(string $v):string{return (preg_match('/^(\d{4})-(\d{2})-(\d{2})$/',$v,$m)&&checkdate((int)$m[2],(int)$m[3],(int)$m[1]))?$v:'';};$dateFrom=$validYmd($dateFrom);$dateTo=$validYmd($dateTo);$dateField=(string)($_GET['date_field']??'cmr');$period=(string)($_GET['period']??'');
+$tz=app_timezone();$utc=new DateTimeZone('UTC');$today=new DateTimeImmutable('today',$tz);$tomorrow=$today->modify('+1 day');$monthStart=$today->modify('first day of this month');
 $utcValue=static fn(DateTimeImmutable $d):string=>$d->setTimezone($utc)->format('Y-m-d H:i:s');
 $reprintSearchDays=(int)setting('reprint_search_days','90');
 $usingDefaultWindow=($period===''&&$dateFrom===''&&$dateTo==='');

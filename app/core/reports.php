@@ -1,5 +1,6 @@
 <?php
 declare(strict_types=1);
+require_once __DIR__ . '/timezone.php';
 // v1.9.0 Fase 2: FNCTRL Analytics aggregation layer. Every indicator here is built only from data that
 // already exists and is already trusted (shipments.pallets, cmr_status/loading_status, printed_at/
 // cmr_date/loaded_at, planned_carrier/loaded_carrier) -- nothing speculative was added. This file is also
@@ -52,7 +53,7 @@ function report_filters_normalize(array $raw): array
     $groupBy = in_array($rawGroupBy, FN_REPORT_GROUP_BY, true) ? $rawGroupBy : '';
     $carrierField = in_array($rawCarrierField, FN_REPORT_CARRIER_FIELDS, true) ? $rawCarrierField : 'loaded';
     $status = in_array($rawStatus, FN_REPORT_STATUSES, true) ? $rawStatus : '';
-    $tz = new DateTimeZone('Europe/Amsterdam');
+    $tz = app_timezone();
     $today = new DateTimeImmutable('today', $tz);
     $validDate = static fn($v): bool => is_string($v) && preg_match('/^\d{4}-\d{2}-\d{2}$/', $v) === 1;
     $from = $validDate($raw['from'] ?? null) ? (string)$raw['from'] : $today->modify('-29 days')->format('Y-m-d');
@@ -67,14 +68,14 @@ function report_filters_normalize(array $raw): array
 /**
  * WHERE clause + bound params for one explicit date range, reusing the already-normalized filters for
  * every other dimension (customer/carrier/status). cmr_date is a DATE column (compared as plain Y-m-d);
- * printed_at/loaded_at are UTC DATETIME columns (the Europe/Amsterdam local day boundary is converted to
+ * printed_at/loaded_at are UTC DATETIME columns (the app-timezone local day boundary is converted to
  * UTC before binding, same approach as shipments.php).
  * @return array{0:string,1:list<mixed>}
  */
 function report_where(array $f, string $from, string $to): array
 {
     $col = report_date_column($f['date_field']);
-    $tz = new DateTimeZone('Europe/Amsterdam'); $utc = new DateTimeZone('UTC');
+    $tz = app_timezone(); $utc = new DateTimeZone('UTC');
     $fromLocal = new DateTimeImmutable($from . ' 00:00:00', $tz);
     $toLocalExclusive = (new DateTimeImmutable($to . ' 00:00:00', $tz))->modify('+1 day');
     if ($f['date_field'] === 'cmr') { $fromArg = $from; $toArg = $toLocalExclusive->setTimezone($tz)->format('Y-m-d'); }
@@ -132,7 +133,7 @@ function report_period_summary(array $f, string $from, string $to): array
  */
 function report_compare(array $f): array
 {
-    $tz = new DateTimeZone('Europe/Amsterdam');
+    $tz = app_timezone();
     $from = new DateTimeImmutable($f['from'], $tz); $to = new DateTimeImmutable($f['to'], $tz);
     $days = (int)$from->diff($to)->days + 1;
     $current = report_period_summary($f, $f['from'], $f['to']);

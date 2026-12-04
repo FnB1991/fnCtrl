@@ -118,6 +118,7 @@ function normalize_permission_selection(array $selected):array{$deps=['shipments
 function add_history(?string $sh,string $type,mixed $before=null,mixed $after=null,?int $rev=null,string $details='',string $source='web',?string $eventId=null):string{$GLOBALS['admin_history'][]=['type'=>$type,'details'=>$details,'before'=>$before,'after'=>$after];return 'event';}
 function setting(string $k,string $d=''):string{return (string)($GLOBALS['admin_settings'][$k]??$d);}
 require_once dirname(__DIR__).'/app/core/license.php'; // v1.4.0-pl6: licence seat lock used by users.php
+require_once dirname(__DIR__).'/app/core/history_text.php'; // v2.3.0: shared History renderer used by history.php
 function save_setting(string $k,string $v):void{$GLOBALS['admin_settings'][$k]=$v;}
 function maintenance_message():string{return setting('maintenance_message','');}
 function maintenance_active():bool{return setting('maintenance_mode','0')==='1'||is_file(update_storage('maintenance.flag'));}

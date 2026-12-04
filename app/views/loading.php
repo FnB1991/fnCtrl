@@ -4,11 +4,11 @@ $u=require_perm('loading.view');
 // 2026-11-24 (issue #3): pallet_total/pallet_scanned drive the batch-confirm checkbox -- a shipment can only be
 // selected for the combined "confirm loading" step once every active pallet has been scanned (or it has none).
 $rows=loading_pending_rows();
-$activeCarriers=db()->query('SELECT name FROM carriers WHERE active=1 ORDER BY name')->fetchAll(PDO::FETCH_COLUMN);$responsibilityUsers=(function_exists('actor_may_assign_responsible')&&actor_may_assign_responsible($u,'loading.assign_responsible')&&function_exists('active_responsibility_users'))?active_responsibility_users():[];$loadedAtDefault=(new DateTimeImmutable('now',new DateTimeZone('Europe/Amsterdam')))->format('Y-m-d\\TH:i');
+$activeCarriers=db()->query('SELECT name FROM carriers WHERE active=1 ORDER BY name')->fetchAll(PDO::FETCH_COLUMN);$responsibilityUsers=(function_exists('actor_may_assign_responsible')&&actor_may_assign_responsible($u,'loading.assign_responsible')&&function_exists('active_responsibility_users'))?active_responsibility_users():[];$loadedAtDefault=(new DateTimeImmutable('now',app_timezone()))->format('Y-m-d\\TH:i');
 page_header(t('nav_outbound'));
 // v2.0.0: quick link to what already shipped today, so operators don't have to leave this screen and
 // filter Shipments manually to check (idea raised during the v2.0 UI review).
-$tz=new DateTimeZone('Europe/Amsterdam');$todayStart=(new DateTimeImmutable('today',$tz))->setTimezone(new DateTimeZone('UTC'))->format('Y-m-d H:i:s');
+$tz=app_timezone();$todayStart=(new DateTimeImmutable('today',$tz))->setTimezone(new DateTimeZone('UTC'))->format('Y-m-d H:i:s');
 $loadedTodayStmt=db()->prepare("SELECT COUNT(*) FROM shipments WHERE loading_status='Loaded' AND loaded_at>=?");$loadedTodayStmt->execute([$todayStart]);$loadedTodayCount=(int)$loadedTodayStmt->fetchColumn();
 ?>
 <div class="loading-refresh-bar"><div role="status" aria-live="polite" data-refresh data-loading-refresh class="muted" data-running-text="<?=h(t('server_refresh'))?>" data-paused-text="<?=h(t('loading_refresh_paused'))?>"><?=h(t('server_refresh'))?></div><div class="loading-refresh-actions"><a class="btn-secondary btn-compact" href="<?=h(app_url('shipments',['period'=>'loaded_today']))?>"><?=h(t('dashboard_view_loaded_today'))?> (<?=$loadedTodayCount?>)</a><button type="button" class="btn-secondary btn-compact" data-loading-pause aria-pressed="false" data-pause-label="<?=h(t('loading_refresh_pause'))?>" data-resume-label="<?=h(t('loading_refresh_resume'))?>"><?=h(t('loading_refresh_pause'))?></button></div></div>

@@ -1,5 +1,6 @@
 <?php
 declare(strict_types=1);
+require_once __DIR__ . '/timezone.php';
 
 require_once __DIR__ . '/sql_statements.php';
 
@@ -185,6 +186,8 @@ function install_prepare_storage(string $root): array
  */
 function install_run(string $root, array $in, callable $log, bool $demo = false): array
 {
+    // 2.3.0 (V2): dates written by the installer use the timezone chosen for this installation
+    if (in_array((string)($in['timezone'] ?? ''), timezone_identifiers_list(), true)) date_default_timezone_set((string)$in['timezone']);
     $pdo = db();
     if (install_existing_tables($pdo) !== []) throw new RuntimeException(t('install_err_db_not_empty'));
 
@@ -360,7 +363,7 @@ function install_demo_data(int $adminId): void
             'sh_mode' => 'auto',
             // 2.1.3: the shipment save required cmr_date (shipments.cmr_date is NOT NULL); without it --demo stopped
             // with SQLSTATE 22007. Since 2.2.0 the shipment save sets the CMR date itself and ignores this value.
-            'cmr_date' => (new DateTimeImmutable('now', new DateTimeZone('Europe/Amsterdam')))->format('Y-m-d'),
+            'cmr_date' => (new DateTimeImmutable('now', app_timezone()))->format('Y-m-d'),
             // v2.2.0: two of the demo shipments carry the optional planned transport details (not printed on the CMR)
         ] + ($i < 2 ? [
             'planned_pickup_date' => date('Y-m-d', strtotime('+' . ($i + 1) . ' day')),

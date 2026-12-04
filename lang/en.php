@@ -193,7 +193,7 @@ return [
 
 'err_company_required'=>'Customer company is required.',
 'err_pallets'=>'Pallets must be an integer from 1 to 99.',
-'err_gross'=>'Gross weight must be valid.',
+'err_gross'=>'Gross weight must be a valid number above zero.',
 'err_net'=>'Manual net weight must be valid.',
 'err_instructions'=>'Maximum 4 instruction lines.',
 'err_po_no_ref'=>'PO %d has no reference.',
@@ -1835,4 +1835,8 @@ The database password is typed without echo or read from FNCONTROL_DB_PASS; it i
 'password_changed_ok'=>'Password changed.',
 'search_results_for'=>'Results for “{q}” ({n})',
 'search_results_title'=>'Search',
+'err_field_required'=>'{field} is required.',
+'err_field_too_long'=>'{field} is too long (maximum {max} characters).',
+'err_net_above_gross'=>'Net weight cannot be higher than gross weight.',
+'err_correction_conflict'=>'This CMR was changed by {user} at {time} while you were editing. Open it again to see the latest version.',
 ];

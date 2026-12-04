@@ -193,7 +193,7 @@ return [
 
 'err_company_required'=>'Bedrijfsnaam van de klant is verplicht.',
 'err_pallets'=>'Paletten moet een geheel getal van 1 tot 99 zijn.',
-'err_gross'=>'Brutogewicht is ongeldig.',
+'err_gross'=>'Brutogewicht moet een geldig getal groter dan nul zijn.',
 'err_net'=>'Handmatig nettogewicht is ongeldig.',
 'err_instructions'=>'Maximaal 4 regels instructies.',
 'err_po_no_ref'=>'PO %d heeft geen referentie.',
@@ -1835,4 +1835,8 @@ Het databasewachtwoord wordt onzichtbaar ingetypt of gelezen uit FNCONTROL_DB_PA
 'password_changed_ok'=>'Wachtwoord gewijzigd.',
 'search_results_for'=>'Resultaten voor “{q}” ({n})',
 'search_results_title'=>'Zoeken',
+'err_field_required'=>'{field} is verplicht.',
+'err_field_too_long'=>'{field} is te lang (maximaal {max} tekens).',
+'err_net_above_gross'=>'Het nettogewicht mag niet hoger zijn dan het brutogewicht.',
+'err_correction_conflict'=>'Deze CMR is gewijzigd door {user} om {time} terwijl u aan het bewerken was. Open hem opnieuw om de nieuwste versie te zien.',
 ];

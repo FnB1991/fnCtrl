@@ -114,8 +114,8 @@ check('Outbound: batch confirmation pre-fills the truck plate only when every se
 $scan = (string)file_get_contents($root . '/app/views/loading-scan.php');
 check('scan confirmation: truck plate pre-filled from the planned truck plate', str_contains($scan, 'value="<?=h($truckPrefill)?>"'));
 
-$hist = (string)file_get_contents($root . '/app/views/history.php');
-check('history: corrections written before 2.2.0 (no cmr_date in "after") do not show a change to "-"', str_contains($hist, "'planned_trailer_plate'],true)&&!array_key_exists(\$key,\$a))continue;"));
+$hist = (string)file_get_contents($root . '/app/core/history_text.php'); // v2.3.0: shared History renderer
+check('history: corrections written before 2.2.0 (no cmr_date in "after") do not show a change to "-"', str_contains($hist, "'planned_trailer_plate'], true) && !array_key_exists(\$key, \$a)) continue;"));
 
 foreach (['en', 'pt', 'nl'] as $lang) {
     $L = require $root . "/lang/$lang.php";

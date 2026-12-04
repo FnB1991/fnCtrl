@@ -3,7 +3,7 @@ declare(strict_types=1);
 $u=require_perm('dashboard.view');$pdo=db();
 // v2.0.0: the Fase 3 (v1.9.0) period-comparison block was moved out of the Dashboard and into its own
 // top-level Analytics page. The Dashboard goes back to showing only what needs attention today.
-$tz=new DateTimeZone('Europe/Amsterdam');$utc=new DateTimeZone('UTC');$today=new DateTimeImmutable('today',$tz);$tomorrow=$today->modify('+1 day');$monthStart=$today->modify('first day of this month');
+$tz=app_timezone();$utc=new DateTimeZone('UTC');$today=new DateTimeImmutable('today',$tz);$tomorrow=$today->modify('+1 day');$monthStart=$today->modify('first day of this month');
 $utcValue=static fn(DateTimeImmutable $d):string=>$d->setTimezone($utc)->format('Y-m-d H:i:s');
 $countRange=static function(string $sql,DateTimeImmutable $a,DateTimeImmutable $b)use($pdo,$utcValue):int{$q=$pdo->prepare($sql);$q->execute([$utcValue($a),$utcValue($b)]);return(int)$q->fetchColumn();};
 $createdSql='SELECT COUNT(*) FROM shipments WHERE printed_at>=? AND printed_at<?';$palletSql='SELECT COALESCE(SUM(pallets),0) FROM shipments WHERE printed_at>=? AND printed_at<?';

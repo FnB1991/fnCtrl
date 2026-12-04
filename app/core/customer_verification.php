@@ -1,5 +1,6 @@
 <?php
 declare(strict_types=1);
+require_once __DIR__ . '/errors.php';
 require_once __DIR__ . '/license.php'; // v1.4.0-pl6: online verification is a licensed module
 
 function customer_verification_transport_available(): bool { return function_exists('curl_init') || (function_exists('file_get_contents') && filter_var(ini_get('allow_url_fopen'), FILTER_VALIDATE_BOOLEAN)); }

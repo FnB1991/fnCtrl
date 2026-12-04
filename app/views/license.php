@@ -82,7 +82,7 @@ page_header(t('admin_license'));admin_fnctrl_tabs('license');
 <section class="card lic-card">
   <div class="lic-head"><h2><?= h(t('license_online_title')) ?></h2><?= $pill($onTone, $on['status'] !== '' ? t('license_online_status_' . $on['status']) : t('license_online_status_none')) ?></div>
   <dl class="lic-dl">
-    <?= $row(t('license_online_last_ok'), h((int)$on['ok_at'] > 0 ? (new DateTimeImmutable('@' . (int)$on['ok_at']))->setTimezone(new DateTimeZone('Europe/Amsterdam'))->format('d/m/Y H:i:s') : '—')) ?>
+    <?= $row(t('license_online_last_ok'), h((int)$on['ok_at'] > 0 ? (new DateTimeImmutable('@' . (int)$on['ok_at']))->setTimezone(app_timezone())->format('d/m/Y H:i:s') : '—')) ?>
     <?= $onErr !== '' ? $row(t('license_online_last_error'), '<span class="lic-err">' . h($onErr) . '</span>') : '' ?>
   </dl>
   <p class="field-help"><?= h(t('license_online_help', ['days' => (string)FN_LICENSE_ONLINE_BLOCK_DAYS])) ?></p>

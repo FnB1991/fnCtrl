@@ -34,7 +34,7 @@ if(!$group){
     $pageTitle=t('scan_title_group',['n'=>(string)count($shList)]);
 }
 $activeCarriers=db()->query('SELECT name FROM carriers WHERE active=1 ORDER BY name')->fetchAll(PDO::FETCH_COLUMN);
-$loadedAtDefault=(new DateTimeImmutable('now',new DateTimeZone('Europe/Amsterdam')))->format('Y-m-d\TH:i');
+$loadedAtDefault=(new DateTimeImmutable('now',app_timezone()))->format('Y-m-d\TH:i');
 page_header($pageTitle);
 ?>
 <section class="card scan-page" id="scan-page" data-sh="<?=h($scope)?>" data-group="<?=$group?'1':'0'?>" data-api="<?=h(app_url('loading-scan-api'))?>" data-save="<?=h(app_url($group?'loading-save-batch':'loading-save'))?>" data-token-url="<?=h(app_url('csrf-token'))?>" data-reset="<?=h(app_url('loading-scan-reset'))?>" data-msg-incomplete="<?=h(t('scan_confirm_incomplete',['missing'=>'{missing}']))?>" data-user="<?=h((string)($u['login']??''))?>" data-msg-other-user="<?=h(t('scan_other_user'))?>" data-msg-session="<?=h(t('scan_session_expired'))?>" data-back="<?=h(app_url('loading'))?>"

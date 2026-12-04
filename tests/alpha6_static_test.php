@@ -24,7 +24,7 @@ $new = file_get_contents($root . '/app/views/new.php');
 $formJs = file_get_contents($root . '/public/assets/shipment-form.js');
 check6('Customers table heading uses Status translation', str_contains($customers, "t('th_active')"));
 // v1.2.7-pl24: the fallback is now translated (t('preview_customer_placeholder') + data-customer-placeholder); English stays only as the JS last resort.
-check6('Label preview fallback is translated in initial markup and live update', str_contains($new,"t('preview_customer_placeholder')") && str_contains($formJs,"cfg.customerPlaceholder||'Customer name'") && !str_contains($formJs, "company.value||'<?=addslashes(t('customer_name'))?>"));
+check6('Label preview fallback is translated in initial markup and live update', str_contains($new,"t('preview_customer_placeholder')") && str_contains($formJs,"cfg.customerPlaceholder||window.fnI18n('js_customer_name')") && !str_contains($formJs, "company.value||'<?=addslashes(t('customer_name'))?>"));
 check6('language key regression test is included', is_file($root . '/tests/lang_keys_test.php'));
 echo "\n{$pass} passed, {$fail} failed\n";
 exit($fail ? 1 : 0);

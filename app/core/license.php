@@ -1,5 +1,7 @@
 <?php
 declare(strict_types=1);
+require_once __DIR__ . '/errors.php';
+require_once __DIR__ . '/timezone.php';
 /*
  * v1.4.0-pl6: licence (plans, modules, users, validity).
  *
@@ -151,7 +153,7 @@ function license_state(): array
             $start = (int)$st->fetchColumn(); $GLOBALS['_settings_cache']['license_trial_started'] = (string)$start;
             if ($start <= 0) throw new FnInternalError('trial start unavailable');
         }
-        $today = (new DateTimeImmutable('now', new DateTimeZone('Europe/Amsterdam')))->format('Y-m-d');
+        $today = (new DateTimeImmutable('now', app_timezone()))->format('Y-m-d');
         $state = license_compute_state($lic, $start, time(), $today) + ['install_code' => $code, 'error' => $error];
         if ($lic !== null) $state = license_apply_online($state, license_online_stored(), time()); // v1.5.0
     } catch (Throwable $e) {

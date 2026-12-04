@@ -8,7 +8,7 @@ declare(strict_types=1);
 if (!isset($refState, $refFormAction, $refSaveLabel)) return;
 $a = $refState['analysis'];
 $prefixView = setting('sh_prefix', 'NL');
-$ym = (new DateTimeImmutable('now', new DateTimeZone('Europe/Amsterdam')))->format('ym');
+$ym = (new DateTimeImmutable('now', app_timezone()))->format('ym');
 ?>
 <form method="post" class="card settings-form reference-form" action="<?= h($refFormAction) ?>"><?= csrf_field() ?>
   <p class="muted"><?= h(t('ref_intro')) ?></p>

@@ -1,5 +1,6 @@
 <?php
 declare(strict_types=1);
+require_once __DIR__ . '/timezone.php';
 require_once __DIR__ . '/product.php';
 require_once __DIR__ . '/license.php'; // v1.4.0-pl6
 
@@ -196,8 +197,7 @@ function current_lang(): string {
  * PDOException, which extends RuntimeException and carries table, column and constraint names -- is written to the
  * server log with a reference, and the user sees a generic message with that reference.
  */
-/** v2.3.0: an internal failure whose message is for the log only (never shown, never translated). */
-if (!class_exists('FnInternalError', false)) { class FnInternalError extends RuntimeException {} }
+require_once __DIR__ . '/errors.php'; // v2.3.0: FnInternalError
 function user_error_message(Throwable $e, string $context = 'app'): string {
     // v2.3.0: only domain errors are shown, and those carry translated text (t()). Internal errors (FnInternalError,
     // InvalidArgumentException from programming checks, PDOException) are logged with a reference instead.
@@ -298,16 +298,16 @@ function sh_from_crn(string $crn, ?string $prefix = null): string {
  */
 /** Installed version (VERSION file), e.g. "1.4.0-pl5". */
 function is_amazon_name(string $name): bool { return (bool)preg_match('/amazon|amzn|amz/i', $name); }
-function local_now(): string { return (new DateTimeImmutable('now', new DateTimeZone('Europe/Amsterdam')))->format('Y-m-d H:i:s'); }
+function local_now(): string { return (new DateTimeImmutable('now', app_timezone()))->format('Y-m-d H:i:s'); }
 function local_day_utc_bounds(): array {
-    $tz=new DateTimeZone('Europe/Amsterdam');$utc=new DateTimeZone('UTC');
+    $tz=app_timezone();$utc=new DateTimeZone('UTC');
     $start=(new DateTimeImmutable('today',$tz))->setTimezone($utc);
     $end=$start->modify('+1 day');
     return [$start->format('Y-m-d H:i:s'),$end->format('Y-m-d H:i:s')];
 }
 function fmt_local(?string $utc): string {
     if(!$utc)return '—';
-    try{return (new DateTimeImmutable($utc,new DateTimeZone('UTC')))->setTimezone(new DateTimeZone('Europe/Amsterdam'))->format('d-m-Y H:i');}
+    try{return (new DateTimeImmutable($utc,new DateTimeZone('UTC')))->setTimezone(app_timezone())->format('d-m-Y H:i');}
     catch(Throwable){return $utc;}
 }
 function trusted_proxy_list(?string $configured = null): array {
@@ -457,7 +457,7 @@ function pallet_token(string $code): string {
  */
 function sh_manual_next(PDO $pdo): string {
     if(!$pdo->inTransaction())throw new LogicException('sh_manual_next() must run inside the shipment transaction');
-    $period=(new DateTimeImmutable('now',new DateTimeZone('Europe/Amsterdam')))->format('ym');
+    $period=(new DateTimeImmutable('now',app_timezone()))->format('ym');
     $prefix=setting('sh_prefix','NL');
     $pdo->prepare('INSERT IGNORE INTO sh_counters(period,last_no) VALUES(?,0)')->execute([$period]);
     $q=$pdo->prepare('SELECT last_no FROM sh_counters WHERE period=? FOR UPDATE');$q->execute([$period]);$n=(int)$q->fetchColumn()+1;

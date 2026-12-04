@@ -149,7 +149,7 @@ check('correction form: no reason field any more', !str_contains($newView, 'corr
 check('correction form: planned-only save goes to the shipment page with its own message instead of printing', str_contains($newView, "\$plannedOnly=(\$GLOBALS['FN_LAST_CORRECTION_KIND']??'')==='planned'") && str_contains($newView, "if(\$plannedOnly){flash('ok',\$savedMessage);redirect(app_url('detail',['sh'=>\$sh]));}"));
 check('server: no reason validation any more', !str_contains($shipments, 'correction_reason') && !str_contains($shipments, 'err_correction_reason'));
 check('scan confirmation: Loaded by picker behind loading.assign_responsible', str_contains($scanView, "actor_may_assign_responsible(\$u,'loading.assign_responsible')") && str_contains($scanView, '<select name="responsible">'));
-check('history views label the new event', str_contains((string)file_get_contents("$root/app/views/history.php"), "'Planned transport updated'=>'event_planned_transport_updated'") && str_contains((string)file_get_contents("$root/app/views/detail.php"), "'Planned transport updated'=>'event_planned_transport_updated'"));
+check('history views label the new event', str_contains((string)file_get_contents("$root/app/core/history_text.php"), "'Planned transport updated'=>'event_planned_transport_updated'") && str_contains((string)file_get_contents("$root/app/views/detail.php"), "history_event_label("));
 
 echo $fail ? "v222_correction_diff: $fail failed checks\n" : "v222_correction_diff: all checks passed\n";
 exit($fail ? 1 : 0);

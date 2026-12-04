@@ -193,7 +193,7 @@ return [
 
 'err_company_required'=>'A empresa do cliente é obrigatória.',
 'err_pallets'=>'Paletes deve ser um número inteiro de 1 a 99.',
-'err_gross'=>'O peso bruto é inválido.',
+'err_gross'=>'O peso bruto deve ser um número válido maior que zero.',
 'err_net'=>'O peso líquido manual é inválido.',
 'err_instructions'=>'Máximo de 4 linhas de instruções.',
 'err_po_no_ref'=>'PO %d está sem referência.',
@@ -1835,4 +1835,8 @@ A senha do banco é digitada sem aparecer ou lida de FNCONTROL_DB_PASS; ela nunc
 'password_changed_ok'=>'Senha alterada.',
 'search_results_for'=>'Resultados para “{q}” ({n})',
 'search_results_title'=>'Busca',
+'err_field_required'=>'{field} é obrigatório.',
+'err_field_too_long'=>'{field} é longo demais (máximo de {max} caracteres).',
+'err_net_above_gross'=>'O peso líquido não pode ser maior que o peso bruto.',
+'err_correction_conflict'=>'Este CMR foi alterado por {user} às {time} enquanto você editava. Abra novamente para ver a versão mais recente.',
 ];
