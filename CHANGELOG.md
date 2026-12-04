@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+### Repository clean-up
+- Removed the eight retired Chromium tests in `tests/browser-legacy/` (and their README). They never ran in CI and
+  tested markup that 2.3.0 no longer has; they remain available in the git history (2.3.0, `57856b6`).
+- Removed `public/assets/img/apple-touch-icon.png`, an older icon that nothing references (pages use
+  `public/assets/img/brand/apple-touch-icon.png`). The next update package must list both removals as deletions.
+- README: product name updated to fnCtrl; the Tests section now describes what CI actually runs.
+
 ## 2.3.0
 
 MINOR release. Package: `2.2.3 → 2.3.0`. **One migration (`029_security_hardening.sql`), one new permission
