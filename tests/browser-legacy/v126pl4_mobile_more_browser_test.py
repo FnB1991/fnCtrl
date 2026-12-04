@@ -2,7 +2,7 @@
 import os  # 2.3.0 (C2): CHROMIUM_PATH picks the browser; empty uses Playwright's own
 from pathlib import Path
 from playwright.sync_api import sync_playwright
-ROOT=Path(__file__).resolve().parents[1]
+ROOT=Path(__file__).resolve().parents[2]
 CSS=(ROOT/'public/assets/app.css').read_text()
 RENDER=(ROOT/'app/core/render.php').read_text()
 assert 'mobile-language-segment' in RENDER and 'aria-current=' in RENDER

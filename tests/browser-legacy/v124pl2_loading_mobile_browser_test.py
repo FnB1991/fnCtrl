@@ -3,7 +3,7 @@ from pathlib import Path
 import subprocess
 from playwright.sync_api import sync_playwright
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2]
 CSS = (ROOT / 'public/assets/app.css').read_text()
 
 

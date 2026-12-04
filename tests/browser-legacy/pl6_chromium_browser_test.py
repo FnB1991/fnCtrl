@@ -2,7 +2,7 @@ import os  # 2.3.0 (C2): CHROMIUM_PATH picks the browser; empty uses Playwright'
 from playwright.sync_api import sync_playwright
 from pathlib import Path
 import json,re
-ROOT=Path(__file__).resolve().parents[1]
+ROOT=Path(__file__).resolve().parents[2]
 ASSETS=ROOT/'public/assets'
 CSS=(ASSETS/'app.css').read_text()
 def render(name):

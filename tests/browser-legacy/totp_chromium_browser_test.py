@@ -2,7 +2,7 @@ import os  # 2.3.0 (C2): CHROMIUM_PATH picks the browser; empty uses Playwright'
 from pathlib import Path
 import re, subprocess
 from playwright.sync_api import sync_playwright
-ROOT=Path(__file__).resolve().parents[1]
+ROOT=Path(__file__).resolve().parents[2]
 CSS=(ROOT/'public/assets/app.css').read_text()
 def render(mode):
     return subprocess.check_output(['php',str(ROOT/'tests/totp_view_render_test.php'),mode],text=True)

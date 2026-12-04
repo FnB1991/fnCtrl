@@ -36,4 +36,10 @@ check('detail: Revert loading asks a reason and needs loading.confirm',str_conta
 check('print page offers the next step (scan pallets)',str_contains($read('app/views/print-docs.php'),"t('print_docs_next_scan')"));
 check('search opens the shipment of an exact pallet code',str_contains($read('app/views/search.php'),"SELECT sh FROM pallets WHERE code=? LIMIT 1"));
 foreach(['en','pt','nl'] as $l){$L=require "$root/lang/$l.php";$miss=array_filter(['loading_revert','loading_revert_details','print_docs_next_scan','dashboard_overdue_title_n','stale_pending_days_label','admin_system_health','health_summary_success','health_summary_warn','health_summary_error','report_lead_time_title','duration_days_hours','duration_hours_minutes','duration_minutes','health_just_now'],fn($k)=>empty($L[$k]));check("$l has the operations texts",!$miss);}
+// C1/C2
+$ci=$read('.github/workflows/ci.yml');
+check('CI installs PHPStan and requires it',str_contains($ci,'FN_REQUIRE_TOOLS: phpstan')&&str_contains($read('bin/run-tests.php'),"getenv('FN_REQUIRE_TOOLS')")&&str_contains($read('composer.json'),'"phpstan/phpstan": "2.3.7"'));
+$list=array_values(array_filter(array_map('trim',file("$root/tests/browser-tests.txt")),fn($l)=>$l!==''&&$l[0]!=='#'));
+check('every listed browser test exists and CI runs the list',$list!==[]&&!array_filter($list,fn($t)=>!is_file("$root/tests/$t"))&&str_contains($ci,'done < tests/browser-tests.txt'));
+check('browser tests take CHROMIUM_PATH instead of a fixed /usr/bin/chromium',!array_filter($list,fn($t)=>str_contains($read("tests/$t"),"executable_path='/usr/bin/chromium'")));
 exit($fail?1:0);

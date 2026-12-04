@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 $u=require_perm('dashboard.view');$pdo=db();
-// v2.0.0: the Fase 3 (v1.9.0) period-comparison block was moved out of the Dashboard and into its own
+// v2.0.0: the phase 3 (v1.9.0) period-comparison block was moved out of the Dashboard and into its own
 // top-level Analytics page. The Dashboard goes back to showing only what needs attention today.
 $tz=app_timezone();$utc=new DateTimeZone('UTC');$today=new DateTimeImmutable('today',$tz);$tomorrow=$today->modify('+1 day');$monthStart=$today->modify('first day of this month');
 $utcValue=static fn(DateTimeImmutable $d):string=>$d->setTimezone($utc)->format('Y-m-d H:i:s');

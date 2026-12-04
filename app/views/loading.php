@@ -15,9 +15,8 @@ $loadedTodayStmt=db()->prepare("SELECT COUNT(*) FROM shipments WHERE loading_sta
 <?php if(can('loading.confirm')):?>
 <!-- 2026-11-24 (issue #3): batch bar. 2.2.3 (audit D1): it floats at the bottom of the window while shipments are
      selected and is hidden otherwise; being out of the flow, the table never reflows when the first row is checked.
-     A row's checkbox is always selectable -- "Escanear selecionadas" works on any pending shipment, scanned or not;
-     "Confirmar carregamento selecionado" stays disabled unless every CHECKED row is fully scanned (or has no pallets)
-     -- "só se estiverem escaneadas". -->
+     A row's checkbox is always selectable -- "Scan selected" works on any pending shipment, scanned or not;
+     "Confirm selected loading" stays disabled unless every CHECKED row is fully scanned (or has no pallets). -->
 <div class="loading-batch-bar is-empty" id="loading-batch-bar" aria-hidden="true"><span data-batch-count></span><button type="button" class="btn-secondary btn-compact" id="loading-batch-scan-open"><?=h(t('loading_batch_scan_button'))?></button><button type="button" class="btn primary btn-compact" id="loading-batch-open" disabled><?=h(t('loading_batch_confirm_button'))?></button></div>
 <?php endif;?>
 <?php /* 2.3.0 (U2): search and cap note */ ?><form method="get" class="searchbar loading-search" role="search"><input type="hidden" name="p" value="loading"><label class="search-field"><?=h(t('search'))?><input name="q" value="<?=h($loadingQ)?>" placeholder="<?=h(t('loading_search_placeholder'))?>" maxlength="100"></label><button type="submit"><?=h(t('search'))?></button><?php if($loadingQ!==''):?><a class="btn btn-secondary" href="<?=h(app_url('loading'))?>"><?=h(t('clear_filters'))?></a><?php endif;?></form>

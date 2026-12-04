@@ -186,6 +186,21 @@ planned pickup date, driver name and plate entered since the upgrade**; do it on
 The automatic CMR date (also 2.2.0) is code only: after a rollback to 2.1.3 the form lets the user choose the date
 again; dates already stored stay as they are.
 
+### 029 — security hardening (2.3.0)
+
+Verified against `sql/migrations/029_security_hardening.sql`: two `ALTER TABLE users ADD COLUMN IF NOT EXISTS`
+(`totp_failed SMALLINT UNSIGNED NOT NULL DEFAULT 0`, `totp_locked_until DATETIME NULL`), one `settings` row
+(`client_ip_header`, only when users exist), `loading.manual_entry` rows copied from `loading.confirm`, and the
+removal of the orphan `admin.label_test` rows.
+
+**Leaving it in place is the recommended rollback.** 2.2.3 code does not use the two new `users` columns, ignores the `client_ip_header` setting (it always trusts `CF-Connecting-IP` from the trusted proxies, which is
+what the migration keeps), ignores `loading.manual_entry` (manual entry then follows `loading.confirm` again) and
+never used `admin.label_test`. Nothing needs to be undone for a files-only rollback to 2.2.3.
+
+Password hashes already upgraded to Argon2id keep working under 2.2.3 (`password_verify()` reads the algorithm from
+the hash). Encrypted backups (`.fncb`) are not readable by 2.2.3's download page; decrypt them with
+`bin/fncontrol-backup-decrypt.php` (§4).
+
 ### General notes
 
 Each of the five migrations above is additive on its own terms (a new table, a new table, two new indexes, new
@@ -200,6 +215,16 @@ Use this only when data was damaged and the application rollback is not enough. 
 The updater writes a gzip SQL dump before it applies migrations, and so does the backup action on the update-database page:
 
     storage/backups/cmr-before-migrations-YYYYMMDD-HHMMSS.sql.gz
+    storage/backups/cmr-scheduled-YYYYMMDD-HHMMSS.sql.gz        (2.3.0, optional daily cron bin/fncontrol-backup.php)
+
+Since 2.3.0, when a backup public key is set (General Settings → System), the dump is encrypted and ends in
+`.sql.gz.fncb`. Decrypt it **on the computer that holds the private key** (never copy the private key to the server):
+
+    php bin/fncontrol-backup-decrypt.php /safe/place/fnctrl-backup.key cmr-before-migrations-<stamp>.sql.gz.fncb
+    # writes cmr-before-migrations-<stamp>.sql.gz next to it; a damaged or truncated file is refused
+
+Backups older than the retention (default 30 days) are removed automatically; the newest three are always kept.
+Copies you need for longer must be kept outside the server (the hosting panel's own backups do that).
 
 1. Turn on maintenance mode. Stop PHP-FPM writes if possible.
 2. Take a new dump of the current (damaged) database, so nothing is lost.

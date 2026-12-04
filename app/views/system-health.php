@@ -35,6 +35,6 @@ $worst=in_array('error',array_column($checks,'state'),true)?'error':(in_array('w
 ?>
 <section class="card"><p class="database-status-line"><span class="db-status-dot <?=h($worst)?>"></span><strong><?=h(t('health_summary_'.$worst))?></strong></p>
 <div class="tablewrap"><table class="grid health-table"><thead><tr><th scope="col"><?=h(t('health_check'))?></th><th scope="col"><?=h(t('status'))?></th><th scope="col"><?=h(t('health_what_to_do'))?></th></tr></thead><tbody>
-<?php foreach($checks as $c):$dot=$c['state']==='ok'?'success':$c['state'];?><tr><th scope="row"><?=h($c['label'])?></th><td><span class="db-status-dot <?=h($dot)?>"></span><?=h($c['value'])?></td><td class="muted"><?=h($c['hint']!==''?$c['hint']:'—')?></td></tr><?php endforeach;?>
+<?php foreach($checks as $c):$dot=$c['state']==='ok'?'success':$c['state'];?><tr><th scope="row"><?=h($c['label'])?></th><td><span class="db-status-dot <?=h($dot)?>"></span><?=h($c['value'])?></td><td class="muted"><?=$c['hint']!==''?h($c['hint']):''?></td></tr><?php endforeach;?>
 </tbody></table></div><p class="field-help"><?=h(t('health_endpoint_note'))?></p></section>
 <?php page_footer();

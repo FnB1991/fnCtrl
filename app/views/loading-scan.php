@@ -1,8 +1,8 @@
 <?php
 declare(strict_types=1);
 // v1.3.0-pl1: load a shipment by scanning its pallet labels (phone camera, jsQR) or typing the pallet number.
-// 2026-11-24 (issue #3, "Camada 2"): sh can also be a comma-separated list of 2+ SH -- a combined scan session for
-// several shipments going on the same truck, opened from the Loading list's "Escanear selecionadas" button. A
+// 2026-11-24 (issue #3, layer 2): sh can also be a comma-separated list of 2+ SH -- a combined scan session for
+// several shipments going on the same truck, opened from the Outbound list's "Scan selected" button. A
 // single SH keeps the exact same markup and behaviour as before (see the $group===false branches below).
 $u=require_perm('loading.confirm');
 $responsibilityUsers=(function_exists('actor_may_assign_responsible')&&actor_may_assign_responsible($u,'loading.assign_responsible')&&function_exists('active_responsibility_users'))?active_responsibility_users():[];
