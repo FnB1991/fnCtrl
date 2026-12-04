@@ -18,9 +18,9 @@ function customer_http_get(string $url, array $headers = [], int $timeout = 5): 
     return ['ok'=>$body!==false&&$status>=200&&$status<300,'status'=>$status,'body'=>$body===false?'':(string)$body,'error'=>$body===false?$streamError:''];
 }
 function customer_nominatim_throttle(): void {
-    $dir=dirname(__DIR__,2).'/storage/verification';if(!is_dir($dir)&&!mkdir($dir,0750,true)&&!is_dir($dir))throw new RuntimeException('verification storage unavailable');
-    $file=(string)($GLOBALS['FN_CUSTOMER_RATE_PATH']??($dir.'/nominatim.rate'));if(!is_dir(dirname($file))&&!mkdir(dirname($file),0750,true)&&!is_dir(dirname($file)))throw new RuntimeException('verification storage unavailable');$fp=fopen($file,'c+');if(!$fp)throw new RuntimeException('verification lock unavailable');
-    try{if(!flock($fp,LOCK_EX))throw new RuntimeException('verification lock unavailable');$raw=stream_get_contents($fp);$last=(float)$raw;$wait=1.0-(microtime(true)-$last);if($wait>0)usleep((int)ceil($wait*1000000));rewind($fp);ftruncate($fp,0);fwrite($fp,(string)microtime(true));fflush($fp);flock($fp,LOCK_UN);}finally{fclose($fp);}
+    $dir=dirname(__DIR__,2).'/storage/verification';if(!is_dir($dir)&&!mkdir($dir,0750,true)&&!is_dir($dir))throw new FnInternalError('verification storage unavailable');
+    $file=(string)($GLOBALS['FN_CUSTOMER_RATE_PATH']??($dir.'/nominatim.rate'));if(!is_dir(dirname($file))&&!mkdir(dirname($file),0750,true)&&!is_dir(dirname($file)))throw new FnInternalError('verification storage unavailable');$fp=fopen($file,'c+');if(!$fp)throw new FnInternalError('verification lock unavailable');
+    try{if(!flock($fp,LOCK_EX))throw new FnInternalError('verification lock unavailable');$raw=stream_get_contents($fp);$last=(float)$raw;$wait=1.0-(microtime(true)-$last);if($wait>0)usleep((int)ceil($wait*1000000));rewind($fp);ftruncate($fp,0);fwrite($fp,(string)microtime(true));fflush($fp);flock($fp,LOCK_UN);}finally{fclose($fp);}
 }
 function customer_postcode_city_parts(string $value, string $iso): array {
     $value=trim(preg_replace('/\s+/u',' ',$value));
@@ -135,7 +135,7 @@ function customer_verify_online(array $input): array {
     if($iso!==''&&$street!==''&&$postcodeCity!==''&&$country!==''){
         $osmAttempted=true;
         try {
-            if(customer_nominatim_pause_remaining()>0){$messages[]=t('customer_verify_paused');$serviceAvailable=false;throw new RuntimeException('nominatim paused');}
+            if(customer_nominatim_pause_remaining()>0){$messages[]=t('customer_verify_paused');$serviceAvailable=false;throw new FnInternalError('nominatim paused');}
              customer_nominatim_throttle();
             [$postal,$city]=customer_postcode_city_parts($postcodeCity,$iso);
             $query=['format'=>'jsonv2','addressdetails'=>'1','limit'=>'1','accept-language'=>customer_osm_language($iso),'street'=>$street,'postalcode'=>$postal,'city'=>$city,'countrycodes'=>strtolower($iso)];
@@ -150,7 +150,7 @@ function customer_verify_online(array $input): array {
                     $res2=customer_http_get('https://nominatim.openstreetmap.org/search?'.http_build_query($query),['Accept: application/json'],5);
                     if(!empty($res2['ok'])){
                         $rows2=json_decode((string)$res2['body'],true);
-                        if(!is_array($rows2)){customer_verification_log_failure('OSM','json_invalid');$messages[]=t('customer_verify_unavailable');throw new RuntimeException('nominatim retry failed');}
+                        if(!is_array($rows2)){customer_verification_log_failure('OSM','json_invalid');$messages[]=t('customer_verify_unavailable');throw new FnInternalError('nominatim retry failed');}
                         if($rows2){$rows=$rows2;$usedRetry=true;}
                         json_decode('[]'); // the first response was valid JSON; reset json_last_error for the check below
                     }else{
@@ -158,7 +158,7 @@ function customer_verify_online(array $input): array {
                         if(in_array((int)($res2['status']??0),[403,429],true)){customer_nominatim_pause();$messages[]=t('customer_verify_paused');}
                         else $messages[]=t('customer_verify_unavailable');
                         customer_verification_log_failure('OSM',customer_verification_failure_reason($res2));
-                        throw new RuntimeException('nominatim retry failed');
+                        throw new FnInternalError('nominatim retry failed');
                     }
                 }
                 if(json_last_error()!==JSON_ERROR_NONE || !is_array($rows)) {

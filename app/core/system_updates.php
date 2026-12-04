@@ -116,7 +116,7 @@ function update_integrity_baseline(string $version): array
             $sha = @hash_file('sha256', $f->getPathname());
             if ($sha === false) {
                 // An empty hash must never enter the baseline: stop before either CHECKSUMS file is written.
-                throw new RuntimeException('cannot hash ' . $rel);
+                throw new FnInternalError('cannot hash ' . $rel);
             }
             $lines[] = $sha . '  ' . $rel;
         }

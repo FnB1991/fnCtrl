@@ -33,8 +33,8 @@ if($_SERVER['REQUEST_METHOD']==='POST'){
    db()->prepare('DELETE FROM trusted_devices WHERE user_id=?')->execute([$u['id']]);totp_clear_trusted_cookie();add_history(null,'All trusted devices removed');flash('ok',t('totp_devices_removed'));
   }else{
    $cur=(string)($_POST['current']??'');$pw=(string)($_POST['new']??'');$repeat=(string)($_POST['repeat']??'');$q=db()->prepare('SELECT password_hash FROM users WHERE id=?');$q->execute([$u['id']]);$hash=(string)$q->fetchColumn();
-   if(!password_verify($cur,$hash))throw new RuntimeException('Current password is incorrect.');elseif($pw!==$repeat)throw new RuntimeException('Passwords do not match.');elseif($x=password_problem($pw))throw new RuntimeException($x);
-   else{db()->prepare('UPDATE users SET password_hash=?,must_change_pw=0 WHERE id=?')->execute([password_hash($pw,PASSWORD_DEFAULT),$u['id']]);db()->prepare('DELETE FROM trusted_devices WHERE user_id=?')->execute([$u['id']]);totp_clear_trusted_cookie();session_rotate_after_password_change((int)$u['id']);add_history(null,'Password changed',null,null,null,'Other sessions signed out');flash('ok','Password changed.');redirect('index.php');}
+   if(!password_verify($cur,$hash))throw new RuntimeException(t('totp_password_incorrect'));elseif($pw!==$repeat)throw new RuntimeException(t('err_password_mismatch'));elseif($x=password_problem($pw))throw new RuntimeException($x);
+   else{db()->prepare('UPDATE users SET password_hash=?,must_change_pw=0 WHERE id=?')->execute([password_hash($pw,PASSWORD_DEFAULT),$u['id']]);db()->prepare('DELETE FROM trusted_devices WHERE user_id=?')->execute([$u['id']]);totp_clear_trusted_cookie();session_rotate_after_password_change((int)$u['id']);add_history(null,'Password changed',null,null,null,'Other sessions signed out');flash('ok',t('password_changed_ok'));redirect('index.php');}
   }
  }catch(Throwable $e){flash('error',user_error_message($e,'password'));}
  redirect(app_url('password'));

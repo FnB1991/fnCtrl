@@ -1,3 +1,5 @@
+/* v2.3.0: texts a script needs when the page did not provide one come from the page's language catalogue (#fn-i18n), never an English literal */
+window.fnI18n=window.fnI18n||function(k){try{const el=document.getElementById('fn-i18n');const c=el?JSON.parse(el.textContent||'{}'):{};return c[k]||'';}catch(e){return '';}};
 (function(){
   const page=document.getElementById('shipments-page');
   if(!page)return;
@@ -90,12 +92,12 @@
     target.textContent='';
     const loading=document.createElement('p');
     loading.className='muted';
-    loading.textContent=(page.dataset.loading||'Loading')+'…';
+    loading.textContent=(page.dataset.loading||window.fnI18n('js_loading'))+'…';
     target.append(loading);
     try{
       const response=await fetch(url,{credentials:'same-origin',headers:{'X-Requested-With':'XMLHttpRequest'}});
       const html=await response.text();
-      if(!response.ok)throw new Error(html||page.dataset.requestFailed||'Request failed');
+      if(!response.ok)throw new Error(html||page.dataset.requestFailed||window.fnI18n('js_request_failed'));
       target.innerHTML=html;
       target.querySelectorAll('[data-shipment-form]').forEach(form=>window.fnShipmentForm?.init(form));
     }catch(error){target.textContent=error.message;}
@@ -108,12 +110,12 @@
     {const owner=shipmentMenus.find(menu=>panelFor(menu)?.contains(button));if(owner)closeShipmentMenu(owner);}
     if(!dialog)return;
     if(type==='correct'){
-      dialog.querySelector('h2').textContent=(page.dataset.correct||'Correct')+' · '+sh;
+      dialog.querySelector('h2').textContent=(page.dataset.correct||window.fnI18n('js_correct'))+' · '+sh;
       dialog.showModal();
       await loadPartial(button.dataset.url,document.getElementById('shipment-correct-content'));
     }
     if(type==='history'){
-      dialog.querySelector('h2').textContent=(page.dataset.history||'History')+' · '+sh;
+      dialog.querySelector('h2').textContent=(page.dataset.history||window.fnI18n('js_history'))+' · '+sh;
       dialog.showModal();
       await loadPartial(button.dataset.url,document.getElementById('shipment-history-content'));
     }
@@ -140,7 +142,7 @@
     try{
       const response=await fetch('index.php?p=shipments',{method:'POST',body:new FormData(form),credentials:'same-origin',headers:{'X-Requested-With':'XMLHttpRequest'}});
       const data=await response.json();
-      if(!response.ok||!data.ok)throw new Error(data.message||page.dataset.requestFailed||'Request failed');
+      if(!response.ok||!data.ok)throw new Error(data.message||page.dataset.requestFailed||window.fnI18n('js_request_failed'));
       close(dialog);
       if(isReprint&&data.url){window.location.href=data.url;return;}
       window.location.reload();

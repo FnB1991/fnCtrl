@@ -98,7 +98,8 @@ page_header(t('admin_license'));admin_fnctrl_tabs('license');
     <?= $row(t('phone'), h($sup['phone'] ?? '')) ?>
     <?= ($sup['website'] ?? '') !== '' && preg_match('#^https?://#i', (string)$sup['website']) ? $row(t('license_website'), '<a href="' . h($sup['website']) . '" target="_blank" rel="noopener">' . h(preg_replace('#^https?://#i', '', (string)$sup['website'])) . '</a>') : $row(t('license_website'), h($sup['website'] ?? '')) ?>
     <?= $row(t('license_install_code'), '<code class="license-code" data-copy-text>' . h((string)$s['install_code']) . '</code>') ?>
-    <?= $row(t('license_domain'), '<code>' . h((string)(license_current_host() ?? '')) . '</code>') ?>
+    <?php /* v2.3.0: the internal "host mismatch" marker is explained instead of shown raw */ $licenseHost = (string)(license_current_host() ?? ''); ?>
+    <?= $row(t('license_domain'), $licenseHost === FN_LICENSE_HOST_MISMATCH ? h(t('license_host_mismatch')) : '<code>' . h($licenseHost) . '</code>') ?>
     <?= $row(t('license_version'), h(product_version())) ?>
   </dl>
   <?php if (!license_base_url_configured()): ?><div class="alert warn"><?= h(t('license_base_url_missing')) ?></div><?php endif; ?>

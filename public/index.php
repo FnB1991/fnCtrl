@@ -119,19 +119,19 @@ if ($p==='loading-save-batch') {
 }
 if($p==='customers-verify-batch'){
     require_post();require_perm('customers.review');csrf_check();
-    if(((current_user()['role']??'')!=='admin')){http_response_code(403);header('Content-Type: application/json; charset=utf-8');echo json_encode(['ok'=>false,'error'=>'Admins only']);exit;} // v1.3.0-pl7
+    if(((current_user()['role']??'')!=='admin')){http_response_code(403);header('Content-Type: application/json; charset=utf-8');echo json_encode(['ok'=>false,'error'=>t('err_admins_only')]);exit;} // v1.3.0-pl7
     if(!license_feature('verification')){require_login();license_module_denied('verification');} // v1.4.0-pl6
     if(!license_writable()){require_login();http_response_code(403);header('Content-Type: application/json; charset=utf-8');echo json_encode(['ok'=>false,'error'=>t('license_readonly_action')]);exit;} // v1.4.0-pl6: read-only = no writes
-    if(setting('customer_bulk_verify','1')!=='1'){http_response_code(403);header('Content-Type: application/json; charset=utf-8');echo json_encode(['ok'=>false,'error'=>'Bulk verification is disabled']);exit;}
+    if(setting('customer_bulk_verify','1')!=='1'){http_response_code(403);header('Content-Type: application/json; charset=utf-8');echo json_encode(['ok'=>false,'error'=>t('err_bulk_verification_disabled')]);exit;}
     header('Content-Type: application/json; charset=utf-8');header('Cache-Control: no-store');
-    $dir=dirname(__DIR__).'/storage/verification';if(!is_dir($dir)&&!mkdir($dir,0750,true)&&!is_dir($dir)){http_response_code(500);echo json_encode(['ok'=>false,'error'=>'Verification storage unavailable']);exit;}
-    $fp=fopen($dir.'/bulk.lock','c');if(!$fp||!flock($fp,LOCK_EX|LOCK_NB)){http_response_code(409);echo json_encode(['ok'=>false,'error'=>'Another verification process is running']);exit;}
+    $dir=dirname(__DIR__).'/storage/verification';if(!is_dir($dir)&&!mkdir($dir,0750,true)&&!is_dir($dir)){http_response_code(500);echo json_encode(['ok'=>false,'error'=>t('err_verification_storage')]);exit;}
+    $fp=fopen($dir.'/bulk.lock','c');if(!$fp||!flock($fp,LOCK_EX|LOCK_NB)){http_response_code(409);echo json_encode(['ok'=>false,'error'=>t('err_verification_running')]);exit;}
     try{
         if(customer_nominatim_pause_remaining()>0){echo json_encode(['ok'=>true,'processed'=>0,'done'=>true,'paused'=>true]);exit;}
         $after=max(0,(int)($_POST['after_id']??0));$limit=max(1,min(5,(int)($_POST['limit']??5)));
         $r=customer_bulk_verify_batch($limit,$after,false);$r['paused']=customer_nominatim_pause_remaining()>0;$r['ok']=true;
         echo json_encode($r,JSON_UNESCAPED_UNICODE|JSON_INVALID_UTF8_SUBSTITUTE);
-    }catch(Throwable $e){http_response_code(500);echo json_encode(['ok'=>false,'error'=>'Verification batch failed']);error_log('[fnControl][customer-bulk-verify] '.$e->getMessage());}
+    }catch(Throwable $e){http_response_code(500);echo json_encode(['ok'=>false,'error'=>t('err_verification_batch_failed')]);error_log('[fnControl][customer-bulk-verify] '.$e->getMessage());}
     finally{flock($fp,LOCK_UN);fclose($fp);}
     exit;
 }
@@ -151,7 +151,7 @@ try {
  if($p==='calibration'){require_perm('admin.page_setup');calibration_pdf();}
  if($p==='pdf-label-test'){require_perm('admin.page_setup');label_test_pdf();}
  if($p==='label-test-pdf'){require_perm('admin.page_setup');label_test_pdf();}
- if($p==='download-backup'){require_perm('admin.database');$f=basename((string)($_GET['file']??''));$path=dirname(__DIR__).'/storage/backups/'.$f;if(!str_ends_with($f,'.sql.gz')||!is_file($path)){http_response_code(404);exit('Not found');}header('Content-Type: application/gzip');header('Content-Disposition: attachment; filename="'.$f.'"');header('Content-Length: '.filesize($path));readfile($path);exit;}
+ if($p==='download-backup'){require_perm('admin.database');$f=basename((string)($_GET['file']??''));$path=dirname(__DIR__).'/storage/backups/'.$f;if(!str_ends_with($f,'.sql.gz')||!is_file($path)){http_response_code(404);exit(h(t('err_not_found_plain')));}header('Content-Type: application/gzip');header('Content-Disposition: attachment; filename="'.$f.'"');header('Content-Length: '.filesize($path));readfile($path);exit;}
  $routes=['dashboard','setup','references','license','new','shipments','loading','loading-scan','print-docs','customers','customers-review','customers-verify-batch','carriers','users','settings','history','reports','password','update-database','system-update','integrity','label-test','page-setup','changelog','search','pdf-label-test','download-backup','view','api-customers','loading-data','loading-save','loading-save-batch','session-status','both','detail','print-cmr','print-labels','print-event'];
  if(!in_array($p,$routes,true)){http_response_code(404);$p='not-found';}
  if($p==='api-customers'){

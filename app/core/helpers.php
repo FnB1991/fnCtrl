@@ -53,6 +53,8 @@ function resolve_shipment_responsible(array $data, array $actor, string $perm = 
 
 
 function history_display_details(string $details): string {
+    // v2.3.0: the full translation catalogue lives in history_text.php; this stays for callers loaded without it
+    if (function_exists('history_detail_text')) return history_detail_text(['details' => $details]);
     $annotation = '';
     if (preg_match('/\[responsibility:([a-z0-9._-]+)\|recorded:([a-z0-9._-]+)\]/i', $details, $m)) {
         $annotation = t('history_responsibility_detail', ['responsible'=>$m[1], 'recorded_by'=>$m[2]]);
@@ -123,7 +125,7 @@ function csrf_field(): string { return '<input type="hidden" name="_csrf" value=
 function csrf_check(): void {
     if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $t = (string)($_POST['_csrf'] ?? '');
-        if (!hash_equals(csrf_token(), $t)) { http_response_code(419); exit('Invalid CSRF token. Reload and try again.'); }
+        if (!hash_equals(csrf_token(), $t)) { http_response_code(419); header('Content-Type: text/plain; charset=utf-8'); exit(function_exists('t') && isset($GLOBALS['T']) ? t('err_csrf_invalid') : 'Invalid CSRF token. Reload and try again.'); }
     }
 }
 function flash(string $type, string $message): void { $_SESSION['_flash'][] = [$type, $message]; }
@@ -194,8 +196,12 @@ function current_lang(): string {
  * PDOException, which extends RuntimeException and carries table, column and constraint names -- is written to the
  * server log with a reference, and the user sees a generic message with that reference.
  */
+/** v2.3.0: an internal failure whose message is for the log only (never shown, never translated). */
+if (!class_exists('FnInternalError', false)) { class FnInternalError extends RuntimeException {} }
 function user_error_message(Throwable $e, string $context = 'app'): string {
-    if (!($e instanceof PDOException) && ($e instanceof RuntimeException || $e instanceof InvalidArgumentException)) return $e->getMessage();
+    // v2.3.0: only domain errors are shown, and those carry translated text (t()). Internal errors (FnInternalError,
+    // InvalidArgumentException from programming checks, PDOException) are logged with a reference instead.
+    if (!($e instanceof PDOException) && !($e instanceof FnInternalError) && $e instanceof RuntimeException) return $e->getMessage();
     $ref = bin2hex(random_bytes(6));
     error_log('[fnControl][' . $context . '][' . $ref . '] ' . get_class($e) . ': ' . $e->getMessage() . ' @ ' . basename($e->getFile()) . ':' . $e->getLine());
     return t('err_unexpected', ['ref' => $ref]);
@@ -213,7 +219,7 @@ function upload_setting_replace(string $key, string $newRelative): void {
 }
 function t(string $key, array $vars = []): string { global $T; $value=(string)($T[$key] ?? $key); foreach($vars as $k=>$v){$value=str_replace('{'.$k.'}',(string)$v,$value);} return $value; }
 function app_url(string $page = 'dashboard', array $params = []): string { return 'index.php?' . http_build_query(['p'=>$page] + $params); }
-function require_post(): void { if ($_SERVER['REQUEST_METHOD'] !== 'POST') { http_response_code(405); exit('Method not allowed'); } }
+function require_post(): void { if ($_SERVER['REQUEST_METHOD'] !== 'POST') { http_response_code(405); exit(isset($GLOBALS['T']) ? t('err_method_not_allowed') : 'Method not allowed'); } }
 function country_iso_map(): array {
     static $map = [
         'netherlands'=>'NL','the netherlands'=>'NL','nederland'=>'NL','países baixos'=>'NL','holanda'=>'NL',
@@ -239,6 +245,25 @@ function country_name_from_iso(string $iso): string {
     if($iso==='')return '';
     foreach(country_iso_map() as $name=>$code) if($code===$iso) return ucwords($name);
     return '';
+}
+/**
+ * v2.3.0: a country as typed or stored ("Netherlands", "Nederland", "NL") shown in the user's language on screen
+ * ("Países Baixos" in Portuguese). Only names the ISO map knows, or a two-letter code, are translated; anything else is
+ * shown as stored. Printed documents (CMR, labels) keep the stored text. Needs the intl extension, else unchanged.
+ */
+function country_display_name(string $country, string $iso = ''): string {
+    $country = trim($country); $iso = strtoupper(trim($iso));
+    if ($iso === '' || !preg_match('/^[A-Z]{2}$/', $iso)) {
+        $key = mb_strtolower($country);
+        $map = country_iso_map();
+        if (isset($map[$key])) $iso = $map[$key];
+        elseif (preg_match('/^[A-Za-z]{2}$/', $country)) $iso = strtoupper($country);
+        else return $country;
+    }
+    if (!class_exists('Locale')) return $country !== '' ? $country : $iso;
+    $locale = ['en' => 'en', 'pt' => 'pt_BR', 'nl' => 'nl'][function_exists('current_lang') ? current_lang() : 'en'] ?? 'en';
+    $name = (string)Locale::getDisplayRegion('und_' . $iso, $locale);
+    return ($name === '' || $name === $iso || $name === 'Unknown Region') ? ($country !== '' ? $country : $iso) : $name;
 }
 function normalize_address_commas(string $value): string {
     $characters = preg_split('//u', $value, -1, PREG_SPLIT_NO_EMPTY);

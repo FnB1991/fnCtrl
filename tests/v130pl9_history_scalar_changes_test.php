@@ -2,18 +2,16 @@
 declare(strict_types=1);
 // v1.3.0-pl9: found by PHPStan level 4 — history rows whose values are stored as plain text by add_history()
 // (cancel: "Printed" -> "Cancelled"; loading reverted: "Loaded" -> "Pending") never showed the status change.
-// Runs the real history_value_text()/history_timeline_changes() taken from app/views/history.php.
+// Runs the real history_value_text()/history_timeline_changes() from app/core/history_text.php.
 $fail=0;
 function check(string $name,bool $ok):void{global $fail;echo ($ok?'PASS':'FAIL')." $name\n";if(!$ok)$fail++;}
 function t(string $k,array $v=[]):string{$m=['status'=>'Status','loading_status'=>'Loading status','status_printed'=>'Printed','status_cancelled'=>'Cancelled','status_loaded'=>'Loaded','status_pending'=>'Pending','history_reason'=>'Reason','field_truck_plate'=>'Truck plate','to_define'=>'To define'];return $m[$k]??$k;}
 function qty_label(int $n):string{return (string)$n;}
 function app_relative_path_text(string $s):string{return $s;}
-$src=(string)file_get_contents(dirname(__DIR__).'/app/views/history.php');
-foreach(['history_value_text','history_timeline_changes'] as $fn){
-  $i=strpos($src,"function $fn(");$j=strpos($src,"\n}\n",$i);
-  if($i===false||$j===false){echo "FAIL could not find $fn\n";exit(1);}
-  eval(substr($src,$i,$j-$i+2));
-}
+// v2.3.0: the timeline functions moved to app/core/history_text.php
+function fmt_local(?string $s):string{return (string)$s;}
+function format_weight(mixed $v):string{return (string)$v;}
+require dirname(__DIR__).'/app/core/history_text.php';
 $c=history_timeline_changes(['event_type'=>'Cancelled','previous_value'=>'Printed','new_value'=>'Cancelled','details'=>'Reason: wrong address']);
 check('cancel shows the status change',in_array('Status: Printed → Cancelled',$c,true));
 check('cancel still shows the reason',in_array('Reason: wrong address',$c,true));

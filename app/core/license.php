@@ -43,7 +43,7 @@ function license_install_code(): string
     db()->prepare('INSERT IGNORE INTO settings(setting_key,setting_value) VALUES(?,?)')->execute(['install_id', $new]);
     $st = db()->prepare('SELECT setting_value FROM settings WHERE setting_key=?'); $st->execute(['install_id']);
     $stored = (string)$st->fetchColumn();
-    if (!preg_match('/^FNC(-[0-9A-HJKMNP-TV-Z]{4}){4}$/', $stored)) throw new RuntimeException('installation code unavailable');
+    if (!preg_match('/^FNC(-[0-9A-HJKMNP-TV-Z]{4}){4}$/', $stored)) throw new FnInternalError('installation code unavailable');
     $GLOBALS['_settings_cache']['install_id'] = $stored;
     return $stored;
 }
@@ -149,7 +149,7 @@ function license_state(): array
             db()->prepare('INSERT IGNORE INTO settings(setting_key,setting_value) VALUES(?,?)')->execute(['license_trial_started', (string)time()]);
             $st = db()->prepare('SELECT setting_value FROM settings WHERE setting_key=?'); $st->execute(['license_trial_started']);
             $start = (int)$st->fetchColumn(); $GLOBALS['_settings_cache']['license_trial_started'] = (string)$start;
-            if ($start <= 0) throw new RuntimeException('trial start unavailable');
+            if ($start <= 0) throw new FnInternalError('trial start unavailable');
         }
         $today = (new DateTimeImmutable('now', new DateTimeZone('Europe/Amsterdam')))->format('Y-m-d');
         $state = license_compute_state($lic, $start, time(), $today) + ['install_code' => $code, 'error' => $error];

@@ -3,7 +3,7 @@ declare(strict_types=1);
 require_login();
 $q=trim((string)($_GET['q']??''));
 $q=mb_substr($q,0,100);
-if(mb_strlen($q)<2){page_header(t('global_search'));echo '<section class="card"><p>'.h(t('search_minimum')).'</p></section>';page_footer();return;}
+if(mb_strlen($q)<2){page_header(t('search_results_title'));echo '<section class="card"><p>'.h(t('search_minimum')).'</p></section>';page_footer();return;}
 $like='%'.$q.'%';$groups=[];
 if(can('shipments.view')){
  $exact=db()->prepare('SELECT sh FROM shipments WHERE sh=? LIMIT 1');$exact->execute([$q]);$exactSh=$exact->fetchColumn();
@@ -29,13 +29,13 @@ if(can('carriers.view')){
  $st=db()->prepare("SELECT id,name,contact,phone,email FROM carriers WHERE $where ORDER BY name LIMIT 10");$st->execute($args);
  $groups['carriers']=['count'=>$total,'rows'=>$st->fetchAll(PDO::FETCH_ASSOC)];
 }
-$found=array_sum(array_map(static fn($g)=>$g['count'],$groups));page_header(t('global_search'));
+$found=array_sum(array_map(static fn($g)=>$g['count'],$groups));/* v2.3.0 (U4): the heading names the query and the number of results */page_header(t('search_results_for',['q'=>$q,'n'=>$found]));
 if(!$found){echo '<section class="card"><p>'.h(t('search_nothing',['q'=>$q])).'</p></section>';}
 foreach($groups as $key=>$group){if(!$group['count'])continue;
  $label=t('search_'.$key);echo '<section class="card global-results"><div class="global-results-head"><h2>'.h($label).'</h2><a href="'.h(app_url($key,['q'=>$q])).'">'.h(t('search_view_all',['n'=>$group['count']])).'</a></div><div class="global-results-list">';
  foreach($group['rows'] as $r){
-  if($key==='shipments'){$url=app_url('detail',['sh'=>$r['sh']]);$primary=$r['sh'];$secondary=$r['company'];$meta=$r['cmr_status'].' · '.$r['loading_status'];}
-  elseif($key==='customers'){$url=app_url('customers',['edit'=>$r['id']]);$primary=$r['company'];$secondary=trim($r['street'].' · '.$r['postcode_city'],' ·');$meta=$r['country'];}
+  if($key==='shipments'){$url=app_url('detail',['sh'=>$r['sh']]);$primary=$r['sh'];$secondary=$r['company'];$meta=history_status_text((string)$r['cmr_status']).' · '.history_status_text((string)$r['loading_status']);}
+  elseif($key==='customers'){$url=app_url('customers',['edit'=>$r['id']]);$primary=$r['company'];$secondary=trim($r['street'].' · '.$r['postcode_city'],' ·');$meta=country_display_name((string)$r['country']);}
   else{$url=app_url('carriers',['edit'=>$r['id']]);$primary=$r['name'];$secondary=$r['contact'];$meta=trim($r['phone'].' · '.$r['email'],' ·');}
   echo '<a class="global-result" href="'.h($url).'"><span><b>'.h($primary).'</b><small>'.h($secondary).'</small></span><em>'.h($meta).'</em></a>';
  }

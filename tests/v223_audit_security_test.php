@@ -32,7 +32,7 @@ $GLOBALS['CONFIG'] = ['app' => []];
 $generic = user_error_message(new PDOException("SQLSTATE[23000]: Duplicate entry 'x' for key 'uniq_users_login'"));
 check('F-06: a PDOException is replaced by the generic message with a reference', str_starts_with($generic, 'Something went wrong.') && !str_contains($generic, 'SQLSTATE') && preg_match('/reference: [0-9a-f]{12}\.$/', $generic) === 1);
 check('F-06: a domain RuntimeException keeps its own (translated) message', user_error_message(new RuntimeException(t('admin_role_admin_only'))) === t('admin_role_admin_only'));
-check('F-06: an InvalidArgumentException keeps its message', user_error_message(new InvalidArgumentException('Bad value')) === 'Bad value');
+check('F-06 (2.3.0): an InvalidArgumentException is a programming check, so it is generic too', str_starts_with(user_error_message(new InvalidArgumentException('Bad value')), 'Something went wrong.'));
 check('F-06: an Error (TypeError) is generic', str_starts_with(user_error_message(new TypeError('Argument #1 must be of type string')), 'Something went wrong.'));
 
 // D6
@@ -72,9 +72,8 @@ check('F-03: with readable keys nothing is refused', !admin_2fa_fail_closed_refu
 $auth = $read('app/core/auth.php');
 check('bug 1: must_change_pw exempts session-status, keepalive and csrf-token', str_contains($auth, "!in_array((string)(\$_GET['p']??''),['password','keepalive','session-status','csrf-token'],true)) { flash('warn',t('temporary_password_change'))"));
 $history = $read('app/views/history.php');
-preg_match('/function history_mask_value\(.*?\n}\n/s', $history, $mask);
-check('bug 2: history_mask_value() no longer reads an undefined $key', isset($mask[0]) && !str_contains($mask[0], '$key'));
-check('bug 2: history_value_text() formats cmr_date / planned_pickup_date as dd-mm-yyyy', (bool)preg_match("/function history_value_text\(string \\\$key.*?'cmr_date','planned_pickup_date'.*?date\('d-m-Y'/s", $history));
+check('bug 2 (2.3.0): the History view no longer defines its own value formatter', !str_contains($history, 'function history_mask_value('));
+check('bug 2: history_value_text() formats cmr_date / planned_pickup_date as dd-mm-yyyy', (bool)preg_match("/function history_value_text\(string \\\$key.*?'cmr_date', 'planned_pickup_date'.*?date\('d-m-Y'/s", $read('app/core/history_text.php')));
 $render = $read('app/core/render.php'); $index = $read('public/index.php');
 check('bug 3: sidebar entry and breadcrumb use admin_settings_entry_route()', substr_count($render, 'admin_settings_entry_route()') >= 2 && str_contains($render, "\$p==='settings'?admin_settings_entry_route():\$p"));
 check('bug 3: ?p=settings redirects users without admin.settings to their first tab', str_contains($index, "if(\$p==='settings'){require_login();if(!can('admin.settings')&&admin_settings_entry_route()!=='settings')redirect(app_url(admin_settings_entry_route()));}"));

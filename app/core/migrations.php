@@ -41,7 +41,7 @@ function run_pending_migrations(): array
     $sqlMode = sql_session_mode($pdo);
     $got = $pdo->query("SELECT GET_LOCK('fncontrol_migrations', 0)")->fetchColumn();
     if ((int)$got !== 1) {
-        throw new RuntimeException('Database update already running in another session; wait for it to finish and try again.');
+        throw new RuntimeException(t('err_db_update_running'));
     }
     try {
         return run_pending_migrations_locked($pdo, $sqlMode);
