@@ -283,7 +283,7 @@ function history_detail_template_text(string $d, string $event, array $row = [])
     // Customer and carrier audit events (audit_party_change)
     if (preg_match('/^(customer|carrier) #(\d+)(?:; (.*?))?; changed: (.*)$/su', $d, $m)) {
         $out = t($m[1] === 'customer' ? 'hd_customer_ref' : 'hd_carrier_ref', ['id' => $m[2]]);
-        if (($m[3] ?? '') !== '') $out .= ' · ' . history_context_text($m[3]);
+        if ($m[3] !== '') $out .= ' · ' . history_context_text($m[3]);
         return $out . ' · ' . t('hd_changed_fields') . ': ' . history_field_list_text($m[4]);
     }
     if (preg_match('/^customer #(\d+) merged into customer #(\d+); shipments relinked by customer_id only$/', $d, $m)) return t('hd_customer_merged', ['source' => $m[1], 'target' => $m[2]]);

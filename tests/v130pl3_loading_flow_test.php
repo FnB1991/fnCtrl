@@ -32,8 +32,9 @@ check('server enforces the rule inside mark_loaded, after the lock and before th
 $posHist=strpos($ship,"add_history(\$sh,'Loaded with unscanned pallets'");$posCommit=strpos($ship,'$pdo->commit();',strpos($ship,'function mark_loaded'));
 check('"Loaded with unscanned pallets" written in the same transaction (before commit)',$posHist!==false&&$posHist<$posCommit&&!str_contains($idx,"'Loaded with unscanned pallets'"));
 check('cancel blocks new scans and waits for the request in flight before the reset',str_contains($js,'cancelling=true;stop();if(inflight){try{await inflight;}catch(e){}}')&&str_contains($js,'if(sending||cancelling)return;')&&str_contains($js,'function enqueue(code,source){if(cancelling)return;'));
-// v1.3.0-pl7: Start lives only in Loading; the shipment page has no loading entry at all
-check('shipment page has no loading entry (Start only in Loading)',!str_contains($read('app/views/detail.php'),'loading-scan')&&!str_contains($read('app/views/detail.php'),'name="action" value="loaded"'));
+// v1.3.0-pl7: Start lived only in Loading. 2.3.0: the shipment page links to the pallet scan (loading.confirm), but it
+// still never confirms a loading by itself (no "loaded" action on the page)
+check('shipment page never confirms a loading itself; the scan link needs loading.confirm',!str_contains($read('app/views/detail.php'),'name="action" value="loaded"')&&str_contains($read('app/views/detail.php'),"\$palletRows&&can('loading.confirm')"));
 check('reference rows: input no longer squeezed into a 20 px column',str_contains($css,'.refrow{grid-template-columns:minmax(0,1fr) 34px!important}')&&str_contains($css,'.refrow:has(.po-field:not([style*="none"]))'));
 // bugs found by PHPStan (level 1) on the server
 $settings=$read('app/views/settings.php');

@@ -127,6 +127,35 @@ function report_period_summary(array $f, string $from, string $to): array
 }
 
 /**
+ * 2.3.0 (M5): print-to-load lead time for the filtered shipments that were loaded: average, median and the share loaded
+ * within 24 hours, from printed_at to loaded_at (the moment the loading was recorded as happening). Minutes, or null
+ * when no shipment in the range was loaded.
+ */
+function report_lead_time(array $f): array
+{
+    [$where, $args] = report_where($f, $f['from'], $f['to']);
+    $q = db()->prepare("SELECT TIMESTAMPDIFF(MINUTE,printed_at,loaded_at) m FROM shipments WHERE $where AND cmr_status='Printed' AND loading_status='Loaded' AND printed_at IS NOT NULL AND loaded_at IS NOT NULL AND loaded_at>=printed_at");
+    $q->execute($args);
+    $m = array_map('intval', $q->fetchAll(PDO::FETCH_COLUMN));
+    sort($m);
+    $n = count($m);
+    if ($n === 0) return ['n' => 0, 'avg' => null, 'median' => null, 'within_24h_pct' => null];
+    $median = $n % 2 ? $m[intdiv($n, 2)] : intdiv($m[$n / 2 - 1] + $m[$n / 2], 2);
+    $within = count(array_filter($m, static fn(int $x): bool => $x <= 1440));
+    return ['n' => $n, 'avg' => (int)round(array_sum($m) / $n), 'median' => $median, 'within_24h_pct' => round(100 * $within / $n, 1)];
+}
+
+/** "2 d 3 h", "5 h 20 min" or "45 min" for a number of minutes, in the user's language. */
+function report_duration_label(?int $minutes): string
+{
+    if ($minutes === null) return '—';
+    $d = intdiv($minutes, 1440); $h = intdiv($minutes % 1440, 60); $min = $minutes % 60;
+    if ($d > 0) return t('duration_days_hours', ['d' => (string)$d, 'h' => (string)$h]);
+    if ($h > 0) return t('duration_hours_minutes', ['h' => (string)$h, 'm' => (string)$min]);
+    return t('duration_minutes', ['m' => (string)$min]);
+}
+
+/**
  * Current period vs. the immediately-preceding period of the same length (days inclusive on both ends).
  * A zero-valued previous period never causes a division: the percentage is null ("n/a / new") whenever
  * there is no prior baseline to compare against, and 0.0 when both periods are genuinely zero.

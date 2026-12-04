@@ -18,7 +18,8 @@ declare(strict_types=1);
 const FN_BACKUP_MAGIC = 'FNCB1';
 const FN_BACKUP_CHUNK = 65536;
 const FN_BACKUP_KEEP_NEWEST = 3;
-const FN_BACKUP_NAME_RE = '/^cmr-before-migrations-[0-9A-Za-z-]+\.sql\.gz(\.fncb)?$/';
+// 2.3.0 (M4): "cmr-scheduled-" backups come from bin/fncontrol-backup.php (cron)
+const FN_BACKUP_NAME_RE = '/^cmr-(before-migrations|scheduled)-[0-9A-Za-z-]+\.sql\.gz(\.fncb)?$/';
 
 function backup_crypto_available(): bool
 {
@@ -100,7 +101,7 @@ function backup_prune(string $dir, int $days, ?int $now = null): int
 {
     $now ??= time();
     $files = [];
-    foreach (glob(rtrim($dir, '/') . '/cmr-before-migrations-*') ?: [] as $f) {
+    foreach (glob(rtrim($dir, '/') . '/cmr-*') ?: [] as $f) {
         if (is_file($f) && preg_match(FN_BACKUP_NAME_RE, basename($f))) $files[$f] = (int)filemtime($f);
     }
     arsort($files);

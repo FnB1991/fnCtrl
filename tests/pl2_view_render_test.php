@@ -147,6 +147,7 @@ function qty_label(int $n): string { return $n.' cartons'; }
 function country_display_name(string $c,string $i=''):string{return $c;} // v2.3.0
 require_once dirname(__DIR__).'/app/core/history_text.php'; // v2.3.0: shared History renderer
 if(!function_exists('admin_2fa_policy_active')){function admin_2fa_policy_active():bool{return false;}} // v2.3.0 (bug 8) stub
+if(!function_exists('stale_pending_days')){function stale_pending_days():int{return 2;}} // v2.3.0 (M1) stub
 if(!function_exists('is_admin_role_user')){function is_admin_role_user(?array $u=null):bool{$u??=(function_exists('current_user')?current_user():null);return is_array($u)&&($u['role']??'')==='admin';}} // v2.3.0 (F-14) stub
 if(!defined('FN_ADMIN_ROLE_ONLY'))define('FN_ADMIN_ROLE_ONLY','@admin-role');
 function fmt_local(?string $v): string { return $v??'—'; }

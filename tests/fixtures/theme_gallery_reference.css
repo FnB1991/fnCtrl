@@ -1339,3 +1339,5 @@ main:has(.loading-batch-bar:not(.is-empty)) .loading-table-wrap{padding-bottom:7
 .users-table-wrap{margin-bottom:16px}
 /* 2.3.0 (F-04): a settings checkbox with its help text underneath */
 .settings-check-field{display:flex;flex-direction:column;gap:4px;align-self:end}
+/* 2.3.0 (M2): System health: the status stays on one line */
+.health-table td:nth-child(2){white-space:nowrap}

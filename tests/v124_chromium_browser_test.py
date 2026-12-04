@@ -1,3 +1,4 @@
+import os  # 2.3.0 (C2): CHROMIUM_PATH picks the browser; empty uses Playwright's own
 from pathlib import Path
 import re
 import subprocess
@@ -21,7 +22,7 @@ html = html.replace('</body></html>', '</main></div></body></html>')
 
 failures = []
 with sync_playwright() as pw:
-    browser = pw.chromium.launch(executable_path='/usr/bin/chromium', headless=True, args=['--no-sandbox'])
+    browser = pw.chromium.launch(executable_path=os.environ.get('CHROMIUM_PATH') or None, headless=True, args=['--no-sandbox'])
     for width in (1280, 1366, 1920):
         page = browser.new_page(viewport={'width': width, 'height': 900})
         errors = []

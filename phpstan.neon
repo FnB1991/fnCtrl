@@ -23,3 +23,9 @@ parameters:
     bootstrapFiles:
         - phpstan-bootstrap.php
     reportUnmatchedIgnoredErrors: false
+    # 2.3.0 (C1): known false positive: $start is changed through a by-reference closure that PHPStan does not follow
+    ignoreErrors:
+        -
+            identifier: notIdentical.alwaysFalse
+            path: app/core/sql_statements.php
+            count: 1

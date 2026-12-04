@@ -6,7 +6,8 @@ function check(string $name,bool $ok):void{global $fail;echo ($ok?'PASS':'FAIL')
 $read=fn(string $p)=>(string)file_get_contents("$root/$p");
 $detail=$read('app/views/detail.php');$render=$read('app/core/render.php');$customers=$read('app/views/customers.php');
 $review=$read('app/views/customers-review.php');$history=$read('app/views/history.php');$index=$read('public/index.php');$css=$read('public/assets/app.css');
-check('shipment page: no Start/loading link',!str_contains($detail,'loading-scan'));
+// 2.3.0: the shipment page now links to the pallet scan, only for users with loading.confirm
+check('shipment page: scan link only with loading.confirm',str_contains($detail,"can('loading.confirm')):?><a class=\"btn primary\" href=\"<?=h(app_url('loading-scan'"));
 check('loading list still has Start',str_contains($read('app/views/loading.php'),'loading-scan'));
 $row=strpos($detail,'detail-actions-row');$btn=strpos($detail,'detail-action-buttons');$cancel=strpos($detail,'detail-cancel-form');
 check('shipment page: print buttons then cancel form in one row',$row!==false&&$btn!==false&&$cancel!==false&&$row<$btn&&$btn<$cancel);

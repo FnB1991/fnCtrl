@@ -377,6 +377,11 @@ function history_ip_for_storage(?string $ip): ?string {
 }
 /** All retention rules in one place: login attempts 30 days, expired trusted devices. History IPs are
  *  truncated at write time (history_ip_for_storage()) and need no later cleanup; see the note above. */
+/** 2.3.0 (M1): days after which a printed, not loaded shipment counts as overdue (Settings, 1-60, default 2). */
+function stale_pending_days(): int {
+    $d=(int)setting('stale_pending_days','2');
+    return max(1,min(60,$d?:2));
+}
 function privacy_housekeeping(): void {
     try { db()->exec("DELETE FROM login_attempts WHERE created_at < UTC_TIMESTAMP() - INTERVAL 30 DAY"); } catch (Throwable $e) {}
     try { db()->exec("DELETE FROM trusted_devices WHERE expires_at < UTC_TIMESTAMP()"); } catch (Throwable $e) { /* migration 015 may not have run yet */ }

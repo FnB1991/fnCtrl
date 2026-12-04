@@ -22,9 +22,15 @@ jobs:
         with:
           php-version: '8.3'
           extensions: pdo_mysql, sodium, mbstring, gd, zlib, zip, fileinfo, posix
-          tools: none
+          tools: composer
 
-      - name: Lint, test suite (run-tests.php)
+      # 2.3.0 (C1): PHPStan (exact version from composer.json) runs as part of the suite and must be present
+      - name: Install PHPStan
+        run: composer install --no-interaction --no-progress --prefer-dist
+
+      - name: Lint, test suite and PHPStan (run-tests.php)
+        env:
+          FN_REQUIRE_TOOLS: phpstan
         run: php bin/run-tests.php
 
       # 2.3.0 (security F-16): bundled libraries must match their recorded hashes (third_party.json)

@@ -42,7 +42,7 @@ function page_header(string $title): void {
       // (Company/Reference Format/System live inside settings.php itself; Licence/Updates/Database/Integrity
       // are their own routes reached as tabs -- see admin_fnctrl_tabs()). It shows if the user can reach ANY
       // of those routes, and stays highlighted "active" on all of them, not just on ?p=settings itself.
-      $fnctrlRoutes=['settings','license','update-database','system-update','integrity'];
+      $fnctrlRoutes=['settings','license','update-database','system-update','integrity','system-health'];
       $admPerms=['users'=>'admin.users','settings'=>can('admin.settings')||can('admin.database')||can('admin.updates')||can('admin.integrity'),'page-setup'=>'admin.page_setup','history'=>'history.view'];
       foreach($admin as $p=>$key){$permOrBool=$admPerms[$p];$allowed=is_bool($permOrBool)?$permOrBool:can($permOrBool);if($allowed){if(!isset($adminStarted)){echo '<div class="navsection">'.h(t('admin_section')).'</div>';$adminStarted=true;}$isActive=$p==='settings'?in_array(($_GET['p']??''),$fnctrlRoutes,true):(($_GET['p']??'')===$p);echo '<a class="'.($isActive?'active':'').'" href="'.h(app_url($p==='settings'?admin_settings_entry_route():$p)).'" title="'.h(t($key)).'" aria-label="'.h(t($key)).'"><span class="ico" aria-hidden="true">'.nav_icon($icons[$p]).'</span><span>'.h(t($key)).'</span></a>';}}
       // v2.0.0: this is now the ONE place for user identity + account actions (change password, logout) --
@@ -82,6 +82,7 @@ function admin_fnctrl_tabs(string $active): void {
         'system-update'=>['label'=>'admin_updates','href'=>app_url('system-update'),'perm'=>'admin.updates'],
         'update-database'=>['label'=>'admin_database','href'=>app_url('update-database'),'perm'=>'admin.database'],
         'integrity'=>['label'=>'admin_integrity','href'=>app_url('integrity'),'perm'=>'admin.integrity'],
+        'system-health'=>['label'=>'admin_system_health','href'=>app_url('system-health'),'perm'=>'admin.integrity'],
     ];
     $activeLabel=$tabs[$active]['label']??'admin_fnctrl_tab';
     echo '<nav class="admin-breadcrumb" aria-label="'.h(t('breadcrumb')).'"><a href="'.h(app_url(admin_settings_entry_route())).'">'.h(t('admin_general_settings')).'</a><span aria-hidden="true"> / </span><span>'.h(t('admin_fnctrl_tab')).'</span><span aria-hidden="true"> / </span><span aria-current="page">'.h(t($activeLabel)).'</span></nav>';

@@ -86,7 +86,7 @@ check('bug 4: no view renders an inline style="..." attribute (CSP style-src has
 $css = $read('public/assets/app.css'); $light = substr($css, 0, (int)strpos($css, '/* 1.7.0 DM-2 dark theme: BEGIN.'));
 check('bug 4: the replacement classes exist in app.css', str_contains($light, '.report-filter-actions{') && str_contains($light, '.report-save-filter{') && str_contains($light, '.report-filter-delete{') && str_contains($light, '.loading-refresh-actions{'));
 $reports = $read('app/views/reports.php');
-check('bug 5: both Analytics tables use the compact table without the 900px minimum', substr_count($reports, 'class="grid report-compact-table"') === 2 && str_contains($light, '.grid.report-compact-table{min-width:0'));
+check('bug 5: both Analytics tables use the compact table without the 900px minimum', substr_count($reports, 'class="grid report-compact-table"') === 3 /* 2.3.0: + lead time */ && str_contains($light, '.grid.report-compact-table{min-width:0'));
 check('bug 6: new "Customer reused" entries are stored in English', str_contains($read('app/core/shipments.php'), "'Existing customer reused (#'.\$customerId.')'") && !str_contains($read('app/core/shipments.php'), 'cliente existente'));
 check('bug 7: mark_loaded() stores the normalised plate', str_contains($read('app/core/shipments.php'), "\$truckPlate=shipment_plate_normalize((string)(\$d['truck_plate']??''));"));
 check('D1: the empty batch bar takes no space and the bar floats out of the flow', str_contains($light, '.loading-batch-bar.is-empty{display:none}') && str_contains($light, '.loading-batch-bar{position:fixed;') && !str_contains($light, '.loading-batch-bar.is-empty{visibility:hidden}'));

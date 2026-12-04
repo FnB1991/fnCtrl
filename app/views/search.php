@@ -8,6 +8,9 @@ $like='%'.$q.'%';$groups=[];
 if(can('shipments.view')){
  $exact=db()->prepare('SELECT sh FROM shipments WHERE sh=? LIMIT 1');$exact->execute([$q]);$exactSh=$exact->fetchColumn();
  if($exactSh!==false){redirect(app_url('detail',['sh'=>$exactSh]));}
+ // 2.3.0: a pallet code (typed or read from a label) opens its shipment
+ $pallet=db()->prepare('SELECT sh FROM pallets WHERE code=? LIMIT 1');$pallet->execute([mb_strtoupper($q)]);$palletSh=$pallet->fetchColumn();
+ if($palletSh!==false){redirect(app_url('detail',['sh'=>$palletSh]));}
  // v2.2.0: also matches the actual truck plate and the planned driver / truck / trailer plates
  $transportCols=shipment_search_transport_columns();$transportWhere=implode('',array_map(static fn($c)=>' OR '.$c.' LIKE ?',$transportCols));
  $where="(s.sh LIKE ? OR s.company LIKE ? OR s.planned_carrier LIKE ? OR s.loaded_carrier LIKE ?{$transportWhere} OR EXISTS (SELECT 1 FROM shipment_refs r WHERE r.sh=s.sh AND r.active=1 AND (r.crn LIKE ? OR r.crn_display LIKE ? OR r.ref_value LIKE ? OR r.po LIKE ?)))";

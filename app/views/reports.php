@@ -38,7 +38,7 @@ if(isset($_GET['load_filter'])){
     if($loaded){$decoded=json_decode((string)$loaded['filters'],true);if(is_array($decoded))$rawFilters=$decoded;}
 }
 $f=report_filters_normalize($rawFilters);
-$compare=report_compare($f);
+$compare=report_compare($f);$lead=report_lead_time($f);
 
 if(isset($_GET['export'])){
     require_perm('reports.export');
@@ -118,6 +118,18 @@ page_header(t('admin_reports'));
 <?php foreach($compare['current']['by_status'] as $status=>$n):?><tr><td><?=h(t('status_'.strtolower($status)))?></td><td class="num"><?=$n?></td></tr><?php endforeach;?>
 </tbody></table></div>
 <p class="muted small"><?=h(t('report_status_formula',['printed'=>t('status_printed'),'pending'=>t('status_pending'),'partial'=>t('status_partial'),'loaded'=>t('status_loaded'),'cancelled'=>t('status_cancelled'),'share'=>t('report_share')]))?></p>
+</section>
+
+<section class="card report-lead-time">
+<h2><?=h(t('report_lead_time_title'))?></h2>
+<?php if($lead['n']===0):?><p class="muted"><?=h(t('report_lead_time_none'))?></p><?php else:?>
+<div class="tablewrap"><table class="grid report-compact-table"><tbody>
+<tr><th scope="row"><?=h(t('report_lead_time_median'))?></th><td class="num"><?=h(report_duration_label($lead['median']))?></td></tr>
+<tr><th scope="row"><?=h(t('report_lead_time_avg'))?></th><td class="num"><?=h(report_duration_label($lead['avg']))?></td></tr>
+<tr><th scope="row"><?=h(t('report_lead_time_24h'))?></th><td class="num"><?=h(number_format((float)$lead['within_24h_pct'],1,'.',','))?>%</td></tr>
+</tbody></table></div>
+<p class="muted small"><?=h(t('report_lead_time_note',['n'=>(string)$lead['n']]))?></p>
+<?php endif;?>
 </section>
 
 <?php if($f['group_by']!==''):?>

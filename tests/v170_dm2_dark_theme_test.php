@@ -78,7 +78,7 @@ function dm2_check(string $label, bool $ok, string $detail = ''): void
 // unchanged; only the light-theme prefix byte content shrank.
 // 2026-12-03 (2.2.3 audit fixes): re-pinned after the colourless layout rules listed in v170_dm1_theme_tokens_test.php.
 // 2026-12-04 (2.3.0 layout): re-pinned after the layout rules listed in v170_dm1_theme_tokens_test.php (no dark-theme change).
-const DM2_DM1_APP_CSS_SHA256 = '97ed0f8e853af8a183d1c18f73ae2e5e23e21d3431d5cf78a8862367c2b73487';
+const DM2_DM1_APP_CSS_SHA256 = 'fb35bd3af6bbb27963f29f7692cbd3de285cc9a24c50836f58e2c109b6259c0d';
 const DM2_BEGIN = '/* 1.7.0 DM-2 dark theme: BEGIN.';
 const DM2_ROOT = ':root[data-theme="dark"]';
 const DM2_PAPER = ':root[data-theme="dark"] :is(.live-label,.cmr-preview-paper,.totp-qr)';

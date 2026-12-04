@@ -126,8 +126,12 @@ function license_online_post(string $url, string $json): array
         return $body === false ? [0, $err] : [$code, (string)$body];
     }
     $ctx = stream_context_create(['http' => ['method' => 'POST', 'header' => "Content-Type: application/json\r\nAccept: application/json\r\n", 'content' => $json, 'timeout' => 3, 'ignore_errors' => true, 'follow_location' => 0]]);
+    $http_response_header = [];
     $body = @file_get_contents($url, false, $ctx);
-    $code = 0; foreach (($http_response_header ?? []) as $hl) if (preg_match('#^HTTP/\S+\s+(\d{3})#', $hl, $m)) $code = (int)$m[1];
+    // PHP 8.4+ has http_get_last_response_headers(); before that PHP fills $http_response_header (left empty here when no
+    // connection was made)
+    $headers = function_exists('http_get_last_response_headers') ? (http_get_last_response_headers() ?? []) : $http_response_header;
+    $code = 0; foreach ($headers as $hl) if (preg_match('#^HTTP/\S+\s+(\d{3})#', $hl, $m)) $code = (int)$m[1];
     return $body === false ? [0, 'no connection'] : [$code, $body];
 }
 

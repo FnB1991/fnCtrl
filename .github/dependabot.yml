@@ -5,3 +5,8 @@ updates:
     directory: /
     schedule:
       interval: monthly
+  # 2.3.0 (C1): the pinned PHPStan version
+  - package-ecosystem: composer
+    directory: /
+    schedule:
+      interval: monthly

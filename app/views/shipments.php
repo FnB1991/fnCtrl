@@ -43,6 +43,7 @@ $activeFilterLabel='';
 if($period==='loaded_today'){$sql.=' AND s.cmr_status=\'Printed\' AND s.loading_status=\'Loaded\' AND s.loaded_at>=? AND s.loaded_at<?';$args[]=$utcValue($today);$args[]=$utcValue($tomorrow);$activeFilterLabel=t('dashboard_filter_loaded_today').' · '.$today->format('d-m-Y');}
 elseif($period==='created_today'){$sql.=' AND s.printed_at>=? AND s.printed_at<?';$args[]=$utcValue($today);$args[]=$utcValue($tomorrow);$activeFilterLabel=t('dashboard_filter_created_today').' · '.$today->format('d-m-Y');}
 elseif($period==='created_month'){$sql.=' AND s.printed_at>=? AND s.printed_at<?';$args[]=$utcValue($monthStart);$args[]=$utcValue($tomorrow);$activeFilterLabel=t('dashboard_filter_created_month').' · '.$monthStart->format('d-m-Y').' – '.$today->format('d-m-Y');}
+elseif($period==='overdue'){$sql.=' AND s.cmr_status=\'Printed\' AND s.loading_status=\'Pending\' AND s.printed_at<UTC_TIMESTAMP()-INTERVAL ? DAY';$args[]=stale_pending_days();$activeFilterLabel=t('dashboard_overdue_title_n',['days'=>(string)stale_pending_days()]);}
 elseif($period==='partial'){$sql.=' AND s.cmr_status=\'Printed\' AND s.loading_status=\'Partial\'';$activeFilterLabel=t('dashboard_filter_partial');}
 else {
  $dateColumn=match($dateField){'loaded'=>'s.loaded_at','created'=>'s.printed_at',default=>'s.cmr_date'};

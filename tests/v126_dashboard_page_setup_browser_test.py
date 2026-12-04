@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Chromium layout regression for Dashboard recent shipments and v1.2.6 mobile panels."""
+import os  # 2.3.0 (C2): CHROMIUM_PATH picks the browser; empty uses Playwright's own
 from pathlib import Path
 from playwright.sync_api import sync_playwright
 ROOT=Path(__file__).resolve().parents[1]
@@ -11,7 +12,7 @@ HTML=f'''<!doctype html><html><head><meta charset="utf-8"><style>{CSS}</style></
 <footer class="app-footer">fnControl v1.2.6-pl1 · <a>Novidades</a> · Desenvolvido por FNB · © 2026 FNB</footer>
 </main></div></body></html>'''
 with sync_playwright() as p:
-    browser=p.chromium.launch(executable_path='/usr/bin/chromium',headless=True,args=['--no-sandbox'])
+    browser=p.chromium.launch(executable_path=os.environ.get('CHROMIUM_PATH') or None,headless=True,args=['--no-sandbox'])
     page=browser.new_page()
     page.set_viewport_size({'width':1280,'height':900});page.set_content(HTML)
     metrics=page.locator('.dashboard-recent-customer').evaluate_all("els=>els.map(e=>{const r=e.getBoundingClientRect();return {left:r.left,width:r.width}})")

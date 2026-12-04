@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+import os  # 2.3.0 (C2): CHROMIUM_PATH picks the browser; empty uses Playwright's own
 from pathlib import Path
 from playwright.sync_api import sync_playwright
 ROOT=Path(__file__).resolve().parents[1]
@@ -9,7 +10,7 @@ assert 'action="index.php?p=customers" class="customer-verify-form"' in VIEW
 assert 'id="verification-review"' in VIEW
 assert 'verify_result' in VIEW and 'verify_id' in VIEW
 with sync_playwright() as p:
-    browser=p.chromium.launch(executable_path='/usr/bin/chromium',headless=True,args=['--no-sandbox'])
+    browser=p.chromium.launch(executable_path=os.environ.get('CHROMIUM_PATH') or None,headless=True,args=['--no-sandbox'])
     page=browser.new_page(viewport={'width':390,'height':844})
     html=f"""<!doctype html><html><body style="margin:0"><div style="height:1200px"></div>
       <script>history.replaceState(null,'',location.pathname+'#customer-77')</script>

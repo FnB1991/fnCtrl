@@ -10,10 +10,11 @@ function migration_files(): array {
 function migration_table_ready(): void {
     db()->exec("CREATE TABLE IF NOT EXISTS schema_migrations (version VARCHAR(120) PRIMARY KEY, applied_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP, checksum CHAR(64) NOT NULL) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
 }
-function migration_backup(): string {
+/** Full database dump into storage/backups. $kind 'scheduled' is used by bin/fncontrol-backup.php (2.3.0, M4). */
+function migration_backup(string $kind = 'before-migrations', string $source = 'web'): string {
     $pdo=db(); $dir=dirname(__DIR__,2).'/storage/backups';
     if(!is_dir($dir) && !mkdir($dir,0750,true) && !is_dir($dir)) throw new RuntimeException(t('err_backup_dir'));
-    $name='cmr-before-migrations-'.date('Ymd-His').'.sql.gz'; $path=$dir.'/'.$name;
+    $name='cmr-'.($kind==='scheduled'?'scheduled':'before-migrations').'-'.date('Ymd-His').'.sql.gz'; $path=$dir.'/'.$name;
     $gz=gzopen($path,'wb9'); if(!$gz) throw new RuntimeException(t('err_backup_db'));
     try {
       $tables=$pdo->query('SHOW FULL TABLES WHERE Table_type="BASE TABLE"')->fetchAll(PDO::FETCH_NUM);
@@ -32,7 +33,7 @@ function migration_backup(): string {
       @unlink($path);$name.='.fncb';$path.='.fncb';chmod($path,0640);$encrypted=true;
     }
     try{backup_prune($dir,backup_retention_days());}catch(Throwable $e){error_log('[fnControl][backup] prune failed: '.$e->getMessage());}
-    if(function_exists('add_history')){try{add_history(null,'Backup created',null,$name,null,$encrypted?'Encrypted backup created':'','web');}catch(Throwable $e){}}
+    if(function_exists('add_history')){try{add_history(null,'Backup created',null,$name,null,$encrypted?'Encrypted backup created':'',$source);}catch(Throwable $e){}}
     return $name;
 }
 /**
