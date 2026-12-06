@@ -1,5 +1,24 @@
 # Changelog
 
+## Unreleased (planned 2.4.0)
+
+Installer support for the separate **fnCtrl Installer** panel (repository `fnCtrl_Installer`), which installs a new
+client on a CloudPanel server from the operator's computer. No migration, no new permission.
+
+### Installer
+- `bin/fncontrol-install.php --answers=<file>` reads every answer from a JSON file (`fnctrl-install-answers`, version
+  1): database, site address, time zone, language, first admin (login, name, **chosen password**, must-change flag),
+  administrator 2FA policy, **preset installation code**, company details (sender, address, shipment number prefix,
+  place of issue) and an optional **licence**. The file must belong to the site user and be readable by that user only
+  (0600); it is deleted as soon as it is read, also when it is refused.
+- With sender and place of issue given, the first-access wizard is skipped.
+- A preset installation code lets the licence be issued in fnAdmin before the installation exists. A licence that
+  does not fit is reported and the installation starts in the trial; it never stops the installation.
+- `--json` prints one JSON object per line (checks, steps, result) for the panel. A chosen password is never printed;
+  a generated temporary password is still shown once and must still be changed at first sign-in.
+- Without `--answers` the installer behaves exactly as before.
+- `tests/v240_install_answers_test.php` (43 checks).
+
 ## 2.3.0
 
 MINOR release. Package: `2.2.3 → 2.3.0`. **One migration (`029_security_hardening.sql`), one new permission

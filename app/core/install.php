@@ -20,6 +20,10 @@ const FN_INSTALL_EXTENSIONS = ['pdo_mysql', 'sodium', 'mbstring', 'gd', 'zlib', 
 const FN_INSTALL_STORAGE = ['backups', 'migrations', 'secrets', 'updates', 'uploads', 'verification'];
 /** Data parts of 001..009 that schema.sql and data/cmr_field_positions_mm.csv do not contain (all idempotent). */
 const FN_INSTALL_DATA_MIGRATIONS = ['009_cmr_carton_unit.sql'];
+/** 2.4.0: installation code format (same as license_install_code()). */
+const FN_INSTALL_ID_RE = '/^FNC(-[0-9A-HJKMNP-TV-Z]{4}){4}$/';
+/** 2.4.0: company settings an answers file may preset (setting key => max length), as in the first-access wizard. */
+const FN_INSTALL_COMPANY_FIELDS = ['sender_name' => 190, 'sender_street' => 190, 'sender_postcode_city' => 190, 'sender_country' => 100, 'place_city' => 80];
 
 /**
  * Checks that need no database. Each item: ['key'=>string,'ok'=>bool,'detail'=>string].
@@ -75,7 +79,65 @@ function install_validate(array $in): array
     if ($name === '' || mb_strlen($name) > 120) $e[] = 'install_err_admin_name';
     $mail = trim((string)($in['admin_email'] ?? ''));
     if ($mail !== '' && filter_var($mail, FILTER_VALIDATE_EMAIL) === false) $e[] = 'install_err_admin_email';
-    return $e;
+    // 2.4.0 (installer panel): optional answers that only an answers file (--answers) can give
+    if (isset($in['admin_password']) && (!is_string($in['admin_password']) || password_problem($in['admin_password']) !== null)) $e[] = 'install_err_admin_password';
+    if (isset($in['install_id']) && (!is_string($in['install_id']) || !preg_match(FN_INSTALL_ID_RE, $in['install_id']))) $e[] = 'install_err_install_id';
+    if (isset($in['sh_prefix']) && (!is_string($in['sh_prefix']) || !preg_match('/^[A-Z]{1,4}$/', $in['sh_prefix']))) $e[] = 'install_err_sh_prefix';
+    foreach (FN_INSTALL_COMPANY_FIELDS as $k => $max) {
+        if (!isset($in[$k])) continue;
+        if (!is_string($in[$k]) || mb_strlen(trim($in[$k])) > $max || preg_match('/[\x00-\x1F\x7F]/', $in[$k])) $e[] = 'install_err_company';
+    }
+    if (isset($in['place_city']) && trim((string)$in['place_city']) !== '' && !isset($in['sender_name'])) $e[] = 'install_err_company';
+    return array_values(array_unique($e));
+}
+
+/**
+ * 2.4.0 (installer panel): reads an answers file written for one installation. The file holds the database and admin
+ * passwords, so it must be a regular file (not a link) owned by the user running the installer and readable by that
+ * user only (0600 or 0400). It is deleted as soon as it has been read, whether it is valid or not.
+ *
+ * Format (JSON): {"format":"fnctrl-install-answers","v":1,"lang":"en","base_url":"https://…","timezone":"…",
+ *   "db":{"host","port","name","user","pass"},"admin":{"login","name","email","password","must_change_password"},
+ *   "admin_2fa_required":true,"install_id":"FNC-…","company":{"sender_name","sender_street","sender_postcode_city",
+ *   "sender_country","sh_prefix","place_city"},"license_text":"…","demo":false}
+ *
+ * @return array{in:array<string,mixed>,db_pass:string,license_text:string,demo:bool}
+ */
+function install_read_answers(string $path): array
+{
+    clearstatcache(true, $path);
+    if (is_link($path) || !is_file($path)) throw new RuntimeException(t('install_err_answers_file'));
+    try {
+        $st = @stat($path);
+        if ($st === false) throw new RuntimeException(t('install_err_answers_file'));
+        if (($st['mode'] & 0077) !== 0) throw new RuntimeException(t('install_err_answers_mode'));
+        if (function_exists('posix_geteuid') && $st['uid'] !== posix_geteuid()) throw new RuntimeException(t('install_err_answers_owner'));
+        if ($st['size'] > 65536) throw new RuntimeException(t('install_err_answers_file'));
+        $raw = @file_get_contents($path);
+    } finally {
+        @unlink($path);
+    }
+    $j = is_string($raw) ? json_decode($raw, true) : null;
+    if (!is_array($j) || ($j['format'] ?? '') !== 'fnctrl-install-answers' || ($j['v'] ?? null) !== 1) throw new RuntimeException(t('install_err_answers_format'));
+    $db = is_array($j['db'] ?? null) ? $j['db'] : [];
+    $admin = is_array($j['admin'] ?? null) ? $j['admin'] : [];
+    $company = is_array($j['company'] ?? null) ? $j['company'] : [];
+    $str = static fn($v): string => is_scalar($v) ? (string)$v : '';
+    $in = [
+        'db_host' => $str($db['host'] ?? '127.0.0.1'), 'db_port' => $str($db['port'] ?? '3306'),
+        'db_name' => $str($db['name'] ?? ''), 'db_user' => $str($db['user'] ?? ''),
+        'base_url' => $str($j['base_url'] ?? ''), 'timezone' => $str($j['timezone'] ?? 'Europe/Amsterdam'),
+        'lang' => $str($j['lang'] ?? 'en'),
+        'admin_login' => strtolower($str($admin['login'] ?? '')), 'admin_name' => $str($admin['name'] ?? ''), 'admin_email' => $str($admin['email'] ?? ''),
+        'admin_must_change' => ($admin['must_change_password'] ?? true) !== false,
+        'admin_2fa_required' => ($j['admin_2fa_required'] ?? true) !== false,
+    ];
+    if (isset($admin['password']) && $admin['password'] !== '') $in['admin_password'] = $admin['password'];
+    if (isset($j['install_id']) && $j['install_id'] !== '') $in['install_id'] = is_string($j['install_id']) ? strtoupper(trim($j['install_id'])) : $j['install_id'];
+    if (isset($company['sh_prefix']) && $company['sh_prefix'] !== '') $in['sh_prefix'] = is_string($company['sh_prefix']) ? strtoupper(trim($company['sh_prefix'])) : $company['sh_prefix'];
+    foreach (array_keys(FN_INSTALL_COMPANY_FIELDS) as $k) if (isset($company[$k]) && $company[$k] !== '') $in[$k] = $company[$k];
+    $lic = $j['license_text'] ?? '';
+    return ['in' => $in, 'db_pass' => $str($db['pass'] ?? ''), 'license_text' => is_string($lic) ? trim($lic) : '', 'demo' => ($j['demo'] ?? false) === true];
 }
 
 /** A temporary password: 16 characters, no look-alikes (0/O, 1/l/I), always letters and digits. */
@@ -183,7 +245,7 @@ function install_prepare_storage(string $root): array
  *
  * @param array<string,mixed> $in validated answers
  * @param callable(string):void $log progress messages (translation keys)
- * @return array{admin_password:string,admin_id:int,migrations:list<string>,demo:bool}
+ * @return array{admin_password:string,admin_id:int,migrations:list<string>,demo:bool,must_change:bool}
  */
 function install_run(string $root, array $in, callable $log, bool $demo = false): array
 {
@@ -225,18 +287,29 @@ function install_run(string $root, array $in, callable $log, bool $demo = false)
 
     $log('install_step_settings');
     unset($GLOBALS['_settings_cache']); // migrations inserted default settings: read them fresh
-    save_setting('setup_wizard_pending', '1');
+    // 2.4.0: an installation code given by the installer panel is stored first, so a licence issued for it beforehand fits
+    if (isset($in['install_id'])) save_setting('install_id', (string)$in['install_id']);
+    // 2.4.0: company details from an answers file; with sender and place of issue known, the first-access wizard is not needed
+    $companyDone = false;
+    foreach (array_keys(FN_INSTALL_COMPANY_FIELDS) as $k) if (isset($in[$k])) save_setting($k, trim((string)$in[$k]));
+    if (isset($in['sh_prefix'])) save_setting('sh_prefix', (string)$in['sh_prefix']);
+    if (trim((string)($in['sender_name'] ?? '')) !== '' && trim((string)($in['place_city'] ?? '')) !== '') $companyDone = true;
+    save_setting('setup_wizard_pending', $companyDone ? '0' : '1');
     save_setting('installed_at', gmdate('Y-m-d H:i:s'));
     save_setting('installed_version', install_app_version());
-    save_setting('admin_2fa_required', '1');
+    save_setting('admin_2fa_required', ($in['admin_2fa_required'] ?? true) === false ? '0' : '1');
     // v1.4.0-pl4: a new installation starts with free references and sequential shipment numbers until the
     // first-access wizard learns the company's own format (older installations learn it from their shipments)
     save_setting('ref_config', '{"mode":"sequential","segments":[],"extra":true,"examples":[]}');
 
     $log('install_step_admin');
-    $password = install_temporary_password();
-    $ins = $pdo->prepare('INSERT INTO users(login,display_name,password_hash,role,active,must_change_pw,language) VALUES(?,?,?,"admin",1,1,?)');
-    $ins->execute([(string)$in['admin_login'], trim((string)$in['admin_name']), fn_password_hash($password), (string)$in['lang']]);
+    // 2.4.0: the installer panel may give the admin password chosen by the operator; otherwise a temporary one is made.
+    // A generated password always has to be changed at first sign-in; a chosen one only when asked (default: yes).
+    $chosen = isset($in['admin_password']) && is_string($in['admin_password']) && $in['admin_password'] !== '';
+    $password = $chosen ? (string)$in['admin_password'] : install_temporary_password();
+    $mustChange = $chosen ? (($in['admin_must_change'] ?? true) === false ? 0 : 1) : 1;
+    $ins = $pdo->prepare('INSERT INTO users(login,display_name,password_hash,role,active,must_change_pw,language) VALUES(?,?,?,"admin",1,?,?)');
+    $ins->execute([(string)$in['admin_login'], trim((string)$in['admin_name']), fn_password_hash($password), $mustChange, (string)$in['lang']]);
     $adminId = (int)$pdo->lastInsertId();
     // the owner account cannot be changed by other admins (same protection as bin/fncontrol-protect-user.php)
     save_setting('protected_user_logins', (string)json_encode([(string)$in['admin_login']]));
@@ -251,7 +324,8 @@ function install_run(string $root, array $in, callable $log, bool $demo = false)
     }
     add_history(null, 'Installed', null, ['version' => install_app_version(), 'admin' => (string)$in['admin_login'], 'demo' => $demo], null, 'fnControl installed by bin/fncontrol-install.php', 'system');
 
-    return ['admin_password' => $password, 'admin_id' => $adminId, 'migrations' => $applied, 'demo' => $demo];
+    // a chosen password is never handed back (nothing prints it); only a generated one is shown once
+    return ['admin_password' => $chosen ? '' : $password, 'admin_id' => $adminId, 'migrations' => $applied, 'demo' => $demo, 'must_change' => $mustChange === 1];
 }
 
 /**
@@ -290,7 +364,7 @@ function install_write_config(string $root, string $content): void
 /**
  * Self-check after installation. @return list<array{key:string,ok:bool,detail:string}>
  */
-function install_verify(string $root, int $adminId): array
+function install_verify(string $root, int $adminId, bool $expectMustChange = true): array
 {
     $pdo = db();
     $out = [];
@@ -301,7 +375,7 @@ function install_verify(string $root, int $adminId): array
     $st = $pdo->prepare('SELECT role,must_change_pw FROM users WHERE id=?');
     $st->execute([$adminId]);
     $a = $st->fetch(PDO::FETCH_ASSOC);
-    $out[] = ['key' => 'verify_admin', 'ok' => is_array($a) && $a['role'] === 'admin' && (int)$a['must_change_pw'] === 1, 'detail' => ''];
+    $out[] = ['key' => $expectMustChange ? 'verify_admin' : 'verify_admin_ready', 'ok' => is_array($a) && $a['role'] === 'admin' && (int)$a['must_change_pw'] === ($expectMustChange ? 1 : 0), 'detail' => ''];
     $out[] = ['key' => 'verify_cmr', 'ok' => (int)$pdo->query('SELECT COUNT(*) FROM cmr_fields')->fetchColumn() > 0, 'detail' => ''];
     $out[] = ['key' => 'verify_roles', 'ok' => (int)$pdo->query("SELECT COUNT(*) FROM roles WHERE `key` IN ('admin','operator','viewer')")->fetchColumn() === 3, 'detail' => ''];
     $key = $root . '/storage/secrets/totp.key';
