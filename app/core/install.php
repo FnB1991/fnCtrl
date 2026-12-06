@@ -245,7 +245,7 @@ function install_prepare_storage(string $root): array
  *
  * @param array<string,mixed> $in validated answers
  * @param callable(string):void $log progress messages (translation keys)
- * @return array{admin_password:string,admin_id:int,migrations:list<string>,demo:bool}
+ * @return array{admin_password:string,admin_id:int,migrations:list<string>,demo:bool,must_change:bool}
  */
 function install_run(string $root, array $in, callable $log, bool $demo = false): array
 {
