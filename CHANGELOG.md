@@ -1,9 +1,10 @@
 # Changelog
 
-## Unreleased (planned 2.4.0)
+## 2.4.0
 
-Installer support for the separate **fnCtrl Installer** panel (repository `fnCtrl_Installer`), which installs a new
-client on a CloudPanel server from the operator's computer. No migration, no new permission.
+MINOR release. Package: `2.3.0 → 2.4.0`. Installer support for the separate **fnCtrl Installer** panel (repository
+`fnCtrl_Installer`), which installs a new client on a CloudPanel server from the operator's computer. **No migration,
+no new permission, no change for users of an existing installation**; only the command-line installer changes.
 
 ### Installer
 - `bin/fncontrol-install.php --answers=<file>` reads every answer from a JSON file (`fnctrl-install-answers`, version

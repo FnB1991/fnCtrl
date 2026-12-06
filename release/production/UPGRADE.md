@@ -1,4 +1,18 @@
-# fnCtrl — upgrade an existing installation to 2.3.0
+# fnCtrl — upgrade an existing installation to 2.4.0
+
+**2.4.0** is a MINOR release on top of 2.3.0 (see `CHANGELOG.md`). Package: `fnctrl-update-2.3.0-to-2.4.0`. It
+requires exactly **2.3.0** and contains **no SQL migration and no new permission**. It changes only the command-line
+installer (`--answers` and `--json`, used by the fnCtrl Installer panel), so nothing changes for the users of an
+existing installation. Apply it with Method A or Method B below. An installation on 2.2.3 applies
+`fnctrl-update-2.2.3-to-2.3.0` first (the 2.3.0 section below), then this package.
+
+Verify after the upgrade:
+- Footer shows `fnCtrl v2.4.0`; the update-database page shows no pending migration.
+- General Settings → **System health** shows green or amber lines only.
+
+---
+
+## 2.3.0
 
 **2.3.0** is a MINOR release on top of 2.2.3 (see `CHANGELOG.md`). Package: `fnctrl-update-2.2.3-to-2.3.0`. It
 requires exactly **2.2.3** and contains **one SQL migration, `029_security_hardening.sql`**, and **one new
