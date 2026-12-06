@@ -29,7 +29,7 @@ function fn_build_tree(string $root): array
 {
     $root = realpath($root) ?: '';
     if ($root === '' || !is_dir($root)) { fwrite(STDERR, "Not a directory: $root\n"); exit(3); }
-    $skip = ['.git/', 'storage/', 'config.php', 'app/Lib/QR/cache/', 'tools/']; // 2.4.0: tools/ (installer panel) never ships
+    $skip = ['.git/', 'storage/', 'config.php', 'app/Lib/QR/cache/'];
     $out = [];
     $it = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($root, FilesystemIterator::SKIP_DOTS));
     foreach ($it as $file) {

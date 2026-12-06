@@ -88,6 +88,15 @@ Non-interactive form (the database password is read from the environment, never 
 
 Do **not** add `--demo` in production. It loads sample shipments.
 
+Answers file (2.4.0, used by the fnCtrl Installer panel): every answer, including the database and admin passwords,
+can come from a JSON file that belongs to the site user and has mode 0600. The installer deletes it as soon as it has
+read it. `--json` prints machine-readable progress instead of text.
+
+    sudo -u <site-user> -H php bin/fncontrol-install.php --answers=/home/<site-user>/answers.json --json
+
+The format is described at `install_read_answers()` in `app/core/install.php`. A password chosen this way is never
+printed. The panel normally does all of this for you, including the CloudPanel site, database, SSL and cron jobs.
+
 The installer runs in this order: checks, storage folders, `schema.sql`, migrations 001 to 009 recorded as applied,
 CMR field positions, migrations 010 and later, settings, the first admin account, the TOTP key, and finally
 `config.php`. `config.php` is written last, so a failed run never leaves a half-configured system.
