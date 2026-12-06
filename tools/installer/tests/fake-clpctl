@@ -1,0 +1,34 @@
+#!/usr/bin/env bash
+# Test double of CloudPanel's clpctl for local end-to-end runs of fnctrl-server.php (never used on a real server).
+# Creates the site user and folder, and the database through the local MariaDB as root.
+set -u
+cmd="${1:-}"; shift || true
+declare -A o
+for a in "$@"; do k="${a%%=*}"; k="${k#--}"; o[$k]="${a#*=}"; done
+case "$cmd" in
+  vhost-templates:list) printf '+-------------+\n| Name        |\n+-------------+\n| Generic     |\n| Laravel 11  |\n| Laravel 12  |\n+-------------+\n';;
+  site:add:php)
+    useradd -m -d "/home/${o[siteUser]}" -s /bin/bash "${o[siteUser]}" || exit 1
+    mkdir -p "/home/${o[siteUser]}/htdocs/${o[domainName]}" && chown -R "${o[siteUser]}:${o[siteUser]}" "/home/${o[siteUser]}" && chmod 755 "/home/${o[siteUser]}" "/home/${o[siteUser]}/htdocs"
+    echo "${o[siteUser]}" > "/tmp/fake-clpctl-${o[domainName]}"
+    # like CloudPanel with a "Laravel" template: own PHP-FPM pool as the site user, document root <site>/public, self-signed certificate
+    if command -v nginx >/dev/null && [ -d /etc/php/8.3/fpm/pool.d ]; then
+      u="${o[siteUser]}"; d="${o[domainName]}"
+      printf '[%s]\nuser = %s\ngroup = %s\nlisten = /run/php/fake-%s.sock\nlisten.owner = www-data\nlisten.group = www-data\npm = ondemand\npm.max_children = 4\n' "$u" "$u" "$u" "$u" > "/etc/php/8.3/fpm/pool.d/$u.conf"
+      openssl req -x509 -newkey rsa:2048 -nodes -days 30 -subj "/CN=$d/O=fake" -keyout "/etc/ssl/private/$d.key" -out "/etc/ssl/certs/$d.crt" 2>/dev/null
+      cat > "/etc/nginx/sites-enabled/$d.conf" <<NGX
+server { listen 443 ssl; server_name $d; ssl_certificate /etc/ssl/certs/$d.crt; ssl_certificate_key /etc/ssl/private/$d.key;
+  root /home/$u/htdocs/$d/public; index index.php;
+  location ~ \.php\$ { try_files \$uri =404; include fastcgi_params; fastcgi_pass unix:/run/php/fake-$u.sock; fastcgi_param SCRIPT_FILENAME \$document_root\$fastcgi_script_name; fastcgi_param HTTPS on; }
+  location / { try_files \$uri \$uri/ /index.php?\$query_string; } }
+NGX
+      (service php8.3-fpm restart && service nginx restart) >/dev/null 2>&1
+    fi
+    echo "Site has been created.";;
+  db:add)
+    mysql -e "CREATE DATABASE \`${o[databaseName]}\` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci; CREATE USER '${o[databaseUserName]}'@'localhost' IDENTIFIED BY '${o[databaseUserPassword]}'; GRANT ALL ON \`${o[databaseName]}\`.* TO '${o[databaseUserName]}'@'localhost';" || exit 1
+    echo "Database has been created.";;
+  lets-encrypt:install:certificate) echo "Certificate could not be issued: DNS problem (test double)" >&2; exit 1;;
+  site:delete) u="$(cat "/tmp/fake-clpctl-${o[domainName]}" 2>/dev/null)"; [ -n "$u" ] && { pkill -u "$u"; rm -f "/etc/php/8.3/fpm/pool.d/$u.conf" "/etc/nginx/sites-enabled/${o[domainName]}.conf"; (service php8.3-fpm restart; service nginx restart) >/dev/null 2>&1; userdel -r "$u" 2>/dev/null; }; rm -f "/tmp/fake-clpctl-${o[domainName]}"; echo "Site has been deleted.";;
+  *) echo "unknown command $cmd" >&2; exit 1;;
+esac
