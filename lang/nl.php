@@ -1295,7 +1295,7 @@ return [
 'sender_missing_hint'=>'De afzender (vak 1 van de CMR en kop van het label) is nog niet ingevuld. Vul de bedrijfsgegevens in bij Instellingen voordat u print.',
 'place_city_missing_hint'=>'De plaats van opmaak (vak 21 van de CMR) is nog niet ingevuld. Vul deze in bij Pagina-instellingen → CMR voordat u print.',
 'install_title'=>'installatie',
-'install_help'=>'Gebruik (als site-gebruiker): php bin/fncontrol-install.php [--check] [--lang=en|pt|nl] [--demo] [--yes --db-host= --db-port= --db-name= --db-user= --base-url= --timezone= --admin-login= --admin-name= --admin-email=]
+'install_help'=>'Gebruik (als site-gebruiker): php bin/fncontrol-install.php [--check] [--lang=en|pt|nl] [--demo] [--yes --db-host= --db-port= --db-name= --db-user= --base-url= --timezone= --admin-login= --admin-name= --admin-email=] [--answers=<file> [--json]]
 Het databasewachtwoord wordt onzichtbaar ingetypt of gelezen uit FNCONTROL_DB_PASS; het wordt nooit als optie geaccepteerd.',
 'install_err_pass_option'=>'Geef het databasewachtwoord niet als optie mee (het blijft dan in de shellgeschiedenis). Typ het wanneer erom gevraagd wordt of gebruik FNCONTROL_DB_PASS.',
 'install_err_root'=>'Start de installatie als site-gebruiker, niet als root (bestanden van root kan de website niet lezen). Voorbeeld: sudo -u <site-gebruiker> -H php bin/fncontrol-install.php',
@@ -1552,6 +1552,19 @@ Het databasewachtwoord wordt onzichtbaar ingetypt of gelezen uit FNCONTROL_DB_PA
 'err_rollback_history_write'=>'De bestanden zijn hersteld en gecontroleerd, maar de updategeschiedenis kon niet worden opgeslagen. De onderhoudsmodus blijft aan; controleer de rechten van storage/updates/history.',
 'err_update_history_write'=>'De update is geïnstalleerd en de databasemigraties zijn uitgevoerd, maar de updategeschiedenis kon niet worden opgeslagen. De onderhoudsmodus blijft aan; controleer de rechten van storage/updates/history.',
 'install_err_sql_source'=>'Het SQL-bestand {file} van de installatie ontbreekt of kan niet worden gelezen. Er is niets naar de database geschreven.',
+'install_err_admin_password'=>'Het beheerderswachtwoord is niet sterk genoeg (minimaal 10 tekens, met letters en cijfers, geen veelgebruikt wachtwoord).',
+'install_err_install_id'=>'Ongeldige installatiecode (formaat FNC-XXXX-XXXX-XXXX-XXXX).',
+'install_err_sh_prefix'=>'Het voorvoegsel van het zendingsnummer moet uit 1 tot 4 hoofdletters bestaan.',
+'install_err_company'=>'Ongeldige bedrijfsgegevens (te lang of met stuurtekens, of een plaats van uitgifte zonder bedrijfsnaam).',
+'install_err_answers_file'=>'Het antwoordbestand ontbreekt, is een link of is te groot.',
+'install_err_answers_mode'=>'Het antwoordbestand is leesbaar voor andere gebruikers. Het moet modus 0600 hebben. Het is verwijderd; maak het opnieuw aan.',
+'install_err_answers_owner'=>'Het antwoordbestand moet van de gebruiker zijn die het installatieprogramma uitvoert. Het is verwijderd; maak het opnieuw aan.',
+'install_err_answers_format'=>'Het antwoordbestand is geen geldig fnCtrl-antwoordbestand (formaat fnctrl-install-answers, versie 1).',
+'install_step_config'=>'config.php schrijven',
+'install_step_license'=>'De licentie installeren',
+'install_license_ok'=>'Licentie geïnstalleerd.',
+'install_license_failed'=>'De licentie is niet geïnstalleerd (de installatie start in de proefperiode):',
+'install_verify_admin_ready'=>'Eerste beheerder aangemaakt met het gekozen wachtwoord',
 // v1.9.0 Fase 2: FNCTRL Analytics
 'report_date_field'=>'Datumveld',
 'report_group_by'=>'Groeperen op',

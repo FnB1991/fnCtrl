@@ -1295,7 +1295,7 @@ return [
 'sender_missing_hint'=>'O remetente (caixa 1 do CMR e topo da etiqueta) ainda não foi preenchido. Preencha os dados da empresa em Configurações antes de imprimir.',
 'place_city_missing_hint'=>'O local de emissão (caixa 21 do CMR) ainda não foi preenchido. Preencha em Ajustes de página → CMR antes de imprimir.',
 'install_title'=>'instalação',
-'install_help'=>'Uso (como usuário do site): php bin/fncontrol-install.php [--check] [--lang=en|pt|nl] [--demo] [--yes --db-host= --db-port= --db-name= --db-user= --base-url= --timezone= --admin-login= --admin-name= --admin-email=]
+'install_help'=>'Uso (como usuário do site): php bin/fncontrol-install.php [--check] [--lang=en|pt|nl] [--demo] [--yes --db-host= --db-port= --db-name= --db-user= --base-url= --timezone= --admin-login= --admin-name= --admin-email=] [--answers=<file> [--json]]
 A senha do banco é digitada sem aparecer ou lida de FNCONTROL_DB_PASS; ela nunca é aceita como opção.',
 'install_err_pass_option'=>'Não passe a senha do banco como opção (ela ficaria no histórico do terminal). Digite quando for pedida ou use FNCONTROL_DB_PASS.',
 'install_err_root'=>'Rode o instalador como usuário do site, não como root (arquivos criados pelo root não podem ser lidos pelo site). Exemplo: sudo -u <usuario-do-site> -H php bin/fncontrol-install.php',
@@ -1552,6 +1552,19 @@ A senha do banco é digitada sem aparecer ou lida de FNCONTROL_DB_PASS; ela nunc
 'err_rollback_history_write'=>'Os arquivos foram restaurados e verificados, mas o histórico de atualizações não pôde ser gravado. O modo de manutenção continua ativo; confira as permissões de storage/updates/history.',
 'err_update_history_write'=>'A atualização foi instalada e as migrações do banco rodaram, mas o histórico de atualizações não pôde ser gravado. O modo de manutenção continua ativo; confira as permissões de storage/updates/history.',
 'install_err_sql_source'=>'O arquivo SQL do instalador {file} não existe ou não pode ser lido. Nada foi gravado no banco de dados.',
+'install_err_admin_password'=>'A senha do administrador não é forte o suficiente (mínimo de 10 caracteres, com letras e números, e não pode ser uma senha comum).',
+'install_err_install_id'=>'Código de instalação inválido (formato FNC-XXXX-XXXX-XXXX-XXXX).',
+'install_err_sh_prefix'=>'O prefixo do número de envio deve ter de 1 a 4 letras maiúsculas.',
+'install_err_company'=>'Dados da empresa inválidos (longos demais ou com caracteres de controle, ou local de emissão sem nome da empresa).',
+'install_err_answers_file'=>'O arquivo de respostas não existe, é um link ou é grande demais.',
+'install_err_answers_mode'=>'O arquivo de respostas pode ser lido por outros usuários. Ele precisa ter permissão 0600. Ele foi apagado; crie-o de novo.',
+'install_err_answers_owner'=>'O arquivo de respostas precisa pertencer ao usuário que executa o instalador. Ele foi apagado; crie-o de novo.',
+'install_err_answers_format'=>'O arquivo de respostas não é um arquivo de respostas válido do fnCtrl (formato fnctrl-install-answers, versão 1).',
+'install_step_config'=>'Gravando o config.php',
+'install_step_license'=>'Instalando a licença',
+'install_license_ok'=>'Licença instalada.',
+'install_license_failed'=>'A licença não foi instalada (a instalação começa no período de teste):',
+'install_verify_admin_ready'=>'Primeiro administrador criado com a senha escolhida',
 // v1.9.0 Fase 2: FNCTRL Analytics
 'report_date_field'=>'Campo de data',
 'report_group_by'=>'Agrupar por',

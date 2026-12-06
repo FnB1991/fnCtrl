@@ -139,10 +139,11 @@ check('1C.3b: the session sql_mode is read before any SQL is executed', $pos('sq
 $marked = array_values(array_filter($L, static fn($l) => str_starts_with($l, 'stmt:INSERT IGNORE INTO schema_migrations')));
 check('exactly the migrations 001..009 are recorded as part of schema.sql', count($marked) === count(glob($root . '/sql/migrations/00[1-9]_*.sql')) && !array_filter($marked, static fn($l) => str_contains($l, '"010_')));
 $admin = $GLOBALS['ADMIN'] ?? [];
-check('admin created with the chosen login, name and language', ($admin[0] ?? '') === 'felipe.b' && ($admin[1] ?? '') === 'Felipe' && ($admin[3] ?? '') === 'pt');
+check('admin created with the chosen login, name and language', ($admin[0] ?? '') === 'felipe.b' && ($admin[1] ?? '') === 'Felipe' && ($admin[4] ?? '') === 'pt');
+check('2.4.0: a generated temporary password must always be changed at first sign-in', ($admin[3] ?? null) === 1 && ($r['must_change'] ?? null) === true);
 check('admin password stored as a hash of the shown temporary password', isset($admin[2]) && password_verify($r['admin_password'], $admin[2]) && $admin[2] !== $r['admin_password']);
 $src = (string)file_get_contents($root . '/app/core/install.php');
-check('admin row: role admin, active, must change password', str_contains($src, 'VALUES(?,?,?,"admin",1,1,?)'));
+check('admin row: role admin, active, must-change flag bound (always 1 for a generated password)', str_contains($src, 'VALUES(?,?,?,"admin",1,?,?)') && str_contains($src, '$mustChange = $chosen ?'));
 check('wizard pending, 2FA required, owner protected', ($GLOBALS['SETTINGS']['setup_wizard_pending'] ?? '') === '1' && ($GLOBALS['SETTINGS']['admin_2fa_required'] ?? '') === '1' && ($GLOBALS['SETTINGS']['protected_user_logins'] ?? '') === '["felipe.b"]');
 check('new installation starts with free references and sequential shipment numbers (v1.4.0-pl4)', ($GLOBALS['SETTINGS']['ref_config'] ?? '') === '{"mode":"sequential","segments":[],"extra":true,"examples":[]}');
 check('no demo data without --demo', !array_filter($L, static fn($l) => str_starts_with($l, 'shipment:')) && !isset($GLOBALS['SETTINGS']['demo_mode']));
@@ -230,7 +231,7 @@ exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg($cli) . ' --help 2>&1', $
 check('command --help works without config.php', $c2 === 0 && str_contains(implode("\n", $o2), 'FNCONTROL_DB_PASS'));
 $cliSrc = (string)file_get_contents($cli);
 check('command refuses when it cannot confirm the user (no posix)', str_contains($cliSrc, "if (!function_exists('posix_geteuid')) \$fail(t('install_err_posix'));") && in_array('posix', FN_INSTALL_EXTENSIONS, true));
-check('command always refuses root (no override option)', str_contains($cliSrc, 'if (posix_geteuid() === 0) $fail(t(\'install_err_root\'));') && !str_contains($cliSrc, 'allow-root'));
+check('command always refuses root (no override option)', str_contains($cliSrc, 'if (posix_geteuid() === 0) {') && str_contains($cliSrc, "\$fail(t('install_err_root')); }") && !str_contains($cliSrc, 'allow-root'));
 check('command writes config.php only after install_run succeeded', strpos($cliSrc, 'install_run(') < strpos($cliSrc, 'install_write_config('));
 check('command is CLI only', str_contains($cliSrc, "if (PHP_SAPI !== 'cli') { http_response_code(404);"));
 

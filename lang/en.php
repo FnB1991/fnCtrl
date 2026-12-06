@@ -1295,7 +1295,7 @@ return [
 'sender_missing_hint'=>'The sender (box 1 of the CMR and the label header) is not filled in yet. Fill in the company details in Settings before printing.',
 'place_city_missing_hint'=>'The place of issue (box 21 of the CMR) is not filled in yet. Fill it in under Page setup → CMR before printing.',
 'install_title'=>'installation',
-'install_help'=>'Usage (as the site user): php bin/fncontrol-install.php [--check] [--lang=en|pt|nl] [--demo] [--yes --db-host= --db-port= --db-name= --db-user= --base-url= --timezone= --admin-login= --admin-name= --admin-email=]
+'install_help'=>'Usage (as the site user): php bin/fncontrol-install.php [--check] [--lang=en|pt|nl] [--demo] [--yes --db-host= --db-port= --db-name= --db-user= --base-url= --timezone= --admin-login= --admin-name= --admin-email=] [--answers=<file> [--json]]
 The database password is typed without echo or read from FNCONTROL_DB_PASS; it is never accepted as an option.',
 'install_err_pass_option'=>'Do not pass the database password as an option (it would stay in the shell history). Type it when asked, or use FNCONTROL_DB_PASS.',
 'install_err_root'=>'Run the installer as the site user, not as root (files created by root cannot be read by the website). Example: sudo -u <site-user> -H php bin/fncontrol-install.php',
@@ -1552,6 +1552,19 @@ The database password is typed without echo or read from FNCONTROL_DB_PASS; it i
 'err_rollback_history_write'=>'The files were restored and verified, but the update history could not be written. Maintenance mode stays on; check the permissions of storage/updates/history.',
 'err_update_history_write'=>'The update was installed and the database migrations ran, but the update history could not be written. Maintenance mode stays on; check the permissions of storage/updates/history.',
 'install_err_sql_source'=>'The installer SQL file {file} is missing or cannot be read. Nothing was written to the database.',
+'install_err_admin_password'=>'The admin password is not strong enough (at least 10 characters, with letters and numbers, not a common password).',
+'install_err_install_id'=>'Invalid installation code (format FNC-XXXX-XXXX-XXXX-XXXX).',
+'install_err_sh_prefix'=>'The shipment number prefix must be 1 to 4 capital letters.',
+'install_err_company'=>'Invalid company details (too long or with control characters, or a place of issue without a company name).',
+'install_err_answers_file'=>'The answers file is missing, is a link or is too large.',
+'install_err_answers_mode'=>'The answers file can be read by other users. It must have mode 0600. It was deleted; create it again.',
+'install_err_answers_owner'=>'The answers file must belong to the user running the installer. It was deleted; create it again.',
+'install_err_answers_format'=>'The answers file is not a valid fnCtrl answers file (format fnctrl-install-answers, version 1).',
+'install_step_config'=>'Writing config.php',
+'install_step_license'=>'Installing the licence',
+'install_license_ok'=>'Licence installed.',
+'install_license_failed'=>'The licence was not installed (the installation starts in the trial):',
+'install_verify_admin_ready'=>'First admin created with the chosen password',
 // v1.9.0 Fase 2: FNCTRL Analytics
 'report_date_field'=>'Date field',
 'report_group_by'=>'Group by',
