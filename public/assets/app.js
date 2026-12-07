@@ -133,7 +133,9 @@ document.querySelectorAll('details.filter-disclosure[data-collapse-mobile="1"]')
  * click outside, or when another menu opens. */
 (function(){
   const place=menu=>{const s=menu.querySelector('summary');const dd=menu.querySelector('.row-menu-dropdown');if(!s||!dd)return;
-    const r=s.getBoundingClientRect();dd.style.position='fixed';dd.style.left='auto';dd.style.right=Math.max(8,window.innerWidth-r.right)+'px';
+    const r=s.getBoundingClientRect();dd.style.position='fixed';const w=dd.offsetWidth;
+    /* right edge under the button's right edge; when that would run off the left side (phone cards), start at the button's left edge */
+    if(r.right-w<8){dd.style.right='auto';dd.style.left=Math.max(8,Math.min(r.left,window.innerWidth-w-8))+'px';}else{dd.style.left='auto';dd.style.right=Math.max(8,window.innerWidth-r.right)+'px';}
     const h=dd.offsetHeight;const below=window.innerHeight-r.bottom;
     if(below<h+12&&r.top>below){dd.style.top='auto';dd.style.bottom=(window.innerHeight-r.top+6)+'px';}else{dd.style.bottom='auto';dd.style.top=(r.bottom+6)+'px';}};
   const closeAll=except=>document.querySelectorAll('details.row-menu[open]').forEach(m=>{if(m!==except)m.open=false;});
