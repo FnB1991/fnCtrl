@@ -100,7 +100,10 @@ function dm1_check(string $label, bool $ok, string $detail = ''): void
 // 2026-12-07 (2.4.1): re-pinned after adding one colourless rule before the DM-2 marker (short tables: min-width 0
 // 2026-12-07 (2.5.0): re-pinned after the New CMR customer check block (.customer-match, light colours expanded in the fixture)
 // from 701px) and the identical lines in the reference fixture; no token added or changed.
-const DM1_REFERENCE_SHA256 = '8af8e1ccdf22d34a087a11293d8508aca4d53235d9878ce24451e7a2ca78725a';
+// 2026-12-07 (2.6.0, DC-06): re-pinned after removing 60 unused leaf rules (no selector of theirs can match any
+// markup or script) and the two tokens only they used, then regenerating the fixture with
+// tests/tools/regenerate_theme_reference.php.
+const DM1_REFERENCE_SHA256 = '4595e4e580b6911139ddaefafc22772579ceaefb1f69b52ded721b3023c5597d';
 const DM1_BEGIN = '/* 1.7.0 DM-1 colour tokens: BEGIN.';
 const DM1_END = "/* 1.7.0 DM-1 colour tokens: END */\n";
 const DM1_FIRST_RULE = "[hidden]{display:none!important}\n";
@@ -267,7 +270,8 @@ foreach (dm1_colour_literals($css) as $o) {
     $stray[] = $o['sel'] . ' { ' . $o['prop'] . ': ' . $o['lit'] . ' }';
 }
 dm1_check('no colour literal outside token definitions and the approved exceptions', $stray === [], implode(' | ', array_slice($stray, 0, 5)));
-dm1_check('physical-document previews kept their literal colours (21 declarations)', $paperKept === 21, (string)$paperKept);
+// DC-06 (2.6.0): 21 -> 16 after removing the unused .labelpreview, .preview-qr and .preview-meta rules
+dm1_check('physical-document previews kept their literal colours (16 declarations)', $paperKept === 16, (string)$paperKept);
 dm1_check('the two declarations pinned by existing tests kept their literals', $pinnedKept === 2, (string)$pinnedKept);
 $referenceLiterals = count(dm1_colour_literals($reference));
 $tokenUses = array_sum(array_map(static fn (string $name): int => src_count($body, 'var(' . $name . ')'), array_keys($tokens)));

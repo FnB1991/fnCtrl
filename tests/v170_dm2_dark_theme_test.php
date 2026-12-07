@@ -83,7 +83,9 @@ function dm2_check(string $label, bool $ok, string $detail = ''): void
 // 2026-12-04 (2.3.0 layout): re-pinned after the layout rules listed in v170_dm1_theme_tokens_test.php (no dark-theme change).
 // 2026-12-07 (2.4.1): re-pinned after the short-table rule listed in v170_dm1_theme_tokens_test.php (no dark-theme change).
 // 2026-12-07 (2.5.0): re-pinned after the .customer-match block before the DM-2 marker (no dark-theme change)
-const DM2_DM1_APP_CSS_SHA256 = '70ec8949bf3d66b550a55d9b9738e318bd92dfc4ea4cd886aebdfe3279539e8e';
+// 2026-12-07 (2.6.0, DC-06): re-pinned after removing 60 unused rules and the two tokens only they used
+// (--slate-border-d8dee5, --surface-border-edf0f3) from app.css.
+const DM2_DM1_APP_CSS_SHA256 = 'ce93bf5b007b88bb03a9c4c3368648282682779145705ed8ca301eac935cc9aa';
 const DM2_BEGIN = '/* 1.7.0 DM-2 dark theme: BEGIN.';
 const DM2_ROOT = ':root[data-theme="dark"]';
 const DM2_PAPER = ':root[data-theme="dark"] :is(.live-label,.cmr-preview-paper,.totp-qr)';
@@ -201,7 +203,6 @@ const DM2_APPROVED = [
     '--slate-border-8794a2' => '#62758B',
     '--slate-border-8a97a5' => '#62758B',
     '--slate-border-d8dde3' => '#2A3A4E',
-    '--slate-border-d8dee5' => '#2A3A4E',
     '--slate-border-d9e0e6' => '#2A3A4E',
     '--slate-border-d9e1e8' => '#2A3A4E',
     '--slate-border-dce1e7' => '#2A3A4E',
@@ -228,7 +229,6 @@ const DM2_APPROVED = [
     '--surface-bg-fef2f2' => '#2A1618',
     '--surface-bg-fff' => '#121C28',
     '--surface-bg-white' => '#121C28',
-    '--surface-border-edf0f3' => '#2A3A4E',
     '--warn-bg-fef3c7' => '#3A2E0F',
     '--warn-bg-fff0df' => '#3A2A12',
     '--warn-bg-fff4cc' => '#3A3010',
@@ -544,7 +544,8 @@ foreach (array_unique(array_merge(array_keys($approved), array_keys($got))) as $
         $diff[] = $k . ' approved=' . ($approved[$k] ?? '-') . ' block=' . ($got[$k] ?? '-');
     }
 }
-dm2_check('the dark :root rule declares exactly the 125 approved variables with the approved values (Appendix A)', count(DM2_APPROVED) === 125 && $diff === [], implode(' | ', array_slice($diff, 0, 6)));
+// DC-06 (2.6.0): 125 -> 123 and 172 -> 170 colour variables after removing the two tokens used only by removed rules
+dm2_check('the dark :root rule declares exactly the 123 approved variables with the approved values (Appendix A)', count(DM2_APPROVED) === 123 && $diff === [], implode(' | ', array_slice($diff, 0, 6)));
 $withVar = array_keys(array_filter($darkRoot, static fn (string $v): bool => src_has($v, 'var(')));
 $unknown = array_diff(array_keys($darkRoot), array_keys($lightRaw));
 dm2_check('dark :root values are literal (no var()) and every declared variable exists in the light :root', $withVar === [] && $unknown === [], implode(', ', array_merge($withVar, $unknown)));
@@ -555,7 +556,7 @@ $unchanged = array_keys(DM2_UNCHANGED);
 $overlap = array_intersect($declared, $unchanged);
 $missing = array_diff($universe, $declared, $unchanged);
 $extra = array_diff(array_merge($declared, $unchanged), $universe);
-dm2_check('complete classification: each of the ' . count($universe) . ' colour variables is declared or unchanged-by-decision (disjoint lists)', count($universe) === 172 && count($unchanged) === 47 && $overlap === [] && $missing === [] && $extra === [], 'overlap=' . implode(',', $overlap) . ' missing=' . implode(',', $missing) . ' extra=' . implode(',', $extra));
+dm2_check('complete classification: each of the ' . count($universe) . ' colour variables is declared or unchanged-by-decision (disjoint lists)', count($universe) === 170 && count($unchanged) === 47 && $overlap === [] && $missing === [] && $extra === [], 'overlap=' . implode(',', $overlap) . ' missing=' . implode(',', $missing) . ' extra=' . implode(',', $extra));
 $reasonless = array_keys(array_filter(DM2_UNCHANGED, static fn (string $why): bool => trim($why) === ''));
 dm2_check('every unchanged-by-decision variable has a recorded reason', $reasonless === [], implode(', ', $reasonless));
 
