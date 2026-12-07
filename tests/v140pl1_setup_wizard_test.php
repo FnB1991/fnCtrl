@@ -1,11 +1,23 @@
 <?php
+
 declare(strict_types=1);
 require_once __DIR__ . '/_source_match.php';
 // v1.4.0-pl1: first-access wizard (admins of a NEW installation only) and the installation's own time zone.
-$root = dirname(__DIR__); $fail = 0;
-function check(string $name, bool $ok): void { global $fail; echo ($ok ? 'PASS' : 'FAIL') . " $name\n"; if (!$ok) $fail++; }
-$read = fn(string $p) => (string)file_get_contents("$root/$p");
-$auth = $read('app/core/auth.php'); $view = $read('app/views/setup.php'); $index = $read('public/index.php'); $boot = $read('app/core/bootstrap.php');
+$root = dirname(__DIR__);
+$fail = 0;
+function check(string $name, bool $ok): void
+{
+    global $fail;
+    echo ($ok ? 'PASS' : 'FAIL') . " $name\n";
+    if (!$ok) {
+        $fail++;
+    }
+}
+$read = fn (string $p) => (string)file_get_contents("$root/$p");
+$auth = $read('app/core/auth.php');
+$view = $read('app/views/setup.php');
+$index = $read('public/index.php');
+$boot = $read('app/core/bootstrap.php');
 check('admins of a new installation are sent to the wizard', src_has($auth, "(\$u['role']??'')==='admin' && setting('setup_wizard_pending','0')==='1'"));
 check('existing installations never see it (default 0)', src_has($auth, "setting('setup_wizard_pending','0')") && !str_contains($read('sql/schema.sql'), 'setup_wizard_pending'));
 check('password change and 2FA come before the wizard', src_pos($auth, 'must_change_pw') < src_pos($auth, 'setup_wizard_pending') && src_pos($auth, 'admin_2fa_enrollment_required($u)') < src_pos($auth, 'setup_wizard_pending'));

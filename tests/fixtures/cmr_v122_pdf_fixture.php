@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 /**
@@ -8,7 +9,8 @@ declare(strict_types=1);
 $projectRoot = dirname(__DIR__, 2);
 require $projectRoot . '/app/core/pdf.php';
 
-function setting(string $key, string $default = ''): string {
+function setting(string $key, string $default = ''): string
+{
     $values = [
         'cmr_position_file' => 'app/data/cmr_field_positions_mm.csv',
         'cmr_scale_x' => '1.00',
@@ -25,19 +27,28 @@ function setting(string $key, string $default = ''): string {
     ];
     return $values[$key] ?? $default;
 }
-function t(string $key, array $vars = []): string { return $key; }
-function parse_csv_rows(string $path): array {
+function t(string $key, array $vars = []): string
+{
+    return $key;
+}
+function parse_csv_rows(string $path): array
+{
     $fh = fopen($path, 'rb');
-    if (!$fh) throw new RuntimeException('Cannot open CMR position file');
+    if (!$fh) {
+        throw new RuntimeException('Cannot open CMR position file');
+    }
     $header = fgetcsv($fh);
     $rows = [];
     while (($row = fgetcsv($fh)) !== false) {
-        if (count($row) === count($header)) $rows[] = array_combine($header, $row);
+        if (count($row) === count($header)) {
+            $rows[] = array_combine($header, $row);
+        }
     }
     fclose($fh);
     return $rows;
 }
-function get_shipment(string $sh): array|false {
+function get_shipment(string $sh): array|false
+{
     $pallets = max(1, min(99, (int)($GLOBALS['argv'][1] ?? 2)));
     return [
         'sh' => $sh,

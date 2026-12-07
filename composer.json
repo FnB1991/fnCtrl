@@ -1,27 +1,27 @@
 {
-    "name": "fnb/fncontrol",
-    "description": "fnControl — CMR, pallet labels and loading dock (PHP 8.3+ + MariaDB)",
-    "type": "project",
-    "license": "proprietary",
-    "require": {
-        "php": ">=8.3",
-        "ext-pdo": "*",
-        "ext-mbstring": "*",
-        "ext-sodium": "*"
-    },
-    "require-dev": {
-        "friendsofphp/php-cs-fixer": "3.95.33",
-        "phpstan/phpstan": "2.3.7"
-    },
-    "scripts": {
-        "test": "@php bin/run-tests.php",
-        "format-check": "php-cs-fixer check --diff"
-    },
-    "scripts-descriptions": {
-        "test": "Lint all PHP, run the tests/ suite, and run PHPStan/Pest when installed",
-        "format-check": "Report PSR-12 layout differences (does not change files)"
-    },
-    "config": {
-        "sort-packages": true
-    }
+  "name": "fnb/fncontrol",
+  "description": "fnControl — CMR, pallet labels and loading dock (PHP 8.3+ + MariaDB)",
+  "type": "project",
+  "license": "proprietary",
+  "require": {
+    "php": ">=8.3",
+    "ext-pdo": "*",
+    "ext-mbstring": "*",
+    "ext-sodium": "*"
+  },
+  "require-dev": {
+    "friendsofphp/php-cs-fixer": "3.95.33",
+    "phpstan/phpstan": "2.3.7"
+  },
+  "scripts": {
+    "test": "@php bin/run-tests.php",
+    "format-check": "php-cs-fixer check --diff"
+  },
+  "scripts-descriptions": {
+    "test": "Lint all PHP, run the tests/ suite, and run PHPStan/Pest when installed",
+    "format-check": "Report PSR-12 layout differences (does not change files)"
+  },
+  "config": {
+    "sort-packages": true
+  }
 }

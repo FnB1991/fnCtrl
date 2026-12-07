@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 /*
  * health check for uptime monitors and load balancers. Answers {"status":"ok"} (HTTP 200) when the

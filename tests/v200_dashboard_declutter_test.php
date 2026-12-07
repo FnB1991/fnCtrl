@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 require_once __DIR__ . '/_source_match.php';
 /*
@@ -8,8 +9,16 @@ require_once __DIR__ . '/_source_match.php';
  * (b) the pre-existing KPIs, chart, rankings and recent-shipments list -- none of which were introduced
  * by Fase 3 -- are still present and untouched, and (c) reports.php itself is unaffected.
  */
-$root = dirname(__DIR__); $fail = 0;
-function check(string $name, bool $ok): void { global $fail; echo ($ok ? 'PASS' : 'FAIL') . " $name\n"; if (!$ok) $fail++; }
+$root = dirname(__DIR__);
+$fail = 0;
+function check(string $name, bool $ok): void
+{
+    global $fail;
+    echo ($ok ? 'PASS' : 'FAIL') . " $name\n";
+    if (!$ok) {
+        $fail++;
+    }
+}
 
 $dash = (string)file_get_contents("$root/app/views/dashboard.php");
 

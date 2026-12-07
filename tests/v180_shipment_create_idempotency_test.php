@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 require_once __DIR__ . '/_source_match.php';
 /*
@@ -35,17 +36,34 @@ require_once __DIR__ . '/_source_match.php';
  *   - Nothing here is MariaDB, a real HTTP request, or a real multi-process race. Do not read a PASS
  *     below as proof of either.
  */
-$root = dirname(__DIR__); $fail = 0;
-function check(string $name, bool $ok): void { global $fail; echo ($ok ? 'PASS' : 'FAIL') . " $name\n"; if (!$ok) $fail++; }
-if (!extension_loaded('pdo_sqlite')) { echo "SKIP v180_shipment_create_idempotency (pdo_sqlite not available)\n"; exit(0); }
+$root = dirname(__DIR__);
+$fail = 0;
+function check(string $name, bool $ok): void
+{
+    global $fail;
+    echo ($ok ? 'PASS' : 'FAIL') . " $name\n";
+    if (!$ok) {
+        $fail++;
+    }
+}
+if (!extension_loaded('pdo_sqlite')) {
+    echo "SKIP v180_shipment_create_idempotency (pdo_sqlite not available)\n";
+    exit(0);
+}
 
 // FnShipmentSqlitePdo / fn_build_test_db() / fn_count(): shared with the isolated subprocess scenario
 // below (11) via tests/_fn_shipment_sqlite_shim.php, so both use exactly the same translation/schema
 // instead of risking two copies drifting apart.
 require $root . '/tests/_fn_shipment_sqlite_shim.php';
 
-function current_user(): ?array { return $GLOBALS['FN_TEST_ACTOR'] ?? ['login' => 'joao', 'role' => 'operator']; }
-function db(): PDO { return $GLOBALS['pdo']; }
+function current_user(): ?array
+{
+    return $GLOBALS['FN_TEST_ACTOR'] ?? ['login' => 'joao', 'role' => 'operator'];
+}
+function db(): PDO
+{
+    return $GLOBALS['pdo'];
+}
 $T = require $root . '/lang/en.php';
 require $root . '/app/core/helpers.php';
 require $root . '/app/core/customer_quality.php';
@@ -53,14 +71,16 @@ require $root . '/app/core/references.php';
 require $root . '/app/core/shipments.php';
 
 /** Minimal valid new-shipment payload; $overrides lets each scenario tweak just what it needs. */
-function fn_base_payload(array $overrides = []): array {
+function fn_base_payload(array $overrides = []): array
+{
     return array_merge([
         'company' => 'Acme Logistics BV', 'street' => 'Teststraat 1', 'postcode_city' => '1234 AB - Eindhoven',
         'country' => 'Netherlands', 'country_iso' => 'NL', 'pallets' => '2', 'ctn' => '10', 'gross_kg' => '100.00',
         'cmr_date' => '2026-11-25', 'po' => [],
     ], $overrides);
 }
-function fn_reset_env(): void {
+function fn_reset_env(): void
+{
     unset($GLOBALS['_settings_cache'], $GLOBALS['_ref_learn_free'], $GLOBALS['FN_TEST_ACTOR']);
     $GLOBALS['FN_LAST_CUSTOMER_CREATED'] = false;
 }
@@ -100,7 +120,11 @@ check('a different token for different content: creates a genuinely new, second 
 // ---------------------------------------------------------------------------------------------------
 $token3 = bin2hex(random_bytes(16));
 $threw = null;
-try { save_shipment(fn_base_payload(['crn' => [1 => '2611NNR370011']]), null, $token3); } catch (Throwable $e) { $threw = $e; }
+try {
+    save_shipment(fn_base_payload(['crn' => [1 => '2611NNR370011']]), null, $token3);
+} catch (Throwable $e) {
+    $threw = $e;
+}
 check('4. failure before COMMIT (CRN already owned by sh1): throws, no shipment created for this token', $threw !== null && fn_count($GLOBALS['pdo'], 'shipments') === 2);
 $attempt3 = $GLOBALS['pdo']->query("SELECT status FROM shipment_create_attempts WHERE token='$token3'")->fetch();
 check('4. the failed claim never survives as a stale pending row -- it is recorded failed by the outside, best-effort recorder', $attempt3 && $attempt3['status'] === 'failed');
@@ -115,15 +139,18 @@ check('4. a fresh retry with the SAME token after the failure is free to claim a
 // fabricating a test for a failure mode the architecture change removed.
 // ---------------------------------------------------------------------------------------------------
 $shipCode = (string)file_get_contents($root . '/app/core/shipments.php');
-$doneAt=src_pos($shipCode,'if($hasToken)shipment_record_attempt_done_in_transaction($pdo,(string)$createToken,$result[\'sh\']);');$closureAt=src_pos($shipCode,'return shipment_write_locked(function (PDO $pdo)');$closureEnd=src_pos($shipCode,'        });',(int)$closureAt);
-check('5. (architectural) the done-marker write happens inside the same transaction as the shipment (inside the shipment_write_locked() closure that commits it), not as a separate outside call', $doneAt!==false&&$closureAt!==false&&$closureAt<$doneAt&&$doneAt<$closureEnd);
+$doneAt = src_pos($shipCode, 'if($hasToken)shipment_record_attempt_done_in_transaction($pdo,(string)$createToken,$result[\'sh\']);');
+$closureAt = src_pos($shipCode, 'return shipment_write_locked(function (PDO $pdo)');
+$closureEnd = src_pos($shipCode, '        });', (int)$closureAt);
+check('5. (architectural) the done-marker write happens inside the same transaction as the shipment (inside the shipment_write_locked() closure that commits it), not as a separate outside call', $doneAt !== false && $closureAt !== false && $closureAt < $doneAt && $doneAt < $closureEnd);
 
 // ---------------------------------------------------------------------------------------------------
 // Scenario 6 -- interrupted process: simulate a dropped connection mid-transaction by claiming a token
 // then manually rolling back (what InnoDB does automatically when a connection/process dies before
 // commit), and confirm the row is gone afterwards -- a crash leaves nothing to (mis)reclaim.
 // ---------------------------------------------------------------------------------------------------
-$pdo = $GLOBALS['pdo']; $tokenCrash = bin2hex(random_bytes(16));
+$pdo = $GLOBALS['pdo'];
+$tokenCrash = bin2hex(random_bytes(16));
 $pdo->beginTransaction();
 $claim = shipment_claim_attempt_in_transaction($pdo, $tokenCrash);
 $pdo->rollBack(); // simulates the killed-connection/crash case InnoDB handles automatically
@@ -167,7 +194,7 @@ check('8. sequential mode: SH uses the shared monthly counter with the "-" (sequ
 $sessionA = ['aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa' => time()];
 $sessionB = ['bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb' => time()];
 $postedFromA = 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
-$resolveForSessionB = fn(string $posted, array $sessionTokens): ?string => isset($sessionTokens[$posted]) ? $posted : null;
+$resolveForSessionB = fn (string $posted, array $sessionTokens): ?string => isset($sessionTokens[$posted]) ? $posted : null;
 check('10. a token from another session is never resolved as this session\'s own (new.php\'s own matching expression)', $resolveForSessionB($postedFromA, $sessionB) === null && $resolveForSessionB($postedFromA, $sessionA) === $postedFromA);
 $viewCode = (string)file_get_contents($root . '/app/views/new.php');
 check('10. (static) new.php only accepts create_token when it is a key in THIS session\'s own token store', src_has($viewCode, "isset(\$_SESSION['_shipment_create_tokens'][\$postedToken])") || src_has($viewCode, "isset(\$_SESSION['_shipment_create_tokens'][\$postedCreateToken])"));

@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 /* A-04 (production readiness): a database outage, or any other uncaught error, must end in a plain
@@ -14,12 +15,17 @@ declare(strict_types=1);
 require_once __DIR__ . '/error_report.php';
 
 if (!function_exists('fn_unavailable_response')) {
-    function fn_unavailable_response(Throwable $e, string $context): void {
+    function fn_unavailable_response(Throwable $e, string $context): void
+    {
         error_log('[fnControl][' . $context . '] ' . get_class($e) . ': ' . $e->getMessage());
         // counted for the error notice in the author's fnAdmin panel (sent with the licence check)
-        if (function_exists('error_report_record')) error_report_record($e, $context);
+        if (function_exists('error_report_record')) {
+            error_report_record($e, $context);
+        }
         if (!headers_sent()) {
-            while (ob_get_level() > 0) { ob_end_clean(); }
+            while (ob_get_level() > 0) {
+                ob_end_clean();
+            }
             http_response_code(503);
             header('Retry-After: 15');
         }
@@ -33,7 +39,9 @@ if (!function_exists('fn_unavailable_response')) {
             'nl' => 'fnCtrl is tijdelijk niet beschikbaar. Probeer het straks opnieuw.',
         ];
         $message = $messages[$lang] ?? $messages['en'];
-        if ($debug) { $message .= ' [' . get_class($e) . ': ' . $e->getMessage() . ']'; }
+        if ($debug) {
+            $message .= ' [' . get_class($e) . ': ' . $e->getMessage() . ']';
+        }
         if ($xhr) {
             header('Content-Type: application/json; charset=utf-8');
             echo json_encode(['ok' => false, 'error' => $message]);
@@ -44,8 +52,11 @@ if (!function_exists('fn_unavailable_response')) {
     }
 }
 if (!function_exists('fn_install_global_error_handlers')) {
-    function fn_install_global_error_handlers(): void {
-        set_exception_handler(static function (Throwable $e): void { fn_unavailable_response($e, 'uncaught'); });
+    function fn_install_global_error_handlers(): void
+    {
+        set_exception_handler(static function (Throwable $e): void {
+            fn_unavailable_response($e, 'uncaught');
+        });
         register_shutdown_function(static function (): void {
             $err = error_get_last();
             if ($err !== null && in_array($err['type'], [E_ERROR, E_PARSE, E_CORE_ERROR, E_COMPILE_ERROR], true)) {

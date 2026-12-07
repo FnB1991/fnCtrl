@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 /*
@@ -19,16 +20,29 @@ $php = array_merge(glob($root . '/app/core/*.php') ?: [], glob($root . '/app/vie
 $missing = [];
 foreach ($php as $f) {
     preg_match_all("/\\bt\\(\\s*'([a-z0-9_]+)'/", (string)file_get_contents($f), $m);
-    foreach ($m[1] as $k) if (!str_ends_with($k, '_') && !array_key_exists($k, $en)) $missing[$k] = basename($f);
+    foreach ($m[1] as $k) {
+        if (!str_ends_with($k, '_') && !array_key_exists($k, $en)) {
+            $missing[$k] = basename($f);
+        }
+    }
 }
 check('every literal translation key exists in lang/en.php', $missing === [], json_encode($missing));
 
-$placeholders = static function (string $s): array { preg_match_all('/\{([a-z0-9_]+)\}/', $s, $m); $p = array_unique($m[1]); sort($p); return $p; };
+$placeholders = static function (string $s): array {
+    preg_match_all('/\{([a-z0-9_]+)\}/', $s, $m);
+    $p = array_unique($m[1]);
+    sort($p);
+    return $p;
+};
 foreach ($langs as $code => $tr) {
     check("lang/$code.php has every key of en.php", array_diff_key($en, $tr) === [], implode(',', array_slice(array_keys(array_diff_key($en, $tr)), 0, 10)));
     check("lang/$code.php has no key missing from en.php", array_diff_key($tr, $en) === [], implode(',', array_slice(array_keys(array_diff_key($tr, $en)), 0, 10)));
     $bad = [];
-    foreach ($en as $k => $v) if (is_string($v) && isset($tr[$k]) && is_string($tr[$k]) && $placeholders($v) !== $placeholders($tr[$k])) $bad[] = $k;
+    foreach ($en as $k => $v) {
+        if (is_string($v) && isset($tr[$k]) && is_string($tr[$k]) && $placeholders($v) !== $placeholders($tr[$k])) {
+            $bad[] = $k;
+        }
+    }
     check("lang/$code.php uses the same {placeholders} as en.php", $bad === [], implode(',', array_slice($bad, 0, 10)));
 }
 
@@ -86,19 +100,27 @@ $hooks = [
     'user-exceptions-form',
 ];
 $css = '';
-foreach (glob($root . '/public/assets/*.css') ?: [] as $c) $css .= file_get_contents($c);
+foreach (glob($root . '/public/assets/*.css') ?: [] as $c) {
+    $css .= file_get_contents($c);
+}
 preg_match_all('/\.(-?[A-Za-z_][A-Za-z0-9_-]*)/', $css, $m);
 $defined = array_flip($m[1]);
 $unstyled = [];
 foreach (array_merge($php, glob($root . '/public/assets/*.js') ?: []) as $f) {
     preg_match_all('/class=(?:\\\\?["\'])([^"\'$<{}\\\\]*)(?:\\\\?["\'])/', (string)file_get_contents($f), $m);
-    foreach ($m[1] as $list) foreach (preg_split('/\s+/', trim($list)) ?: [] as $c) {
-        if ($c === '' || str_ends_with($c, '-') || !preg_match('/^[A-Za-z_][A-Za-z0-9_-]*$/', $c)) continue;
-        if (!isset($defined[$c]) && !in_array($c, $hooks, true)) $unstyled[$c] = basename($f);
+    foreach ($m[1] as $list) {
+        foreach (preg_split('/\s+/', trim($list)) ?: [] as $c) {
+            if ($c === '' || str_ends_with($c, '-') || !preg_match('/^[A-Za-z_][A-Za-z0-9_-]*$/', $c)) {
+                continue;
+            }
+            if (!isset($defined[$c]) && !in_array($c, $hooks, true)) {
+                $unstyled[$c] = basename($f);
+            }
+        }
     }
 }
 check('every literal class is styled or a known hook class', $unstyled === [], json_encode($unstyled));
-$stale = array_values(array_filter($hooks, static fn(string $h): bool => isset($defined[$h])));
+$stale = array_values(array_filter($hooks, static fn (string $h): bool => isset($defined[$h])));
 check('hook list holds no class that has a style now', $stale === [], implode(',', $stale));
 
 fn_harness_finish('static_resources_test');

@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 require_once __DIR__ . '/_source_match.php';
@@ -20,7 +21,10 @@ require __DIR__ . '/_harness.php';
 $host = (string)getenv('FN_TEST_MARIADB_HOST');
 $required = in_array('mariadb', array_map('trim', explode(',', (string)getenv('FN_REQUIRE_TOOLS'))), true);
 if ($host === '') {
-    if ($required) { echo "FAIL FN_TEST_MARIADB_HOST is not set but FN_REQUIRE_TOOLS requires mariadb\n"; exit(1); }
+    if ($required) {
+        echo "FAIL FN_TEST_MARIADB_HOST is not set but FN_REQUIRE_TOOLS requires mariadb\n";
+        exit(1);
+    }
     echo "SKIP mariadb integration (FN_TEST_MARIADB_HOST not set)\n";
     exit(0);
 }
@@ -37,14 +41,38 @@ $cfgB = $base + ['name' => $dbNameB];
 $repo = dirname(__DIR__);
 $root = sys_get_temp_dir() . '/fnit-' . bin2hex(random_bytes(5));
 $copy = static function (string $from, string $to) use (&$copy): void {
-    if (is_dir($from)) { @mkdir($to, 0755, true); foreach (scandir($from) ?: [] as $f) if ($f !== '.' && $f !== '..') $copy($from . '/' . $f, $to . '/' . $f); }
-    else copy($from, $to);
+    if (is_dir($from)) {
+        @mkdir($to, 0755, true);
+        foreach (scandir($from) ?: [] as $f) {
+            if ($f !== '.' && $f !== '..') {
+                $copy($from . '/' . $f, $to . '/' . $f);
+            }
+        }
+    } else {
+        copy($from, $to);
+    }
 };
-foreach (['app', 'sql', 'lang', 'data', 'VERSION'] as $p) $copy($repo . '/' . $p, $root . '/' . $p);
+foreach (['app', 'sql', 'lang', 'data', 'VERSION'] as $p) {
+    $copy($repo . '/' . $p, $root . '/' . $p);
+}
 
 register_shutdown_function(static function () use ($server, $dbName, $dbNameB, $root): void {
-    try { $server->exec('DROP DATABASE IF EXISTS `' . $dbName . '`'); $server->exec('DROP DATABASE IF EXISTS `' . $dbNameB . '`'); } catch (Throwable $e) {}
-    $rm = static function (string $p) use (&$rm): void { if (is_dir($p) && !is_link($p)) { foreach (scandir($p) ?: [] as $f) if ($f !== '.' && $f !== '..') $rm($p . '/' . $f); @rmdir($p); } else @unlink($p); };
+    try {
+        $server->exec('DROP DATABASE IF EXISTS `' . $dbName . '`');
+        $server->exec('DROP DATABASE IF EXISTS `' . $dbNameB . '`');
+    } catch (Throwable $e) {
+    }
+    $rm = static function (string $p) use (&$rm): void {
+        if (is_dir($p) && !is_link($p)) {
+            foreach (scandir($p) ?: [] as $f) {
+                if ($f !== '.' && $f !== '..') {
+                    $rm($p . '/' . $f);
+                }
+            } @rmdir($p);
+        } else {
+            @unlink($p);
+        }
+    };
     $rm($root);
 });
 
@@ -58,10 +86,14 @@ function fnit_run(string $root, array $cfg, string $action, array $args = []): a
 /** @param array<string,mixed> $args @param array<string,mixed> $cfg @return array{proc:resource,out:resource} */
 function fnit_start(string $root, array $cfg, string $action, array $args = []): array
 {
-    if (!array_key_exists('changed_at', $args) && isset($GLOBALS['fnit_changed_at'])) $args['changed_at'] = $GLOBALS['fnit_changed_at'];
+    if (!array_key_exists('changed_at', $args) && isset($GLOBALS['fnit_changed_at'])) {
+        $args['changed_at'] = $GLOBALS['fnit_changed_at'];
+    }
     $cmd = [PHP_BINARY, __DIR__ . '/support/mariadb_worker.php', $root, base64_encode((string)json_encode($cfg)), $action, base64_encode((string)json_encode($args))];
     $proc = proc_open($cmd, [0 => ['pipe', 'r'], 1 => ['pipe', 'w'], 2 => ['file', sys_get_temp_dir() . '/fnit-worker.log', 'a']], $pipes);
-    if (!is_resource($proc)) throw new RuntimeException('cannot start worker');
+    if (!is_resource($proc)) {
+        throw new RuntimeException('cannot start worker');
+    }
     fclose($pipes[0]);
     return ['proc' => $proc, 'out' => $pipes[1]];
 }
@@ -69,7 +101,14 @@ function fnit_start(string $root, array $cfg, string $action, array $args = []):
 /** Reads lines until "HELD"/"NOTHELD" (hold actions). @param array{proc:resource,out:resource} $p */
 function fnit_until_held(array $p): bool
 {
-    while (($line = fgets($p['out'])) !== false) { $line = trim($line); if ($line === 'HELD') return true; if ($line === 'NOTHELD') return false; }
+    while (($line = fgets($p['out'])) !== false) {
+        $line = trim($line);
+        if ($line === 'HELD') {
+            return true;
+        } if ($line === 'NOTHELD') {
+            return false;
+        }
+    }
     return false;
 }
 
@@ -77,7 +116,11 @@ function fnit_until_held(array $p): bool
 function fnit_wait(array $p): array
 {
     $last = '';
-    while (($line = fgets($p['out'])) !== false) if (trim($line) !== '' && trim($line) !== 'HELD' && trim($line) !== 'NOTHELD') $last = trim($line);
+    while (($line = fgets($p['out'])) !== false) {
+        if (trim($line) !== '' && trim($line) !== 'HELD' && trim($line) !== 'NOTHELD') {
+            $last = trim($line);
+        }
+    }
     fclose($p['out']);
     proc_close($p['proc']);
     $r = json_decode($last, true);
@@ -89,9 +132,12 @@ $GLOBALS['CONFIG'] = ['db' => $cfgA, 'app' => ['timezone' => 'Europe/Amsterdam',
 $_SESSION = [];
 $T = require $root . '/lang/en.php';
 $GLOBALS['T'] = $T;
-foreach (['db', 'helpers', 'references', 'customer_verification', 'customer_quality', 'auth', 'totp', 'pdf', 'shipments', 'render', 'documents', 'scanning', 'migrations', 'system_updates', 'install'] as $f) require $root . '/app/core/' . $f . '.php';
+foreach (['db', 'helpers', 'references', 'customer_verification', 'customer_quality', 'auth', 'totp', 'pdf', 'shipments', 'render', 'documents', 'scanning', 'migrations', 'system_updates', 'install'] as $f) {
+    require $root . '/app/core/' . $f . '.php';
+}
 
-$install = install_run($root, ['lang' => 'en', 'timezone' => 'Europe/Amsterdam', 'admin_login' => 'owner', 'admin_name' => 'Owner Test', 'admin_password' => 'Integration-Test-Pass-1', 'admin_must_change' => false, 'admin_2fa_required' => false, 'sender_name' => 'Test Sender BV', 'place_city' => 'Venlo'], static function (string $k): void {});
+$install = install_run($root, ['lang' => 'en', 'timezone' => 'Europe/Amsterdam', 'admin_login' => 'owner', 'admin_name' => 'Owner Test', 'admin_password' => 'Integration-Test-Pass-1', 'admin_must_change' => false, 'admin_2fa_required' => false, 'sender_name' => 'Test Sender BV', 'place_city' => 'Venlo'], static function (string $k): void {
+});
 $uid = (int)$install['admin_id'];
 $pdo = db();
 check('install: admin created on MariaDB', $uid > 0);
@@ -101,7 +147,11 @@ $again = fnit_run($root, $cfgA, 'migrate');
 check('migrations: a second run applies nothing (idempotent, other connection)', ($again['ok'] ?? false) && $again['result'] === [], json_encode($again));
 
 // D-1: the rolling-update window follows the ctime of the application files; workers get a simulated change time
-$isFree = static function (PDO $p, string $name): bool { $st = $p->prepare('SELECT IS_FREE_LOCK(?)'); $st->execute([$name]); return (int)$st->fetchColumn() === 1; };
+$isFree = static function (PDO $p, string $name): bool {
+    $st = $p->prepare('SELECT IS_FREE_LOCK(?)');
+    $st->execute([$name]);
+    return (int)$st->fetchColumn() === 1;
+};
 
 // ---------------------------------------------------------------- DB-01 named locks, real server, two connections
 $GLOBALS['fnit_changed_at'] = time() - 2 * 86400; // files unchanged for 2 days: scoped names only
@@ -166,8 +216,11 @@ foreach (['fncontrol_migrations', 'fncontrol_user_slot'] as $ln) {
     check('scoped name for ' . $ln, (fnit_run($root, $cfgA, 'lockname', ['name' => $ln])['result'] ?? '') === $dbName . '.' . $ln);
 }
 // long schema names fall back to a hash and stay within 64 characters
-$longCfg = $cfgA; $longCfg['name'] = $dbName;
-$hashName = (static function () use ($pdo): string { return db_lock_name($pdo, 'x'); })();
+$longCfg = $cfgA;
+$longCfg['name'] = $dbName;
+$hashName = (static function () use ($pdo): string {
+    return db_lock_name($pdo, 'x');
+})();
 check('lock names fit the 64-character limit', strlen((string)$scoped) <= 64 && strlen($hashName) <= 64);
 
 // ---------------------------------------------------------------- domain writes on MariaDB (each in its own connection)
@@ -177,7 +230,9 @@ $shipmentData = static function (string $ref, string $company = 'Example Logisti
 $create = fnit_run($root, $cfgA, 'create', ['uid' => $uid, 'd' => $shipmentData('REF-1001'), 'token' => bin2hex(random_bytes(16))]);
 $sh1 = (string)($create['result']['sh'] ?? '');
 check('create: shipment saved', ($create['ok'] ?? false) && $sh1 !== '', json_encode($create));
-$row = $pdo->prepare('SELECT * FROM shipments WHERE sh=?'); $row->execute([$sh1]); $s1 = $row->fetch(PDO::FETCH_ASSOC) ?: [];
+$row = $pdo->prepare('SELECT * FROM shipments WHERE sh=?');
+$row->execute([$sh1]);
+$s1 = $row->fetch(PDO::FETCH_ASSOC) ?: [];
 check('create: rev 1, pending, 2 active pallets', (int)($s1['rev'] ?? 0) === 1 && ($s1['loading_status'] ?? '') === 'Pending' && (int)$pdo->query("SELECT COUNT(*) FROM pallets WHERE sh=" . $pdo->quote($sh1) . " AND status='active'")->fetchColumn() === 2);
 check('create: no named lock left behind', $isFree($pdo, $scoped));
 
@@ -185,7 +240,8 @@ check('create: no named lock left behind', $isFree($pdo, $scoped));
 $token = bin2hex(random_bytes(16));
 $p1 = fnit_start($root, $cfgA, 'create', ['uid' => $uid, 'd' => $shipmentData('REF-2001'), 'token' => $token]);
 $p2 = fnit_start($root, $cfgA, 'create', ['uid' => $uid, 'd' => $shipmentData('REF-2001'), 'token' => $token]);
-$r1 = fnit_wait($p1); $r2 = fnit_wait($p2);
+$r1 = fnit_wait($p1);
+$r2 = fnit_wait($p2);
 check('idempotency: both parallel requests succeed', ($r1['ok'] ?? false) && ($r2['ok'] ?? false), json_encode([$r1, $r2]));
 check('idempotency: both answer the same shipment', ($r1['result']['sh'] ?? 'a') === ($r2['result']['sh'] ?? 'b'), json_encode([$r1, $r2]));
 check('idempotency: only one shipment row exists for the reference', (int)$pdo->query("SELECT COUNT(DISTINCT sh) FROM shipment_refs WHERE ref_value='REF-2001'")->fetchColumn() === 1);
@@ -193,7 +249,8 @@ check('idempotency: only one shipment row exists for the reference', (int)$pdo->
 // two different parallel creates get two different sequential numbers
 $p1 = fnit_start($root, $cfgA, 'create', ['uid' => $uid, 'd' => $shipmentData('REF-3001')]);
 $p2 = fnit_start($root, $cfgA, 'create', ['uid' => $uid, 'd' => $shipmentData('REF-3002')]);
-$r1 = fnit_wait($p1); $r2 = fnit_wait($p2);
+$r1 = fnit_wait($p1);
+$r2 = fnit_wait($p2);
 check('concurrency: parallel creates both succeed with distinct numbers', ($r1['ok'] ?? false) && ($r2['ok'] ?? false) && ($r1['result']['sh'] ?? '') !== ($r2['result']['sh'] ?? ''), json_encode([$r1, $r2]));
 
 // a create waits for the shipment lock held by another connection, then succeeds
@@ -213,9 +270,11 @@ check('rollback: the write inside the transaction was undone', (string)$pdo->que
 check('rollback: the failing connection released the lock', ($fail['result']['held_after'] ?? ['x']) === [] && $isFree($pdo, $scoped), json_encode($fail));
 
 // correction: printed field change -> rev 2
-$d = $shipmentData('REF-1001'); $d['gross_kg'] = '900';
+$d = $shipmentData('REF-1001');
+$d['gross_kg'] = '900';
 $corr = fnit_run($root, $cfgA, 'correct', ['uid' => $uid, 'sh' => $sh1, 'd' => $d]);
-$row->execute([$sh1]); $s1 = $row->fetch(PDO::FETCH_ASSOC) ?: [];
+$row->execute([$sh1]);
+$s1 = $row->fetch(PDO::FETCH_ASSOC) ?: [];
 check('correct: saved as revision 2 with the new weight', ($corr['ok'] ?? false) && (int)$s1['rev'] === 2 && (float)$s1['gross_kg'] === 900.0, json_encode($corr));
 
 // scanning: both pallets of SH1, then a replay of the same event
@@ -232,18 +291,21 @@ check('scan: all pallets scanned', ($scan2['result']['result'] ?? '') === 'ok' &
 $now = (new DateTimeImmutable('now', new DateTimeZone('Europe/Amsterdam')))->format('Y-m-d\TH:i');
 $loadData = ['loaded_carrier' => 'Example Transport', 'truck_plate' => 'ab 12 cd', 'load_notes' => '', 'loaded_at_local' => $now];
 $load = fnit_run($root, $cfgA, 'load', ['uid' => $uid, 'sh' => $sh1, 'd' => $loadData]);
-$row->execute([$sh1]); $s1 = $row->fetch(PDO::FETCH_ASSOC) ?: [];
+$row->execute([$sh1]);
+$s1 = $row->fetch(PDO::FETCH_ASSOC) ?: [];
 check('load: shipment marked loaded with normalised plate', ($load['ok'] ?? false) && $s1['loading_status'] === 'Loaded' && $s1['truck_plate'] === 'AB 12 CD', json_encode($load));
 $loadAgain = fnit_run($root, $cfgA, 'load', ['uid' => $uid, 'sh' => $sh1, 'd' => $loadData]);
 check('load: a second confirm is refused', ($loadAgain['ok'] ?? true) === false);
 $rev = fnit_run($root, $cfgA, 'revert', ['uid' => $uid, 'sh' => $sh1, 'reason' => 'Wrong truck']);
-$row->execute([$sh1]); $s1 = $row->fetch(PDO::FETCH_ASSOC) ?: [];
+$row->execute([$sh1]);
+$s1 = $row->fetch(PDO::FETCH_ASSOC) ?: [];
 check('revert: back to pending, loading fields cleared', ($rev['ok'] ?? false) && $s1['loading_status'] === 'Pending' && $s1['loaded_at'] === null, json_encode($rev));
 
 // batch: SH1 (fully scanned) + an unscanned shipment is refused whole; SH1 alone works
 $sh3 = (string)($r1['result']['sh'] ?? '');
 $batchBad = fnit_run($root, $cfgA, 'batch', ['uid' => $uid, 'list' => [$sh1, $sh3], 'd' => $loadData]);
-$row->execute([$sh1]); $s1 = $row->fetch(PDO::FETCH_ASSOC) ?: [];
+$row->execute([$sh1]);
+$s1 = $row->fetch(PDO::FETCH_ASSOC) ?: [];
 check('batch: refused whole when a member is not fully scanned', ($batchBad['ok'] ?? true) === false && $s1['loading_status'] === 'Pending', json_encode($batchBad));
 $batch = fnit_run($root, $cfgA, 'batch', ['uid' => $uid, 'list' => [$sh1], 'd' => $loadData]);
 check('batch: loaded with a shared event id', ($batch['ok'] ?? false) && ($batch['result']['loaded'] ?? []) === [$sh1] && (string)$pdo->query('SELECT loading_event_id FROM shipments WHERE sh=' . $pdo->quote($sh1))->fetchColumn() === ($batch['result']['event_id'] ?? ''), json_encode($batch));
@@ -256,7 +318,11 @@ check('history: every write recorded', (int)$pdo->query('SELECT COUNT(*) FROM hi
 // DB-02: history stays append-only on the real server, and the daily housekeeping does not try to prune it
 $historyCount = (int)$pdo->query('SELECT COUNT(*) FROM history')->fetchColumn();
 $deleteRefused = false;
-try { $pdo->exec("DELETE FROM history WHERE event_type='Installed'"); } catch (PDOException $e) { $deleteRefused = src_has($e->getMessage(), 'append-only'); }
+try {
+    $pdo->exec("DELETE FROM history WHERE event_type='Installed'");
+} catch (PDOException $e) {
+    $deleteRefused = src_has($e->getMessage(), 'append-only');
+}
 check('history: the append-only trigger refuses DELETE', $deleteRefused);
 $hk = fnit_run($root, $cfgA, 'housekeeping');
 check('housekeeping runs on MariaDB and keeps every history row', ($hk['ok'] ?? false) && (int)($hk['result'] ?? -1) >= $historyCount, json_encode($hk));

@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 require_once __DIR__ . '/_source_match.php';
 /*
@@ -21,24 +22,54 @@ class RemPdo extends PDO
         $sql = str_replace('UTC_TIMESTAMP()', "datetime('now')", $sql);
         if (preg_match('/^(INSERT INTO\s+(\w+)\s*\(.*?\)\s*VALUES\s*\(.*?\))\s*ON DUPLICATE KEY UPDATE\s+(.+)$/is', $sql, $m)) {
             $target = ['settings' => 'setting_key', 'carriers' => 'name', 'user_sessions' => 'session_hash'][$m[2]] ?? null;
-            if ($target !== null) $sql = $m[1] . " ON CONFLICT($target) DO UPDATE SET " . preg_replace('/VALUES\((\w+)\)/i', 'excluded.$1', $m[3]);
+            if ($target !== null) {
+                $sql = $m[1] . " ON CONFLICT($target) DO UPDATE SET " . preg_replace('/VALUES\((\w+)\)/i', 'excluded.$1', $m[3]);
+            }
         }
-        if (preg_match('/^(DELETE FROM history WHERE .*) LIMIT (\d+)$/', $sql, $m)) $sql = 'DELETE FROM history WHERE id IN (SELECT id FROM history WHERE ' . substr($m[1], strlen('DELETE FROM history WHERE ')) . ' LIMIT ' . $m[2] . ')';
+        if (preg_match('/^(DELETE FROM history WHERE .*) LIMIT (\d+)$/', $sql, $m)) {
+            $sql = 'DELETE FROM history WHERE id IN (SELECT id FROM history WHERE ' . substr($m[1], strlen('DELETE FROM history WHERE ')) . ' LIMIT ' . $m[2] . ')';
+        }
         return $sql;
     }
     public function query(string $q, ?int $m = null, mixed ...$a): PDOStatement|false
     {
         $this->log[] = $q;
-        if (preg_match("/GET_LOCK\('([^']+)'/", $q, $mm)) return parent::query('SELECT ' . ($this->grant[$mm[1]] ?? 1));
-        if (src_has($q, 'RELEASE_LOCK(')) return parent::query('SELECT 1');
-        if ($q === 'SELECT DATABASE()') return parent::query("SELECT 'fnctrl_test'");
+        if (preg_match("/GET_LOCK\('([^']+)'/", $q, $mm)) {
+            return parent::query('SELECT ' . ($this->grant[$mm[1]] ?? 1));
+        }
+        if (src_has($q, 'RELEASE_LOCK(')) {
+            return parent::query('SELECT 1');
+        }
+        if ($q === 'SELECT DATABASE()') {
+            return parent::query("SELECT 'fnctrl_test'");
+        }
         return parent::query(self::tr($q));
     }
-    public function prepare(string $q, array $o = []): PDOStatement|false { $this->log[] = $q; return parent::prepare(self::tr($q), $o); }
-    public function exec(string $q): int|false { $this->log[] = $q; return parent::exec(self::tr($q)); }
-    public function beginTransaction(): bool { $this->log[] = 'BEGIN'; return parent::beginTransaction(); }
-    public function commit(): bool { $this->log[] = 'COMMIT'; return parent::commit(); }
-    public function rollBack(): bool { $this->log[] = 'ROLLBACK'; return parent::rollBack(); }
+    public function prepare(string $q, array $o = []): PDOStatement|false
+    {
+        $this->log[] = $q;
+        return parent::prepare(self::tr($q), $o);
+    }
+    public function exec(string $q): int|false
+    {
+        $this->log[] = $q;
+        return parent::exec(self::tr($q));
+    }
+    public function beginTransaction(): bool
+    {
+        $this->log[] = 'BEGIN';
+        return parent::beginTransaction();
+    }
+    public function commit(): bool
+    {
+        $this->log[] = 'COMMIT';
+        return parent::commit();
+    }
+    public function rollBack(): bool
+    {
+        $this->log[] = 'ROLLBACK';
+        return parent::rollBack();
+    }
 }
 $pdo = new RemPdo('sqlite::memory:', null, null, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC]);
 $pdo->exec('CREATE TABLE settings(setting_key TEXT PRIMARY KEY, setting_value TEXT)');
@@ -48,10 +79,20 @@ $pdo->exec('CREATE TABLE trusted_devices(id INTEGER PRIMARY KEY, expires_at TEXT
 $pdo->exec('CREATE TABLE user_sessions(session_hash TEXT PRIMARY KEY, user_id INT, session_version INT, created_at TEXT, last_seen_at TEXT)');
 $pdo->exec('CREATE TABLE carriers(id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT UNIQUE, contact TEXT, phone TEXT, email TEXT, notes TEXT, active INT DEFAULT 1)');
 $GLOBALS['pdo'] = $pdo;
-function db(): PDO { return $GLOBALS['pdo']; }
-function current_user(): ?array { return $GLOBALS['actor'] ?? ['id' => 1, 'login' => 'admin', 'role' => 'admin']; }
-function can(string $perm): bool { return in_array($perm, $GLOBALS['perms'] ?? [], true); }
-putenv('FN_TEST_ERROR_REPORT_FILE=' . ($errFile = tempnam(sys_get_temp_dir(), 'err'))); @unlink($errFile);
+function db(): PDO
+{
+    return $GLOBALS['pdo'];
+}
+function current_user(): ?array
+{
+    return $GLOBALS['actor'] ?? ['id' => 1, 'login' => 'admin', 'role' => 'admin'];
+}
+function can(string $perm): bool
+{
+    return in_array($perm, $GLOBALS['perms'] ?? [], true);
+}
+putenv('FN_TEST_ERROR_REPORT_FILE=' . ($errFile = tempnam(sys_get_temp_dir(), 'err')));
+@unlink($errFile);
 define('FNCONTROL_TEST_BOOTSTRAP', true);
 require $root . '/app/core/helpers.php';
 require_once $root . '/app/core/error_report.php';
@@ -69,8 +110,13 @@ foreach (['=SUM(A1)', '+31 6', '@cmd', '-5', "  =x", 'Normal', '', 'a=b'] as $v)
 check('csv_safe_cell accepts numbers and null', csv_safe_cell(12) === '12' && csv_safe_cell(null) === '');
 
 // ---- SEC-04: literal LIKE matching -----------------------------------------------------------------------------------
-$pdo->exec("CREATE TABLE names(n TEXT)"); $pdo->exec("INSERT INTO names VALUES('100% Fresh'),('1000 Fresh'),('A_B'),('AXB'),('x!y'),('xzy')");
-$like = static function (string $q) use ($pdo): array { $st = $pdo->prepare("SELECT n FROM names WHERE n LIKE ? ESCAPE '!' ORDER BY n"); $st->execute([sql_like_contains($q)]); return $st->fetchAll(PDO::FETCH_COLUMN); };
+$pdo->exec("CREATE TABLE names(n TEXT)");
+$pdo->exec("INSERT INTO names VALUES('100% Fresh'),('1000 Fresh'),('A_B'),('AXB'),('x!y'),('xzy')");
+$like = static function (string $q) use ($pdo): array {
+    $st = $pdo->prepare("SELECT n FROM names WHERE n LIKE ? ESCAPE '!' ORDER BY n");
+    $st->execute([sql_like_contains($q)]);
+    return $st->fetchAll(PDO::FETCH_COLUMN);
+};
 check('sql_like_contains: % is literal', $like('100%') === ['100% Fresh']);
 check('sql_like_contains: _ is literal', $like('A_B') === ['A_B']);
 check('sql_like_contains: the escape character itself is literal', $like('x!y') === ['x!y']);
@@ -92,9 +138,11 @@ save_setting('cmr_default_goods', '');
 check('shipment_default_goods(): an empty setting falls back to the built-in text', shipment_default_goods() === FN_DEFAULT_GOODS);
 
 // ---- DUP-08: one place for the session limits ---------------------------------------------------------------------------
-save_setting('session_idle_minutes', '1'); save_setting('session_max_hours', '99');
+save_setting('session_idle_minutes', '1');
+save_setting('session_max_hours', '99');
 check('session_limits() clamps idle to at least 5 minutes and absolute to at most 24 hours', session_limits() === [300, 86400]);
-save_setting('session_idle_minutes', '30'); save_setting('session_max_hours', '8');
+save_setting('session_idle_minutes', '30');
+save_setting('session_max_hours', '8');
 check('session_limits() uses the saved values in range', session_limits() === [1800, 28800]);
 
 // ---- SEC-03: Page setup values -----------------------------------------------------------------------------------------
@@ -102,10 +150,20 @@ require_once $root . '/app/core/documents.php';
 $ok = ['cmr_copies' => '2', 'cmr_offset_x_mm' => '-1,5', 'cmr_offset_y_mm' => '3', 'cmr_scale_x' => '1.01', 'cmr_scale_y' => '0.99', 'place_city' => ' Venlo '];
 check('page_setup_cmr_values: valid values are accepted (decimal comma allowed, city trimmed)', page_setup_cmr_values($ok) === ['cmr_copies' => '2', 'cmr_offset_x_mm' => '-1.5', 'cmr_offset_y_mm' => '3', 'cmr_scale_x' => '1.01', 'cmr_scale_y' => '0.99', 'place_city' => 'Venlo']);
 foreach (['cmr_copies' => '5', 'cmr_offset_x_mm' => '80', 'cmr_offset_y_mm' => 'abc', 'cmr_scale_x' => '0', 'cmr_scale_y' => '3', 'place_city' => str_repeat('a', 81)] as $k => $bad) {
-    $err = ''; try { page_setup_cmr_values([$k => $bad] + $ok); } catch (RuntimeException $e) { $err = $e->getMessage(); }
+    $err = '';
+    try {
+        page_setup_cmr_values([$k => $bad] + $ok);
+    } catch (RuntimeException $e) {
+        $err = $e->getMessage();
+    }
     check("page_setup_cmr_values: {$k}=" . substr($bad, 0, 10) . ' is refused with a clear message', $err === t('err_page_setup_invalid'));
 }
-$err = ''; try { page_setup_cmr_values(['cmr_default_goods' => str_repeat('g', 201)] + $ok); } catch (RuntimeException $e) { $err = $e->getMessage(); }
+$err = '';
+try {
+    page_setup_cmr_values(['cmr_default_goods' => str_repeat('g', 201)] + $ok);
+} catch (RuntimeException $e) {
+    $err = $e->getMessage();
+}
 check('page_setup_cmr_values: a default goods text over 200 characters is refused', $err === t('err_page_setup_invalid'));
 
 // ---- BUG-03: carriers import reports and skips malformed rows ------------------------------------------------------------
@@ -116,7 +174,9 @@ check('carrier_csv_import: the malformed rows are reported by file line (header 
 
 // ---- DB-02: history is append-only; the daily housekeeping never deletes it ----------------------------------------------
 $old = gmdate('Y-m-d H:i:s', time() - 4000 * 86400);
-foreach (['Login', 'Logout', 'Session expired', 'CMR created'] as $type) $pdo->prepare('INSERT INTO history(ts,event_type,user_login) VALUES(?,?,?)')->execute([$old, $type, 'u']);
+foreach (['Login', 'Logout', 'Session expired', 'CMR created'] as $type) {
+    $pdo->prepare('INSERT INTO history(ts,event_type,user_login) VALUES(?,?,?)')->execute([$old, $type, 'u']);
+}
 $historyBefore = (int)$pdo->query('SELECT COUNT(*) FROM history')->fetchColumn();
 privacy_housekeeping();
 check('DB-02: housekeeping keeps every history row, however old', (int)$pdo->query('SELECT COUNT(*) FROM history')->fetchColumn() === $historyBefore && $historyBefore >= 4);
@@ -139,35 +199,61 @@ check('user_error_message: a domain message is shown and not counted as an error
 // ---- DB-01: schema-scoped named locks -----------------------------------------------------------------------------------------
 $GLOBALS['FN_CODE_CHANGED_AT_OVERRIDE'] = time() - 2 * FN_LOCK_LEGACY_GRACE; // files unchanged for 2 days: scoped name only
 check('db_lock_name: "<schema>.<name>"', db_lock_name($pdo, 'cmr_shipment_write') === 'fnctrl_test.cmr_shipment_write');
-final class LongSchemaPdo extends RemPdo { public function query(string $q, ?int $m = null, mixed ...$a): PDOStatement|false { if ($q === 'SELECT DATABASE()') return PDO::query("SELECT '" . str_repeat('s', 50) . "'"); return parent::query($q, $m, ...$a); } }
+final class LongSchemaPdo extends RemPdo
+{
+    public function query(string $q, ?int $m = null, mixed ...$a): PDOStatement|false
+    {
+        if ($q === 'SELECT DATABASE()') {
+            return PDO::query("SELECT '" . str_repeat('s', 50) . "'");
+        } return parent::query($q, $m, ...$a);
+    }
+}
 $lp = new LongSchemaPdo('sqlite::memory:');
 $name = db_lock_name($lp, 'cmr_shipment_write');
 $longSchema = str_repeat('s', 50);
 check('db_lock_name: never longer than 64 characters (a long schema name becomes a 16-character hash)', strlen($name) <= 64 && $name === substr(hash('sha256', $longSchema), 0, 16) . '.cmr_shipment_write');
-$err = ''; try { db_lock_name($pdo, "bad'name"); } catch (InvalidArgumentException $e) { $err = 'refused'; }
+$err = '';
+try {
+    db_lock_name($pdo, "bad'name");
+} catch (InvalidArgumentException $e) {
+    $err = 'refused';
+}
 check('db_lock_name: a name with characters outside [A-Za-z0-9_.:-] is refused (it is placed in the SQL text)', $err === 'refused');
-$err = ''; try { db_lock_name($pdo, str_repeat('n', 48)); } catch (InvalidArgumentException $e) { $err = 'refused'; }
+$err = '';
+try {
+    db_lock_name($pdo, str_repeat('n', 48));
+} catch (InvalidArgumentException $e) {
+    $err = 'refused';
+}
 check('db_lock_name: a name over 47 characters is refused', $err === 'refused');
 $pdo->log = [];
-check('db_named_lock: obtained -> true; unlock releases exactly that name', db_named_lock($pdo, 'x_lock', 5, 'x_lock') === true && (db_named_unlock($pdo, 'x_lock') || true) && array_values(array_filter($pdo->log, fn($q) => src_has($q, '_LOCK('))) === ["SELECT GET_LOCK('fnctrl_test.x_lock',5)", "SELECT RELEASE_LOCK('fnctrl_test.x_lock')"]);
-$pdo->log = []; $pdo->grant = ['fnctrl_test.y_lock' => 0];
-$got = db_named_lock($pdo, 'y_lock', 1); db_named_unlock($pdo, 'y_lock');
-check('db_named_lock: not obtained -> false, and the unlock that follows releases nothing', $got === false && !array_filter($pdo->log, fn($q) => src_has($q, 'RELEASE_LOCK')));
+check('db_named_lock: obtained -> true; unlock releases exactly that name', db_named_lock($pdo, 'x_lock', 5, 'x_lock') === true && (db_named_unlock($pdo, 'x_lock') || true) && array_values(array_filter($pdo->log, fn ($q) => src_has($q, '_LOCK('))) === ["SELECT GET_LOCK('fnctrl_test.x_lock',5)", "SELECT RELEASE_LOCK('fnctrl_test.x_lock')"]);
+$pdo->log = [];
+$pdo->grant = ['fnctrl_test.y_lock' => 0];
+$got = db_named_lock($pdo, 'y_lock', 1);
+db_named_unlock($pdo, 'y_lock');
+check('db_named_lock: not obtained -> false, and the unlock that follows releases nothing', $got === false && !array_filter($pdo->log, fn ($q) => src_has($q, 'RELEASE_LOCK')));
 $GLOBALS['FN_CODE_CHANGED_AT_OVERRIDE'] = time() - 60; // files changed a minute ago (update, rollback, re-upgrade)
-$pdo->log = []; $pdo->grant = ['fnctrl_test.z_lock' => 0];
+$pdo->log = [];
+$pdo->grant = ['fnctrl_test.z_lock' => 0];
 $got = db_named_lock($pdo, 'z_lock', 1, 'z_legacy');
-check('rolling update: the old unscoped name is taken first; when the scoped one fails, the old one is released again', $got === false && array_values(array_filter($pdo->log, fn($q) => src_has($q, '_LOCK('))) === ["SELECT GET_LOCK('z_legacy',1)", "SELECT GET_LOCK('fnctrl_test.z_lock',1)", "SELECT RELEASE_LOCK('z_legacy')"]);
-$pdo->grant = []; $pdo->log = [];
-db_named_lock($pdo, 'w_lock', 1, 'w_legacy'); db_named_lock($pdo, 'w_lock', 1, 'w_legacy'); db_named_unlock($pdo, 'w_lock');
-check('nested locks of the same name are counted: one unlock releases one level', count(array_filter($pdo->log, fn($q) => src_has($q, 'RELEASE_LOCK'))) === 2);
-db_named_unlock($pdo, 'w_lock'); db_named_unlock($pdo, 'w_lock');
-check('... the second unlock releases the rest; a third releases nothing', count(array_filter($pdo->log, fn($q) => src_has($q, 'RELEASE_LOCK'))) === 4);
+check('rolling update: the old unscoped name is taken first; when the scoped one fails, the old one is released again', $got === false && array_values(array_filter($pdo->log, fn ($q) => src_has($q, '_LOCK('))) === ["SELECT GET_LOCK('z_legacy',1)", "SELECT GET_LOCK('fnctrl_test.z_lock',1)", "SELECT RELEASE_LOCK('z_legacy')"]);
+$pdo->grant = [];
+$pdo->log = [];
+db_named_lock($pdo, 'w_lock', 1, 'w_legacy');
+db_named_lock($pdo, 'w_lock', 1, 'w_legacy');
+db_named_unlock($pdo, 'w_lock');
+check('nested locks of the same name are counted: one unlock releases one level', count(array_filter($pdo->log, fn ($q) => src_has($q, 'RELEASE_LOCK'))) === 2);
+db_named_unlock($pdo, 'w_lock');
+db_named_unlock($pdo, 'w_lock');
+check('... the second unlock releases the rest; a third releases nothing', count(array_filter($pdo->log, fn ($q) => src_has($q, 'RELEASE_LOCK'))) === 4);
 // D-1: the window depends only on when the application files last changed, never on stored database state
 check('D-1: files changed 1 minute ago -> legacy names included', db_lock_legacy_window(1_000_000, 1_000_000 - 60) === true);
 check('D-1: files unchanged for 2 days -> scoped names only', db_lock_legacy_window(1_000_000, 1_000_000 - 2 * FN_LOCK_LEGACY_GRACE) === false);
 check('D-1: unknown change time -> legacy names included (fail safe)', db_lock_legacy_window(1_000_000, 0) === true);
 // rollback, then a re-upgrade long after the first install: the re-upgrade rewrites the files, so the window opens again
-$firstInstall = 1_000_000; $reUpgrade = $firstInstall + 30 * 86400;
+$firstInstall = 1_000_000;
+$reUpgrade = $firstInstall + 30 * 86400;
 check('D-1: re-upgrade 30 days after the first install opens the window again', db_lock_legacy_window($reUpgrade + 120, $reUpgrade) === true);
 unset($GLOBALS['FN_CODE_CHANGED_AT_OVERRIDE']);
 check('D-1: real files: the newest ctime of VERSION and app/core/*.php is used', fn_code_changed_at() >= (int)@filectime($root . '/VERSION') && fn_code_changed_at() > 0);
@@ -178,24 +264,53 @@ $GLOBALS['FN_CODE_CHANGED_AT_OVERRIDE'] = time() - 2 * FN_LOCK_LEGACY_GRACE;
 require_once $root . '/app/core/shipments.php';
 $GLOBALS['FN_CODE_CHANGED_AT_OVERRIDE'] = time() - 2 * FN_LOCK_LEGACY_GRACE;
 $pdo->log = [];
-$r = shipment_write_locked(static function (PDO $p): string { $p->query('SELECT 42'); return 'done'; });
-$seq = array_values(array_filter($pdo->log, fn($q) => in_array($q, ['BEGIN', 'COMMIT', 'ROLLBACK', 'SELECT 42'], true) || src_has($q, '_LOCK(')));
+$r = shipment_write_locked(static function (PDO $p): string {
+    $p->query('SELECT 42');
+    return 'done';
+});
+$seq = array_values(array_filter($pdo->log, fn ($q) => in_array($q, ['BEGIN', 'COMMIT', 'ROLLBACK', 'SELECT 42'], true) || src_has($q, '_LOCK(')));
 check('shipment_write_locked: transaction, then the lock, then the work, then release, then commit', $r === 'done' && $seq === ['BEGIN', "SELECT GET_LOCK('fnctrl_test.cmr_shipment_write',10)", 'SELECT 42', "SELECT RELEASE_LOCK('fnctrl_test.cmr_shipment_write')", 'COMMIT']);
-$pdo->log = []; $err = '';
-try { shipment_write_locked(static function (PDO $p): void { throw new RuntimeException('boom'); }); } catch (RuntimeException $e) { $err = $e->getMessage(); }
-$seq = array_values(array_filter($pdo->log, fn($q) => in_array($q, ['BEGIN', 'COMMIT', 'ROLLBACK'], true) || src_has($q, '_LOCK(')));
+$pdo->log = [];
+$err = '';
+try {
+    shipment_write_locked(static function (PDO $p): void {
+        throw new RuntimeException('boom');
+    });
+} catch (RuntimeException $e) {
+    $err = $e->getMessage();
+}
+$seq = array_values(array_filter($pdo->log, fn ($q) => in_array($q, ['BEGIN', 'COMMIT', 'ROLLBACK'], true) || src_has($q, '_LOCK(')));
 check('shipment_write_locked: a failure rolls back and releases the lock it holds', $err === 'boom' && $seq === ['BEGIN', "SELECT GET_LOCK('fnctrl_test.cmr_shipment_write',10)", 'ROLLBACK', "SELECT RELEASE_LOCK('fnctrl_test.cmr_shipment_write')"]);
-$pdo->log = []; $pdo->grant = ['fnctrl_test.cmr_shipment_write' => 0]; $err = ''; $ran = false;
-try { shipment_write_locked(static function (PDO $p) use (&$ran): void { $ran = true; }); } catch (RuntimeException $e) { $err = $e->getMessage(); }
-check('shipment_write_locked: lock timeout -> the write is refused (err_shipment_lock), the work never runs, nothing is released', $err === t('err_shipment_lock') && !$ran && !array_filter($pdo->log, fn($q) => src_has($q, 'RELEASE_LOCK')) && in_array('ROLLBACK', $pdo->log, true));
+$pdo->log = [];
+$pdo->grant = ['fnctrl_test.cmr_shipment_write' => 0];
+$err = '';
+$ran = false;
+try {
+    shipment_write_locked(static function (PDO $p) use (&$ran): void {
+        $ran = true;
+    });
+} catch (RuntimeException $e) {
+    $err = $e->getMessage();
+}
+check('shipment_write_locked: lock timeout -> the write is refused (err_shipment_lock), the work never runs, nothing is released', $err === t('err_shipment_lock') && !$ran && !array_filter($pdo->log, fn ($q) => src_has($q, 'RELEASE_LOCK')) && in_array('ROLLBACK', $pdo->log, true));
 $pdo->grant = [];
 
 // ---- ARC-01: domain permission checks throw, never redirect -----------------------------------------------------------------
 $GLOBALS['perms'] = [];
-$err = ''; try { domain_require('shipments.cancel'); } catch (RuntimeException $e) { $err = $e->getMessage(); }
+$err = '';
+try {
+    domain_require('shipments.cancel');
+} catch (RuntimeException $e) {
+    $err = $e->getMessage();
+}
 check('domain_require: missing permission -> exception with the translated message', $err === t('permission_denied'));
 $GLOBALS['perms'] = ['shipments.cancel'];
-$err = 'none'; try { domain_require('shipments.cancel'); } catch (RuntimeException $e) { $err = $e->getMessage(); }
+$err = 'none';
+try {
+    domain_require('shipments.cancel');
+} catch (RuntimeException $e) {
+    $err = $e->getMessage();
+}
 check('domain_require: held permission -> no exception', $err === 'none');
 
 // ---- BUG-01: avatar initial -------------------------------------------------------------------------------------------------

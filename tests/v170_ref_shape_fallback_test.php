@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 require_once __DIR__ . '/_source_match.php';
 /*
@@ -11,25 +12,50 @@ require_once __DIR__ . '/_source_match.php';
  * the disconnected sh_counters sequence (e.g. NL2611-0002) instead of its own reference's tail (e.g. NL26113C0009)
  * the moment a reference used a different 3-letter code.
  */
-$root = dirname(__DIR__); $fail = 0;
-function check(string $name, bool $ok): void { global $fail; echo ($ok ? 'PASS' : 'FAIL') . " $name\n"; if (!$ok) $fail++; }
-if (!extension_loaded('pdo_sqlite')) { echo "SKIP v170_ref_shape_fallback (pdo_sqlite not available)\n"; exit(0); }
+$root = dirname(__DIR__);
+$fail = 0;
+function check(string $name, bool $ok): void
+{
+    global $fail;
+    echo ($ok ? 'PASS' : 'FAIL') . " $name\n";
+    if (!$ok) {
+        $fail++;
+    }
+}
+if (!extension_loaded('pdo_sqlite')) {
+    echo "SKIP v170_ref_shape_fallback (pdo_sqlite not available)\n";
+    exit(0);
+}
 
-final class RsfSqlitePdo extends PDO {
-    public static function tr(string $q): string {
+final class RsfSqlitePdo extends PDO
+{
+    public static function tr(string $q): string
+    {
         $q = str_replace('INSERT IGNORE', 'INSERT OR IGNORE', $q);
         $q = str_replace(' FOR UPDATE', '', $q);
         return (string)$q;
     }
-    public function prepare(string $query, array $options = []): PDOStatement|false { return parent::prepare(self::tr($query), $options); }
-    public function exec(string $statement): int|false { return parent::exec(self::tr($statement)); }
+    public function prepare(string $query, array $options = []): PDOStatement|false
+    {
+        return parent::prepare(self::tr($query), $options);
+    }
+    public function exec(string $statement): int|false
+    {
+        return parent::exec(self::tr($statement));
+    }
 }
 $pdo = new RsfSqlitePdo('sqlite::memory:', null, null, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC]);
 $pdo->exec('CREATE TABLE settings(setting_key TEXT PRIMARY KEY, setting_value TEXT, description TEXT)');
 $pdo->exec('CREATE TABLE sh_counters(period TEXT PRIMARY KEY, last_no INTEGER NOT NULL DEFAULT 0)');
 $pdo->exec('CREATE TABLE history(event_id TEXT, ts TEXT, user_login TEXT, sh TEXT, event_type TEXT, previous_value TEXT, new_value TEXT, revision INT, source TEXT, details TEXT, ip_address TEXT)');
-function db(): PDO { return $GLOBALS['pdo']; }
-function current_user(): ?array { return null; }
+function db(): PDO
+{
+    return $GLOBALS['pdo'];
+}
+function current_user(): ?array
+{
+    return null;
+}
 $T = require $root . '/lang/en.php';
 require $root . '/app/core/helpers.php';
 require $root . '/app/core/references.php';
@@ -37,7 +63,9 @@ require $root . '/app/core/shipments.php';
 $setCfg = static function (?string $json) use ($pdo): void {
     unset($GLOBALS['_ref_learn_free']);
     $GLOBALS['_settings_cache'] = ['sh_prefix' => 'NL'];
-    if ($json !== null) $GLOBALS['_settings_cache']['ref_config'] = $json;
+    if ($json !== null) {
+        $GLOBALS['_settings_cache']['ref_config'] = $json;
+    }
 };
 
 // The installation's learned format: date + "NNR" (learned as a fixed literal because all 3 wizard examples used it)

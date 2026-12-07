@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 /*
  * Front controller. Order of work for every request:
@@ -8,7 +9,9 @@ declare(strict_types=1);
  *    (each handler and view still checks too);
  * 4. JSON/file endpoints (endpoints.php), then pages (routes.php: permission first, then app/views/<route>.php).
  */
-if (!defined('FNCONTROL_TEST_BOOTSTRAP')) require dirname(__DIR__) . '/app/core/bootstrap.php';
+if (!defined('FNCONTROL_TEST_BOOTSTRAP')) {
+    require dirname(__DIR__) . '/app/core/bootstrap.php';
+}
 require_once dirname(__DIR__) . '/app/core/routes.php';
 require_once dirname(__DIR__) . '/app/core/endpoints.php';
 // the web server sends every unknown path to index.php; answer those with a real 404, not the app.
@@ -17,11 +20,17 @@ if (!fn_request_path_is_front_controller((string)($_SERVER['REQUEST_URI'] ?? '/'
 }
 if (!empty($_SESSION['pending_2fa']) && empty($_SESSION['uid'])) {
     $pending = $_SESSION['pending_2fa'];
-    if (time() - (int)($pending['started_at'] ?? 0) > 300) unset($_SESSION['pending_2fa']); else redirect('login.php?step=2fa');
+    if (time() - (int)($pending['started_at'] ?? 0) > 300) {
+        unset($_SESSION['pending_2fa']);
+    } else {
+        redirect('login.php?step=2fa');
+    }
 }
 if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
     // D-2: no signed-in user -> sign-in page (browser) or 401 JSON (fetch); a signed-in user without a valid token -> 419
-    if (current_user() === null) reject_post_without_session();
+    if (current_user() === null) {
+        reject_post_without_session();
+    }
     csrf_check();
 }
 $p = (string)($_GET['p'] ?? 'dashboard');
@@ -30,29 +39,54 @@ if ($p === 'loading-scan') {
     header('Permissions-Policy: camera=(self), microphone=(), geolocation=(), payment=(), usb=()', true);
 }
 $endpoints = fn_endpoints();
-if (isset($endpoints[$p])) { $endpoints[$p](); return; }
+if (isset($endpoints[$p])) {
+    $endpoints[$p]();
+    return;
+}
 try {
     $guarded = fn_guarded_endpoints();
-    if (isset($guarded[$p])) { $guarded[$p](); return; }
+    if (isset($guarded[$p])) {
+        $guarded[$p]();
+        return;
+    }
     $p = fn_route_aliases()[$p] ?? $p;
-    if (!fn_is_page_route($p)) { http_response_code(404); $p = 'not-found'; }
+    if (!fn_is_page_route($p)) {
+        http_response_code(404);
+        $p = 'not-found';
+    }
     // FNCTRL Analytics is its own licensed module -- checked in the backend before the route even
     // loads (and again, independently, inside license_perm_allowed() for reports.* permissions), so no role
     // or per-user permission override, admin included, can reach the module without the licence.
-    if ($p === 'reports' && !license_feature('analytics')) { require_login(); license_module_denied('analytics'); }
+    if ($p === 'reports' && !license_feature('analytics')) {
+        require_login();
+        license_module_denied('analytics');
+    }
     // a user who may open some General Settings tabs but not the settings page itself goes to the first one allowed
-    if ($p === 'settings') { require_login(); if (!can('admin.settings') && admin_settings_entry_route() !== 'settings') redirect(app_url(admin_settings_entry_route())); }
+    if ($p === 'settings') {
+        require_login();
+        if (!can('admin.settings') && admin_settings_entry_route() !== 'settings') {
+            redirect(app_url(admin_settings_entry_route()));
+        }
+    }
     $perm = fn_route_permission($p);
-    if ($p === 'new' && isset($_GET['edit'])) $perm = 'shipments.correct';
-    if ($perm !== null) require_perm($perm);
+    if ($p === 'new' && isset($_GET['edit'])) {
+        $perm = 'shipments.correct';
+    }
+    if ($perm !== null) {
+        require_perm($perm);
+    }
     $file = dirname(__DIR__) . '/app/views/' . $p . '.php';
-    if (!is_file($file)) $file = dirname(__DIR__) . '/app/views/not-found.php';
+    if (!is_file($file)) {
+        $file = dirname(__DIR__) . '/app/views/not-found.php';
+    }
     require $file;
 } catch (Throwable $e) {
     $requestId = bin2hex(random_bytes(8));
     error_log('[fnControl][' . $requestId . '] ' . $e);
     // OBS-01: a crash of a page counts for the fnAdmin error notice like every other unexpected error
-    if (function_exists('error_report_record')) error_report_record($e, 'page');
+    if (function_exists('error_report_record')) {
+        error_report_record($e, 'page');
+    }
     http_response_code(500);
     $cssVersion = (string)(@filemtime(__DIR__ . '/assets/app.css') ?: 1);
     echo '<!doctype html><html><head><meta charset="utf-8"><link rel="stylesheet" href="assets/app.css?v=' . rawurlencode($cssVersion) . '"><title>fnControl error</title></head><body><main><h1>fnControl</h1><div class="alert error">An unexpected error occurred. Reference: ' . h($requestId) . '</div><a class="btn" href="index.php">Back</a></main></body></html>';

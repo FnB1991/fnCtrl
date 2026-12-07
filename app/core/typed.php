@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 /*
@@ -14,7 +15,9 @@ declare(strict_types=1);
 function pdo_query(PDO $pdo, string $sql): PDOStatement
 {
     $st = $pdo->query($sql);
-    if ($st === false) throw new UnexpectedValueException('PDO::query() returned false');
+    if ($st === false) {
+        throw new UnexpectedValueException('PDO::query() returned false');
+    }
     return $st;
 }
 
@@ -24,7 +27,9 @@ function pdo_query(PDO $pdo, string $sql): PDOStatement
  */
 function date_text(string $format, ?string $value): string
 {
-    if ($value === null || trim($value) === '') return '';
+    if ($value === null || trim($value) === '') {
+        return '';
+    }
     $ts = strtotime($value);
     return $ts === false ? '' : date($format, $ts);
 }
@@ -36,7 +41,9 @@ function date_text(string $format, ?string $value): string
 function output_stream()
 {
     $fh = fopen('php://output', 'w');
-    if ($fh === false) throw new UnexpectedValueException('php://output could not be opened');
+    if ($fh === false) {
+        throw new UnexpectedValueException('php://output could not be opened');
+    }
     return $fh;
 }
 
@@ -50,7 +57,9 @@ function alphabet_char(string $alphabet, int $index): string
 function bits_to_int(string $bits): int
 {
     $n = 0;
-    foreach (str_split($bits) as $bit) $n = ($n << 1) | ($bit === '1' ? 1 : 0);
+    foreach (str_split($bits) as $bit) {
+        $n = ($n << 1) | ($bit === '1' ? 1 : 0);
+    }
     return $n;
 }
 

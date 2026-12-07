@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 require_once __DIR__ . '/_source_match.php';
 /*
@@ -9,16 +10,17 @@ require_once __DIR__ . '/_source_match.php';
 require __DIR__ . '/_harness.php';
 const FN_ADMIN_ROLE_ONLY_PROBE = '@admin-role';
 
-$post = static fn(string $p, array $data, array $perms, string $role = 'operator', array $extra = []): array => fn_probe(array_replace_recursive(['method' => 'POST', 'get' => ['p' => $p], 'post' => $data + ['_csrf' => 'tok']] + fn_probe_user($perms, $role), $extra));
-$get = static fn(string $p, array $query, array $perms, string $role = 'operator', array $extra = []): array => fn_probe(array_replace_recursive(['method' => 'GET', 'get' => ['p' => $p] + $query] + fn_probe_user($perms, $role), $extra));
-$names = static fn(array $r): array => fn_probe_call_names($r);
+$post = static fn (string $p, array $data, array $perms, string $role = 'operator', array $extra = []): array => fn_probe(array_replace_recursive(['method' => 'POST', 'get' => ['p' => $p], 'post' => $data + ['_csrf' => 'tok']] + fn_probe_user($perms, $role), $extra));
+$get = static fn (string $p, array $query, array $perms, string $role = 'operator', array $extra = []): array => fn_probe(array_replace_recursive(['method' => 'GET', 'get' => ['p' => $p] + $query] + fn_probe_user($perms, $role), $extra));
+$names = static fn (array $r): array => fn_probe_call_names($r);
 
 // ---- routing basics ----------------------------------------------------------------------------------------------
 $r = fn_probe(['method' => 'GET', 'get' => ['p' => 'dashboard'], 'headers' => [], 'path' => '/x'] + fn_probe_user(['dashboard.view']));
 check('front controller: a known page with its permission does not answer 404/403', !in_array($r['status'], [403, 404], true) && in_array('require_perm:dashboard.view', $names($r), true));
 $base = fn_probe_server()[0];
 $ctx = stream_context_create(['http' => ['ignore_errors' => true, 'header' => 'X-Fn-Probe: ' . base64_encode((string)json_encode(['trace_file' => tempnam(sys_get_temp_dir(), 'p')] + fn_probe_user([])))]]);
-$body = (string)@file_get_contents($base . '/no-such-page/deep', false, $ctx); $st = (int)preg_replace('#^HTTP/\S+\s+(\d+).*#', '$1', $http_response_header[0] ?? '');
+$body = (string)@file_get_contents($base . '/no-such-page/deep', false, $ctx);
+$st = (int)preg_replace('#^HTTP/\S+\s+(\d+).*#', '$1', $http_response_header[0] ?? '');
 check('unknown paths answer a real 404 before any routing (no sign-in check, no app page)', $st === 404 && src_has($body, '404'));
 $r = $get('no-such-route', [], ['dashboard.view']);
 check('an unknown ?p= route answers 404', $r['status'] === 404);
@@ -30,8 +32,14 @@ foreach (['dashboard' => 'dashboard.view', 'new' => 'shipments.create', 'shipmen
 }
 $r = $get('new', ['edit' => 'NL1'], ['shipments.create']);
 check('New CMR in correction mode (?edit=) needs shipments.correct instead of shipments.create', $r['status'] === 403 && in_array('require_perm:shipments.correct', $names($r), true));
-foreach (['setup', 'references', 'password', 'changelog', 'search'] as $route) check("page {$route} is a registered route (not 404)", fn_is_page_route_probe($route));
-function fn_is_page_route_probe(string $route): bool { require_once dirname(__DIR__) . '/app/core/routes.php'; return fn_is_page_route($route); }
+foreach (['setup', 'references', 'password', 'changelog', 'search'] as $route) {
+    check("page {$route} is a registered route (not 404)", fn_is_page_route_probe($route));
+}
+function fn_is_page_route_probe(string $route): bool
+{
+    require_once dirname(__DIR__) . '/app/core/routes.php';
+    return fn_is_page_route($route);
+}
 $r = $get('settings', [], ['admin.integrity'], 'operator', ['returns' => []]);
 check('General Settings without admin.settings goes to the first tab the user may open', $r['status'] === 302 && src_has((string)($r['headers']['location'] ?? ''), 'p=integrity'));
 $r = $get('reports', [], ['reports.view'], 'admin', ['features' => ['analytics' => false], 'headers' => ['Accept' => 'application/json']]);
@@ -98,7 +106,8 @@ $r = $post('loading-save-batch', ['sh' => ['NL1', 'NL2'], 'carrier_choice' => 'D
 check('loading-save-batch: a failure part-way (BatchLoadException) is reported as 422 with its message, not a generic 500', $r['status'] === 422 && src_has($r['body'], 'NL2 failed') && array_key_exists('loaded', (array)json_decode($r['body'], true)));
 
 $r = $get('loading-data', ['q' => str_repeat('a', 150)], ['loading.view'], 'operator', ['returns' => ['loading_pending_rows' => [['sh' => 'NL1', 'ctn' => 12, 'planned_pickup_date' => 'x', 'planned_driver_name' => 'y', 'planned_trailer_plate' => 'z', 'planned_truck_plate' => null, 'pallet_total' => '3', 'pallet_scanned' => '1']], 'loading_pending_count' => 1]]);
-$j = json_decode($r['body'], true); $row = $j['rows'][0] ?? [];
+$j = json_decode($r['body'], true);
+$row = $j['rows'][0] ?? [];
 check('loading-data: needs loading.view; JSON rows carry the formatted quantity text, not the raw carton count', $r['status'] === 200 && ($row['qty_text'] ?? '') !== '' && !array_key_exists('ctn', $row) && in_array('require_perm:loading.view', $names($r), true));
 check('loading-data: pallet_total / pallet_scanned are integers for the batch checkbox; planned driver/date/trailer are not sent', ($row['pallet_total'] ?? null) === 3 && ($row['pallet_scanned'] ?? null) === 1 && !isset($row['planned_driver_name']) && ($row['planned_truck_plate'] ?? null) === '');
 check('loading-data: the search text is cut to 100 characters, never cached', strlen((string)(fn_probe_args($r, 'loading_pending_rows')[0] ?? '')) === 100 && src_has((string)($r['headers']['cache-control'] ?? ''), 'no-store'));

@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 /*
@@ -26,26 +27,59 @@ function src_layout_map(string $s): array
 {
     static $cache = [];
     $key = strlen($s) > 256 ? hash('xxh3', $s) : null;
-    if ($key !== null && isset($cache[$key])) return $cache[$key];
+    if ($key !== null && isset($cache[$key])) {
+        return $cache[$key];
+    }
     // pass 1: drop whitespace and braces, read " as '
-    $n1 = ''; $m1 = []; $len = strlen($s);
+    $n1 = '';
+    $m1 = [];
+    $len = strlen($s);
     for ($i = 0; $i < $len; $i++) {
         $c = $s[$i];
-        if ($c === ' ' || $c === "\n" || $c === "\r" || $c === "\t" || $c === "\f" || $c === "\v" || $c === '{' || $c === '}') continue;
-        $n1 .= $c === '"' ? "'" : $c; $m1[] = $i;
+        if ($c === ' ' || $c === "\n" || $c === "\r" || $c === "\t" || $c === "\f" || $c === "\v" || $c === '{' || $c === '}') {
+            continue;
+        }
+        $n1 .= $c === '"' ? "'" : $c;
+        $m1[] = $i;
     }
     // pass 2: drop a trailing comma before ) or ], the parentheses of "(x)=>" and the "()" of "new Foo()"
     $drop = [];
-    if (preg_match_all('/,(?=[)\]])/', $n1, $mm, PREG_OFFSET_CAPTURE)) foreach ($mm[0] as $x) $drop[$x[1]] = true;
-    if (preg_match_all('/\(([A-Za-z_$][A-Za-z0-9_$]*)\)=>/', $n1, $mm, PREG_OFFSET_CAPTURE)) foreach ($mm[0] as $x) { $drop[$x[1]] = true; $drop[$x[1] + strlen($x[0]) - 3] = true; }
-    if (preg_match_all('/\bnew[A-Z\\\\][A-Za-z0-9_\\\\]*(\(\))/', $n1, $mm, PREG_OFFSET_CAPTURE)) foreach ($mm[1] as $x) { $drop[$x[1]] = true; $drop[$x[1] + 1] = true; }
-    if ($drop === []) { $r = [$n1, $m1]; }
-    else {
-        $n2 = ''; $m2 = []; $l1 = strlen($n1);
-        for ($i = 0; $i < $l1; $i++) { if (isset($drop[$i])) continue; $n2 .= $n1[$i]; $m2[] = $m1[$i]; }
+    if (preg_match_all('/,(?=[)\]])/', $n1, $mm, PREG_OFFSET_CAPTURE)) {
+        foreach ($mm[0] as $x) {
+            $drop[$x[1]] = true;
+        }
+    }
+    if (preg_match_all('/\(([A-Za-z_$][A-Za-z0-9_$]*)\)=>/', $n1, $mm, PREG_OFFSET_CAPTURE)) {
+        foreach ($mm[0] as $x) {
+            $drop[$x[1]] = true;
+            $drop[$x[1] + strlen($x[0]) - 3] = true;
+        }
+    }
+    if (preg_match_all('/\bnew[A-Z\\\\][A-Za-z0-9_\\\\]*(\(\))/', $n1, $mm, PREG_OFFSET_CAPTURE)) {
+        foreach ($mm[1] as $x) {
+            $drop[$x[1]] = true;
+            $drop[$x[1] + 1] = true;
+        }
+    }
+    if ($drop === []) {
+        $r = [$n1, $m1];
+    } else {
+        $n2 = '';
+        $m2 = [];
+        $l1 = strlen($n1);
+        for ($i = 0; $i < $l1; $i++) {
+            if (isset($drop[$i])) {
+                continue;
+            } $n2 .= $n1[$i];
+            $m2[] = $m1[$i];
+        }
         $r = [$n2, $m2];
     }
-    if ($key !== null) { if (count($cache) > 32) $cache = []; $cache[$key] = $r; }
+    if ($key !== null) {
+        if (count($cache) > 32) {
+            $cache = [];
+        } $cache[$key] = $r;
+    }
     return $r;
 }
 
@@ -62,8 +96,12 @@ function src_layout_needle_ok(string $needle): bool
 
 function src_has(string $haystack, string $needle): bool
 {
-    if (str_contains($haystack, $needle)) return true;
-    if (!src_layout_needle_ok($needle)) return false;
+    if (str_contains($haystack, $needle)) {
+        return true;
+    }
+    if (!src_layout_needle_ok($needle)) {
+        return false;
+    }
     return str_contains(src_layout($haystack), src_layout($needle));
 }
 
@@ -74,17 +112,24 @@ function src_has(string $haystack, string $needle): bool
 function src_pos(string $haystack, string $needle, int $offset = 0): int|false
 {
     $raw = strpos($haystack, $needle, $offset);
-    if ($raw !== false || !src_layout_needle_ok($needle)) return $raw;
+    if ($raw !== false || !src_layout_needle_ok($needle)) {
+        return $raw;
+    }
     [$norm, $map] = src_layout_map($haystack);
-    $from = 0; $count = count($map);
-    while ($from < $count && $map[$from] < $offset) $from++;
+    $from = 0;
+    $count = count($map);
+    while ($from < $count && $map[$from] < $offset) {
+        $from++;
+    }
     $p = strpos($norm, src_layout($needle), $from);
     return $p === false ? false : $map[$p];
 }
 
 function src_count(string $haystack, string $needle): int
 {
-    if (!src_layout_needle_ok($needle)) return substr_count($haystack, $needle);
+    if (!src_layout_needle_ok($needle)) {
+        return substr_count($haystack, $needle);
+    }
     return substr_count(src_layout($haystack), src_layout($needle));
 }
 
@@ -109,31 +154,74 @@ function src_without_function(string $src, string $name): string
 /** @return array{0:int,1:int}|null start and end offsets */
 function src_function_span(string $src, string $name): ?array
 {
-    if (!preg_match('/\bfunction\s+' . preg_quote($name, '/') . '\s*\(/', $src, $m, PREG_OFFSET_CAPTURE)) return null;
+    if (!preg_match('/\bfunction\s+' . preg_quote($name, '/') . '\s*\(/', $src, $m, PREG_OFFSET_CAPTURE)) {
+        return null;
+    }
     $start = $m[0][1];
-    $len = strlen($src); $depth = 0; $i = $start; $seenBrace = false; $prev = '';
+    $len = strlen($src);
+    $depth = 0;
+    $i = $start;
+    $seenBrace = false;
+    $prev = '';
     $php = str_starts_with(ltrim($src), '<?php');
     while ($i < $len) {
         $c = $src[$i];
-        if ($c === '/' && ($src[$i + 1] ?? '') === '/') { $nl = strpos($src, "\n", $i); $i = $nl === false ? $len : $nl; continue; }
-        if ($c === '#' && $php && ($src[$i + 1] ?? '') !== '[') { $nl = strpos($src, "\n", $i); $i = $nl === false ? $len : $nl; continue; }
-        if ($c === '/' && ($src[$i + 1] ?? '') === '*') { $e = strpos($src, '*/', $i + 2); $i = $e === false ? $len : $e + 2; continue; }
+        if ($c === '/' && ($src[$i + 1] ?? '') === '/') {
+            $nl = strpos($src, "\n", $i);
+            $i = $nl === false ? $len : $nl;
+            continue;
+        }
+        if ($c === '#' && $php && ($src[$i + 1] ?? '') !== '[') {
+            $nl = strpos($src, "\n", $i);
+            $i = $nl === false ? $len : $nl;
+            continue;
+        }
+        if ($c === '/' && ($src[$i + 1] ?? '') === '*') {
+            $e = strpos($src, '*/', $i + 2);
+            $i = $e === false ? $len : $e + 2;
+            continue;
+        }
         if ($c === "'" || $c === '"' || $c === '`') {
             $j = $i + 1;
-            while ($j < $len && $src[$j] !== $c) { if ($src[$j] === '\\') $j++; $j++; }
-            $i = $j + 1; $prev = 'x'; continue;
+            while ($j < $len && $src[$j] !== $c) {
+                if ($src[$j] === '\\') {
+                    $j++;
+                } $j++;
+            }
+            $i = $j + 1;
+            $prev = 'x';
+            continue;
         }
         if (!$php && $c === '/' && ($prev === '' || strpbrk($prev, '(,=:[!&|?{};') !== false)) {
-            $j = $i + 1; $inClass = false;
+            $j = $i + 1;
+            $inClass = false;
             while ($j < $len && ($src[$j] !== '/' || $inClass) && $src[$j] !== "\n") {
-                if ($src[$j] === '\\') $j++; elseif ($src[$j] === '[') $inClass = true; elseif ($src[$j] === ']') $inClass = false;
+                if ($src[$j] === '\\') {
+                    $j++;
+                } elseif ($src[$j] === '[') {
+                    $inClass = true;
+                } elseif ($src[$j] === ']') {
+                    $inClass = false;
+                }
                 $j++;
             }
-            $i = $j + 1; $prev = 'x'; continue;
+            $i = $j + 1;
+            $prev = 'x';
+            continue;
         }
-        if ($c === '{') { $depth++; $seenBrace = true; }
-        if ($c === '}') { $depth--; if ($seenBrace && $depth === 0) return [$start, $i + 1]; }
-        if (!ctype_space($c)) $prev = $c;
+        if ($c === '{') {
+            $depth++;
+            $seenBrace = true;
+        }
+        if ($c === '}') {
+            $depth--;
+            if ($seenBrace && $depth === 0) {
+                return [$start, $i + 1];
+            }
+        }
+        if (!ctype_space($c)) {
+            $prev = $c;
+        }
         $i++;
     }
     return null;
@@ -145,23 +233,43 @@ function src_function_span(string $src, string $name): ?array
  */
 function src_code_regex(string $code, string $delimiter = '/'): string
 {
-    $out = ''; $len = strlen($code); $prev = null; $quote = null; $glue = '=!<>|&?:.*/%';
+    $out = '';
+    $len = strlen($code);
+    $prev = null;
+    $quote = null;
+    $glue = '=!<>|&?:.*/%';
     for ($i = 0; $i < $len; $i++) {
         $c = $code[$i];
         if ($quote !== null) { // inside a string literal: exact text
             $out .= preg_quote($c, $delimiter);
-            if ($c === '\\' && $i + 1 < $len) { $out .= preg_quote($code[++$i], $delimiter); continue; }
-            if ($c === $quote) { $quote = null; $prev = $c; }
+            if ($c === '\\' && $i + 1 < $len) {
+                $out .= preg_quote($code[++$i], $delimiter);
+                continue;
+            }
+            if ($c === $quote) {
+                $quote = null;
+                $prev = $c;
+            }
             continue;
         }
-        if (ctype_space($c)) { while ($i + 1 < $len && ctype_space($code[$i + 1])) $i++; $out .= '\s+'; $prev = null; continue; }
+        if (ctype_space($c)) {
+            while ($i + 1 < $len && ctype_space($code[$i + 1])) {
+                $i++;
+            } $out .= '\s+';
+            $prev = null;
+            continue;
+        }
         if ($prev !== null) {
             $bothWord = preg_match('/[A-Za-z0-9_$\\\\]/', $prev) && preg_match('/[A-Za-z0-9_$\\\\]/', $c);
             $operator = str_contains($glue, $prev) && str_contains($glue, $c); // ===, ||, =>, ?:, .= are never split
-            if (!$bothWord && !$operator) $out .= '\s*';
+            if (!$bothWord && !$operator) {
+                $out .= '\s*';
+            }
         }
         $out .= preg_quote($c, $delimiter);
-        if ($c === "'" || $c === '"') $quote = $c;
+        if ($c === "'" || $c === '"') {
+            $quote = $c;
+        }
         $prev = $c;
     }
     return $out;

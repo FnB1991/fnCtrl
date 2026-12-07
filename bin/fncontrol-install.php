@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 /*
  * fnControl installer (v1.4.0-pl1). Command line only: nothing is reachable on the web until it has finished.
@@ -17,7 +18,10 @@ declare(strict_types=1);
  * object per line (steps, checks, result) for the installer panel instead of text. A password chosen in the panel is
  * never printed; only a generated temporary password is shown, once.
  */
-if (PHP_SAPI !== 'cli') { http_response_code(404); exit("Not found\n"); }
+if (PHP_SAPI !== 'cli') {
+    http_response_code(404);
+    exit("Not found\n");
+}
 
 $root = dirname(__DIR__);
 $opts = getopt('', ['check', 'yes', 'demo', 'lang:', 'db-host:', 'db-port:', 'db-name:', 'db-user:', 'db-pass:', 'base-url:',
@@ -25,12 +29,16 @@ $opts = getopt('', ['check', 'yes', 'demo', 'lang:', 'db-host:', 'db-port:', 'db
 // getopt() gives an array when an option is repeated (the last one wins) and false for a flag without a value
 $option = static function (string $name, string $default = '') use ($opts): string {
     $v = $opts[$name] ?? null;
-    if (is_array($v)) $v = end($v);
+    if (is_array($v)) {
+        $v = end($v);
+    }
     return is_string($v) ? $v : $default;
 };
 
 $lang = $option('lang', 'en');
-if (!in_array($lang, ['en', 'pt', 'nl'], true)) $lang = 'en';
+if (!in_array($lang, ['en', 'pt', 'nl'], true)) {
+    $lang = 'en';
+}
 $T = require $root . '/lang/' . $lang . '.php';
 $_SESSION = [];
 foreach (['db', 'helpers', 'references', 'customer_verification', 'customer_quality', 'auth', 'totp', 'pdf', 'shipments', 'render', 'documents', 'scanning', 'migrations', 'system_updates', 'install'] as $f) {
@@ -38,20 +46,45 @@ foreach (['db', 'helpers', 'references', 'customer_verification', 'customer_qual
 }
 
 $json = isset($opts['json']);
-$emit = static function (array $event) use ($json): void { if ($json) fwrite(STDOUT, json_encode($event, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) . PHP_EOL); };
-$out = static function (string $s = '') use ($json): void { if (!$json) fwrite(STDOUT, $s . PHP_EOL); };
-$err = static function (string $s) use ($json, $emit): void { if ($json) $emit(['event' => 'error', 'message' => $s]); else fwrite(STDERR, $s . PHP_EOL); };
-$fail = static function (string $s) use ($err): never { $err('✗ ' . $s); exit(1); };
+$emit = static function (array $event) use ($json): void {
+    if ($json) {
+        fwrite(STDOUT, json_encode($event, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) . PHP_EOL);
+    }
+};
+$out = static function (string $s = '') use ($json): void {
+    if (!$json) {
+        fwrite(STDOUT, $s . PHP_EOL);
+    }
+};
+$err = static function (string $s) use ($json, $emit): void {
+    if ($json) {
+        $emit(['event' => 'error', 'message' => $s]);
+    } else {
+        fwrite(STDERR, $s . PHP_EOL);
+    }
+};
+$fail = static function (string $s) use ($err): never {
+    $err('✗ ' . $s);
+    exit(1);
+};
 
 if (isset($opts['help'])) {
     $out(t('install_help'));
     exit(0);
 }
-if (isset($opts['db-pass'])) $fail(t('install_err_pass_option'));
+if (isset($opts['db-pass'])) {
+    $fail(t('install_err_pass_option'));
+}
 // never as root: files created by root cannot be read by the website (no override option on purpose).
 // Without posix_geteuid() the user cannot be confirmed, so the installer refuses instead of guessing.
-if (!function_exists('posix_geteuid')) $fail(t('install_err_posix'));
-if (posix_geteuid() === 0) { if (isset($opts['answers']) && is_file($option('answers')) && !is_link($option('answers'))) @unlink($option('answers')); $fail(t('install_err_root')); }
+if (!function_exists('posix_geteuid')) {
+    $fail(t('install_err_posix'));
+}
+if (posix_geteuid() === 0) {
+    if (isset($opts['answers']) && is_file($option('answers')) && !is_link($option('answers'))) {
+        @unlink($option('answers'));
+    } $fail(t('install_err_root'));
+}
 
 // answers file (read and deleted before anything else happens)
 $answers = null;
@@ -72,27 +105,46 @@ $out(str_repeat('─', 60));
 
 // 1) checks that need no database
 $checks = install_preflight($root);
-foreach ($checks as $c) { $out(($c['ok'] ? '✓ ' : '✗ ') . t('install_check_' . $c['key']) . ($c['detail'] !== '' ? '  (' . $c['detail'] . ')' : '')); $emit(['event' => 'check', 'key' => $c['key'], 'ok' => $c['ok'], 'text' => t('install_check_' . $c['key']), 'detail' => $c['detail']]); }
-if (!install_preflight_ok($checks)) $fail(t('install_err_checks'));
+foreach ($checks as $c) {
+    $out(($c['ok'] ? '✓ ' : '✗ ') . t('install_check_' . $c['key']) . ($c['detail'] !== '' ? '  (' . $c['detail'] . ')' : ''));
+    $emit(['event' => 'check', 'key' => $c['key'], 'ok' => $c['ok'], 'text' => t('install_check_' . $c['key']), 'detail' => $c['detail']]);
+}
+if (!install_preflight_ok($checks)) {
+    $fail(t('install_err_checks'));
+}
 
 $interactive = !isset($opts['yes']) && $answers === null && !$json;
 $readLine = static function (string $prompt): string {
-    if (function_exists('readline')) { $l = readline($prompt); return $l === false ? '' : (string)$l; }
-    fwrite(STDOUT, $prompt); $l = fgets(STDIN); return $l === false ? '' : rtrim($l, "\r\n");
+    if (function_exists('readline')) {
+        $l = readline($prompt);
+        return $l === false ? '' : (string)$l;
+    }
+    fwrite(STDOUT, $prompt);
+    $l = fgets(STDIN);
+    return $l === false ? '' : rtrim($l, "\r\n");
 };
 $ask = static function (string $key, string $default = '') use ($interactive, $readLine): string {
-    if (!$interactive) return $default;
+    if (!$interactive) {
+        return $default;
+    }
     $line = trim($readLine(t($key) . ($default !== '' ? ' [' . $default . ']' : '') . ': '));
     return $line === '' ? $default : $line;
 };
 $askHidden = static function (string $key) use ($out): string {
     $env = getenv('FNCONTROL_DB_PASS');
-    if (is_string($env) && $env !== '') return $env;
+    if (is_string($env) && $env !== '') {
+        return $env;
+    }
     fwrite(STDOUT, t($key) . ': ');
     $tty = stream_isatty(STDIN);
-    if ($tty) @shell_exec('stty -echo 2>/dev/null');
+    if ($tty) {
+        @shell_exec('stty -echo 2>/dev/null');
+    }
     $line = fgets(STDIN);
-    if ($tty) { @shell_exec('stty echo 2>/dev/null'); $out(); }
+    if ($tty) {
+        @shell_exec('stty echo 2>/dev/null');
+        $out();
+    }
     return $line === false ? '' : rtrim($line, "\r\n");
 };
 
@@ -110,9 +162,15 @@ $in = $answers !== null ? $answers['in'] : [
     'admin_email' => $ask('install_q_admin_email', $option('admin-email', '')),
 ];
 $errors = install_validate($in);
-if ($errors) { foreach ($errors as $e) $err('✗ ' . t($e)); exit(1); }
+if ($errors) {
+    foreach ($errors as $e) {
+        $err('✗ ' . t($e));
+    } exit(1);
+}
 $dbPass = $answers !== null ? $answers['db_pass'] : $askHidden('install_q_db_pass');
-if ($dbPass === '') $fail(t('install_err_db_pass'));
+if ($dbPass === '') {
+    $fail(t('install_err_db_pass'));
+}
 
 // 3) database reachable and EMPTY (before anything is written)
 $GLOBALS['CONFIG'] = ['db' => ['host' => $in['db_host'], 'port' => (int)$in['db_port'], 'name' => $in['db_name'], 'user' => $in['db_user'], 'pass' => $dbPass, 'charset' => 'utf8mb4'],
@@ -126,23 +184,35 @@ try {
 }
 $out('✓ ' . t('install_check_db_connect'));
 $emit(['event' => 'check', 'key' => 'db_connect', 'ok' => true, 'text' => t('install_check_db_connect'), 'detail' => '']);
-if ($tables !== []) $fail(t('install_err_db_not_empty') . ' (' . count($tables) . ')');
+if ($tables !== []) {
+    $fail(t('install_err_db_not_empty') . ' (' . count($tables) . ')');
+}
 $out('✓ ' . t('install_check_db_empty'));
 $emit(['event' => 'check', 'key' => 'db_empty', 'ok' => true, 'text' => t('install_check_db_empty'), 'detail' => '']);
 
-if (isset($opts['check'])) { $out(); $out(t('install_check_only_done')); $emit(['event' => 'result', 'ok' => true, 'check_only' => true]); exit(0); }
+if (isset($opts['check'])) {
+    $out();
+    $out(t('install_check_only_done'));
+    $emit(['event' => 'result', 'ok' => true, 'check_only' => true]);
+    exit(0);
+}
 
 $demo = $answers !== null ? $answers['demo'] : isset($opts['demo']);
 $out();
 $out(t('install_summary', ['url' => $in['base_url'], 'db' => $in['db_name'], 'admin' => $in['admin_login']]) . ($demo ? ' · ' . t('install_demo_on') : ''));
 if ($interactive) {
     $confirm = strtolower(trim($readLine(t('install_q_confirm') . ' [y/N]: ')));
-    if (!in_array($confirm, ['y', 'yes', 's', 'sim', 'j', 'ja'], true)) $fail(t('install_cancelled'));
+    if (!in_array($confirm, ['y', 'yes', 's', 'sim', 'j', 'ja'], true)) {
+        $fail(t('install_cancelled'));
+    }
 }
 
 // 4) install (config.php is written only at the very end)
 try {
-    $result = install_run($root, $in, static function (string $key) use ($out, $emit): void { $out('… ' . t($key)); $emit(['event' => 'step', 'key' => $key, 'text' => t($key)]); }, $demo);
+    $result = install_run($root, $in, static function (string $key) use ($out, $emit): void {
+        $out('… ' . t($key));
+        $emit(['event' => 'step', 'key' => $key, 'text' => t($key)]);
+    }, $demo);
     install_write_config($root, install_config_php($in, $dbPass, bin2hex(random_bytes(32))));
     $emit(['event' => 'step', 'key' => 'install_step_config', 'text' => t('install_step_config')]);
 } catch (Throwable $e) {
@@ -172,10 +242,17 @@ if ($answers !== null && $answers['license_text'] !== '') {
 // 5) self-check and summary
 $ok = true;
 $checksOut = [];
-foreach (install_verify($root, $result['admin_id'], $result['must_change']) as $c) { $ok = $ok && $c['ok']; $checksOut[] = ['key' => $c['key'], 'ok' => $c['ok'], 'text' => t('install_' . $c['key'])]; $out(($c['ok'] ? '✓ ' : '✗ ') . t('install_' . $c['key']) . ($c['detail'] !== '' ? '  (' . $c['detail'] . ')' : '')); }
+foreach (install_verify($root, $result['admin_id'], $result['must_change']) as $c) {
+    $ok = $ok && $c['ok'];
+    $checksOut[] = ['key' => $c['key'], 'ok' => $c['ok'], 'text' => t('install_' . $c['key'])];
+    $out(($c['ok'] ? '✓ ' : '✗ ') . t('install_' . $c['key']) . ($c['detail'] !== '' ? '  (' . $c['detail'] . ')' : ''));
+}
 if ($json) {
     $installCode = '';
-    try { $installCode = license_install_code(); } catch (Throwable $e) {}
+    try {
+        $installCode = license_install_code();
+    } catch (Throwable $e) {
+    }
     $emit(['event' => 'result', 'ok' => $ok, 'version' => install_app_version(), 'login_url' => rtrim($in['base_url'], '/') . '/login.php',
         'admin_login' => $in['admin_login'], 'admin_password' => $result['admin_password'], 'must_change_password' => $result['must_change'],
         'install_code' => $installCode, 'license' => $licenseResult, 'migrations' => count($result['migrations']), 'verify' => $checksOut,

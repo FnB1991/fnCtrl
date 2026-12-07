@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 require_once __DIR__ . '/_source_match.php';
 /*
@@ -14,9 +15,17 @@ require_once __DIR__ . '/_source_match.php';
  *  L6 a count of 1 uses the singular text.  L7 sequential mode preview.  L8 creation history lists values only.
  *  L9 carriers CSV import removes the formula guard.  L10 array query parameters are dropped centrally.
  */
-$root = dirname(__DIR__); $fail = 0;
-function check(string $name, bool $ok): void { global $fail; echo ($ok ? 'PASS' : 'FAIL') . " $name\n"; if (!$ok) $fail++; }
-$read = static fn(string $f): string => (string)file_get_contents($root . '/' . $f);
+$root = dirname(__DIR__);
+$fail = 0;
+function check(string $name, bool $ok): void
+{
+    global $fail;
+    echo ($ok ? 'PASS' : 'FAIL') . " $name\n";
+    if (!$ok) {
+        $fail++;
+    }
+}
+$read = static fn (string $f): string => (string)file_get_contents($root . '/' . $f);
 
 // ---- H2: real normalisation ------------------------------------------------------------------------------------
 require_once $root . '/app/core/customer_quality.php';
@@ -37,16 +46,31 @@ check('H2 split without a country behaves as before', customer_quality_split('11
 
 // ---- L6 / L9: real helpers --------------------------------------------------------------------------------------
 $T = require $root . '/lang/en.php';
-if (!function_exists('db')) { function db(): PDO { throw new RuntimeException('no db in this test'); } }
-if (!function_exists('current_user')) { function current_user(): ?array { return null; } }
+if (!function_exists('db')) {
+    function db(): PDO
+    {
+        throw new RuntimeException('no db in this test');
+    }
+}
+if (!function_exists('current_user')) {
+    function current_user(): ?array
+    {
+        return null;
+    }
+}
 require_once $root . '/app/core/helpers.php';
 check('L6 a count of 1 uses the singular', t('customer_review_open_count', ['count' => 1]) === '1 item open');
 check('L6 other counts keep the plural', t('customer_review_open_count', ['count' => 3]) === '3 items open' && t('customer_review_open_count', ['count' => 0]) === '0 items open');
 check('L6 {n} counts work too', t('health_days_ago', ['n' => 1]) === '1 day ago' && t('health_days_ago', ['n' => 2]) === '2 days ago');
 check('L6 a key without a singular is unchanged', t('loading_batch_bar_count', ['n' => 1]) === '1 selected');
 foreach (['en', 'pt', 'nl'] as $lang) {
-    $cat = require $root . "/lang/$lang.php"; $missing = [];
-    foreach (array_keys($cat) as $k) if (str_ends_with((string)$k, '_one') && !isset($cat[substr((string)$k, 0, -4)]) && !isset($cat[substr((string)$k, 0, -4) . '_many'])) $missing[] = $k;
+    $cat = require $root . "/lang/$lang.php";
+    $missing = [];
+    foreach (array_keys($cat) as $k) {
+        if (str_ends_with((string)$k, '_one') && !isset($cat[substr((string)$k, 0, -4)]) && !isset($cat[substr((string)$k, 0, -4) . '_many'])) {
+            $missing[] = $k;
+        }
+    }
     check("L6 every singular has its plural ($lang)", $missing === []);
 }
 check('L9 csv_unescape_cell removes the formula guard', csv_unescape_cell("'+31 20 123 4567") === '+31 20 123 4567' && csv_unescape_cell("'=SUM(A1)") === '=SUM(A1)');

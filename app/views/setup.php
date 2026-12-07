@@ -25,13 +25,21 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
         if ($step === 1) {
             $name = trim((string)($_POST['sender_name'] ?? ''));
-            if ($name === '' || mb_strlen($name) > 190) throw new RuntimeException(t('setup_err_sender_name'));
+            if ($name === '' || mb_strlen($name) > 190) {
+                throw new RuntimeException(t('setup_err_sender_name'));
+            }
             $prefix = strtoupper(trim((string)($_POST['sh_prefix'] ?? 'NL')));
-            if (!preg_match('/^[A-Z]{1,4}$/', $prefix)) throw new RuntimeException(t('setup_err_sh_prefix'));
+            if (!preg_match('/^[A-Z]{1,4}$/', $prefix)) {
+                throw new RuntimeException(t('setup_err_sh_prefix'));
+            }
             $before = [];
-            foreach (['sender_name', 'sender_street', 'sender_postcode_city', 'sender_country', 'sh_prefix'] as $k) $before[$k] = setting($k, '');
+            foreach (['sender_name', 'sender_street', 'sender_postcode_city', 'sender_country', 'sh_prefix'] as $k) {
+                $before[$k] = setting($k, '');
+            }
             save_setting('sender_name', $name);
-            foreach (['sender_street' => 190, 'sender_postcode_city' => 190, 'sender_country' => 100] as $k => $max) save_setting($k, mb_substr(trim((string)($_POST[$k] ?? '')), 0, $max));
+            foreach (['sender_street' => 190, 'sender_postcode_city' => 190, 'sender_country' => 100] as $k => $max) {
+                save_setting($k, mb_substr(trim((string)($_POST[$k] ?? '')), 0, $max));
+            }
             save_setting('sh_prefix', $prefix);
             add_history(null, 'Settings changed', $before, ['sender_name' => $name, 'sh_prefix' => $prefix], null, 'First-access wizard: sender', 'web');
             redirect(app_url('setup', ['step' => 2]));
@@ -39,11 +47,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if ($step === 2) {
             // reference format from 3 examples (analyze shows the pattern; save/free continue)
             $res = ref_setup_handle_post($_POST);
-            if ($res['saved']) redirect(app_url('setup', ['step' => 3]));
+            if ($res['saved']) {
+                redirect(app_url('setup', ['step' => 3]));
+            }
             $refState = $res['state']; // only analysed: show the pattern on the same step
         } elseif ($step === 3) {
             $city = trim((string)($_POST['place_city'] ?? ''));
-            if ($city === '' || mb_strlen($city) > 80) throw new RuntimeException(t('setup_err_place_city'));
+            if ($city === '' || mb_strlen($city) > 80) {
+                throw new RuntimeException(t('setup_err_place_city'));
+            }
             $old = setting('place_city', '');
             save_setting('place_city', $city);
             add_history(null, 'Settings changed', $old, $city, null, 'First-access wizard: place of issue', 'web');
@@ -54,7 +66,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             redirect(app_url('dashboard'));
         }
     } catch (Throwable $e) {
-        flash('error', user_error_message($e,'setup'));
+        flash('error', user_error_message($e, 'setup'));
         redirect(app_url('setup', ['step' => $step]));
     }
 }

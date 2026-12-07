@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 require_once __DIR__ . '/_source_match.php';
 $root = dirname(__DIR__);
@@ -8,7 +9,12 @@ $dialog = (string)file_get_contents($root . '/app/views/user-dialog.php');
 $settings = (string)file_get_contents($root . '/app/views/settings.php');
 $cli = (string)file_get_contents($root . '/bin/fncontrol-protect-user.php');
 
-if (!function_exists('mb_strtolower')) { function mb_strtolower(string $value, ?string $encoding = null): string { return strtolower($value); } }
+if (!function_exists('mb_strtolower')) {
+    function mb_strtolower(string $value, ?string $encoding = null): string
+    {
+        return strtolower($value);
+    }
+}
 require_once $root . '/app/core/helpers.php';
 $GLOBALS['T'] = [];
 
@@ -23,15 +29,27 @@ $checks['protected account profile rename preserves protection'] = src_has($user
 $checks['direct POST guard rejects every protected-target mutation action'] = true;
 $actions = ['edit_user','save_user_permissions','restore_user_permissions','temporary_password','delete_user'];
 foreach ($actions as $action) {
-    $_POST = ['action'=>$action,'id'=>'42','login'=>'protected.admin'];
-    try { assert_protected_user_target_access('other.admin', (string)$_POST['login'], ['protected.admin']); $checks['direct POST guard rejects every protected-target mutation action'] = false; break; }
-    catch (RuntimeException $e) { if ($e->getMessage() !== 'protected_user_locked') $checks['direct POST guard rejects every protected-target mutation action'] = false; }
+    $_POST = ['action' => $action,'id' => '42','login' => 'protected.admin'];
+    try {
+        assert_protected_user_target_access('other.admin', (string)$_POST['login'], ['protected.admin']);
+        $checks['direct POST guard rejects every protected-target mutation action'] = false;
+        break;
+    } catch (RuntimeException $e) {
+        if ($e->getMessage() !== 'protected_user_locked') {
+            $checks['direct POST guard rejects every protected-target mutation action'] = false;
+        }
+    }
 }
 $checks['protected user may manage their own account'] = true;
-try { assert_protected_user_target_access('protected.admin','protected.admin',['protected.admin']); }
-catch (Throwable $e) { $checks['protected user may manage their own account'] = false; }
+try {
+    assert_protected_user_target_access('protected.admin', 'protected.admin', ['protected.admin']);
+} catch (Throwable $e) {
+    $checks['protected user may manage their own account'] = false;
+}
 $checks['user list shows lock and disables edit/delete controls for other users'] = src_has($users, 'protected-user-lock') && src_has($users, '$protectedByOther?\'disabled');
 $checks['direct user-dialog request is also blocked server-side'] = src_has($dialog, 'is_protected_user_login') && src_has($dialog, 'http_response_code(403)');
 
-foreach ($checks as $label=>$ok) echo ($ok ? 'PASS ' : 'FAIL ') . $label . PHP_EOL;
+foreach ($checks as $label => $ok) {
+    echo ($ok ? 'PASS ' : 'FAIL ') . $label . PHP_EOL;
+}
 exit(in_array(false, $checks, true) ? 1 : 0);

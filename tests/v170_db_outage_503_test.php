@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 require_once __DIR__ . '/_source_match.php';
 // A-04: a database outage (or any other uncaught error) anywhere in the app must end in a plain
@@ -19,7 +20,9 @@ if ($case !== 'all') {
     ob_start();
     require "$root/app/core/error_handling.php";
     $GLOBALS['CONFIG'] = ['app' => ['debug' => $case === 'debug_mode_shows_detail']];
-    if ($case === 'xhr_json_503') { $_SERVER['HTTP_X_REQUESTED_WITH'] = 'fetch'; }
+    if ($case === 'xhr_json_503') {
+        $_SERVER['HTTP_X_REQUESTED_WITH'] = 'fetch';
+    }
     // fn_unavailable_response() clears this buffer itself before writing its response (so a partial,
     // half-rendered page is never mixed into the error page it sends) — so nothing echoed before the
     // call survives; only the "BODY-END"/"STATUS=" markers printed after it reach real stdout, right
@@ -27,16 +30,28 @@ if ($case !== 'all') {
     fn_unavailable_response(new PDOException('SQLSTATE[HY000] [2002] Connection refused'), 'test');
     echo "\nBODY-END\n";
     echo "STATUS=" . http_response_code() . "\n";
-    if (ob_get_level() > 0) ob_end_flush();
+    if (ob_get_level() > 0) {
+        ob_end_flush();
+    }
     exit(0);
 }
 
 $fail = 0;
-function check(string $name, bool $ok): void { global $fail; echo ($ok ? 'PASS' : 'FAIL') . " $name\n"; if (!$ok) $fail++; }
+function check(string $name, bool $ok): void
+{
+    global $fail;
+    echo ($ok ? 'PASS' : 'FAIL') . " $name\n";
+    if (!$ok) {
+        $fail++;
+    }
+}
 /** @return array{status:string, body:string} stdout only — error_log() goes to stderr and is discarded, exactly like production (log_errors on, never into the response). */
-function run(string $case): array {
+function run(string $case): array
+{
     $cmd = escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg(__FILE__) . ' ' . escapeshellarg($case) . ' 2>' . (DIRECTORY_SEPARATOR === '\\' ? 'NUL' : '/dev/null');
-    exec($cmd, $lines, $code); $out = implode("\n", $lines); $lines = [];
+    exec($cmd, $lines, $code);
+    $out = implode("\n", $lines);
+    $lines = [];
     preg_match('/^(.*)\nBODY-END/s', $out, $m);
     preg_match('/STATUS=(\d+)/', $out, $s);
     return ['status' => $s[1] ?? '', 'body' => $m[1] ?? ''];
@@ -55,7 +70,7 @@ check('app.debug=true is the one case allowed to show the real error, for diagno
 
 // The three subprocess runs above already prove this: error_handling.php was loaded standalone, with
 // no db() function defined anywhere in that process, and fn_unavailable_response() still worked.
-check('bootstrap.php installs the handler before db.php is required', (function() use ($root) {
+check('bootstrap.php installs the handler before db.php is required', (function () use ($root) {
     $src = file_get_contents("$root/app/core/bootstrap.php");
     $handlerPos = src_pos($src, "fn_install_global_error_handlers();");
     $dbPos = src_pos($src, "require_once __DIR__.'/db.php'");

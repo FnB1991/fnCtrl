@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 require_once __DIR__ . '/_source_match.php';
 /*
@@ -7,8 +8,16 @@ require_once __DIR__ . '/_source_match.php';
  * breadcrumb. No route, permission or behaviour changes -- this only adds a consistent tab bar/breadcrumb
  * on top of each existing page.
  */
-$root = dirname(__DIR__); $fail = 0;
-function check(string $name, bool $ok): void { global $fail; echo ($ok ? 'PASS' : 'FAIL') . " $name\n"; if (!$ok) $fail++; }
+$root = dirname(__DIR__);
+$fail = 0;
+function check(string $name, bool $ok): void
+{
+    global $fail;
+    echo ($ok ? 'PASS' : 'FAIL') . " $name\n";
+    if (!$ok) {
+        $fail++;
+    }
+}
 
 $render = (string)file_get_contents("$root/app/core/render.php");
 check('render.php: admin_fnctrl_tabs() is defined', src_has($render, 'function admin_fnctrl_tabs(string $active): void'));
@@ -27,7 +36,10 @@ foreach ([
     check("$file: calls $needle right after page_header()", src_has($src, $needle));
 }
 
-check('settings.php: Company and System sections have stable anchors (id="company"/id="system") for the tab links', (function () use ($root) { $s = (string)file_get_contents("$root/app/views/settings.php"); return src_has($s, 'id="company"') && src_has($s, 'id="system"') && src_has($s, 'id="references"'); })());
+check('settings.php: Company and System sections have stable anchors (id="company"/id="system") for the tab links', (function () use ($root) {
+    $s = (string)file_get_contents("$root/app/views/settings.php");
+    return src_has($s, 'id="company"') && src_has($s, 'id="system"') && src_has($s, 'id="references"');
+})());
 check('settings.php: still gated by admin.settings, unchanged', src_has((string)file_get_contents("$root/app/views/settings.php"), "require_perm('admin.settings')"));
 check('update-database.php: still gated by admin.database, unchanged', src_has((string)file_get_contents("$root/app/views/update-database.php"), "require_perm('admin.database')"));
 check('system-update.php: still gated by admin.updates, unchanged', src_has((string)file_get_contents("$root/app/views/system-update.php"), "require_perm('admin.updates')"));

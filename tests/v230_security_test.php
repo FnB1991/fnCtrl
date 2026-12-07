@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 require_once __DIR__ . '/_source_match.php';
 /*
@@ -6,9 +7,17 @@ require_once __DIR__ . '/_source_match.php';
  * F-04 forwarded IP opt-in (behaviour in client_ip_test.php), F-05 encrypted/pruned backups, F-07 per-user 2FA lock,
  * F-08 password hashing, F-09 manual entry permission, F-14 explicit Admin-role checks, migration 029, audit bug 9.
  */
-$root = dirname(__DIR__); $fail = 0;
-function check(string $name, bool $ok): void { global $fail; echo ($ok ? 'PASS' : 'FAIL') . " $name\n"; if (!$ok) $fail++; }
-$read = static fn(string $p): string => (string)file_get_contents($root . '/' . $p);
+$root = dirname(__DIR__);
+$fail = 0;
+function check(string $name, bool $ok): void
+{
+    global $fail;
+    echo ($ok ? 'PASS' : 'FAIL') . " $name\n";
+    if (!$ok) {
+        $fail++;
+    }
+}
+$read = static fn (string $p): string => (string)file_get_contents($root . '/' . $p);
 require $root . '/app/core/errors.php';
 require $root . '/app/core/passwords.php';
 require $root . '/app/core/backup_crypto.php';
@@ -27,8 +36,10 @@ check('F-08 passwords over 128 characters refused', src_has($read('app/core/help
 
 // F-05
 if (backup_crypto_available()) {
-    $dir = sys_get_temp_dir() . '/fnctrl-bk-' . bin2hex(random_bytes(4)); mkdir($dir);
-    $pair = sodium_crypto_box_keypair(); $pub = sodium_crypto_box_publickey($pair);
+    $dir = sys_get_temp_dir() . '/fnctrl-bk-' . bin2hex(random_bytes(4));
+    mkdir($dir);
+    $pair = sodium_crypto_box_keypair();
+    $pub = sodium_crypto_box_publickey($pair);
     $plain = random_bytes(200000) . str_repeat('A', 65536 * 2);
     file_put_contents("$dir/p.gz", $plain);
     backup_encrypt_file("$dir/p.gz", "$dir/p.gz.fncb", $pub);
@@ -36,32 +47,58 @@ if (backup_crypto_available()) {
     check('F-05 encrypted file starts with the format marker and hides the content', str_starts_with($enc, 'FNCB1') && !str_contains($enc, str_repeat('A', 64)));
     backup_decrypt_file("$dir/p.gz.fncb", "$dir/out.gz", $pair);
     check('F-05 the private key restores the exact file', file_get_contents("$dir/out.gz") === $plain);
-    $other = sodium_crypto_box_keypair(); $wrongOk = true;
-    try { backup_decrypt_file("$dir/p.gz.fncb", "$dir/out2.gz", $other); } catch (FnInternalError $e) { $wrongOk = false; }
+    $other = sodium_crypto_box_keypair();
+    $wrongOk = true;
+    try {
+        backup_decrypt_file("$dir/p.gz.fncb", "$dir/out2.gz", $other);
+    } catch (FnInternalError $e) {
+        $wrongOk = false;
+    }
     check('F-05 another key cannot open it', !$wrongOk && !is_file("$dir/out2.gz"));
-    $bad = $enc; $bad[strlen($bad) - 10] = chr(ord($bad[strlen($bad) - 10]) ^ 1); file_put_contents("$dir/t.fncb", $bad); $tamperOk = true;
-    try { backup_decrypt_file("$dir/t.fncb", "$dir/out3.gz", $pair); } catch (FnInternalError $e) { $tamperOk = false; }
+    $bad = $enc;
+    $bad[strlen($bad) - 10] = chr(ord($bad[strlen($bad) - 10]) ^ 1);
+    file_put_contents("$dir/t.fncb", $bad);
+    $tamperOk = true;
+    try {
+        backup_decrypt_file("$dir/t.fncb", "$dir/out3.gz", $pair);
+    } catch (FnInternalError $e) {
+        $tamperOk = false;
+    }
     check('F-05 a changed byte is detected', !$tamperOk && !is_file("$dir/out3.gz"));
-    file_put_contents("$dir/c.fncb", substr($enc, 0, strlen($enc) - 2000)); $cutOk = true;
-    try { backup_decrypt_file("$dir/c.fncb", "$dir/out4.gz", $pair); } catch (FnInternalError $e) { $cutOk = false; }
+    file_put_contents("$dir/c.fncb", substr($enc, 0, strlen($enc) - 2000));
+    $cutOk = true;
+    try {
+        backup_decrypt_file("$dir/c.fncb", "$dir/out4.gz", $pair);
+    } catch (FnInternalError $e) {
+        $cutOk = false;
+    }
     check('F-05 a truncated backup is detected', !$cutOk);
     // retention: 5 old files and 1 new; newest three always kept, older than 30 days removed
     $now = time();
-    foreach ([1, 40, 41, 42, 43, 44] as $i => $age) { $f = "$dir/cmr-before-migrations-2026010$i-000000.sql.gz" . ($i % 2 ? '.fncb' : ''); touch($f, $now - $age * 86400); }
+    foreach ([1, 40, 41, 42, 43, 44] as $i => $age) {
+        $f = "$dir/cmr-before-migrations-2026010$i-000000.sql.gz" . ($i % 2 ? '.fncb' : '');
+        touch($f, $now - $age * 86400);
+    }
     touch("$dir/unrelated.txt", $now - 400 * 86400);
     $removed = backup_prune($dir, 30, $now);
     check('F-05 retention removes old backups but keeps the newest three and other files', $removed === 3 && count(glob("$dir/cmr-before-migrations-*")) === 3 && is_file("$dir/unrelated.txt"));
     check('F-05 public key validation', backup_public_key_valid(base64_encode($pub)) && backup_public_key_valid('') && !backup_public_key_valid('abc') && !backup_public_key_valid(base64_encode(random_bytes(31))));
-    array_map('unlink', glob("$dir/*") ?: []); rmdir($dir);
-} else { echo "SKIP F-05 behaviour (no sodium)\n"; }
-$mig = $read('app/core/migrations.php'); $idx = $read('public/index.php');
+    array_map('unlink', glob("$dir/*") ?: []);
+    rmdir($dir);
+} else {
+    echo "SKIP F-05 behaviour (no sodium)\n";
+}
+$mig = $read('app/core/migrations.php');
+$idx = $read('public/index.php');
 check('F-05 migration_backup encrypts when a key is set, prunes and records history', src_has($mig, 'backup_encrypt_file($path,$path.\'.fncb\',$publicKey)') && src_has($mig, 'backup_prune($dir,backup_retention_days())') && src_has($mig, "add_history(null,'Backup created'"));
-$ep=(string)file_get_contents(dirname(__DIR__).'/app/core/endpoints.php'); check('F-05 download needs the account password and is logged', src_has($ep, 'password_verify((string)($_POST[\'confirm_password\'] ?? \'\')') && src_has($ep, "add_history(null, 'Backup downloaded'")); // POST/CSRF/Admin role by request: "+B
+$ep = (string)file_get_contents(dirname(__DIR__).'/app/core/endpoints.php');
+check('F-05 download needs the account password and is logged', src_has($ep, 'password_verify((string)($_POST[\'confirm_password\'] ?? \'\')') && src_has($ep, "add_history(null, 'Backup downloaded'")); // POST/CSRF/Admin role by request: "+B
 check('F-05 key and decrypt tools exist and refuse the web', src_has($read('bin/fncontrol-backup-key.php'), "PHP_SAPI !== 'cli'") && src_has($read('bin/fncontrol-backup-decrypt.php'), "PHP_SAPI !== 'cli'"));
 check('F-05 only the Admin role may change the backup key', src_has($read('app/views/settings.php'), "if((\$u['role']??'')==='admin'&&array_key_exists('backup_public_key',\$_POST))"));
 
 // F-07
-$totp = $read('app/core/totp.php'); $login = $read('public/login.php');
+$totp = $read('app/core/totp.php');
+$login = $read('public/login.php');
 check('F-07 10 wrong codes lock 2FA for 15 minutes, stored per user', src_has($totp, 'const FN_TOTP_MAX_FAILURES = 10;') && src_has($totp, 'const FN_TOTP_LOCK_MINUTES = 15;') && src_has($totp, 'UPDATE users SET totp_failed=LEAST(totp_failed+1,1000)'));
 check('F-07 wrong code counted, right code clears', src_has($totp, "\$GLOBALS['totp_now_locked']=totp_register_failure(") && src_has($totp, "totp_clear_failures((int)\$u['id']);"));
 check('F-07 login refuses while locked and logs the lock', src_has($login, "\$lockLeft=totp_lock_remaining(") && src_has($login, "t('totp_locked'") && src_has($totp, "'2FA locked', 'Too many wrong two-step verification codes'"));

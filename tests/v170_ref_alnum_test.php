@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 require_once __DIR__ . '/_source_match.php';
 /*
@@ -12,25 +13,50 @@ require_once __DIR__ . '/_source_match.php';
  * (date + "NNR" + a 6-8 char number/letter counter). See app/core/references.php (ref_infer, ref_segments_valid,
  * ref_can_build_sh, ref_regex, ref_describe, ref_example_text) and lang/{en,pt,nl}.php (ref_seg_alnum_*).
  */
-$root = dirname(__DIR__); $fail = 0;
-function check(string $name, bool $ok): void { global $fail; echo ($ok ? 'PASS' : 'FAIL') . " $name\n"; if (!$ok) $fail++; }
-if (!extension_loaded('pdo_sqlite')) { echo "SKIP v170_ref_alnum (pdo_sqlite not available)\n"; exit(0); }
+$root = dirname(__DIR__);
+$fail = 0;
+function check(string $name, bool $ok): void
+{
+    global $fail;
+    echo ($ok ? 'PASS' : 'FAIL') . " $name\n";
+    if (!$ok) {
+        $fail++;
+    }
+}
+if (!extension_loaded('pdo_sqlite')) {
+    echo "SKIP v170_ref_alnum (pdo_sqlite not available)\n";
+    exit(0);
+}
 
-final class RalnSqlitePdo extends PDO {
-    public static function tr(string $q): string {
+final class RalnSqlitePdo extends PDO
+{
+    public static function tr(string $q): string
+    {
         $q = str_replace('INSERT IGNORE', 'INSERT OR IGNORE', $q);
         $q = str_replace(' FOR UPDATE', '', $q);
         return (string)$q;
     }
-    public function prepare(string $query, array $options = []): PDOStatement|false { return parent::prepare(self::tr($query), $options); }
-    public function exec(string $statement): int|false { return parent::exec(self::tr($statement)); }
+    public function prepare(string $query, array $options = []): PDOStatement|false
+    {
+        return parent::prepare(self::tr($query), $options);
+    }
+    public function exec(string $statement): int|false
+    {
+        return parent::exec(self::tr($statement));
+    }
 }
 $pdo = new RalnSqlitePdo('sqlite::memory:', null, null, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC]);
 $pdo->exec('CREATE TABLE settings(setting_key TEXT PRIMARY KEY, setting_value TEXT, description TEXT)');
 $pdo->exec('CREATE TABLE sh_counters(period TEXT PRIMARY KEY, last_no INTEGER NOT NULL DEFAULT 0)');
 $pdo->exec('CREATE TABLE history(event_id TEXT, ts TEXT, user_login TEXT, sh TEXT, event_type TEXT, previous_value TEXT, new_value TEXT, revision INT, source TEXT, details TEXT, ip_address TEXT)');
-function db(): PDO { return $GLOBALS['pdo']; }
-function current_user(): ?array { return null; }
+function db(): PDO
+{
+    return $GLOBALS['pdo'];
+}
+function current_user(): ?array
+{
+    return null;
+}
 $T = require $root . '/lang/en.php';
 $Tpt = require $root . '/lang/pt.php';
 $Tnl = require $root . '/lang/nl.php';
@@ -40,7 +66,9 @@ require $root . '/app/core/shipments.php';
 $setCfg = static function (?string $json) use ($pdo): void {
     unset($GLOBALS['_ref_learn_free']);
     $GLOBALS['_settings_cache'] = ['sh_prefix' => 'NL'];
-    if ($json !== null) $GLOBALS['_settings_cache']['ref_config'] = $json;
+    if ($json !== null) {
+        $GLOBALS['_settings_cache']['ref_config'] = $json;
+    }
 };
 
 // 1) ref_infer(): Felipe's exact reported sequence, which used to fail as "inconsistent"
@@ -53,7 +81,7 @@ check('ref_infer: learns date + "NNR" (literal) + an alnum counter', $inf['ok'] 
     ['t' => 'alnum', 'min' => 6, 'max' => 8],
 ]);
 check('ref_infer: can_reference is true (a shipment number can be built from it)', $inf['ok'] && $inf['can_reference'] === true);
-check('ref_infer: every example round-trips through its own regex', $inf['ok'] && array_reduce($examples, static fn($ok, $e) => $ok && preg_match('/' . ref_regex($inf['segments'], true) . '/', $e) === 1, true));
+check('ref_infer: every example round-trips through its own regex', $inf['ok'] && array_reduce($examples, static fn ($ok, $e) => $ok && preg_match('/' . ref_regex($inf['segments'], true) . '/', $e) === 1, true));
 
 // 2) a sequence that is genuinely inconsistent (not just a digit/alnum mismatch) is still rejected -- here the
 //    third example drops the letter block entirely, so it has fewer tokens than the other two, not just a

@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 /*
  * optional scheduled database backup. Writes storage/backups/cmr-scheduled-<date>.sql.gz, encrypted to
@@ -8,7 +9,10 @@ declare(strict_types=1);
  *   40 2 * * * php /home/<site-user>/htdocs/<site>/bin/fncontrol-backup.php >/dev/null 2>&1
  * Prints the file name, or "error: <reason>" with exit code 1.
  */
-if (PHP_SAPI !== 'cli') { http_response_code(404); exit("Not found\n"); }
+if (PHP_SAPI !== 'cli') {
+    http_response_code(404);
+    exit("Not found\n");
+}
 require dirname(__DIR__).'/app/core/bootstrap.php';
 require_once dirname(__DIR__).'/app/core/migrations.php';
 try {

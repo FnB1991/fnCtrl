@@ -1,85 +1,83 @@
 {
-    "description": "Bundled third-party components. Check: php bin/fncontrol-third-party.php (see LICENSES.md).",
-    "components": [
-        {
-            "name": "FPDF",
-            "version": "1.9",
-            "license": "FPDF",
-            "path": "app/Lib/FPDF",
-            "source": "http://www.fpdf.org/",
-            "sha256": {
-                "app/Lib/FPDF/font/courier.json": "cabc1b617ce7f2acf52646ec8c77b6c9129689dd1e71f57257176850a89210e7",
-                "app/Lib/FPDF/font/courierb.json": "1a3a6c6d1800b4d5d32250e258e50e27738b412a548b05f5a5ac632c1f2a17c3",
-                "app/Lib/FPDF/font/courierbi.json": "1e5477019e055f34dd3b9149252046a3280c2d397e97ad149a3381c72b980304",
-                "app/Lib/FPDF/font/courieri.json": "41072da974bbf6f6e5303c690247130d65116862ed85d088f5066e9c72890c25",
-                "app/Lib/FPDF/font/helvetica.json": "37aa6cfae54ae28bb51b06d20d0679123a36d46644e2a739e1eb3965efb62d17",
-                "app/Lib/FPDF/font/helveticab.json": "236895e431b512d2aad39a40517d71fc6d93d1c34fe7465d09681a70a7ad249f",
-                "app/Lib/FPDF/font/helveticabi.json": "55c5a8b93a2456a1d9c6b35de20479533e655047d105eda19bf4ec6cf801b1e4",
-                "app/Lib/FPDF/font/helveticai.json": "892226258b3ffbf893688364332976ae95c5294198d3c6e979b139026b41f248",
-                "app/Lib/FPDF/font/symbol.json": "65b6d45322e5b2a63aff421d930a2882a86c2d3b56a86c3b8b1a0a7e8da41975",
-                "app/Lib/FPDF/font/times.json": "d4b47d57d1fe02f4fb86480e5f17d4f6a2a50f0f8df97ad81ff1cac289504cf1",
-                "app/Lib/FPDF/font/timesb.json": "4d121ac782bf300f246d7a910596137218c444f7ebe6e515c10cc2b92f510d32",
-                "app/Lib/FPDF/font/timesbi.json": "075542502d185ee6c2eb7709881af8c3566e881fd59c794534a60da69891b82e",
-                "app/Lib/FPDF/font/timesi.json": "bf4b0483afbe9f7c55ff514bbac9702ecb5177f2b1c9a9e6767c64396120b180",
-                "app/Lib/FPDF/font/zapfdingbats.json": "77ec5eb5f4f3b610a1c5668cf07856609a4b8a11f927dd3f3ce0f4efe1296d06",
-                "app/Lib/FPDF/fpdf.php": "69851ce91e809cfd990b36215b2c54c5cbb507c6195fb23a6771fdc8e185ef24",
-                "app/Lib/FPDF/license.txt": "44b085ba3e622633e3dfc75e06fd8f03b173fff64055390218b88e6e6809953d"
-            }
-        },
-        {
-            "name": "PHP QR Code",
-            "version": "1.1.4",
-            "license": "LGPL-3.0",
-            "path": "app/Lib/QR",
-            "exclude": [
-                "cache"
-            ],
-            "source": "https://sourceforge.net/projects/phpqrcode/",
-            "sha256": {
-                "app/Lib/QR/LICENSE": "e0944cad03da0c8d85bcc8138f23b91c7ea925f83e8c56a83481e5ffa195b814",
-                "app/Lib/QR/README": "186d602ada1c65ab9a7222d3a37e0592a7af26fba51ffb68b85c5357d2af428c",
-                "app/Lib/QR/VERSION": "81bc186862b88d8e0d3a579b27a00a4b10745100512b9ed51af556d84801fcee",
-                "app/Lib/QR/qrbitstream.php": "8628bbff633463c05b33fae15a98cec8f43c4f28e9a4ffc4aba420a436239a70",
-                "app/Lib/QR/qrconfig.php": "6ec814055969d6abed5bd8bc15a7b5151408f17041e88f4f930a57e981a1ce1c",
-                "app/Lib/QR/qrconst.php": "2d0ff5da33159ab1346d6b99f49653128dd76896bb056e171e9537083025daf9",
-                "app/Lib/QR/qrencode.php": "1f912b413eba03b5280dd98af39300d3ea851a9fdf9a9ebbfa549292fe4777d9",
-                "app/Lib/QR/qrimage.php": "f69a8c470806108206d52ff618a761251f840217aae8ac4767e47d4456911035",
-                "app/Lib/QR/qrinput.php": "7756f1ec86a9ad302818112b6ccff837187059d9b163e0b8d765bbd6c8fd21f6",
-                "app/Lib/QR/qrlib.php": "0d9743358a76fbe3f8b991828b613c28eb022ada1edb16988702140d4fa81872",
-                "app/Lib/QR/qrmask.php": "b30e74073981044f61ac2bfc38c984a214ca2d97753a941da2963dffd12ef976",
-                "app/Lib/QR/qrrscode.php": "68c9122d3a32e86ab0dc3fa5c7f4973b050465274f5b5f8d020f4bc5e430409f",
-                "app/Lib/QR/qrspec.php": "5261ae32e6ca5aebcef44bb46a92ed3ae0ac8247bc7123b88491399a62712600",
-                "app/Lib/QR/qrsplit.php": "5a9eaa9545b848fbba03f01ed856c6bf9fa3fcb206de78c44ff10c541b416e56",
-                "app/Lib/QR/qrtools.php": "7abb36720e586ad5a120e30ad675829e858cdbea25bed49b7db8d00032188db0"
-            }
-        },
-        {
-            "name": "jsQR",
-            "version": "1.4.0",
-            "license": "Apache-2.0",
-            "path": "public/assets/vendor",
-            "source": "https://github.com/cozmo/jsQR",
-            "osv": {
-                "ecosystem": "npm",
-                "package": "jsqr"
-            },
-            "sha256": {
-                "public/assets/vendor/jsQR.LICENSE": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
-                "public/assets/vendor/jsQR.js": "bc40c8a15196236b2314db0856f72ca0b49980cd5413b8c852a7349f5fee0859"
-            }
-        },
-        {
-            "name": "Inter",
-            "version": "not recorded",
-            "license": "OFL-1.1",
-            "path": "public/assets/fonts",
-            "source": "https://github.com/rsms/inter",
-            "sha256": {
-                "public/assets/fonts/Inter-Black.woff2": "11d7104a0d652424a62efc46af8f4d89bc61678673b0721e8f43e670c256c569",
-                "public/assets/fonts/Inter-Medium.woff2": "52ae4b55cb3c3eef9a789b0b3f8e9fed2913934ee918a34d6d7fc5d20cd060d3",
-                "public/assets/fonts/Inter-Variable.woff2": "429f1a4d712266c3006f1d4076f9a8f9a8eaa5d44bdcc58c364fce5f36204166",
-                "public/assets/fonts/OFL.txt": "7d84ff468d1a3f1b121693dbc2ffe392a46cbae1ae88ea54f72d211d0d0e111c"
-            }
-        }
-    ]
+  "description": "Bundled third-party components. Check: php bin/fncontrol-third-party.php (see LICENSES.md).",
+  "components": [
+    {
+      "name": "FPDF",
+      "version": "1.9",
+      "license": "FPDF",
+      "path": "app/Lib/FPDF",
+      "source": "http://www.fpdf.org/",
+      "sha256": {
+        "app/Lib/FPDF/font/courier.json": "cabc1b617ce7f2acf52646ec8c77b6c9129689dd1e71f57257176850a89210e7",
+        "app/Lib/FPDF/font/courierb.json": "1a3a6c6d1800b4d5d32250e258e50e27738b412a548b05f5a5ac632c1f2a17c3",
+        "app/Lib/FPDF/font/courierbi.json": "1e5477019e055f34dd3b9149252046a3280c2d397e97ad149a3381c72b980304",
+        "app/Lib/FPDF/font/courieri.json": "41072da974bbf6f6e5303c690247130d65116862ed85d088f5066e9c72890c25",
+        "app/Lib/FPDF/font/helvetica.json": "37aa6cfae54ae28bb51b06d20d0679123a36d46644e2a739e1eb3965efb62d17",
+        "app/Lib/FPDF/font/helveticab.json": "236895e431b512d2aad39a40517d71fc6d93d1c34fe7465d09681a70a7ad249f",
+        "app/Lib/FPDF/font/helveticabi.json": "55c5a8b93a2456a1d9c6b35de20479533e655047d105eda19bf4ec6cf801b1e4",
+        "app/Lib/FPDF/font/helveticai.json": "892226258b3ffbf893688364332976ae95c5294198d3c6e979b139026b41f248",
+        "app/Lib/FPDF/font/symbol.json": "65b6d45322e5b2a63aff421d930a2882a86c2d3b56a86c3b8b1a0a7e8da41975",
+        "app/Lib/FPDF/font/times.json": "d4b47d57d1fe02f4fb86480e5f17d4f6a2a50f0f8df97ad81ff1cac289504cf1",
+        "app/Lib/FPDF/font/timesb.json": "4d121ac782bf300f246d7a910596137218c444f7ebe6e515c10cc2b92f510d32",
+        "app/Lib/FPDF/font/timesbi.json": "075542502d185ee6c2eb7709881af8c3566e881fd59c794534a60da69891b82e",
+        "app/Lib/FPDF/font/timesi.json": "bf4b0483afbe9f7c55ff514bbac9702ecb5177f2b1c9a9e6767c64396120b180",
+        "app/Lib/FPDF/font/zapfdingbats.json": "77ec5eb5f4f3b610a1c5668cf07856609a4b8a11f927dd3f3ce0f4efe1296d06",
+        "app/Lib/FPDF/fpdf.php": "69851ce91e809cfd990b36215b2c54c5cbb507c6195fb23a6771fdc8e185ef24",
+        "app/Lib/FPDF/license.txt": "44b085ba3e622633e3dfc75e06fd8f03b173fff64055390218b88e6e6809953d"
+      }
+    },
+    {
+      "name": "PHP QR Code",
+      "version": "1.1.4",
+      "license": "LGPL-3.0",
+      "path": "app/Lib/QR",
+      "exclude": ["cache"],
+      "source": "https://sourceforge.net/projects/phpqrcode/",
+      "sha256": {
+        "app/Lib/QR/LICENSE": "e0944cad03da0c8d85bcc8138f23b91c7ea925f83e8c56a83481e5ffa195b814",
+        "app/Lib/QR/README": "186d602ada1c65ab9a7222d3a37e0592a7af26fba51ffb68b85c5357d2af428c",
+        "app/Lib/QR/VERSION": "81bc186862b88d8e0d3a579b27a00a4b10745100512b9ed51af556d84801fcee",
+        "app/Lib/QR/qrbitstream.php": "8628bbff633463c05b33fae15a98cec8f43c4f28e9a4ffc4aba420a436239a70",
+        "app/Lib/QR/qrconfig.php": "6ec814055969d6abed5bd8bc15a7b5151408f17041e88f4f930a57e981a1ce1c",
+        "app/Lib/QR/qrconst.php": "2d0ff5da33159ab1346d6b99f49653128dd76896bb056e171e9537083025daf9",
+        "app/Lib/QR/qrencode.php": "1f912b413eba03b5280dd98af39300d3ea851a9fdf9a9ebbfa549292fe4777d9",
+        "app/Lib/QR/qrimage.php": "f69a8c470806108206d52ff618a761251f840217aae8ac4767e47d4456911035",
+        "app/Lib/QR/qrinput.php": "7756f1ec86a9ad302818112b6ccff837187059d9b163e0b8d765bbd6c8fd21f6",
+        "app/Lib/QR/qrlib.php": "0d9743358a76fbe3f8b991828b613c28eb022ada1edb16988702140d4fa81872",
+        "app/Lib/QR/qrmask.php": "b30e74073981044f61ac2bfc38c984a214ca2d97753a941da2963dffd12ef976",
+        "app/Lib/QR/qrrscode.php": "68c9122d3a32e86ab0dc3fa5c7f4973b050465274f5b5f8d020f4bc5e430409f",
+        "app/Lib/QR/qrspec.php": "5261ae32e6ca5aebcef44bb46a92ed3ae0ac8247bc7123b88491399a62712600",
+        "app/Lib/QR/qrsplit.php": "5a9eaa9545b848fbba03f01ed856c6bf9fa3fcb206de78c44ff10c541b416e56",
+        "app/Lib/QR/qrtools.php": "7abb36720e586ad5a120e30ad675829e858cdbea25bed49b7db8d00032188db0"
+      }
+    },
+    {
+      "name": "jsQR",
+      "version": "1.4.0",
+      "license": "Apache-2.0",
+      "path": "public/assets/vendor",
+      "source": "https://github.com/cozmo/jsQR",
+      "osv": {
+        "ecosystem": "npm",
+        "package": "jsqr"
+      },
+      "sha256": {
+        "public/assets/vendor/jsQR.LICENSE": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+        "public/assets/vendor/jsQR.js": "bc40c8a15196236b2314db0856f72ca0b49980cd5413b8c852a7349f5fee0859"
+      }
+    },
+    {
+      "name": "Inter",
+      "version": "not recorded",
+      "license": "OFL-1.1",
+      "path": "public/assets/fonts",
+      "source": "https://github.com/rsms/inter",
+      "sha256": {
+        "public/assets/fonts/Inter-Black.woff2": "11d7104a0d652424a62efc46af8f4d89bc61678673b0721e8f43e670c256c569",
+        "public/assets/fonts/Inter-Medium.woff2": "52ae4b55cb3c3eef9a789b0b3f8e9fed2913934ee918a34d6d7fc5d20cd060d3",
+        "public/assets/fonts/Inter-Variable.woff2": "429f1a4d712266c3006f1d4076f9a8f9a8eaa5d44bdcc58c364fce5f36204166",
+        "public/assets/fonts/OFL.txt": "7d84ff468d1a3f1b121693dbc2ffe392a46cbae1ae88ea54f72d211d0d0e111c"
+      }
+    }
+  ]
 }

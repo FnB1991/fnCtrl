@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 require_once __DIR__ . '/_source_match.php';
 // A-09 (owner decision: block the licence immediately when it cannot be checked). license_state()'s
@@ -8,33 +9,73 @@ require_once __DIR__ . '/_source_match.php';
 // out unrestricted access with no licence at all. Now only the one case the comment actually describes
 // (the settings table itself missing: SQLSTATE 42S02 / driver code 1146) keeps that permissive
 // fallback; anything else fails closed.
-$root = dirname(__DIR__); $fail = 0;
-function check(string $name, bool $ok): void { global $fail; echo ($ok ? 'PASS' : 'FAIL') . " $name\n"; if (!$ok) $fail++; }
-
-class LicenseFailPDOStatement extends PDOStatement {
-    public function __construct(private LicenseFailFakePDO $db, private string $sql) {}
-    public function execute(?array $params = null): bool { $this->db->maybeThrow($this->sql); return true; }
-    public function fetchColumn(int $column = 0): mixed { $this->db->maybeThrow($this->sql); return false; }
+$root = dirname(__DIR__);
+$fail = 0;
+function check(string $name, bool $ok): void
+{
+    global $fail;
+    echo ($ok ? 'PASS' : 'FAIL') . " $name\n";
+    if (!$ok) {
+        $fail++;
+    }
 }
-class LicenseFailFakePDO extends PDO {
+
+class LicenseFailPDOStatement extends PDOStatement
+{
+    public function __construct(private LicenseFailFakePDO $db, private string $sql)
+    {
+    }
+    public function execute(?array $params = null): bool
+    {
+        $this->db->maybeThrow($this->sql);
+        return true;
+    }
+    public function fetchColumn(int $column = 0): mixed
+    {
+        $this->db->maybeThrow($this->sql);
+        return false;
+    }
+}
+class LicenseFailFakePDO extends PDO
+{
     public ?array $throwOn = null;
-    public function __construct() {}
-    public function prepare(string $q, array $o = []): PDOStatement|false { $this->maybeThrow($q); return new LicenseFailPDOStatement($this, $q); }
-    public function query(string $q, ?int $m = null, mixed ...$a): PDOStatement|false { $this->maybeThrow($q); return new LicenseFailPDOStatement($this, $q); }
-    public function maybeThrow(string $sql): void {
-        if ($this->throwOn === null) return;
+    public function __construct()
+    {
+    }
+    public function prepare(string $q, array $o = []): PDOStatement|false
+    {
+        $this->maybeThrow($q);
+        return new LicenseFailPDOStatement($this, $q);
+    }
+    public function query(string $q, ?int $m = null, mixed ...$a): PDOStatement|false
+    {
+        $this->maybeThrow($q);
+        return new LicenseFailPDOStatement($this, $q);
+    }
+    public function maybeThrow(string $sql): void
+    {
+        if ($this->throwOn === null) {
+            return;
+        }
         $ex = new PDOException($this->throwOn['message']);
         $ex->errorInfo = [$this->throwOn['sqlstate'], $this->throwOn['driver_code'], $this->throwOn['message']];
         throw $ex;
     }
 }
 $GLOBALS['license_fail_pdo'] = new LicenseFailFakePDO();
-function db(): PDO { return $GLOBALS['license_fail_pdo']; }
+function db(): PDO
+{
+    return $GLOBALS['license_fail_pdo'];
+}
 // Minimal mirror of app/core/helpers.php::setting()/save_setting(): real enough to route through the
 // fake PDO above (so a simulated DB failure surfaces exactly where it would in production, on the
 // lazy cache-fill query), without requiring the whole of helpers.php.
-function setting(string $key, string $default = ''): string {
-    if (!isset($GLOBALS['_settings_cache'])) { $GLOBALS['_settings_cache'] = []; db()->query('SELECT setting_key, setting_value FROM settings'); /* no rows in this fake: maybeThrow() is the only effect that matters here */ }
+function setting(string $key, string $default = ''): string
+{
+    if (!isset($GLOBALS['_settings_cache'])) {
+        $GLOBALS['_settings_cache'] = [];
+        db()->query('SELECT setting_key, setting_value FROM settings'); /* no rows in this fake: maybeThrow() is the only effect that matters here */
+    }
     return (string)($GLOBALS['_settings_cache'][$key] ?? $default);
 }
 require "$root/app/core/license.php";

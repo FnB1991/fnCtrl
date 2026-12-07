@@ -1,15 +1,26 @@
 <?php
+
 declare(strict_types=1);
 require_once __DIR__ . '/_source_match.php';
 /*
  * 2.3.0 layout and UX (2.2.2 audit D3-D5, D7-D11, bug 8; 2.2.3 analysis U1-U3, U5, U6).
  * Static checks on views/CSS/JS plus the behaviour of login_return_target() (U3: never redirects off-site).
  */
-$root = dirname(__DIR__); $fail = 0;
-function check(string $name, bool $ok): void { global $fail; echo ($ok ? 'PASS' : 'FAIL') . " $name\n"; if (!$ok) $fail++; }
-$read = static fn(string $p): string => (string)file_get_contents($root . '/' . $p);
-$css = $read('public/assets/app.css'); $light = substr($css, 0, (int)src_pos($css, '/* 1.7.0 DM-2 dark theme: BEGIN.'));
-$js = $read('public/assets/app.js'); $render = $read('app/core/render.php');
+$root = dirname(__DIR__);
+$fail = 0;
+function check(string $name, bool $ok): void
+{
+    global $fail;
+    echo ($ok ? 'PASS' : 'FAIL') . " $name\n";
+    if (!$ok) {
+        $fail++;
+    }
+}
+$read = static fn (string $p): string => (string)file_get_contents($root . '/' . $p);
+$css = $read('public/assets/app.css');
+$light = substr($css, 0, (int)src_pos($css, '/* 1.7.0 DM-2 dark theme: BEGIN.'));
+$js = $read('public/assets/app.js');
+$render = $read('app/core/render.php');
 
 check('D3/U1 compact shipment cards from 600px to the table', src_has($light, '@media(min-width:600px) and (max-width:1100px)') && src_has($light, "grid-template-areas:'sh customer customer status'"));
 check('D3 Outbound/Customers/Carriers grid from 600px', src_has($light, '@media(min-width:600px) and (max-width:899px)') && src_has($light, '.customers-table tbody,.carriers-table tbody{display:grid'));
@@ -31,7 +42,10 @@ check('U5 History filters collapsible', src_has($read('app/views/history.php'), 
 check('U6 Outbound checkboxes and filter name labelled', src_has($read('app/views/loading.php'), "aria-label=\"<?=h(t('js_select_shipment')") && src_has($js, "cb.setAttribute('aria-label'") && src_has($read('app/views/reports.php'), 'name="filter_name" maxlength="80" placeholder="<?=h(t(\'report_filter_name_placeholder\'))?>" aria-label='));
 
 // U3: return to the page after signing in; the target is always a relative index.php link
-function setting(string $k, string $d = ''): string { return $d; }
+function setting(string $k, string $d = ''): string
+{
+    return $d;
+}
 require $root . '/app/core/auth.php';
 check('U3 keeps a normal page', login_return_target('index.php?p=detail&sh=NL2612-0001') === 'index.php?p=detail&sh=NL2612-0001');
 foreach (['https://evil.example/', '//evil.example', 'index.php/../x', "index.php?p=x\r\nLocation: x", 'login.php', 'index.php?p=session-status', 'index.php?p=loading-data&auto=1', 'javascript:alert(1)'] as $bad) {

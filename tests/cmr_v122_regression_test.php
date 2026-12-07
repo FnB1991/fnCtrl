@@ -1,22 +1,34 @@
 <?php
+
 declare(strict_types=1);
 
 require_once __DIR__ . '/_source_match.php';
 $root = dirname(__DIR__);
-if (!function_exists('mb_strtolower')) { function mb_strtolower(string $value, ?string $encoding = null): string { return strtolower($value); } }
+if (!function_exists('mb_strtolower')) {
+    function mb_strtolower(string $value, ?string $encoding = null): string
+    {
+        return strtolower($value);
+    }
+}
 $failures = 0;
 $check = static function (string $name, bool $ok) use (&$failures): void {
     echo ($ok ? 'PASS ' : 'FAIL ') . $name . "\n";
-    if (!$ok) $failures++;
+    if (!$ok) {
+        $failures++;
+    }
 };
 
 $readCsv = static function (string $path): array {
     $fh = fopen($path, 'rb');
-    if (!$fh) throw new RuntimeException('Cannot open ' . $path);
+    if (!$fh) {
+        throw new RuntimeException('Cannot open ' . $path);
+    }
     $header = fgetcsv($fh);
     $rows = [];
     while (($row = fgetcsv($fh)) !== false) {
-        if (count($row) === count($header)) $rows[$row[0]] = array_combine($header, $row);
+        if (count($row) === count($header)) {
+            $rows[$row[0]] = array_combine($header, $row);
+        }
     }
     fclose($fh);
     return $rows;
@@ -36,7 +48,7 @@ $check('CMR PDF no longer supplies gross summary values', !str_contains($documen
 
 require_once $root . '/app/core/helpers.php';
 require_once $root . '/app/core/shipments.php';
-$rawSnapshot = customer_snapshot(['company'=>'Fixture','street'=>'Rd.,X','postcode_city'=>'City,NL','country'=>'Netherlands']);
+$rawSnapshot = customer_snapshot(['company' => 'Fixture','street' => 'Rd.,X','postcode_city' => 'City,NL','country' => 'Netherlands']);
 $check('customer snapshot stays raw while saved customer address normalizes', $rawSnapshot['street'] === 'Rd.,X' && $rawSnapshot['postcode_city'] === 'City,NL' && normalize_address_commas($rawSnapshot['street']) === 'Rd., X' && normalize_address_commas($rawSnapshot['postcode_city']) === 'City, NL');
 
 $shipments = (string)file_get_contents($root . '/app/core/shipments.php');

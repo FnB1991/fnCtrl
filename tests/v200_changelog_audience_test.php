@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 require_once __DIR__ . '/_source_match.php';
 // v2.0.0: changelog items may carry an optional 'audience'=>'admin' tag (default 'user' when absent).
@@ -20,21 +21,21 @@ $data = require "$root/app/data/changelog.php";
 $allItems = array_merge(...array_column($data, 'items'));
 check(
     'every audience value, when present, is exactly "admin"',
-    !array_filter($allItems, fn($i) => array_key_exists('audience', $i) && $i['audience'] !== 'admin')
+    !array_filter($allItems, fn ($i) => array_key_exists('audience', $i) && $i['audience'] !== 'admin')
 );
-$adminItems = array_filter($allItems, fn($i) => ($i['audience'] ?? 'user') === 'admin');
+$adminItems = array_filter($allItems, fn ($i) => ($i['audience'] ?? 'user') === 'admin');
 check('at least one admin-only item exists (1.4.0/1.5.0/1.6.0 licensing work)', count($adminItems) >= 3);
 $byVersion = [];
 foreach ($data as $v) {
     $byVersion[$v['version']] = $v['items'];
 }
-check('1.6.0 exists and every item in it is admin-only', isset($byVersion['1.6.0']) && !array_filter($byVersion['1.6.0'], fn($i) => ($i['audience'] ?? 'user') === 'user'));
+check('1.6.0 exists and every item in it is admin-only', isset($byVersion['1.6.0']) && !array_filter($byVersion['1.6.0'], fn ($i) => ($i['audience'] ?? 'user') === 'user'));
 check('1.5.0 exists and has both a user item and an admin item', isset($byVersion['1.5.0'])
-    && array_filter($byVersion['1.5.0'], fn($i) => ($i['audience'] ?? 'user') === 'user')
-    && array_filter($byVersion['1.5.0'], fn($i) => ($i['audience'] ?? 'user') === 'admin'));
+    && array_filter($byVersion['1.5.0'], fn ($i) => ($i['audience'] ?? 'user') === 'user')
+    && array_filter($byVersion['1.5.0'], fn ($i) => ($i['audience'] ?? 'user') === 'admin'));
 check('1.4.0 exists and has both user items and an admin item', isset($byVersion['1.4.0'])
-    && count(array_filter($byVersion['1.4.0'], fn($i) => ($i['audience'] ?? 'user') === 'user')) >= 2
-    && array_filter($byVersion['1.4.0'], fn($i) => ($i['audience'] ?? 'user') === 'admin'));
+    && count(array_filter($byVersion['1.4.0'], fn ($i) => ($i['audience'] ?? 'user') === 'user')) >= 2
+    && array_filter($byVersion['1.4.0'], fn ($i) => ($i['audience'] ?? 'user') === 'admin'));
 
 // --- view-level checks ---------------------------------------------------
 function require_login(): array

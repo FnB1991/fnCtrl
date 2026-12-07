@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 /*
@@ -10,16 +11,23 @@ declare(strict_types=1);
  * Prints one JSON line: {"ok":true,"result":...} or {"ok":false,"class":...,"error":...}. The "hold" actions print
  * "HELD" first (so the parent knows the lock is taken), then keep the lock for args.seconds.
  */
-if (PHP_SAPI !== 'cli') exit(1);
+if (PHP_SAPI !== 'cli') {
+    exit(1);
+}
 [, $root, $cfgB64, $action, $argsB64] = $argv + [null, '', '', '', 'e30='];
 $cfg = json_decode((string)base64_decode((string)$cfgB64), true);
 $args = json_decode((string)base64_decode((string)$argsB64), true) ?: [];
-if (!is_array($cfg) || !is_dir((string)$root . '/app/core')) { fwrite(STDOUT, '{"ok":false,"error":"bad arguments"}' . PHP_EOL); exit(2); }
+if (!is_array($cfg) || !is_dir((string)$root . '/app/core')) {
+    fwrite(STDOUT, '{"ok":false,"error":"bad arguments"}' . PHP_EOL);
+    exit(2);
+}
 
 $GLOBALS['CONFIG'] = ['db' => $cfg, 'app' => ['timezone' => 'Europe/Amsterdam', 'base_url' => 'http://localhost', 'installed' => true, 'app_secret' => str_repeat('a', 64)]];
 date_default_timezone_set('Europe/Amsterdam');
 // D-1: simulate "application files changed N seconds ago" (null = use the real ctime of the copied files)
-if (isset($args['changed_at'])) $GLOBALS['FN_CODE_CHANGED_AT_OVERRIDE'] = (int)$args['changed_at']; // what bootstrap.php does with app.timezone
+if (isset($args['changed_at'])) {
+    $GLOBALS['FN_CODE_CHANGED_AT_OVERRIDE'] = (int)$args['changed_at'];
+} // what bootstrap.php does with app.timezone
 $_SESSION = isset($args['uid']) ? ['uid' => (int)$args['uid']] : [];
 $T = require $root . '/lang/en.php';
 $GLOBALS['T'] = $T;
@@ -35,12 +43,17 @@ function worker_held(PDO $pdo, array $names): array
     foreach ($names as $n) {
         $st = $pdo->prepare('SELECT IS_USED_LOCK(?)');
         $st->execute([$n]);
-        if ((int)$st->fetchColumn() === $own) $held[] = $n;
+        if ((int)$st->fetchColumn() === $own) {
+            $held[] = $n;
+        }
     }
     return $held;
 }
 
-$out = static function (array $r): void { fwrite(STDOUT, json_encode($r, JSON_UNESCAPED_SLASHES) . PHP_EOL); fflush(STDOUT); };
+$out = static function (array $r): void {
+    fwrite(STDOUT, json_encode($r, JSON_UNESCAPED_SLASHES) . PHP_EOL);
+    fflush(STDOUT);
+};
 try {
     $pdo = db();
     switch ($action) {
@@ -94,9 +107,12 @@ try {
             $ok = $action === 'hold'
                 ? db_named_lock($pdo, (string)$args['name'], 5, isset($args['legacy']) ? (string)$args['legacy'] : null)
                 : (int)$pdo->query("SELECT GET_LOCK('" . preg_replace('/[^A-Za-z0-9_.:-]/', '', (string)$args['name']) . "',5)")->fetchColumn() === 1;
-            fwrite(STDOUT, ($ok ? 'HELD' : 'NOTHELD') . PHP_EOL); fflush(STDOUT);
+            fwrite(STDOUT, ($ok ? 'HELD' : 'NOTHELD') . PHP_EOL);
+            fflush(STDOUT);
             usleep((int)(((float)($args['seconds'] ?? 1)) * 1e6));
-            if ($action === 'hold') db_named_unlock($pdo, (string)$args['name']);
+            if ($action === 'hold') {
+                db_named_unlock($pdo, (string)$args['name']);
+            }
             $out(['ok' => $ok, 'result' => null]);
             break;
         case 'try':       // takes the lock with a timeout, reports what this connection holds before and after unlocking
@@ -105,7 +121,9 @@ try {
             $waited = microtime(true) - $t;
             $names = (array)($args['check'] ?? []);
             $heldWhileLocked = worker_held($pdo, $names);
-            if ($got) db_named_unlock($pdo, (string)$args['name']);
+            if ($got) {
+                db_named_unlock($pdo, (string)$args['name']);
+            }
             $out(['ok' => true, 'result' => ['got' => $got, 'waited' => $waited, 'held' => $heldWhileLocked, 'held_after' => worker_held($pdo, $names)]]);
             break;
         default:

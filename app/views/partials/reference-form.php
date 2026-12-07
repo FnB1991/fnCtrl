@@ -5,7 +5,9 @@ declare(strict_types=1);
  * Expects: $refState (ref_setup_handle_post()['state'] or ref_setup_state_from_config()), $refFormAction (URL),
  *          $refSaveLabel (text of the save button). Works without JavaScript: "Analyse" shows the pattern, "Save" stores it.
  */
-if (!isset($refState, $refFormAction, $refSaveLabel)) return;
+if (!isset($refState, $refFormAction, $refSaveLabel)) {
+    return;
+}
 $a = $refState['analysis'];
 $prefixView = setting('sh_prefix', 'NL');
 $ym = (new DateTimeImmutable('now', app_timezone()))->format('ym');

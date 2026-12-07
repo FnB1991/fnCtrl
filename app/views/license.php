@@ -5,11 +5,18 @@ declare(strict_types=1);
  * online check. aligned layout, coloured states, customer/supplier details sent by fnAdmin.
  */
 $u = require_perm('admin.settings');
-if (($u['role'] ?? '') !== 'admin') { http_response_code(403); page_header(t('forbidden')); echo '<div class="alert error">' . h(t('permission_denied')) . '</div>'; page_footer(); exit; }
+if (($u['role'] ?? '') !== 'admin') {
+    http_response_code(403);
+    page_header(t('forbidden'));
+    echo '<div class="alert error">' . h(t('permission_denied')) . '</div>';
+    page_footer();
+    exit;
+}
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     csrf_check();
     if ((string)($_POST['action'] ?? '') === 'check') {
-        $res = license_online_check(true); license_reset_cache();
+        $res = license_online_check(true);
+        license_reset_cache();
         flash(str_starts_with($res, 'error') ? 'error' : 'ok', t('license_online_result_' . explode(':', $res)[0], ['detail' => (string)(explode(':', $res)[1] ?? '')]));
         redirect(app_url('license'));
     }
@@ -18,25 +25,47 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $text = (string)file_get_contents((string)$_FILES['license_file']['tmp_name']);
     }
     $err = license_install($text);
-    if ($err === '') { flash('ok', t('license_saved')); redirect(app_url('license')); }
+    if ($err === '') {
+        flash('ok', t('license_saved'));
+        redirect(app_url('license'));
+    }
     flash('error', t($err));
     redirect(app_url('license'));
 }
 $s = license_state();
 $data = is_array($s['data']) ? $s['data'] : null;
 $info = $data ? license_online_info() : [];
-if (($info['licence'] ?? '') !== '' && $data && $info['licence'] !== $data['lic']) $info = []; // details of an older licence: do not show
-$used = 0; try { $used = license_active_users(db()); } catch (Throwable $e) {}
-$tone = match ($s['status']) { 'licensed' => 'ok', 'trial', 'expiring', 'grace' => 'warn', 'readonly', 'blocked' => 'bad', default => 'muted' };
-$pill = static fn(string $tone, string $text): string => '<span class="lic-pill ' . h($tone) . '">' . h($text) . '</span>';
-$row = static function (string $label, string $html): string { return $html === '' ? '' : '<dt>' . h($label) . '</dt><dd>' . $html . '</dd>'; };
-$date = static function (string $iso): string { $t = strtotime($iso . ' 00:00:00 UTC'); return $t ? gmdate('d/m/Y', $t) : $iso; };
+if (($info['licence'] ?? '') !== '' && $data && $info['licence'] !== $data['lic']) {
+    $info = [];
+} // details of an older licence: do not show
+$used = 0;
+try {
+    $used = license_active_users(db());
+} catch (Throwable $e) {
+}
+$tone = match ($s['status']) {
+    'licensed' => 'ok', 'trial', 'expiring', 'grace' => 'warn', 'readonly', 'blocked' => 'bad', default => 'muted'
+};
+$pill = static fn (string $tone, string $text): string => '<span class="lic-pill ' . h($tone) . '">' . h($text) . '</span>';
+$row = static function (string $label, string $html): string {
+    return $html === '' ? '' : '<dt>' . h($label) . '</dt><dd>' . $html . '</dd>';
+};
+$date = static function (string $iso): string {
+    $t = strtotime($iso . ' 00:00:00 UTC');
+    return $t ? gmdate('d/m/Y', $t) : $iso;
+};
 $on = $s['online'] ?? ['status' => '', 'ok_at' => 0];
-$onTone = match ((string)$on['status']) { 'active' => 'ok', 'revoked', 'suspended', 'unknown' => 'bad', default => 'muted' };
+$onTone = match ((string)$on['status']) {
+    'active' => 'ok', 'revoked', 'suspended', 'unknown' => 'bad', default => 'muted'
+};
 $onErr = setting('license_online_error', '');
-if ($onErr !== '' && $onTone === 'ok') $onTone = 'warn';
-$cust = $info['customer'] ?? []; $sup = $info['supplier'] ?? [];
-page_header(t('admin_license'));admin_fnctrl_tabs('license');
+if ($onErr !== '' && $onTone === 'ok') {
+    $onTone = 'warn';
+}
+$cust = $info['customer'] ?? [];
+$sup = $info['supplier'] ?? [];
+page_header(t('admin_license'));
+admin_fnctrl_tabs('license');
 ?>
 <div class="lic-grid">
 <section class="card lic-card">

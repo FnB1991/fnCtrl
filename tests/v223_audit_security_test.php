@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 require_once __DIR__ . '/_source_match.php';
 /*
@@ -10,10 +11,21 @@ require_once __DIR__ . '/_source_match.php';
  * Part 2 is static wiring for the view-level changes (requests, CSS, routes) that need a web server to execute.
  * SQLite only: nothing here is MariaDB or a real HTTP request.
  */
-$root = dirname(__DIR__); $fail = 0;
-function check(string $name, bool $ok): void { global $fail; echo ($ok ? 'PASS' : 'FAIL') . " $name\n"; if (!$ok) $fail++; }
-$read = static fn(string $p): string => (string)file_get_contents($root . '/' . $p);
-if (!extension_loaded('pdo_sqlite')) { echo "SKIP v223_audit_security (pdo_sqlite not available)\n"; exit(0); }
+$root = dirname(__DIR__);
+$fail = 0;
+function check(string $name, bool $ok): void
+{
+    global $fail;
+    echo ($ok ? 'PASS' : 'FAIL') . " $name\n";
+    if (!$ok) {
+        $fail++;
+    }
+}
+$read = static fn (string $p): string => (string)file_get_contents($root . '/' . $p);
+if (!extension_loaded('pdo_sqlite')) {
+    echo "SKIP v223_audit_security (pdo_sqlite not available)\n";
+    exit(0);
+}
 
 // ---- Part 1: real code ---------------------------------------------------------------------------------
 ini_set('error_log', sys_get_temp_dir() . '/fn-v223-test-error.log'); // user_error_message() logs; keep the test output clean
@@ -22,7 +34,10 @@ $pdo->exec('CREATE TABLE settings(setting_key TEXT PRIMARY KEY, setting_value TE
 $pdo->exec('CREATE TABLE role_permissions(role_key TEXT, perm TEXT, allowed INTEGER, PRIMARY KEY(role_key,perm))');
 $pdo->exec('CREATE TABLE user_permissions(user_id INTEGER, perm TEXT, allowed INTEGER, PRIMARY KEY(user_id,perm))');
 $GLOBALS['pdo'] = $pdo;
-function db(): PDO { return $GLOBALS['pdo']; }
+function db(): PDO
+{
+    return $GLOBALS['pdo'];
+}
 $T = require $root . '/lang/en.php';
 require $root . '/app/core/helpers.php';
 require $root . '/app/core/history_text.php';
@@ -76,16 +91,20 @@ check('bug 1: must_change_pw exempts session-status, keepalive and csrf-token', 
 $history = $read('app/views/history.php');
 check('bug 2 (2.3.0): the History view no longer defines its own value formatter', !str_contains($history, 'function history_mask_value('));
 check('bug 2: history_value_text() formats cmr_date / planned_pickup_date as dd-mm-yyyy', (bool)preg_match("/function history_value_text\(string \\\$key.*?'cmr_date', 'planned_pickup_date'.*?date\('d-m-Y'/s", $read('app/core/history_text.php')));
-$render = $read('app/core/render.php'); $index = $read('public/index.php');
+$render = $read('app/core/render.php');
+$index = $read('public/index.php');
 check('bug 3: sidebar entry and breadcrumb use admin_settings_entry_route()', src_count($render, 'admin_settings_entry_route()') >= 2 && src_has($render, "\$p==='settings'?admin_settings_entry_route():\$p"));
 // TST-01: checked by request in tests/front_controller_behaviour_test.php (General Settings without admin.settings goes to the first allowed tab)
 $inline = [];
 foreach (array_merge(glob($root . '/app/views/*.php') ?: [], glob($root . '/app/views/partials/*.php') ?: [], [$root . '/app/core/render.php']) as $f) {
     $code = (string)preg_replace('#/\*.*?\*/|<!--.*?-->#s', '', (string)file_get_contents($f));
-    if (preg_match('/\sstyle="/', $code)) $inline[] = basename($f);
+    if (preg_match('/\sstyle="/', $code)) {
+        $inline[] = basename($f);
+    }
 }
 check('bug 4: no view renders an inline style="..." attribute (CSP style-src has no unsafe-inline)' . ($inline ? ': ' . implode(', ', $inline) : ''), $inline === []);
-$css = $read('public/assets/app.css'); $light = substr($css, 0, (int)src_pos($css, '/* 1.7.0 DM-2 dark theme: BEGIN.'));
+$css = $read('public/assets/app.css');
+$light = substr($css, 0, (int)src_pos($css, '/* 1.7.0 DM-2 dark theme: BEGIN.'));
 check('bug 4: the replacement classes exist in app.css', src_has($light, '.report-filter-actions{') && src_has($light, '.report-save-filter{') && src_has($light, '.report-filter-delete{') && src_has($light, '.loading-refresh-actions{'));
 $reports = $read('app/views/reports.php');
 check('bug 5: both Analytics tables use the compact table without the 900px minimum', src_count($reports, 'class="grid report-compact-table"') === 3 /* 2.3.0: + lead time */ && src_has($light, '.grid.report-compact-table{min-width:0'));
@@ -105,7 +124,9 @@ check('F-03: attempt_login() refuses an admin when 2FA keys are unavailable, bef
 $settings = $read('app/views/settings.php');
 check('F-03: the 2FA policy change needs the Admin role and password, checked before anything is saved', (bool)preg_match('/'.src_code_regex('csrf_check();try{').'.*?'.src_code_regex('$new2fa=($u[\'role\']??\'\')===\'admin\'').'.*?'.src_code_regex('password_verify((string)($_POST[\'admin_2fa_confirm_password\']').'.*?'.src_code_regex('if(isset($_POST[\'remove_system_logo\']))').'/s', $settings));
 $views = '';
-foreach (['detail', 'reports', 'settings', 'customers-review', 'password', 'references', 'setup', 'users', 'new', 'customers', 'carriers', 'page-setup', 'shipments'] as $v) $views .= $read("app/views/$v.php");
+foreach (['detail', 'reports', 'settings', 'customers-review', 'password', 'references', 'setup', 'users', 'new', 'customers', 'carriers', 'page-setup', 'shipments'] as $v) {
+    $views .= $read("app/views/$v.php");
+}
 check('F-06: no user-facing flash or JSON error echoes a raw exception message', !preg_match("/flash\('error',\\\$e->getMessage\(\)\)|'(?:error|message)'=>\\\$e->getMessage\(\)|\\\$partialError=\\\$e->getMessage\(\)/", $views . $index));
 $image = $read('public/image.php');
 check('F-11: image.php sends nosniff', src_has($image, "header('X-Content-Type-Options: nosniff');"));

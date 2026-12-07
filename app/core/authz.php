@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 /**
@@ -6,4 +7,9 @@ declare(strict_types=1);
  * authorises the request first with require_perm(); this second check throws instead of redirecting or printing a
  * page, so the domain function never writes HTTP output and can run from any entry point.
  */
-function domain_require(string $perm): void { if (!can($perm)) throw new RuntimeException(t('permission_denied')); }
+function domain_require(string $perm): void
+{
+    if (!can($perm)) {
+        throw new RuntimeException(t('permission_denied'));
+    }
+}

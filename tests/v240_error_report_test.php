@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 require_once __DIR__ . '/_source_match.php';
 /*
@@ -8,9 +9,17 @@ require_once __DIR__ . '/_source_match.php';
  * e-mail addresses or long numbers.
  */
 define('FNCONTROL_TEST_BOOTSTRAP', true);
-$root = dirname(__DIR__); $fail = 0;
-function check(string $name, bool $ok): void { global $fail; echo ($ok ? 'PASS' : 'FAIL') . " $name\n"; if (!$ok) $fail++; }
-$read = static fn(string $f): string => (string)file_get_contents($root . '/' . $f);
+$root = dirname(__DIR__);
+$fail = 0;
+function check(string $name, bool $ok): void
+{
+    global $fail;
+    echo ($ok ? 'PASS' : 'FAIL') . " $name\n";
+    if (!$ok) {
+        $fail++;
+    }
+}
+$read = static fn (string $f): string => (string)file_get_contents($root . '/' . $f);
 
 $tmp = sys_get_temp_dir() . '/fn-error-report-' . bin2hex(random_bytes(4));
 putenv('FN_TEST_ERROR_REPORT_FILE=' . $tmp . '/logs/error-summary.json');
@@ -43,7 +52,12 @@ error_report_record(new RuntimeException('x'), 'uncaught');
 check('a damaged file restarts the count instead of failing', error_report_summary()['total'] === 1);
 
 putenv('FN_TEST_ERROR_REPORT_FILE=/proc/forbidden/dir/error-summary.json');
-$ok = true; try { error_report_record(new RuntimeException('x'), 'uncaught'); } catch (Throwable $e) { $ok = false; }
+$ok = true;
+try {
+    error_report_record(new RuntimeException('x'), 'uncaught');
+} catch (Throwable $e) {
+    $ok = false;
+}
 check('an unwritable location never throws', $ok);
 
 // wiring
@@ -52,9 +66,14 @@ check('unavailable response counts the error', src_has($eh, "require_once __DIR_
 $lo = $read('app/core/license_online.php');
 check('licence check sends the summary', src_has($lo, "'errors' => error_report_summary()"));
 check('system health shows the summary', src_has($read('app/views/system-health.php'), 'error_report_summary()'));
-foreach (['en', 'pt', 'nl'] as $l) { $lang = require $root . "/lang/$l.php"; check("$l has the health texts", isset($lang['health_errors'], $lang['health_errors_none'], $lang['health_errors_value'], $lang['health_errors_hint'])); }
+foreach (['en', 'pt', 'nl'] as $l) {
+    $lang = require $root . "/lang/$l.php";
+    check("$l has the health texts", isset($lang['health_errors'], $lang['health_errors_none'], $lang['health_errors_value'], $lang['health_errors_hint']));
+}
 check('summary file is not tracked by git', src_has($read('.gitignore'), '/storage/logs/*'));
 
-@unlink($tmp . '/logs/error-summary.json'); @rmdir($tmp . '/logs'); @rmdir($tmp);
+@unlink($tmp . '/logs/error-summary.json');
+@rmdir($tmp . '/logs');
+@rmdir($tmp);
 echo $fail === 0 ? "OK\n" : "FAILED: $fail\n";
 exit($fail === 0 ? 0 : 1);

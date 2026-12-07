@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 require_once __DIR__ . '/_source_match.php';
 /*
@@ -25,18 +26,33 @@ require_once __DIR__ . '/_source_match.php';
  * (the same injection point tests/v170_license_fail_closed_test.php's sibling tests rely on) rather than
  * a fabricated signed licence payload.
  */
-$root = dirname(__DIR__); $fail = 0;
-function check(string $name, bool $ok): void { global $fail; echo ($ok ? 'PASS' : 'FAIL') . " $name\n"; if (!$ok) $fail++; }
-if (!extension_loaded('pdo_sqlite')) { echo "SKIP v190_analytics_reports (pdo_sqlite not available)\n"; exit(0); }
+$root = dirname(__DIR__);
+$fail = 0;
+function check(string $name, bool $ok): void
+{
+    global $fail;
+    echo ($ok ? 'PASS' : 'FAIL') . " $name\n";
+    if (!$ok) {
+        $fail++;
+    }
+}
+if (!extension_loaded('pdo_sqlite')) {
+    echo "SKIP v190_analytics_reports (pdo_sqlite not available)\n";
+    exit(0);
+}
 
 require "$root/tests/_fn_shipment_sqlite_shim.php"; // reuses FnShipmentSqlitePdo's UTC_TIMESTAMP()/etc translation
 
-function db(): PDO { return $GLOBALS['fn_reports_test_pdo']; }
+function db(): PDO
+{
+    return $GLOBALS['fn_reports_test_pdo'];
+}
 $T = require "$root/lang/en.php";
 require "$root/app/core/helpers.php";
 require "$root/app/core/reports.php";
 
-function fn_reports_build_db(): PDO {
+function fn_reports_build_db(): PDO
+{
     $pdo = new FnShipmentSqlitePdo('sqlite::memory:', null, null, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC]);
     $pdo->exec('CREATE TABLE customers(id INTEGER PRIMARY KEY AUTOINCREMENT, company TEXT, active INTEGER DEFAULT 1)');
     $pdo->exec('CREATE TABLE carriers(id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT, active INTEGER DEFAULT 1)');
@@ -68,7 +84,9 @@ $ship->execute(['SH5','Cancelled','Pending',1,'Acme BV',4,'2026-11-07','2026-11-
 $ship->execute(['SH6','Printed','Loaded',1,'Acme BV',10,'2026-10-25','2026-10-25 08:00:00','2026-10-26 10:00:00','DHL','DHL']);
 // A pallets-scan table with a DIFFERENT row count than SUM(shipments.pallets) for the current period,
 // so a wrongly-implemented COUNT(*)-based metric would visibly diverge from the SUM(pallets)-based one.
-for ($i = 1; $i <= 99; $i++) $pdo->exec("INSERT INTO pallets(sh,pallet_no,status) VALUES ('SH1',$i,'active')");
+for ($i = 1; $i <= 99; $i++) {
+    $pdo->exec("INSERT INTO pallets(sh,pallet_no,status) VALUES ('SH1',$i,'active')");
+}
 
 $f = report_filters_normalize(['date_field' => 'cmr', 'from' => '2026-11-01', 'to' => '2026-11-10']);
 
@@ -77,8 +95,14 @@ check('report_filters_normalize: invalid date_field falls back to cmr', report_f
 check('report_filters_normalize: invalid group_by falls back to none', report_filters_normalize(['group_by' => 'bogus'])['group_by'] === '');
 check('report_filters_normalize: invalid status is rejected (empty = all)', report_filters_normalize(['status' => 'Bogus'])['status'] === '');
 check('report_filters_normalize: invalid carrier_field falls back to loaded', report_filters_normalize(['carrier_field' => 'bogus'])['carrier_field'] === 'loaded');
-check('report_filters_normalize: malformed dates fall back to a default 30-day window instead of erroring', (function () { $x = report_filters_normalize(['from' => 'not-a-date', 'to' => 'nope']); return preg_match('/^\d{4}-\d{2}-\d{2}$/', $x['from']) === 1 && preg_match('/^\d{4}-\d{2}-\d{2}$/', $x['to']) === 1; })());
-check('report_filters_normalize: from>to is swapped rather than producing an empty/inverted range', (function () { $x = report_filters_normalize(['from' => '2026-11-10', 'to' => '2026-11-01']); return $x['from'] === '2026-11-01' && $x['to'] === '2026-11-10'; })());
+check('report_filters_normalize: malformed dates fall back to a default 30-day window instead of erroring', (function () {
+    $x = report_filters_normalize(['from' => 'not-a-date', 'to' => 'nope']);
+    return preg_match('/^\d{4}-\d{2}-\d{2}$/', $x['from']) === 1 && preg_match('/^\d{4}-\d{2}-\d{2}$/', $x['to']) === 1;
+})());
+check('report_filters_normalize: from>to is swapped rather than producing an empty/inverted range', (function () {
+    $x = report_filters_normalize(['from' => '2026-11-10', 'to' => '2026-11-01']);
+    return $x['from'] === '2026-11-01' && $x['to'] === '2026-11-10';
+})());
 check('report_filters_normalize: non-numeric customer_id is dropped, not cast to a garbage int', report_filters_normalize(['customer_id' => 'abc'])['customer_id'] === null);
 check('report_filters_normalize: an overlong carrier string is dropped rather than bound as-is', report_filters_normalize(['carrier' => str_repeat('x', 200)])['carrier'] === null);
 
@@ -90,28 +114,34 @@ check('report_period_summary: "Printed" bucket is the rollup of Pending+Partial+
 check('report_period_summary: status breakdown has no double counting (Loaded=2, Pending=1, Partial=1, Cancelled=1, total=5)', $summary['by_status'] === ['Printed' => 4, 'Cancelled' => 1, 'Pending' => 1, 'Partial' => 1, 'Loaded' => 2]);
 
 // --- Customer grouping -----------------------------------------------------------------------------
-$fGroupCustomer = $f; $fGroupCustomer['group_by'] = 'customer';
+$fGroupCustomer = $f;
+$fGroupCustomer['group_by'] = 'customer';
 $byCustomer = report_period_summary($fGroupCustomer, $f['from'], $f['to']);
-$acme = current(array_filter($byCustomer['groups'], fn($g) => $g['label'] === 'Acme BV'));
-$globex = current(array_filter($byCustomer['groups'], fn($g) => $g['label'] === 'Globex NV'));
+$acme = current(array_filter($byCustomer['groups'], fn ($g) => $g['label'] === 'Acme BV'));
+$globex = current(array_filter($byCustomer['groups'], fn ($g) => $g['label'] === 'Globex NV'));
 check('report_period_summary: customer grouping counts shipments correctly (Acme=3: SH1,SH2,SH5)', $acme && (int)$acme['n'] === 3);
 check('report_period_summary: customer grouping sums pallets correctly (Acme=5+3+4=12)', $acme && (int)$acme['pallets'] === 12);
 check('report_period_summary: customer grouping share_pct is of total shipments in period (3/5=60.0%)', $acme && abs((float)$acme['share_pct'] - 60.0) < 0.01);
 check('report_period_summary: second customer present with correct count (Globex=2)', $globex && (int)$globex['n'] === 2);
 
 // --- Carrier grouping: loaded vs planned must give genuinely different results ---------------------
-$fCarrierLoaded = $f; $fCarrierLoaded['group_by'] = 'carrier'; $fCarrierLoaded['carrier_field'] = 'loaded';
+$fCarrierLoaded = $f;
+$fCarrierLoaded['group_by'] = 'carrier';
+$fCarrierLoaded['carrier_field'] = 'loaded';
 $byCarrierLoaded = report_period_summary($fCarrierLoaded, $f['from'], $f['to']);
-$fCarrierPlanned = $f; $fCarrierPlanned['group_by'] = 'carrier'; $fCarrierPlanned['carrier_field'] = 'planned';
+$fCarrierPlanned = $f;
+$fCarrierPlanned['group_by'] = 'carrier';
+$fCarrierPlanned['carrier_field'] = 'planned';
 $byCarrierPlanned = report_period_summary($fCarrierPlanned, $f['from'], $f['to']);
-$loadedDhl = current(array_filter($byCarrierLoaded['groups'], fn($g) => $g['label'] === 'DHL'));
-$plannedDhl = current(array_filter($byCarrierPlanned['groups'], fn($g) => $g['label'] === 'DHL'));
+$loadedDhl = current(array_filter($byCarrierLoaded['groups'], fn ($g) => $g['label'] === 'DHL'));
+$plannedDhl = current(array_filter($byCarrierPlanned['groups'], fn ($g) => $g['label'] === 'DHL'));
 check('report_period_summary: "loaded" carrier field counts only shipments actually Loaded by that carrier (SH1 by DHL; SH4/SH5 are not Loaded, so their planned_carrier=DHL does not leak in) -> DHL=1', $loadedDhl && (int)$loadedDhl['n'] === 1);
 check('report_period_summary: "planned" carrier field uses planned_carrier regardless of loading_status -> DHL planned = SH1,SH2,SH4,SH5 = 4', $plannedDhl && (int)$plannedDhl['n'] === 4);
 check('report_period_summary: loaded vs planned carrier groupings are genuinely distinct, not the same query twice', $loadedDhl['n'] !== $plannedDhl['n']);
 
 // --- Status filter: cancelled must not be double-counted into Pending/Partial/Loaded via the explicit filter path ---
-$fPendingOnly = $f; $fPendingOnly['status'] = 'Pending';
+$fPendingOnly = $f;
+$fPendingOnly['status'] = 'Pending';
 $pendingOnly = report_period_summary($fPendingOnly, $f['from'], $f['to']);
 check('report_where: an explicit status=Pending filter excludes the cancelled-but-still-flagged-Pending SH5 (design choice vs. shipments.php, documented)', $pendingOnly['shipments'] === 1);
 
@@ -138,9 +168,19 @@ check('report_saved_filters: a user only sees their own saved filters, never ano
 $u1Id = (int)$user1Filters[0]['id'];
 check('report_saved_filter_get: a user cannot load another user\'s filter by guessing its id (cross-user access denied)', report_saved_filter_get(2, $u1Id) === null);
 check('report_saved_filter_get: the owning user CAN load their own filter by id', report_saved_filter_get(1, $u1Id) !== null);
-$threw = false; try { report_saved_filter_save(1, '', ['group_by' => '']); } catch (RuntimeException $e) { $threw = true; }
+$threw = false;
+try {
+    report_saved_filter_save(1, '', ['group_by' => '']);
+} catch (RuntimeException $e) {
+    $threw = true;
+}
 check('report_saved_filter_save: an empty filter name is rejected', $threw);
-$threw = false; try { report_saved_filter_save(1, str_repeat('x', 81), []); } catch (RuntimeException $e) { $threw = true; }
+$threw = false;
+try {
+    report_saved_filter_save(1, str_repeat('x', 81), []);
+} catch (RuntimeException $e) {
+    $threw = true;
+}
 check('report_saved_filter_save: a name over 80 chars is rejected', $threw);
 report_saved_filter_save(1, 'My Q4 view', ['group_by' => 'carrier']); // same user, same name -> update, not a duplicate row
 check('report_saved_filter_save: saving again with the same name for the same user updates in place rather than creating a duplicate', count(report_saved_filters(1)) === 1);
@@ -154,7 +194,8 @@ check('report_saved_filter_delete: deleting a non-existent / not-owned id is a s
 // calling it in-process would silently kill the rest of this test file's checks (and every check still
 // written below) while still exiting 0, which is exactly the kind of false-pass bin/run-tests.php exists
 // to catch. It is exercised in an isolated subprocess instead, with its own minimal fixture.
-function fn_run_csv_export_subprocess(string $companyValue): string {
+function fn_run_csv_export_subprocess(string $companyValue): string
+{
     global $root;
     $script = <<<'PHP'
 <?php
@@ -194,10 +235,14 @@ check('report_csv_export: a formula-like customer/company value ("=cmd|...") is 
 // license_feature()/license_writable() have), so it cannot be stubbed and then loaded in this same
 // process without a fatal redeclaration error.
 // ---------------------------------------------------------------------------------------------------
-function fn_relay_subprocess_checks(string $output): void {
+function fn_relay_subprocess_checks(string $output): void
+{
     foreach (explode("\n", trim($output)) as $line) {
-        if (str_starts_with($line, 'PASS ')) check(substr($line, 5), true);
-        elseif (str_starts_with($line, 'FAIL ')) check(substr($line, 5), false);
+        if (str_starts_with($line, 'PASS ')) {
+            check(substr($line, 5), true);
+        } elseif (str_starts_with($line, 'FAIL ')) {
+            check(substr($line, 5), false);
+        }
     }
 }
 $permScript = <<<'PHP'
@@ -275,9 +320,19 @@ fn_relay_subprocess_checks($permOut);
 // tests/v170_loading_batch_wiring_test.php for end-to-end wiring that isn't exercised by calling code.
 // ---------------------------------------------------------------------------------------------------
 check('migration 024_saved_filters.sql exists and defines the saved_filters table scoped by user_id', src_has((string)@file_get_contents("$root/sql/migrations/024_saved_filters.sql"), 'CREATE TABLE IF NOT EXISTS saved_filters') && src_has((string)@file_get_contents("$root/sql/migrations/024_saved_filters.sql"), 'user_id'));
-check('migration 025_shipments_analytics_indexes.sql adds loaded_at and loaded_carrier indexes', (function () use ($root) { $s = (string)@file_get_contents("$root/sql/migrations/025_shipments_analytics_indexes.sql"); return src_has($s, 'ADD INDEX IF NOT EXISTS idx_ship_loaded_at (loaded_at)') && src_has($s, 'ADD INDEX IF NOT EXISTS idx_ship_loaded_carrier (loaded_carrier)'); })());
-check('migration 025_shipments_analytics_indexes.sql deliberately does NOT re-index customer_id (already indexed via the fk_ship_customer foreign key)', (function () use ($root) { $s = (string)@file_get_contents("$root/sql/migrations/025_shipments_analytics_indexes.sql"); $sqlOnly = implode("\n", array_filter(explode("\n", $s), fn($l) => !str_starts_with(ltrim($l), '--'))); return !preg_match('/\(customer_id\)/', $sqlOnly); })());
-check('migration 026_reports_permissions.sql exists and seeds reports.view/export as 0 for non-admin roles', (function () use ($root) { $s = (string)@file_get_contents("$root/sql/migrations/026_reports_permissions.sql"); return src_has($s, "reports.view") && src_has($s, "reports.export") && src_has($s, "WHERE `key` <> 'admin'"); })());
+check('migration 025_shipments_analytics_indexes.sql adds loaded_at and loaded_carrier indexes', (function () use ($root) {
+    $s = (string)@file_get_contents("$root/sql/migrations/025_shipments_analytics_indexes.sql");
+    return src_has($s, 'ADD INDEX IF NOT EXISTS idx_ship_loaded_at (loaded_at)') && src_has($s, 'ADD INDEX IF NOT EXISTS idx_ship_loaded_carrier (loaded_carrier)');
+})());
+check('migration 025_shipments_analytics_indexes.sql deliberately does NOT re-index customer_id (already indexed via the fk_ship_customer foreign key)', (function () use ($root) {
+    $s = (string)@file_get_contents("$root/sql/migrations/025_shipments_analytics_indexes.sql");
+    $sqlOnly = implode("\n", array_filter(explode("\n", $s), fn ($l) => !str_starts_with(ltrim($l), '--')));
+    return !preg_match('/\(customer_id\)/', $sqlOnly);
+})());
+check('migration 026_reports_permissions.sql exists and seeds reports.view/export as 0 for non-admin roles', (function () use ($root) {
+    $s = (string)@file_get_contents("$root/sql/migrations/026_reports_permissions.sql");
+    return src_has($s, "reports.view") && src_has($s, "reports.export") && src_has($s, "WHERE `key` <> 'admin'");
+})());
 // 2.2.0: no longer pinned to 27 -- the splitter test's file count must simply match sql/migrations/ (028 onward add to it)
 $migrationCount = count(glob("$root/sql/migrations/*.sql") ?: []);
 check("tests/v161_migration_sql_splitter_test.php file-count assertion matches sql/migrations/ ($migrationCount files, incl. 1.9.0's 024-026)", $migrationCount >= 27 && src_has((string)file_get_contents("$root/tests/v161_migration_sql_splitter_test.php"), "'$migrationCount migration files found'"));
@@ -285,7 +340,8 @@ check("tests/v161_migration_sql_splitter_test.php file-count assertion matches s
 $idx = (string)file_get_contents("$root/public/index.php");
 // TST-01: checked by request in tests/front_controller_behaviour_test.php (Analytics refused without the licence module before the permission check)
 check('public/index.php: reports is in the route whitelist', src_has($idx, "'reports'"));
-require_once $root.'/app/core/routes.php'; check('routes.php: reports page requires reports.view (index.php and the sidebar both read it)', fn_route_permission('reports') === 'reports.view');
+require_once $root.'/app/core/routes.php';
+check('routes.php: reports page requires reports.view (index.php and the sidebar both read it)', fn_route_permission('reports') === 'reports.view');
 
 $render = (string)file_get_contents("$root/app/core/render.php");
 check('render.php: reports appears in the admin nav with the admin_reports label', src_has($render, "'reports'=>'admin_reports'"));
@@ -305,7 +361,7 @@ foreach (['en', 'pt', 'nl'] as $l) {
         'report_total_pallets', 'report_status_breakdown', 'report_group_results', 'report_share', 'report_save_filter',
         'report_filter_name_placeholder', 'report_saved_filters', 'report_apply_filter', 'report_filter_saved',
         'report_filter_deleted', 'report_no_results', 'err_report_filter_name'];
-    $miss = array_filter($need, fn($k) => empty($L[$k]));
+    $miss = array_filter($need, fn ($k) => empty($L[$k]));
     check("$l.php has every Fase 2 Analytics translation key", !$miss);
 }
 

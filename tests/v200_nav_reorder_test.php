@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 require_once __DIR__ . '/_source_match.php';
 /*
@@ -7,13 +8,22 @@ require_once __DIR__ . '/_source_match.php';
  * route and permission (loading.view) -- only its label changes, to "Outbound" (lang key nav_outbound).
  * ADMIN collapses from 9 links to 4: General Settings, Users, Page Setup, History.
  */
-$root = dirname(__DIR__); $fail = 0;
-function check(string $name, bool $ok): void { global $fail; echo ($ok ? 'PASS' : 'FAIL') . " $name\n"; if (!$ok) $fail++; }
+$root = dirname(__DIR__);
+$fail = 0;
+function check(string $name, bool $ok): void
+{
+    global $fail;
+    echo ($ok ? 'PASS' : 'FAIL') . " $name\n";
+    if (!$ok) {
+        $fail++;
+    }
+}
 
 $render = (string)file_get_contents("$root/app/core/render.php");
 
 check('render.php: $main is Dashboard, Analytics(reports), New CMR, Shipments, Outbound(loading), Customers, Carriers, in that order', src_has($render, "\$main=['dashboard'=>'dashboard','reports'=>'admin_reports','new'=>'new_cmr','shipments'=>'shipments','loading'=>'nav_outbound','customers'=>'customers','carriers'=>'carriers'];"));
-require_once dirname(__DIR__).'/app/core/routes.php'; check('routes.php: Outbound (route loading) still requires loading.view, not a new permission', fn_route_permission('loading') === 'loading.view' && src_has($render, 'fn_route_permission($p)'));
+require_once dirname(__DIR__).'/app/core/routes.php';
+check('routes.php: Outbound (route loading) still requires loading.view, not a new permission', fn_route_permission('loading') === 'loading.view' && src_has($render, 'fn_route_permission($p)'));
 check('routes.php: Analytics (route reports) requires reports.view, same as before', fn_route_permission('reports') === 'reports.view');
 check('render.php: ADMIN is now just settings/users/page-setup/history (4 entries)', src_has($render, "\$admin=['settings'=>'admin_general_settings','users'=>'admin_users','page-setup'=>'admin_page_setup','history'=>'admin_history'];"));
 check('render.php: General Settings shows if the user can reach any of settings/database/updates/integrity', src_has($render, "'settings'=>can('admin.settings')||can('admin.database')||can('admin.updates')||can('admin.integrity')"));

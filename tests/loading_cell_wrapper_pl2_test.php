@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 require_once __DIR__ . '/_source_match.php';
 $view = file_get_contents(dirname(__DIR__).'/app/views/loading.php');
@@ -13,6 +14,8 @@ $checks = [
 $failed = [];
 foreach ($checks as $label => $ok) {
     echo ($ok ? 'PASS ' : 'FAIL ').$label."\n";
-    if (!$ok) $failed[] = $label;
+    if (!$ok) {
+        $failed[] = $label;
+    }
 }
 exit($failed ? 1 : 0);

@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 require_once __DIR__ . '/typed.php';
 
@@ -28,13 +29,24 @@ function db_schema_name(PDO $pdo): string
 {
     static $map = null;
     $map ??= new WeakMap();
-    if (isset($map[$pdo])) return $map[$pdo];
+    if (isset($map[$pdo])) {
+        return $map[$pdo];
+    }
     $name = '';
     if (function_exists('db') && isset($GLOBALS['CONFIG']['db']['name'])) {
-        try { if (db() === $pdo) $name = (string)$GLOBALS['CONFIG']['db']['name']; } catch (Throwable $e) { /* no configured connection */ }
+        try {
+            if (db() === $pdo) {
+                $name = (string)$GLOBALS['CONFIG']['db']['name'];
+            }
+        } catch (Throwable $e) { /* no configured connection */
+        }
     }
     if ($name === '') {
-        try { $name = (string)pdo_query($pdo, 'SELECT DATABASE()')->fetchColumn(); } catch (Throwable $e) { $name = ''; }
+        try {
+            $name = (string)pdo_query($pdo, 'SELECT DATABASE()')->fetchColumn();
+        } catch (Throwable $e) {
+            $name = '';
+        }
     }
     return $map[$pdo] = $name;
 }
@@ -54,12 +66,19 @@ function db_lock_name(PDO $pdo, string $name): string
 function fn_code_changed_at(): int
 {
     // tests set this in-process to simulate "files changed N seconds ago"; nothing outside PHP code can set it
-    if (isset($GLOBALS['FN_CODE_CHANGED_AT_OVERRIDE'])) return (int)$GLOBALS['FN_CODE_CHANGED_AT_OVERRIDE'];
+    if (isset($GLOBALS['FN_CODE_CHANGED_AT_OVERRIDE'])) {
+        return (int)$GLOBALS['FN_CODE_CHANGED_AT_OVERRIDE'];
+    }
     $root = dirname(__DIR__, 2);
     $files = array_merge([$root . '/VERSION'], glob(__DIR__ . '/*.php') ?: []);
     clearstatcache();
     $newest = 0;
-    foreach ($files as $f) { $c = @filectime($f); if ($c !== false && $c > $newest) $newest = $c; }
+    foreach ($files as $f) {
+        $c = @filectime($f);
+        if ($c !== false && $c > $newest) {
+            $newest = $c;
+        }
+    }
     return $newest;
 }
 
@@ -70,7 +89,9 @@ function fn_code_changed_at(): int
 function db_lock_legacy_window(?int $now = null, ?int $changedAt = null): bool
 {
     $changedAt ??= fn_code_changed_at();
-    if ($changedAt <= 0) return true;
+    if ($changedAt <= 0) {
+        return true;
+    }
     return ($now ?? time()) - $changedAt < FN_LOCK_LEGACY_GRACE;
 }
 
@@ -89,17 +110,29 @@ function db_named_lock(PDO $pdo, string $name, int $timeoutSeconds, ?string $leg
 {
     // names go into the SQL text (no placeholders, so the statement also works through the test doubles): only
     // [A-Za-z0-9_$.:-] is ever accepted, checked here and in db_lock_name()
-    if ($legacyName !== null && !preg_match('/^[A-Za-z0-9_.:-]{1,64}$/', $legacyName)) throw new InvalidArgumentException('Invalid lock name: ' . $legacyName);
+    if ($legacyName !== null && !preg_match('/^[A-Za-z0-9_.:-]{1,64}$/', $legacyName)) {
+        throw new InvalidArgumentException('Invalid lock name: ' . $legacyName);
+    }
     $names = [];
-    if ($legacyName !== null && db_lock_legacy_window()) $names[] = $legacyName;
+    if ($legacyName !== null && db_lock_legacy_window()) {
+        $names[] = $legacyName;
+    }
     $names[] = db_lock_name($pdo, $name);
     $got = [];
     foreach ($names as $lockName) {
         $ok = false;
-        try { $ok = (int)pdo_query($pdo, "SELECT GET_LOCK('" . $lockName . "'," . max(0, $timeoutSeconds) . ')')->fetchColumn() === 1; }
-        catch (Throwable $e) { $ok = false; }
+        try {
+            $ok = (int)pdo_query($pdo, "SELECT GET_LOCK('" . $lockName . "'," . max(0, $timeoutSeconds) . ')')->fetchColumn() === 1;
+        } catch (Throwable $e) {
+            $ok = false;
+        }
         if (!$ok) {
-            foreach (array_reverse($got) as $taken) { try { $pdo->query("SELECT RELEASE_LOCK('" . $taken . "')"); } catch (Throwable $e) {} }
+            foreach (array_reverse($got) as $taken) {
+                try {
+                    $pdo->query("SELECT RELEASE_LOCK('" . $taken . "')");
+                } catch (Throwable $e) {
+                }
+            }
             return false;
         }
         $got[] = $lockName;
@@ -116,11 +149,18 @@ function db_named_unlock(PDO $pdo, string $name): void
 {
     $registry = db_named_lock_registry();
     $entry = $registry[$pdo] ?? [];
-    if (empty($entry[$name])) return;
+    if (empty($entry[$name])) {
+        return;
+    }
     $got = array_pop($entry[$name]);
-    if (!$entry[$name]) unset($entry[$name]);
+    if (!$entry[$name]) {
+        unset($entry[$name]);
+    }
     $registry[$pdo] = $entry;
     foreach (array_reverse($got) as $lockName) {
-        try { $pdo->query("SELECT RELEASE_LOCK('" . $lockName . "')"); } catch (Throwable $e) { /* connection gone: the lock ended with it */ }
+        try {
+            $pdo->query("SELECT RELEASE_LOCK('" . $lockName . "')");
+        } catch (Throwable $e) { /* connection gone: the lock ended with it */
+        }
     }
 }

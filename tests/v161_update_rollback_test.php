@@ -283,10 +283,12 @@ foreach ($scenarios as $s => [$mode, $state, $needs]) {
                 $inv2 = $inventoryFor(UR_ID2);
                 $inv2['existing']['app/a.php'] = ur_sha('WRONG: copy of a later failed attempt');
                 file_put_contents($bk2 . '/inventory.json', json_encode($inv2));
-                array_unshift($history,
+                array_unshift(
+                    $history,
                     ['at' => '2026-11-21T11:00:09+01:00', 'status' => 'rolled back', 'from' => '1.6.1', 'to' => '1.6.1', 'user' => 'admin', 'detail' => 'auto', 'update_id' => UR_ID2],
                     ['at' => '2026-11-21T11:00:08+01:00', 'status' => 'failed', 'from' => '1.6.1', 'to' => '1.6.1', 'user' => 'admin', 'detail' => 'x', 'update_id' => UR_ID2],
-                    ['at' => '2026-11-21T11:00:00+01:00', 'status' => 'started', 'from' => '1.6.1', 'to' => '1.6.1', 'user' => 'admin', 'detail' => 'Package validated']);
+                    ['at' => '2026-11-21T11:00:00+01:00', 'status' => 'started', 'from' => '1.6.1', 'to' => '1.6.1', 'user' => 'admin', 'detail' => 'Package validated']
+                );
                 break;
             case 'manual_legacy_no_id':
                 unset($history[0]['update_id']);

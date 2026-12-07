@@ -305,7 +305,9 @@ foreach ($scenarios as $s) {
         $deletes = ['old.txt', 'locked/old2.txt'];
         $baseHashes = [];
         foreach (array_merge(array_column($files, 'path'), $deletes) as $rel) {
-            if (is_file($root . '/' . $rel)) { $baseHashes[$rel] = hash_file('sha256', $root . '/' . $rel); }
+            if (is_file($root . '/' . $rel)) {
+                $baseHashes[$rel] = hash_file('sha256', $root . '/' . $rel);
+            }
         }
         $manifest = ['app' => 'fnControl', 'version' => '1.6.1', 'requires' => '1.6.0', 'format' => 2, 'files' => $files, 'delete' => $deletes, 'base' => $baseHashes];
         file_put_contents($base . '/manifest.json', json_encode($manifest));

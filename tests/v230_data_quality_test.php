@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 require_once __DIR__ . '/_source_match.php';
 /*
@@ -9,14 +10,31 @@ require_once __DIR__ . '/_source_match.php';
  *  V4 text longer than its column gets a field message instead of a database error.
  *  V5 invalid dates in the Shipments filter are ignored.
  */
-$root = dirname(__DIR__); $fail = 0;
-function check(string $name, bool $ok): void { global $fail; echo ($ok ? 'PASS' : 'FAIL') . " $name\n"; if (!$ok) $fail++; }
-if (!extension_loaded('pdo_sqlite')) { echo "SKIP v230_data_quality (pdo_sqlite not available)\n"; exit(0); }
+$root = dirname(__DIR__);
+$fail = 0;
+function check(string $name, bool $ok): void
+{
+    global $fail;
+    echo ($ok ? 'PASS' : 'FAIL') . " $name\n";
+    if (!$ok) {
+        $fail++;
+    }
+}
+if (!extension_loaded('pdo_sqlite')) {
+    echo "SKIP v230_data_quality (pdo_sqlite not available)\n";
+    exit(0);
+}
 $pdo = new PDO('sqlite::memory:', null, null, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC]);
 $pdo->exec('CREATE TABLE settings(setting_key TEXT PRIMARY KEY, setting_value TEXT, description TEXT)');
 $pdo->exec('CREATE TABLE sh_counters(period TEXT PRIMARY KEY, last_no INTEGER NOT NULL DEFAULT 0)');
-function db(): PDO { return $GLOBALS['pdo']; }
-function current_user(): ?array { return null; }
+function db(): PDO
+{
+    return $GLOBALS['pdo'];
+}
+function current_user(): ?array
+{
+    return null;
+}
 $T = require $root . '/lang/en.php';
 require $root . '/app/core/helpers.php';
 require $root . '/app/core/references.php';
@@ -26,8 +44,11 @@ date_default_timezone_set('Europe/Amsterdam');
 $base = ['company' => 'ACME BV', 'street' => 'Main 1', 'postcode_city' => '1000 AA Amsterdam', 'country' => 'Netherlands',
     'pallets' => '2', 'ctn' => '10', 'gross_kg' => '120.5', 'net_kg_manual' => '', 'goods' => 'Computer parts', 'instructions' => '',
     'planned_carrier' => '', 'sh_mode' => 'manual', 'manual_sh' => 'NL2612-0001', 'manual_reason' => 'Test shipment', 'crn' => [], 'po' => []];
-$errs = static function (array $over) use ($base): array { $r = validate_shipment(array_replace($base, $over)); return $r['errors'] ?? $r[0] ?? []; };
-$has = static fn(array $e, string $needle): bool => (bool)array_filter($e, static fn($m) => src_has((string)$m, $needle));
+$errs = static function (array $over) use ($base): array {
+    $r = validate_shipment(array_replace($base, $over));
+    return $r['errors'] ?? $r[0] ?? [];
+};
+$has = static fn (array $e, string $needle): bool => (bool)array_filter($e, static fn ($m) => src_has((string)$m, $needle));
 
 $ok = $errs([]);
 check('V1 baseline has no address or weight error', !$has($ok, 'is required') && !$has($ok, 'Gross weight') && !$has($ok, 'too long'));
@@ -47,8 +68,12 @@ check('V4 cartons over the column refused', in_array(t('err_qty'), $errs(['ctn' 
 // V2: no hardcoded zone left in the application, and app_timezone follows the configured zone
 $left = [];
 foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator($root . '/app', FilesystemIterator::SKIP_DOTS)) as $f) {
-    if ($f->getExtension() !== 'php' || str_ends_with($f->getPathname(), 'core/bootstrap.php')) continue;
-    if (src_has((string)file_get_contents($f->getPathname()), "DateTimeZone('Europe/Amsterdam')")) $left[] = $f->getFilename();
+    if ($f->getExtension() !== 'php' || str_ends_with($f->getPathname(), 'core/bootstrap.php')) {
+        continue;
+    }
+    if (src_has((string)file_get_contents($f->getPathname()), "DateTimeZone('Europe/Amsterdam')")) {
+        $left[] = $f->getFilename();
+    }
 }
 check('V2 no hardcoded Europe/Amsterdam outside bootstrap: ' . implode(',', $left), $left === []);
 date_default_timezone_set('Europe/Lisbon');

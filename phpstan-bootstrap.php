@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 // Globals that views and core files expect at runtime (set by app/core/bootstrap.php). Only for PHPStan.
 $GLOBALS['CONFIG'] = $GLOBALS['CONFIG'] ?? [];

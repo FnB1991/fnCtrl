@@ -69,7 +69,9 @@ final class SpRecordingPdo extends PDO
     {
         $this->log[] = 'query:' . $query;
         $value = $query === 'SELECT @@SESSION.sql_mode' ? $this->sqlMode : false;
-        if (str_starts_with($query, 'SELECT GET_LOCK(') || str_starts_with($query, 'SELECT RELEASE_LOCK(')) { $value = 1; } /* v1.6.1: named migration lock is free */
+        if (str_starts_with($query, 'SELECT GET_LOCK(') || str_starts_with($query, 'SELECT RELEASE_LOCK(')) {
+            $value = 1;
+        } /* v1.6.1: named migration lock is free */
         $rows = str_starts_with($query, 'SELECT version FROM schema_migrations') ? $this->done : [];
         return new class ($value, $rows) extends PDOStatement {
             public function __construct(private mixed $value, private array $rows)
@@ -91,7 +93,7 @@ final class SpRecordingPdo extends PDO
     public function prepare(string $query, array $options = []): PDOStatement|false
     {
         $this->log[] = 'prepare:' . $query;
-        return new class extends PDOStatement {
+        return new class () extends PDOStatement {
             public function __construct()
             {
             }

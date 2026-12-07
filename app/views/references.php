@@ -7,10 +7,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     csrf_check();
     try {
         $res = ref_setup_handle_post($_POST);
-        if ($res['saved']) { flash('ok', t('ref_saved')); redirect(app_url('settings') . '#references'); }
+        if ($res['saved']) {
+            flash('ok', t('ref_saved'));
+            redirect(app_url('settings') . '#references');
+        }
         $refState = $res['state'];
     } catch (Throwable $e) {
-        flash('error', user_error_message($e,'references'));
+        flash('error', user_error_message($e, 'references'));
         redirect(app_url('references'));
     }
 }

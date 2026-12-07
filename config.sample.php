@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 /*
  * Copy this file to config.php in the project root only after installation.

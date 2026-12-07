@@ -1,8 +1,9 @@
 <?php
+
 declare(strict_types=1);
 require_once __DIR__ . '/_source_match.php';
 $root = dirname(__DIR__);
-$read = static fn(string $path): string => (string)file_get_contents($root . '/' . $path);
+$read = static fn (string $path): string => (string)file_get_contents($root . '/' . $path);
 $bootstrap = $read('app/core/bootstrap.php');
 $configSample = $read('config.sample.php');
 $checks = [];
@@ -20,7 +21,10 @@ $checks['Report-Only mode sends complete policy in Report-Only header'] = src_ha
 $checks['policy exactly matches PL7/F-14 policy (nonce-based style-src)'] = src_has($bootstrap, '$cspPolicy = "' . $policy . '";');
 $cspLine = '';
 foreach (explode("\n", $bootstrap) as $line) {
-    if (str_starts_with(trim($line), '$cspPolicy = "')) { $cspLine = $line; break; }
+    if (str_starts_with(trim($line), '$cspPolicy = "')) {
+        $cspLine = $line;
+        break;
+    }
 }
 $checks["F-14: style-src has no 'unsafe-inline'"] = $cspLine !== '' && !str_contains($cspLine, 'unsafe-inline');
 $checks['F-14: style-src carries the per-request nonce'] = (bool)preg_match("/style-src 'self' 'nonce-\\\" \\. \\\$GLOBALS\\['CSP_NONCE'\\] \\. \\\"'/", $bootstrap);
@@ -38,7 +42,9 @@ foreach ([
 $failed = 0;
 foreach ($checks as $name => $ok) {
     echo ($ok ? 'PASS ' : 'FAIL ') . $name . "\n";
-    if (!$ok) $failed++;
+    if (!$ok) {
+        $failed++;
+    }
 }
 echo count($checks) . ' checks, ' . $failed . " failed\n";
 exit($failed ? 1 : 0);

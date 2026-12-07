@@ -113,9 +113,9 @@ jobs:
   # CQ-01: layout check (PSR-12 for PHP, Prettier for JS/CSS). REPORT ONLY for now: the existing code is not formatted
   # yet, and 76 source-text tests still compare exact code layout (TST-01), so formatting the tree would fail them.
   # Turn continue-on-error off once the tree has been formatted in its own commit (see docs/TESTING.md).
+  # CQ-01: blocking layout check (PSR-12 for PHP, Prettier for own JS/JSON)
   format:
     runs-on: ubuntu-latest
-    continue-on-error: true
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
 

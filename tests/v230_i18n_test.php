@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 require_once __DIR__ . '/_source_match.php';
 /*
@@ -10,25 +11,60 @@ require_once __DIR__ . '/_source_match.php';
  * flash(), JSON "error" answers, exit(), or as a JavaScript fallback. The browser crawl in tests/browser/ checks the
  * rendered pages themselves in CI.
  */
-$root = dirname(__DIR__); $fail = 0;
-function check(string $name, bool $ok): void { global $fail; echo ($ok ? 'PASS' : 'FAIL') . " $name\n"; if (!$ok) $fail++; }
+$root = dirname(__DIR__);
+$fail = 0;
+function check(string $name, bool $ok): void
+{
+    global $fail;
+    echo ($ok ? 'PASS' : 'FAIL') . " $name\n";
+    if (!$ok) {
+        $fail++;
+    }
+}
 
 // ---- Part 1 -------------------------------------------------------------------------------------------
 $GLOBALS['FN_LANG'] = 'pt';
-function current_lang(): string { return (string)$GLOBALS['FN_LANG']; }
-function t(string $key, array $vars = []): string { $T = $GLOBALS['T']; $v = (string)($T[$key] ?? $key); foreach ($vars as $k => $x) $v = str_replace('{' . $k . '}', (string)$x, $v); return $v; }
-function qty_label(int $n): string { return (string)$n; }
-function fmt_local(?string $s): string { return (string)$s; }
-function format_weight(mixed $v): string { return number_format((float)$v, 2, ',', '') . ' kg'; }
-function app_relative_path_text(string $s): string { return $s; }
-function ref_describe(array $s): string { return t('ref_free'); }
+function current_lang(): string
+{
+    return (string)$GLOBALS['FN_LANG'];
+}
+function t(string $key, array $vars = []): string
+{
+    $T = $GLOBALS['T'];
+    $v = (string)($T[$key] ?? $key);
+    foreach ($vars as $k => $x) {
+        $v = str_replace('{' . $k . '}', (string)$x, $v);
+    } return $v;
+}
+function qty_label(int $n): string
+{
+    return (string)$n;
+}
+function fmt_local(?string $s): string
+{
+    return (string)$s;
+}
+function format_weight(mixed $v): string
+{
+    return number_format((float)$v, 2, ',', '') . ' kg';
+}
+function app_relative_path_text(string $s): string
+{
+    return $s;
+}
+function ref_describe(array $s): string
+{
+    return t('ref_free');
+}
 require $root . '/app/core/history_text.php';
 
 // event types written by the code
 $code = '';
 foreach (['app', 'public', 'bin'] as $dir) {
     foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator($root . '/' . $dir, FilesystemIterator::SKIP_DOTS)) as $f) {
-        if ($f->isFile() && str_ends_with($f->getFilename(), '.php') && !src_has($f->getPathname(), '/Lib/')) $code .= file_get_contents($f->getPathname()) . "\n";
+        if ($f->isFile() && str_ends_with($f->getFilename(), '.php') && !src_has($f->getPathname(), '/Lib/')) {
+            $code .= file_get_contents($f->getPathname()) . "\n";
+        }
     }
 }
 preg_match_all("/add_history\(\s*[^,]+,\s*'([^']+)'/", $code, $m1);
@@ -36,15 +72,20 @@ preg_match_all("/login_security_history\(\s*\\\$[a-z]+\s*,\s*'([^']+)'/", $code,
 preg_match_all("/audit_party_change\([^;]*?'((?:Customer|Carrier) [a-z ]+)'/", $code, $m3);
 preg_match_all("/VALUES\(\?,UTC_TIMESTAMP\(\),\?,NULL,'([A-Za-z ]+)'/", $code, $m4);
 $types = array_unique(array_merge($m1[1], $m2[1], $m3[1], $m4[1], ['Setup wizard completed', 'Setup wizard skipped', 'Session expired', 'Logout', 'Protected user added', 'Protected user removed', 'Cancelled', 'Cancelled After Loading', 'System update started', 'System update applied', 'System update failed', 'System update rolled back']));
-$types = array_filter($types, static fn(string $e): bool => !str_ends_with($e, ' ')); // 'Setup wizard '.$how and 'System update '.$status are listed above
-$missing = array_values(array_filter($types, static fn(string $e): bool => !isset(history_event_registry()[$e])));
+$types = array_filter($types, static fn (string $e): bool => !str_ends_with($e, ' ')); // 'Setup wizard '.$how and 'System update '.$status are listed above
+$missing = array_values(array_filter($types, static fn (string $e): bool => !isset(history_event_registry()[$e])));
 check('every History event type written by the code has a label' . ($missing ? ': ' . implode(', ', $missing) : ''), $missing === []);
 
 $english = require $root . '/lang/en.php';
 foreach (['pt', 'nl'] as $lang) {
-    $GLOBALS['FN_LANG'] = $lang; $GLOBALS['T'] = require $root . "/lang/$lang.php";
+    $GLOBALS['FN_LANG'] = $lang;
+    $GLOBALS['T'] = require $root . "/lang/$lang.php";
     $untranslated = [];
-    foreach (array_keys(history_event_registry()) as $ev) if ((history_event_label($ev) === $ev && !in_array($ev, ['Login', 'Logout'], true)) || history_event_label($ev) === '') $untranslated[] = $ev; // Login/Logout are the usual words in Portuguese too
+    foreach (array_keys(history_event_registry()) as $ev) {
+        if ((history_event_label($ev) === $ev && !in_array($ev, ['Login', 'Logout'], true)) || history_event_label($ev) === '') {
+            $untranslated[] = $ev;
+        }
+    } // Login/Logout are the usual words in Portuguese too
     check("$lang: every event label is translated" . ($untranslated ? ': ' . implode(', ', $untranslated) : ''), $untranslated === []);
     $samples = [
         ['CMR created', 'CMR created; 3 pallet records created'],
@@ -89,7 +130,9 @@ foreach (['pt', 'nl'] as $lang) {
     foreach ($samples as [$ev, $d]) {
         $out = history_detail_text(['event_type' => $ev, 'details' => $d, 'new_value' => null]);
         // an English template phrase surviving in the output means it was not translated
-        if ($out === $d || preg_match('/\b(created automatically|corrected|pallet records|reconciled|threshold|failures|signed out|Successful|logged out|Anonymized|Permissions|wizard|calibration|import summary|installed by|verified by|merged into|undo of|unresolved|normalization|scanned|cancelled by|reused|users · until|not printed|Planned|changed:)\b/', $out)) $left[] = "$ev => $out";
+        if ($out === $d || preg_match('/\b(created automatically|corrected|pallet records|reconciled|threshold|failures|signed out|Successful|logged out|Anonymized|Permissions|wizard|calibration|import summary|installed by|verified by|merged into|undo of|unresolved|normalization|scanned|cancelled by|reused|users · until|not printed|Planned|changed:)\b/', $out)) {
+            $left[] = "$ev => $out";
+        }
     }
     check("$lang: every details template is rebuilt in the selected language" . ($left ? ":\n  " . implode("\n  ", $left) : ''), $left === []);
     // user free text keeps the typed words, with a translated caption
@@ -109,29 +152,51 @@ $allowed = ['/app/core/install.php', '/app/core/sql_statements.php', '/app/core/
 foreach (['app', 'public'] as $dir) {
     foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator($root . '/' . $dir, FilesystemIterator::SKIP_DOTS)) as $f) {
         $p = $f->getPathname();
-        if (!$f->isFile() || !str_ends_with($p, '.php') || src_has($p, '/Lib/')) continue;
+        if (!$f->isFile() || !str_ends_with($p, '.php') || src_has($p, '/Lib/')) {
+            continue;
+        }
         $rel = substr($p, strlen($root));
         $src = (string)file_get_contents($p);
         foreach (explode("\n", $src) as $i => $line) {
             $at = $rel . ':' . ($i + 1);
-            $skip = false; foreach ($allowed as $a) if (src_has($rel, $a)) $skip = true;
-            if (!$skip && preg_match("/new RuntimeException\(\s*'[A-Za-z]/", $line)) $offences[] = "$at literal RuntimeException message";
-            if (preg_match("/flash\('(ok|error|warn|info)',\s*['\"][A-Za-z]/", $line)) $offences[] = "$at literal flash message";
-            if (preg_match("/'error'\s*=>\s*'[A-Za-z][^']* [^']*'/", $line)) $offences[] = "$at literal JSON error";
-            if (!$skip && preg_match("/\bexit\(\s*'[A-Za-z][^']*[a-z] [a-z]/", $line) && !src_has($line, "PHP_SAPI")) $offences[] = "$at literal exit() text";
+            $skip = false;
+            foreach ($allowed as $a) {
+                if (src_has($rel, $a)) {
+                    $skip = true;
+                }
+            }
+            if (!$skip && preg_match("/new RuntimeException\(\s*'[A-Za-z]/", $line)) {
+                $offences[] = "$at literal RuntimeException message";
+            }
+            if (preg_match("/flash\('(ok|error|warn|info)',\s*['\"][A-Za-z]/", $line)) {
+                $offences[] = "$at literal flash message";
+            }
+            if (preg_match("/'error'\s*=>\s*'[A-Za-z][^']* [^']*'/", $line)) {
+                $offences[] = "$at literal JSON error";
+            }
+            if (!$skip && preg_match("/\bexit\(\s*'[A-Za-z][^']*[a-z] [a-z]/", $line) && !src_has($line, "PHP_SAPI")) {
+                $offences[] = "$at literal exit() text";
+            }
         }
     }
 }
 foreach (glob($root . '/public/assets/*.js') ?: [] as $js) {
     $src = (string)file_get_contents($js);
-    if (preg_match_all("/\|\|\s*'([A-Z][a-z][^']*)'/", $src, $m)) foreach ($m[1] as $lit) $offences[] = basename($js) . " English fallback '$lit'";
+    if (preg_match_all("/\|\|\s*'([A-Z][a-z][^']*)'/", $src, $m)) {
+        foreach ($m[1] as $lit) {
+            $offences[] = basename($js) . " English fallback '$lit'";
+        }
+    }
 }
 check('user-visible messages come from the language files' . ($offences ? ":\n  " . implode("\n  ", $offences) : ''), $offences === []);
 
 $render = (string)file_get_contents($root . '/app/core/render.php');
 preg_match_all("/'(js_[a-z0-9_]+)'/", $render, $jsKeys);
 $jsUsed = [];
-foreach (glob($root . '/public/assets/*.js') ?: [] as $js) { preg_match_all("/fnI18n\('([a-z0-9_]+)'\)/", (string)file_get_contents($js), $m); $jsUsed = array_merge($jsUsed, $m[1]); }
+foreach (glob($root . '/public/assets/*.js') ?: [] as $js) {
+    preg_match_all("/fnI18n\('([a-z0-9_]+)'\)/", (string)file_get_contents($js), $m);
+    $jsUsed = array_merge($jsUsed, $m[1]);
+}
 $notServed = array_values(array_diff(array_unique($jsUsed), $jsKeys[1]));
 check('every text a script asks for is in the page catalogue' . ($notServed ? ': ' . implode(', ', $notServed) : ''), $notServed === []);
 
