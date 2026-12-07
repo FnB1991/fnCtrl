@@ -4,8 +4,12 @@
 
 MINOR release. Package: `2.5.0 → 2.6.0`. **No migration, no new permission.** Engineering remediation from the
 2026-12-07 audit, plus one new optional setting (the reason this is MINOR and not PATCH, `docs/VERSIONING_POLICY.md`
-§2 question 1). The update changes no stored data; the new code adds one settings row (`named_lock_scope_since`) the
-first time it takes a named lock.
+§2 question 1). The update changes no stored data and writes no new settings row.
+
+Version: stays **2.6.0** after the readiness work. 2.6.0 was never published (no tag, not merged), so further
+changes accumulate under it (`docs/VERSIONING_POLICY.md` §2a). Nothing in it is MAJOR: no migration, no removed
+feature that was reachable, no change to the update package format, signing or licence protocol (§9–§10); the
+response change for a sessionless POST (D-2) is compatible for browsers and for the app's own scripts.
 
 New setting
 - Page setup: **Default goods description** (`cmr_default_goods`, max 200 characters) used when a New CMR leaves the
@@ -27,9 +31,10 @@ Database and locking
 - DB-01: named locks (`GET_LOCK`) are scoped to the database (`<schema>.<name>`, a 16-character hash when longer than
   64 characters), so two installations on one MariaDB server no longer wait on each other. `db_named_lock()` /
   `db_named_unlock()` (`app/core/locks.php`) release only what was actually obtained and report a failure instead of
-  proceeding. **Rolling update:** for 24 hours after the new code first runs (`named_lock_scope_since`) the old
-  unscoped name is taken as well, so a request still running 2.5.0 code and one running 2.6.0 can never write at the
-  same time.
+  proceeding. **Rolling update:** while the newest file change time (ctime) of `VERSION` and `app/core/*.php` is less
+  than 24 hours old, the old unscoped name is taken as well, so a request still running 2.5.0 code and one running
+  2.6.0 do not write at the same time. The window follows the files, not a database row, so a rollback followed by a
+  re-upgrade, however much later, opens it again (readiness finding D-1).
 - DB-02 (decision): no history retention. `history` stays append-only (its triggers refuse `DELETE`, verified on
   MariaDB by the integration test); growth is handled by index-friendly date ranges and pagination. A retention period
   would need a migration that changes the triggers and an owner decision (`docs/ARCHITECTURE.md`).
@@ -49,7 +54,7 @@ Fixes
 
 Requests and performance (fewer queries per request; no timing claims were measured)
 - RX-01 session/licence gates run once per request; RX-02 session limits read through `setting()`; RX-03 language
-  file loaded once; RX-04 login-attempt cleanup only in the daily housekeeping; RX-05 CSV export streams rows and
+  file loaded once; RX-04 login-attempt cleanup only in the daily housekeeping; RX-05 CSV export writes rows as fetched and
   skips the page count; RX-06 dashboard counts in two queries; RX-07 roles and role permissions cached per
   request; RX-08 licence online check returns before verifying when its TTL has not passed; RX-09 customer lookup
   on the New CMR is debounced and aborts the previous request.
@@ -77,9 +82,41 @@ Tests and tooling
   idempotency, parallel numbering, rollback, correction, scanning replay, loading, revert, batch, cancel, migration
   idempotency, append-only history and housekeeping. CI starts a MariaDB 11.8 service and requires the test (`FN_REQUIRE_TOOLS=phpstan,mariadb`).
 - `tests/static_resources_test.php`: translation keys exist, en/pt/nl parity and placeholders, CSS classes styled.
-- `.php-cs-fixer.dist.php` (PSR-12), Prettier and `.editorconfig`; CI reports layout differences and runs Semgrep,
-  both non-blocking. The tree itself is **not** reformatted yet (76 tests still compare code layout; see
-  `docs/TESTING.md`). PHPStan stays at level 6 (clean); level 7 reports 128 findings.
+- CQ-01: the whole tree is formatted with PHP-CS-Fixer (PSR-12, `.php-cs-fixer.dist.php`) and Prettier (own
+  JavaScript and JSON; CSS excluded, its layout is pinned by the theme fixtures). The CI `format` job is **blocking**.
+  The formatting commit is listed in `.git-blame-ignore-revs`.
+- TST-01: source-text checks no longer depend on code layout (`tests/_source_match.php`: `src_has()`, `src_pos()`,
+  `src_function()`, `src_code_regex()`); several checks became behavioural (loaded language arrays, the reference
+  inference run in Node). No test was deleted.
+- PHPStan **level 8**, clean (`phpstan.neon`, paths include `app/pages` and `app/actions`). Calls that can return
+  `false`/`null` go through typed wrappers in `app/core/typed.php`. Level 9 (~2,200 findings, mostly `mixed`) is not
+  planned.
+- Security tooling in CI, both blocking: Semgrep (`p/php`, `p/javascript` and the project rules in
+  `.semgrep/fnctrl.yml`, with a rule test fixture) and gitleaks 8.30.0 (pinned by SHA-256; working tree and full git
+  history; `.gitleaks.toml` allows only test-only credentials under `tests/`).
+
+Readiness fixes (independent readiness review of this release, 2026-12-07)
+- D-1: the rolling-update lock window follows file change time (see DB-01), no longer a settings row that a rollback
+  left behind.
+- D-2: a POST without a signed-in session goes to the sign-in page (browser) or gets `401` JSON (fetch), instead of
+  `419`; a signed-in user with a missing or wrong token still gets `419`.
+- D-3: the CSV export comment and documentation no longer claim unbuffered streaming (pdo_mysql buffers results).
+- D-4: `UPGRADE.md` no longer claims the update is safe with requests running; maintenance mode is required.
+- A file rollback now restores the integrity baseline of the restored version (`CHECKSUMS-<from>.sha256`), so the
+  Integrity page does not report every file as modified after a rollback.
+
+Page structure and CSS
+- ARC-02: page POST handling moved out of the views. A page route can have `app/pages/<route>.php` (shared setup),
+  `app/actions/<route>.php` (POST handler, ends the request) and `app/views/<route>.php` (rendering);
+  `fn_page_files()` returns the files to run for a method. 16 routes split.
+- DC-06: 60 unused CSS rules and the two colour tokens only they used removed; the theme reference fixture is
+  regenerated by `tests/tools/regenerate_theme_reference.php`. Screenshot comparison before/after: no visible change.
+
+Accessibility (axe-core 4.14, WCAG 2.2 A/AA rules, 23 pages × 3 widths × light/dark: 0 violations after the fixes)
+- The language menu's accessible name includes its visible text; Page setup tabs are links in a labelled `nav` with
+  `aria-current`; every Customers review row checkbox has a name; the update history table scrolls with the keyboard;
+  the "Pending" pill on the shipment detail meets 4.5:1; links inside notices and the calibration steps are
+  underlined.
 
 ## 2.5.0
 

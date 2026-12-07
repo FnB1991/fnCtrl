@@ -128,7 +128,7 @@ jobs:
       - name: PHP layout (PSR-12, no changes written)
         run: vendor/bin/php-cs-fixer check --diff --show-progress=none
 
-      - name: JS/CSS layout (Prettier, no changes written)
+      - name: JS/JSON layout (Prettier, no changes written)
         run: npx --yes prettier@3.8.1 --check .
 
   # Static security scan (blocking). Registry rules that cannot see fnCtrl's h() escaping, bound-parameter SQL

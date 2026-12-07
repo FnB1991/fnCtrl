@@ -7,11 +7,18 @@ CSS and language files; three unused font files are removed. **No migration, no 
 `fnctrl-update-2.5.0-to-2.6.0`; it requires exactly **2.5.0**.
 
 Before installing:
-- **Maintenance mode** as usual (System update page). The update is safe while requests are still running: for 24
-  hours after the new code first runs, it also takes the old, unscoped lock names (`cmr_shipment_write`,
-  `fncontrol_migrations`, `fncontrol_user_slot`), so a request still running 2.5.0 code and one running 2.6.0 can
-  never write shipments at the same time. After that only `<database>.<name>` is used, and two installations on one
-  MariaDB server stop waiting on each other. Nothing to configure.
+- **Maintenance mode is required** (System update page; the built-in updater turns it on). Do not install with users
+  working: files are replaced one by one, and a request that starts while the copy is half done can load a mix of old
+  and new files (for example, a 2.6.0 file that declares a function a 2.5.0 file already declared ends that request
+  with a fatal error). Data is not damaged by this, but such requests fail. Wait until open requests have finished
+  (a few seconds) after turning maintenance mode on.
+- Lock names: while the newest change time of `VERSION` and `app/core/*.php` is under 24 hours old, 2.6.0 also takes
+  the old, unscoped lock names (`cmr_shipment_write`, `fncontrol_migrations`, `fncontrol_user_slot`), so a long
+  request still running 2.5.0 code and a 2.6.0 request do not write shipments at the same time. After that only
+  `<database>.<name>` is used, and two installations on one MariaDB server stop waiting on each other. Nothing to
+  configure. With OPcache `validate_timestamps=0`, reload PHP-FPM after the update (as for every release), otherwise
+  workers keep running the old code past the window.
+- A POST from a browser whose session has expired now returns to the sign-in page (not an error page).
 - Every POST is now also checked centrally for the CSRF token. The token itself does not change, so forms already
   open in a browser keep working.
 - The goods text used when a New CMR leaves it empty stays "Computer Parts" until an administrator sets another one

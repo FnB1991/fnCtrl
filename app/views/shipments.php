@@ -87,7 +87,8 @@ $exporting = isset($_GET['export']);
 $perPage = 50;
 $totalRows = 0;
 $totalPages = 1;
-// RX-05: the export needs no page count; it streams the rows as they are read instead of loading them all first
+// RX-05: the export needs no page count and writes each row as it is fetched. pdo_mysql buffers the result on the
+// client (buffered queries), so memory still grows with the number of rows; the date filter (default 90 days) bounds it
 if (!$exporting) {
     $countBaseSql = preg_replace('/^SELECT .*? FROM /s', 'SELECT s.sh FROM ', $sql, 1);
     $countSql = 'SELECT COUNT(*) FROM ('.$countBaseSql.' GROUP BY s.sh) AS filtered_shipments';

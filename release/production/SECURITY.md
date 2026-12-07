@@ -112,6 +112,29 @@ run here, it says so.
   a session, with a name whitelist, `finfo` MIME check, and `Content-Security-Policy: sandbox` for SVG.
 - DB-02: `history` stays append-only (triggers); nothing in the application deletes it.
 
+**Release-readiness review of 2.6.0 (2026-12-07):**
+- SEC-05 reassessed, still accepted: the scan endpoints accept a pallet code with or without its token
+  (`app/core/scanning.php`, the token is checked only when present), and every scan needs a signed-in user with the
+  loading permission. A forged token therefore gives nothing that typing the pallet code does not already give. Risk
+  stays low; moving the key remains a later, coordinated change.
+- SEC-06 reassessed, still accepted: `image.php` serves only whitelisted names of the logo/background uploads, with
+  `X-Content-Type-Options: nosniff` and a sandbox CSP for SVG. No other file in `storage/` is reachable through it.
+- Static analysis in CI, blocking: Semgrep `p/php` + `p/javascript` + project rules `.semgrep/fnctrl.yml`
+  (request data echoed without `h()`, request data concatenated into SQL text, `include`/`require` built from request
+  data; rule tests in `.semgrep/fnctrl.php`). Five registry rules are excluded because they flag every value that
+  passes through a variable, including escaped output and bound parameters (`echoed-request`, `tainted-sql-string`,
+  `tainted-callable`, `tainted-filename`, `react-unsanitized-method` on vanilla JS); the project rules cover the same
+  sinks with fnCtrl's sanitizers (`h()`, `(int)`, the route whitelist). Every remaining registry finding was read:
+  three led to hardening (carriers CSV import builds its SQL from a fixed column list; shipment detail casts the
+  pallet position; `login.php` maps the language through `lang_code()` before including a language file), none was
+  exploitable.
+- Secret scanning in CI, blocking: gitleaks 8.30.0 (binary pinned by SHA-256) over the working tree and the full git
+  history. `.gitleaks.toml` allows only values containing "test" in files under `tests/` (the throw-away MariaDB
+  test password). No real credential was found.
+- PHPStan level 8 (clean) catches unchecked `false`/`null` returns, which removed several silent error paths
+  (`hash_file()`, `file()`, `gzcompress()`, `unpack()` failures).
+- The visual/accessibility review found no security-relevant issue.
+
 ## 4. Known risks that remain
 
 | ID | Risk | Mitigation until fixed |

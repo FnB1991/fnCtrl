@@ -85,7 +85,7 @@ action is needed for this range. This section exists so a future change has some
 | 2.4.0 | None | Code, language and CSS changes only; no schema change, no new permission rows. Still 30 migrations |
 | 2.4.1 | None | No schema change |
 | 2.5.0 | None | No schema change, no new permission rows. Online check results are cached as files in `storage/verification/cache/` (no table). Still 30 migrations |
-| 2.6.0 | None | No schema change, no new permission rows. One settings row (`named_lock_scope_since`) is written by the new lock code. Still 30 migrations |
+| 2.6.0 | None | No schema change, no new permission rows, no new settings row (the optional `cmr_default_goods` is written only when an administrator sets it). Still 30 migrations |
 
 **Process note (added 2026-11-25):** the line above was wrong for several commits because a later change added a
 migration to an already-labelled "1.8.0" branch without this file being revisited. Before any release is tagged
