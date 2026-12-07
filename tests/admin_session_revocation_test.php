@@ -1,5 +1,6 @@
 <?php
 declare(strict_types=1);
+require_once __DIR__ . '/_source_match.php';
 class SessionTestRedirect extends RuntimeException{}
 class SessionFakeStatement extends PDOStatement{
  private array $rows=[];private int $cursor=0;public function __construct(private SessionFakePDO $db,private string $sql){}
@@ -46,5 +47,5 @@ function test_session_case(string $case):void{
  else{if($_SESSION!==[]||$redirected==='')throw new RuntimeException('Non-Admin session should be destroyed and redirected');if(isset($GLOBALS['session_db']->sessions[hash('sha256',session_id())]))throw new RuntimeException('Revoked session registry row should be deleted');}
  echo 'PASS '.$case."\n";
 }
-if($case==='all'){$cases=['operator_epoch_revoked','operator_epoch_revoked_ajax','missing_session_row','admin_bypass','maintenance_gate_redirect','maintenance_gate_direct_page','maintenance_gate_admin_bypass','maintenance_gate_json_503','db_outage_fail_closed','db_outage_migration_pending'];$fails=[];foreach($cases as $c){exec(escapeshellarg(PHP_BINARY).' '.escapeshellarg(__FILE__).' '.escapeshellarg($c).' 2>&1',$lines,$code);$out=implode("\n",$lines);echo $out."\n";$lines=[];if($code!==0 || (in_array($c,['maintenance_gate_json_503','operator_epoch_revoked_ajax'],true) && (!str_contains($out,'maintenance_unavailable')||!str_contains($out,'STATUS=503'))))$fails[]=$c;}echo (count($cases)-count($fails)).'/'.count($cases).' session revocation checks passed'."\n";exit($fails?1:0);}
+if($case==='all'){$cases=['operator_epoch_revoked','operator_epoch_revoked_ajax','missing_session_row','admin_bypass','maintenance_gate_redirect','maintenance_gate_direct_page','maintenance_gate_admin_bypass','maintenance_gate_json_503','db_outage_fail_closed','db_outage_migration_pending'];$fails=[];foreach($cases as $c){exec(escapeshellarg(PHP_BINARY).' '.escapeshellarg(__FILE__).' '.escapeshellarg($c).' 2>&1',$lines,$code);$out=implode("\n",$lines);echo $out."\n";$lines=[];if($code!==0 || (in_array($c,['maintenance_gate_json_503','operator_epoch_revoked_ajax'],true) && (!src_has($out,'maintenance_unavailable')||!src_has($out,'STATUS=503'))))$fails[]=$c;}echo (count($cases)-count($fails)).'/'.count($cases).' session revocation checks passed'."\n";exit($fails?1:0);}
 test_session_case($case);

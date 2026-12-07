@@ -1,5 +1,6 @@
 <?php
 declare(strict_types=1);
+require_once __DIR__ . '/_source_match.php';
 // A-12: an update must refuse up front, with a clear translated message, when this server is missing a PHP
 // extension fnControl needs -- never fail deep inside file-copy/migration logic with an opaque fatal error.
 function t(string $key, array $vars = []): string {
@@ -37,7 +38,7 @@ function fake_update_extension_preflight(array $extensions): void {
 $threw = false; $message = '';
 try { fake_update_extension_preflight(['json', 'this_extension_does_not_exist_abc123']); }
 catch (Throwable $e) { $threw = true; $message = $e->getMessage(); }
-$checks['missing extension is detected and named'] = $threw && str_contains($message, 'this_extension_does_not_exist_abc123');
+$checks['missing extension is detected and named'] = $threw && src_has($message, 'this_extension_does_not_exist_abc123');
 
 // 4) update_validate() must run the preflight before anything else observable (before touching the zip path),
 //    i.e. it must fail the same way regardless of whether the zip file exists.
@@ -51,7 +52,7 @@ $checks['update_validate still runs (extension preflight does not break the norm
 // 5) The translated message exists in all three languages and carries the {extensions} placeholder.
 foreach (['en', 'pt', 'nl'] as $lang) {
     $map = require dirname(__DIR__) . "/lang/$lang.php";
-    $checks["err_update_extensions_missing exists in $lang"] = isset($map['err_update_extensions_missing']) && str_contains($map['err_update_extensions_missing'], '{extensions}');
+    $checks["err_update_extensions_missing exists in $lang"] = isset($map['err_update_extensions_missing']) && src_has($map['err_update_extensions_missing'], '{extensions}');
 }
 
 $fail = 0;

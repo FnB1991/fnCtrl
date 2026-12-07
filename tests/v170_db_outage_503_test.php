@@ -1,5 +1,6 @@
 <?php
 declare(strict_types=1);
+require_once __DIR__ . '/_source_match.php';
 // A-04: a database outage (or any other uncaught error) anywhere in the app must end in a plain
 // "temporarily unavailable" response — never a PHP stack trace, a file path, or a blank fatal-error
 // page. Most routes call db() directly with no try/catch of their own, by design: the safety net is
@@ -43,24 +44,24 @@ function run(string $case): array {
 
 $r = run('browser_plain_503');
 check('a DB outage returns HTTP 503, not a blank fatal-error page', $r['status'] === '503');
-check('the plain-browser response is the generic message, never the PDO exception text', str_contains($r['body'], 'temporarily unavailable') && !str_contains($r['body'], 'SQLSTATE') && !str_contains($r['body'], 'Connection refused'));
+check('the plain-browser response is the generic message, never the PDO exception text', src_has($r['body'], 'temporarily unavailable') && !str_contains($r['body'], 'SQLSTATE') && !str_contains($r['body'], 'Connection refused'));
 
 $r = run('xhr_json_503');
-check('an XHR/fetch request gets a JSON 503, not HTML', $r['status'] === '503' && str_contains($r['body'], '"ok":false'));
+check('an XHR/fetch request gets a JSON 503, not HTML', $r['status'] === '503' && src_has($r['body'], '"ok":false'));
 check('the JSON body never leaks the real exception message either', !str_contains($r['body'], 'SQLSTATE') && !str_contains($r['body'], 'Connection refused'));
 
 $r = run('debug_mode_shows_detail');
-check('app.debug=true is the one case allowed to show the real error, for diagnosis only', str_contains($r['body'], 'PDOException') && str_contains($r['body'], 'Connection refused'));
+check('app.debug=true is the one case allowed to show the real error, for diagnosis only', src_has($r['body'], 'PDOException') && src_has($r['body'], 'Connection refused'));
 
 // The three subprocess runs above already prove this: error_handling.php was loaded standalone, with
 // no db() function defined anywhere in that process, and fn_unavailable_response() still worked.
 check('bootstrap.php installs the handler before db.php is required', (function() use ($root) {
     $src = file_get_contents("$root/app/core/bootstrap.php");
-    $handlerPos = strpos($src, "fn_install_global_error_handlers();");
-    $dbPos = strpos($src, "require_once __DIR__.'/db.php'");
+    $handlerPos = src_pos($src, "fn_install_global_error_handlers();");
+    $dbPos = src_pos($src, "require_once __DIR__.'/db.php'");
     return $handlerPos !== false && $dbPos !== false && $handlerPos < $dbPos;
 })());
-check('enforce_session_registration() (A-05) uses the same handler for a real DB failure', str_contains(file_get_contents("$root/app/core/auth.php"), 'fn_unavailable_response($e'));
+check('enforce_session_registration() (A-05) uses the same handler for a real DB failure', src_has(file_get_contents("$root/app/core/auth.php"), 'fn_unavailable_response($e'));
 
 echo $fail === 0 ? "\nRESULT: ALL OK\n" : "\nRESULT: FAILED ($fail)\n";
 exit($fail === 0 ? 0 : 1);

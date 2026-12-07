@@ -1,5 +1,6 @@
 <?php
 declare(strict_types=1);
+require_once __DIR__ . '/_source_match.php';
 // 2.2.0: the visible product name is "fnCtrl". The legacy "fnControl" (and "FNCTRL") must not reach the interface.
 // Internal identifiers stay as they are on purpose (update manifest "app" id, signed licence/update messages,
 // HTTP User-Agent, cookie/storage keys, log tags, file names): changing them would break signed packages and licences.
@@ -18,5 +19,5 @@ foreach(['app/core/render.php','public/login.php','public/privacy.php','app/core
 }
 require "$root/app/core/product.php";
 check('product_name() is fnCtrl',product_name()==='fnCtrl');
-check('update manifests keep the internal app id fnControl (signed packages)',str_contains((string)file_get_contents("$root/app/core/system_updates.php"),"!=='fnControl'"));
+check('update manifests keep the internal app id fnControl (signed packages)',src_has((string)file_get_contents("$root/app/core/system_updates.php"),"!=='fnControl'"));
 echo $fail?"FAIL ($fail)\n":"OK\n";exit($fail?1:0);

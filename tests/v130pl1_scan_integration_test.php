@@ -1,5 +1,6 @@
 <?php
 declare(strict_types=1);
+require_once __DIR__ . '/_source_match.php';
 // v1.3.0-pl1: pallet scanning against a real database (SQLite in memory) through the real scanning.php + pallet_token().
 $root=dirname(__DIR__);$fail=0;
 function check(string $name,bool $ok):void{global $fail;echo ($ok?'PASS':'FAIL')." $name\n";if(!$ok)$fail++;}
@@ -54,27 +55,27 @@ $bad=false;try{$scan($qr('NL2611M0001-P01'),'camera','not-a-uuid');}catch(ScanRe
 $idx=file_get_contents("$root/public/index.php");$boot=file_get_contents("$root/app/core/bootstrap.php");$view=file_get_contents("$root/app/views/loading-scan.php");$js=file_get_contents("$root/public/assets/loading-scan.js");
 // TST-01: checked by request in tests/front_controller_behaviour_test.php (scan API: GET refused / without loading.confirm 403 / wrong CSRF 419)
 // TST-01: checked by request in tests/front_controller_behaviour_test.php (scan API: 422 for a bad request, 503 + Retry-After otherwise)
-check('JS keeps the scan queued on 5xx and retries',str_contains($js,'const final=res.status>=400&&res.status<500;if(!final)setTimeout(pump,3000);return final;'));
+check('JS keeps the scan queued on 5xx and retries',src_has($js,'const final=res.status>=400&&res.status<500;if(!final)setTimeout(pump,3000);return final;'));
 // a transient DB error must surface as an exception that is NOT a ScanRequestException
 $broken=new FnSqlitePdo('sqlite::memory:');$broken->setAttribute(PDO::ATTR_ERRMODE,PDO::ERRMODE_EXCEPTION);
 $kind='none';try{pallet_scan_record($broken,'NL2611M0001',$qr('NL2611M0001-P01'),'camera',$id(),'joao');}catch(ScanRequestException $e){$kind='request';}catch(Throwable $e){$kind='transient';}
 check('database failure is transient (retried), not a bad request',$kind==='transient');
-check('expired CSRF: token renewed and the same item resent (not dropped)',str_contains($js,"if(res.status===419){if(await renewToken()){setTimeout(pump,200);}")); // csrf-token endpoint itself: tests/front_controller_behaviour_test.php
-check('ended session (sign-in page instead of JSON): queue kept and retried',str_contains($js,"if(!r){say(d.msgSession,'error');beep(false);setTimeout(async()=>{await renewToken();pump();},5000);return false;}"));
-check('queue survives a page reload (sessionStorage) and is resent',str_contains($js,"sessionStorage.setItem(qKey,JSON.stringify(foreign.concat(queue)))")&&str_contains($js,'if(queue.length)pump();'));
-check('queue is stored per user and every item carries its user',str_contains($js,"const qKey='fnc-scan-queue-'+encodeURIComponent(JSON.stringify([d.sh,d.user]));")&&str_contains($js,'foreign.concat(queue)')&&!str_contains($js,'item.user!==d.user)return true')&&str_contains($js,'queue.push({code,source,id:uuid(),user:d.user})')&&str_contains($js,'expected_user:d.user'));
+check('expired CSRF: token renewed and the same item resent (not dropped)',src_has($js,"if(res.status===419){if(await renewToken()){setTimeout(pump,200);}")); // csrf-token endpoint itself: tests/front_controller_behaviour_test.php
+check('ended session (sign-in page instead of JSON): queue kept and retried',src_has($js,"if(!r){say(d.msgSession,'error');beep(false);setTimeout(async()=>{await renewToken();pump();},5000);return false;}"));
+check('queue survives a page reload (sessionStorage) and is resent',src_has($js,"sessionStorage.setItem(qKey,JSON.stringify(foreign.concat(queue)))")&&src_has($js,'if(queue.length)pump();'));
+check('queue is stored per user and every item carries its user',src_has($js,"const qKey='fnc-scan-queue-'+encodeURIComponent(JSON.stringify([d.sh,d.user]));")&&src_has($js,'foreign.concat(queue)')&&!str_contains($js,'item.user!==d.user)return true')&&src_has($js,'queue.push({code,source,id:uuid(),user:d.user})')&&src_has($js,'expected_user:d.user'));
 // TST-01: checked by request in tests/front_controller_behaviour_test.php (scan API: a queued scan of another user gets 409, nothing recorded)
-check('409 keeps the item queued; token renewal checks the login',str_contains($js,"if(res.status===409){say(d.msgOtherUser,'error');")&&str_contains($js,"if(j.login!==d.user){say(d.msgOtherUser,'error');return false;}"));
+check('409 keeps the item queued; token renewal checks the login',src_has($js,"if(res.status===409){say(d.msgOtherUser,'error');")&&src_has($js,"if(j.login!==d.user){say(d.msgOtherUser,'error');return false;}"));
 // TST-01: checked by request in tests/front_controller_behaviour_test.php (page loading-scan refused without loading.confirm)
-check('camera blocked by default (bootstrap header)',str_contains($boot,'Permissions-Policy: camera=(), microphone=()')); // camera=(self) on the scan page only: tests/front_controller_behaviour_test.php
-check('JS: queued sends (typed value never dropped while busy)',str_contains($js,'queue.push({code,source,id:uuid(),user:d.user})')&&!str_contains($js,'if(busy)return'));
-check('JS: camera stops when complete, whatever the last result',str_contains($js,'if(r.total>0&&r.scanned>=r.total&&!complete){complete=true;stop();'));
-check('JS: no double start; stream discarded if hidden/complete after the permission prompt',str_contains($js,'if(starting||stream||complete)return;')&&str_contains($js,'if(document.hidden||complete){s.getTracks().forEach(t=>t.stop());return;}'));
-check('scripts are external (CSP script-src self)',str_contains($view,"asset_url('assets/vendor/jsQR.js')")&&!preg_match('/<script>(?!<)/',$view));
+check('camera blocked by default (bootstrap header)',src_has($boot,'Permissions-Policy: camera=(), microphone=()')); // camera=(self) on the scan page only: tests/front_controller_behaviour_test.php
+check('JS: queued sends (typed value never dropped while busy)',src_has($js,'queue.push({code,source,id:uuid(),user:d.user})')&&!str_contains($js,'if(busy)return'));
+check('JS: camera stops when complete, whatever the last result',src_has($js,'if(r.total>0&&r.scanned>=r.total&&!complete){complete=true;stop();'));
+check('JS: no double start; stream discarded if hidden/complete after the permission prompt',src_has($js,'if(starting||stream||complete)return;')&&src_has($js,'if(document.hidden||complete){s.getTracks().forEach(t=>t.stop());return;}'));
+check('scripts are external (CSP script-src self)',src_has($view,"asset_url('assets/vendor/jsQR.js')")&&!preg_match('/<script>(?!<)/',$view));
 check('jsQR vendored unchanged (v1.4.0 build)',hash_file('sha256',"$root/public/assets/vendor/jsQR.js")==='bc40c8a15196236b2314db0856f72ca0b49980cd5413b8c852a7349f5fee0859');
-check('camera stops when the page is hidden',str_contains($js,"visibilitychange")&&str_contains($js,'getTracks().forEach(t=>t.stop())'));
+check('camera stops when the page is hidden',src_has($js,"visibilitychange")&&src_has($js,'getTracks().forEach(t=>t.stop())'));
 // 2026-11-24 (issue #3, "Camada 2"): a single-shipment session still posts to loading-save, exactly as before -- only
 // a combined (2+ shipments) session now posts to loading-save-batch instead (see v170_scan_group_wiring_test.php).
-check('confirmation reuses loading-save for a single shipment (same rules as the dialog), loading-save-batch for a group',str_contains($view,"app_url(\$group?'loading-save-batch':'loading-save')"));
+check('confirmation reuses loading-save for a single shipment (same rules as the dialog), loading-save-batch for a group',src_has($view,"app_url(\$group?'loading-save-batch':'loading-save')"));
 foreach(['en','pt','nl'] as $l){$L=require "$root/lang/$l.php";$miss=array_filter(['scan_pallets','scan_title','scan_start_camera','scan_stop_camera','scan_ready','scan_manual_label','scan_manual_add','scan_ok','scan_duplicate','scan_wrong_shipment','scan_invalid','scan_invalid_token','scan_unknown','scan_void','scan_not_pending','scan_network_error','scan_camera_denied','scan_camera_unavailable','scan_complete','scan_state_done','scan_state_missing','scan_back_to_list','pallet_n'],fn($k)=>empty($L[$k]));check("$l has the scan texts",!$miss);}
 exit($fail===0?0:1);

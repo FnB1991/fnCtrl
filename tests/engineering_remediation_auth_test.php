@@ -1,5 +1,6 @@
 <?php
 declare(strict_types=1);
+require_once __DIR__ . '/_source_match.php';
 /*
  * Engineering remediation (audit 2026-12-07), the parts that need the real auth.php / totp.php (no stubs for
  * current_user() or can()): one session insert, one pre-sign-in history insert, CSRF token rotation at 2FA, role cache.
@@ -29,7 +30,7 @@ class RemPdo extends PDO
     {
         $this->log[] = $q;
         if (preg_match("/GET_LOCK\('([^']+)'/", $q, $mm)) return parent::query('SELECT ' . ($this->grant[$mm[1]] ?? 1));
-        if (str_contains($q, 'RELEASE_LOCK(')) return parent::query('SELECT 1');
+        if (src_has($q, 'RELEASE_LOCK(')) return parent::query('SELECT 1');
         if ($q === 'SELECT DATABASE()') return parent::query("SELECT 'fnctrl_test'");
         return parent::query(self::tr($q));
     }
@@ -79,6 +80,6 @@ $pdo->exec("INSERT INTO role_permissions VALUES('operator','shipments.view',1),(
 role_permission_matrix_reset(); $pdo->log = [];
 $a = role_permission_default('operator', 'shipments.view'); $b = role_permission_default('operator', 'admin.users'); $c = role_permission_default('operator', 'customers.view');
 check('role_permission_default: saved rows win, other permissions use the built-in default', $a === true && $b === false && $c === permission_default('operator', 'customers.view'));
-check('role_permission_default: one query for the role, however many permissions are checked', count(array_filter($pdo->log, fn($q) => str_contains($q, 'role_permissions'))) === 1);
+check('role_permission_default: one query for the role, however many permissions are checked', count(array_filter($pdo->log, fn($q) => src_has($q, 'role_permissions'))) === 1);
 
 fn_harness_finish('engineering_remediation_auth');

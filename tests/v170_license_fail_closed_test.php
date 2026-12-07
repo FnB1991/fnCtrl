@@ -1,5 +1,6 @@
 <?php
 declare(strict_types=1);
+require_once __DIR__ . '/_source_match.php';
 // A-09 (owner decision: block the licence immediately when it cannot be checked). license_state()'s
 // try/catch used to treat ANY Throwable the same way: full, unlimited, unlicensed access ("do not get
 // in the way"), with a comment that this was for the installer/update-database screens running before
@@ -50,7 +51,7 @@ check('a real DB outage during the licence check blocks immediately (A-09), not 
 check('every feature is denied, not just "writable"', $s['features']['cmr'] === false && $s['features']['labels'] === false && $s['features']['dock'] === false && $s['features']['verification'] === false);
 check('max_users drops to 0 rather than staying unlimited', $s['max_users'] === 0);
 check('the licence error key is set so the admin screen explains why', $s['error'] === 'license_err_check_failed');
-check('the translated message exists in all three languages', str_contains(file_get_contents("$root/lang/en.php"), "'license_err_check_failed'") && str_contains(file_get_contents("$root/lang/pt.php"), "'license_err_check_failed'") && str_contains(file_get_contents("$root/lang/nl.php"), "'license_err_check_failed'"));
+check('the translated message exists in all three languages', src_has(file_get_contents("$root/lang/en.php"), "'license_err_check_failed'") && src_has(file_get_contents("$root/lang/pt.php"), "'license_err_check_failed'") && src_has(file_get_contents("$root/lang/nl.php"), "'license_err_check_failed'"));
 
 echo $fail === 0 ? "\nRESULT: ALL OK\n" : "\nRESULT: FAILED ($fail)\n";
 exit($fail === 0 ? 0 : 1);

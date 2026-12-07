@@ -1,5 +1,6 @@
 <?php
 declare(strict_types=1);
+require_once __DIR__ . '/_source_match.php';
 // v1.2.7-pl21: every t('key',[...]) call passes all {placeholders} its EN/PT/NL text uses, as NAMED keys.
 // Found in production: the "Mark loaded" / "Cancel" confirmations on the shipment page showed "{sh}", "{customer}", "{pallets}".
 $root=dirname(__DIR__);$fail=0;$checked=0;
@@ -34,5 +35,5 @@ check("scanned $checked t() calls with arguments",$checked>20);
 check('no translation placeholder is left unfilled'.($problems?': '.implode(' | ',array_slice($problems,0,6)):''),!$problems);
 $detail=(string)file_get_contents("$root/app/views/detail.php");
 // v1.3.0-pl3: the "Mark loaded" form on the shipment page became the Start link; only the cancel confirmation remains.
-check('shipment page confirmation passes sh/customer/pallets by name',substr_count($detail,"['sh'=>\$sh,'customer'=>(string)\$s['company'],'pallets'=>(string)\$s['pallets']]")===1);
+check('shipment page confirmation passes sh/customer/pallets by name',src_count($detail,"['sh'=>\$sh,'customer'=>(string)\$s['company'],'pallets'=>(string)\$s['pallets']]")===1);
 exit($fail?1:0);

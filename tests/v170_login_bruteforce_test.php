@@ -1,5 +1,6 @@
 <?php
 declare(strict_types=1);
+require_once __DIR__ . '/_source_match.php';
 // F-09: a single account hammered from many different IPs (so neither the 5-failures/IP+login pair block nor
 // the 20-failures/IP block ever trips) used to get nothing stronger than a delay capped at 5 seconds, however
 // many thousands of attempts came in. 50+ failures against one account in 15 minutes, regardless of source IP,
@@ -21,7 +22,7 @@ class BfPDO extends PDO {
     public function exec(string $statement): int|false { return 0; } // login_attempt_cleanup()'s DELETE ... INTERVAL 30 DAY
     public function run(string $q, array $p): array {
         $q = preg_replace('/\s+/', ' ', trim($q));
-        if (str_starts_with($q, 'DELETE FROM login_attempts') && !str_contains($q, 'ip=')) return []; // cleanup
+        if (str_starts_with($q, 'DELETE FROM login_attempts') && !src_has($q, 'ip=')) return []; // cleanup
         if (str_starts_with($q, 'DELETE FROM login_attempts WHERE ip=? AND login=?')) {
             $this->attempts = array_values(array_filter($this->attempts, fn($a) => !($a['ip'] === $p[0] && $a['login'] === $p[1])));
             return [];

@@ -1,5 +1,6 @@
 <?php
 declare(strict_types=1);
+require_once __DIR__ . '/_source_match.php';
 $root=dirname(__DIR__);$read=static fn(string $p):string=>(string)file_get_contents($root.'/'.$p);
 $customers=$read('app/views/customers.php');$helpers=$read('app/core/shipments.php');$css=$read('public/assets/app.css');$shipments=$read('app/views/shipments.php');
 $needles=[
@@ -11,7 +12,7 @@ $needles=[
     ['@media(min-width:900px){','fixed table layouts are constrained to desktop media query','css'],
     ["t('pallets_qty_short')",'shipment list uses compact Pal. · Qty heading','shipments'],
 ];
-foreach($needles as [$needle,$label,$sourceKey]){$source=match($sourceKey){'customers'=>$customers,'helpers'=>$helpers,'css'=>$css,'shipments'=>$shipments};$ok=str_contains($source,$needle);echo ($ok?'PASS ':'FAIL ').$label."\n";if(!$ok)exit(1);}
+foreach($needles as [$needle,$label,$sourceKey]){$source=match($sourceKey){'customers'=>$customers,'helpers'=>$helpers,'css'=>$css,'shipments'=>$shipments};$ok=src_has($source,$needle);echo ($ok?'PASS ':'FAIL ').$label."\n";if(!$ok)exit(1);}
 
 $customerWidths=[];$carrierWidths=[];
 if(preg_match_all('/\.customers-table\.has-actions th:nth-child\((\d+)\),\.customers-table\.has-actions td:nth-child\(\1\)\{width:(\d+)%[;}]/',$css,$m,PREG_SET_ORDER))foreach($m as $x)$customerWidths[(int)$x[1]]=(int)$x[2];

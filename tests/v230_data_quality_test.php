@@ -1,5 +1,6 @@
 <?php
 declare(strict_types=1);
+require_once __DIR__ . '/_source_match.php';
 /*
  * 2.3.0 data quality (V1-V5): server-side checks that used to rely on the browser or on the database.
  *  V1 consignee street, postcode/city and country required; gross weight above zero; net weight not above gross.
@@ -26,7 +27,7 @@ $base = ['company' => 'ACME BV', 'street' => 'Main 1', 'postcode_city' => '1000 
     'pallets' => '2', 'ctn' => '10', 'gross_kg' => '120.5', 'net_kg_manual' => '', 'goods' => 'Computer parts', 'instructions' => '',
     'planned_carrier' => '', 'sh_mode' => 'manual', 'manual_sh' => 'NL2612-0001', 'manual_reason' => 'Test shipment', 'crn' => [], 'po' => []];
 $errs = static function (array $over) use ($base): array { $r = validate_shipment(array_replace($base, $over)); return $r['errors'] ?? $r[0] ?? []; };
-$has = static fn(array $e, string $needle): bool => (bool)array_filter($e, static fn($m) => str_contains((string)$m, $needle));
+$has = static fn(array $e, string $needle): bool => (bool)array_filter($e, static fn($m) => src_has((string)$m, $needle));
 
 $ok = $errs([]);
 check('V1 baseline has no address or weight error', !$has($ok, 'is required') && !$has($ok, 'Gross weight') && !$has($ok, 'too long'));
@@ -47,7 +48,7 @@ check('V4 cartons over the column refused', in_array(t('err_qty'), $errs(['ctn' 
 $left = [];
 foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator($root . '/app', FilesystemIterator::SKIP_DOTS)) as $f) {
     if ($f->getExtension() !== 'php' || str_ends_with($f->getPathname(), 'core/bootstrap.php')) continue;
-    if (str_contains((string)file_get_contents($f->getPathname()), "DateTimeZone('Europe/Amsterdam')")) $left[] = $f->getFilename();
+    if (src_has((string)file_get_contents($f->getPathname()), "DateTimeZone('Europe/Amsterdam')")) $left[] = $f->getFilename();
 }
 check('V2 no hardcoded Europe/Amsterdam outside bootstrap: ' . implode(',', $left), $left === []);
 date_default_timezone_set('Europe/Lisbon');
@@ -56,13 +57,13 @@ date_default_timezone_set('Europe/Amsterdam');
 
 // V3: the lock is in save_shipment and the correction form posts both values
 $core = (string)file_get_contents($root . '/app/core/shipments.php');
-check('V3 save_shipment compares expected_rev and expected_change', str_contains($core, "\$d['expected_rev']") && str_contains($core, "\$d['expected_change']") && str_contains($core, "err_correction_conflict"));
+check('V3 save_shipment compares expected_rev and expected_change', src_has($core, "\$d['expected_rev']") && src_has($core, "\$d['expected_change']") && src_has($core, "err_correction_conflict"));
 $form = (string)file_get_contents($root . '/app/views/new.php');
-check('V3 correction form posts expected_rev and expected_change', str_contains($form, 'name="expected_rev"') && str_contains($form, 'name="expected_change"'));
+check('V3 correction form posts expected_rev and expected_change', src_has($form, 'name="expected_rev"') && src_has($form, 'name="expected_change"'));
 $msg = t('err_correction_conflict', ['user' => 'Ana', 'time' => '04-12-2026 10:00']);
-check('V3 conflict message names user and time', str_contains($msg, 'Ana') && str_contains($msg, '04-12-2026 10:00'));
+check('V3 conflict message names user and time', src_has($msg, 'Ana') && src_has($msg, '04-12-2026 10:00'));
 
 // V5: the Shipments filter only accepts real calendar dates
 $view = (string)file_get_contents($root . '/app/views/shipments.php');
-check('V5 shipments view validates dates with checkdate', str_contains($view, 'checkdate(') && str_contains($view, '$dateFrom=$validYmd($dateFrom)'));
+check('V5 shipments view validates dates with checkdate', src_has($view, 'checkdate(') && src_has($view, '$dateFrom=$validYmd($dateFrom)'));
 exit($fail ? 1 : 0);

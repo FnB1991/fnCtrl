@@ -1,5 +1,6 @@
 <?php
 declare(strict_types=1);
+require_once __DIR__ . '/_source_match.php';
 /*
  * 2.2.2: CMR corrections without a free-text reason, decided by what actually changed, plus the two new opt-in
  * permissions for choosing another responsible user (shipments.assign_responsible, loading.assign_responsible).
@@ -75,7 +76,7 @@ check('planned only: planned fields updated (cleared date becomes NULL, plate up
 check('planned only: references not rewritten', v222_count("SELECT COUNT(*) FROM shipment_refs WHERE sh='$sh'") === $refsBefore);
 $ev = $pdo->query("SELECT * FROM history WHERE sh='$sh' ORDER BY id DESC LIMIT 1")->fetch(PDO::FETCH_ASSOC);
 check('planned only: one "Planned transport updated" event, no "Correction"', $ev['event_type'] === 'Planned transport updated' && v222_count("SELECT COUNT(*) FROM history WHERE sh='$sh' AND event_type='Correction'") === 0 && (int)$ev['revision'] === 1);
-check('planned only: details list each field old -> new', str_contains((string)$ev['details'], 'Planned driver: J. de Vries → M. Dubois') && str_contains((string)$ev['details'], 'Planned trailer plate: — → OR-45-XY') && str_contains((string)$ev['details'], 'Planned pickup date: 2026-12-03 → —') && !str_contains((string)$ev['details'], 'truck plate'));
+check('planned only: details list each field old -> new', src_has((string)$ev['details'], 'Planned driver: J. de Vries → M. Dubois') && src_has((string)$ev['details'], 'Planned trailer plate: — → OR-45-XY') && src_has((string)$ev['details'], 'Planned pickup date: 2026-12-03 → —') && !str_contains((string)$ev['details'], 'truck plate'));
 $prev = json_decode((string)$ev['previous_value'], true); $new = json_decode((string)$ev['new_value'], true);
 check('planned only: history before/after carry the four planned fields', ($prev['planned_driver_name'] ?? null) === 'J. de Vries' && ($new['planned_driver_name'] ?? null) === 'M. Dubois' && array_key_exists('planned_pickup_date', $new));
 check('planned only: recorded by the signed-in user', $ev['user_login'] === 'joao' && $row['last_change_by'] === 'joao');
@@ -87,13 +88,13 @@ $row = v222_row($sh);
 check('printed: saved without error, not flagged as planned-only', $err === '' && ($GLOBALS['FN_LAST_CORRECTION_KIND'] ?? 'x') === '');
 check('printed: revision + 1 and CMR date = today', (int)$row['rev'] === 2 && $row['cmr_date'] === $today && $row['planned_carrier'] === 'Southline Transport');
 $ev = $pdo->query("SELECT * FROM history WHERE sh='$sh' AND event_type='Correction' ORDER BY id DESC LIMIT 1")->fetch(PDO::FETCH_ASSOC);
-check('printed: "Correction" event with the diff instead of a reason', is_array($ev) && (int)$ev['revision'] === 2 && str_contains((string)$ev['details'], 'Shipment corrected: Planned carrier: Northline Freight B.V. → Southline Transport') && str_contains((string)$ev['details'], 'Planned truck plate: 12-ABC-3 → 99-XYZ-9') && !str_contains((string)$ev['details'], 'Reason:'));
+check('printed: "Correction" event with the diff instead of a reason', is_array($ev) && (int)$ev['revision'] === 2 && src_has((string)$ev['details'], 'Shipment corrected: Planned carrier: Northline Freight B.V. → Southline Transport') && src_has((string)$ev['details'], 'Planned truck plate: 12-ABC-3 → 99-XYZ-9') && !str_contains((string)$ev['details'], 'Reason:'));
 
 // 4. references and quantities are printed fields too
 $base2 = array_merge($base, ['planned_carrier' => 'Southline Transport', 'planned_truck_plate' => '99-XYZ-9']);
 check('printed: changing the reference is a full correction', v222_try(array_merge($base2, ['crn' => [1 => '2611NNR370022']]), $sh) === '' && (int)v222_row($sh)['rev'] === 3);
 $ev = $pdo->query("SELECT details FROM history WHERE sh='$sh' AND event_type='Correction' ORDER BY id DESC LIMIT 1")->fetchColumn();
-check('printed: reference diff shown', str_contains((string)$ev, 'References: 2611NNR370021 → 2611NNR370022'));
+check('printed: reference diff shown', src_has((string)$ev, 'References: 2611NNR370021 → 2611NNR370022'));
 $base3 = array_merge($base2, ['crn' => [1 => '2611NNR370022']]);
 check('printed: changing the gross weight is a full correction', v222_try(array_merge($base3, ['gross_kg' => '101']), $sh) === '' && (int)v222_row($sh)['rev'] === 4);
 check('printed: 101 vs 101.00 is not a change', v222_try(array_merge($base3, ['gross_kg' => '101.00']), $sh) === t('err_correction_no_changes'));
@@ -135,21 +136,21 @@ $dialog = (string)file_get_contents("$root/app/views/user-dialog.php");
 $newView = (string)file_get_contents("$root/app/views/new.php");
 $scanView = (string)file_get_contents("$root/app/views/loading-scan.php");
 $shipments = (string)file_get_contents("$root/app/core/shipments.php");
-check('catalog: both permissions listed after their parent', str_contains($auth, "'shipments.create','shipments.assign_responsible'") && str_contains($auth, "'loading.confirm','loading.assign_responsible'"));
-check('defaults: *.assign_responsible denied for non-admin roles', str_contains($auth, "if (str_ends_with(\$perm, '.assign_responsible')) return false;"));
-check('dependencies: shipments.create and loading.confirm', str_contains($auth, "if (\$perm === 'shipments.assign_responsible') return ['shipments.create'];") && str_contains($auth, "if (\$perm === 'loading.assign_responsible') return ['loading.confirm'];"));
-check('role matrix and user dialog: both permissions in their groups', substr_count($users . $dialog, "'shipments.create','shipments.assign_responsible'") === 2 && substr_count($users . $dialog, "'loading.confirm','loading.assign_responsible'") === 2);
-check('licence: both are write permissions (read-only licence removes them)', str_contains($license, "'shipments.assign_responsible'") && str_contains($license, "'loading.assign_responsible'"));
-check('migration 028: both permissions seeded denied for every non-admin role, re-runnable', substr_count($mig, 'INSERT IGNORE INTO role_permissions') === 2 && str_contains($mig, "'shipments.assign_responsible', 0 FROM roles WHERE `key` <> 'admin'") && str_contains($mig, "'loading.assign_responsible', 0 FROM roles WHERE `key` <> 'admin'"));
+check('catalog: both permissions listed after their parent', src_has($auth, "'shipments.create','shipments.assign_responsible'") && src_has($auth, "'loading.confirm','loading.assign_responsible'"));
+check('defaults: *.assign_responsible denied for non-admin roles', src_has($auth, "if (str_ends_with(\$perm, '.assign_responsible')) return false;"));
+check('dependencies: shipments.create and loading.confirm', src_has($auth, "if (\$perm === 'shipments.assign_responsible') return ['shipments.create'];") && src_has($auth, "if (\$perm === 'loading.assign_responsible') return ['loading.confirm'];"));
+check('role matrix and user dialog: both permissions in their groups', src_count($users . $dialog, "'shipments.create','shipments.assign_responsible'") === 2 && src_count($users . $dialog, "'loading.confirm','loading.assign_responsible'") === 2);
+check('licence: both are write permissions (read-only licence removes them)', src_has($license, "'shipments.assign_responsible'") && src_has($license, "'loading.assign_responsible'"));
+check('migration 028: both permissions seeded denied for every non-admin role, re-runnable', src_count($mig, 'INSERT IGNORE INTO role_permissions') === 2 && src_has($mig, "'shipments.assign_responsible', 0 FROM roles WHERE `key` <> 'admin'") && src_has($mig, "'loading.assign_responsible', 0 FROM roles WHERE `key` <> 'admin'"));
 foreach (['en', 'pt', 'nl'] as $lang) {
     $L = require "$root/lang/$lang.php";
     check("lang $lang: permission labels, no-change error and new history event", !empty($L['perm_shipments_assign_responsible']) && !empty($L['perm_loading_assign_responsible']) && !empty($L['err_correction_no_changes']) && !empty($L['event_planned_transport_updated']) && !isset($L['correction_reason']) && !isset($L['err_correction_reason']));
 }
 check('correction form: no reason field any more', !str_contains($newView, 'correction_reason'));
-check('correction form: planned-only save goes to the shipment page with its own message instead of printing', str_contains($newView, "\$plannedOnly=(\$GLOBALS['FN_LAST_CORRECTION_KIND']??'')==='planned'") && str_contains($newView, "if(\$plannedOnly){flash('ok',\$savedMessage);redirect(app_url('detail',['sh'=>\$sh]));}"));
+check('correction form: planned-only save goes to the shipment page with its own message instead of printing', src_has($newView, "\$plannedOnly=(\$GLOBALS['FN_LAST_CORRECTION_KIND']??'')==='planned'") && src_has($newView, "if(\$plannedOnly){flash('ok',\$savedMessage);redirect(app_url('detail',['sh'=>\$sh]));}"));
 check('server: no reason validation any more', !str_contains($shipments, 'correction_reason') && !str_contains($shipments, 'err_correction_reason'));
-check('scan confirmation: Loaded by picker behind loading.assign_responsible', str_contains($scanView, "actor_may_assign_responsible(\$u,'loading.assign_responsible')") && str_contains($scanView, '<select name="responsible">'));
-check('history views label the new event', str_contains((string)file_get_contents("$root/app/core/history_text.php"), "'Planned transport updated'=>'event_planned_transport_updated'") && str_contains((string)file_get_contents("$root/app/views/detail.php"), "history_event_label("));
+check('scan confirmation: Loaded by picker behind loading.assign_responsible', src_has($scanView, "actor_may_assign_responsible(\$u,'loading.assign_responsible')") && src_has($scanView, '<select name="responsible">'));
+check('history views label the new event', src_has((string)file_get_contents("$root/app/core/history_text.php"), "'Planned transport updated'=>'event_planned_transport_updated'") && src_has((string)file_get_contents("$root/app/views/detail.php"), "history_event_label("));
 
 echo $fail ? "v222_correction_diff: $fail failed checks\n" : "v222_correction_diff: all checks passed\n";
 exit($fail ? 1 : 0);

@@ -1,6 +1,7 @@
 <?php
 declare(strict_types=1);
 
+require_once __DIR__ . '/_source_match.php';
 /**
  * Render smoke test for the views touched by fnControl 1.1.0-pl2.
  * Uses a deterministic PDO-compatible in-memory fixture; no production DB is opened.
@@ -10,8 +11,8 @@ class Pl2FakeStatement extends PDOStatement {
     public function __construct(private string $sql) {}
     public function execute(?array $params = null): bool { $this->params = $params ?? []; return true; }
     public function fetchAll(int $mode = PDO::FETCH_DEFAULT, mixed ...$args): array {
-        if ($mode === PDO::FETCH_COLUMN && str_contains($this->sql, 'FROM carriers')) return ['DHL'];
-        if (str_contains($this->sql, 'SELECT s.*,GROUP_CONCAT')) {
+        if ($mode === PDO::FETCH_COLUMN && src_has($this->sql, 'FROM carriers')) return ['DHL'];
+        if (src_has($this->sql, 'SELECT s.*,GROUP_CONCAT')) {
             return [[
                 'sh'=>'NL2611700016','rev'=>0,'company'=>'Example Customer BV','country_iso'=>'NL',
                 'crns'=>'CRN-123456','cmr_status'=>'Cancelled','loading_status'=>'Pending',
@@ -19,16 +20,16 @@ class Pl2FakeStatement extends PDOStatement {
                 'planned_carrier'=>'DHL','loaded_carrier'=>'','gross_kg'=>'120.00'
             ]];
         }
-        if (str_contains($this->sql, 'SELECT printed_at,loaded_at FROM shipments')) {
+        if (src_has($this->sql, 'SELECT printed_at,loaded_at FROM shipments')) {
             return [['printed_at'=>gmdate('Y-m-d H:i:s'),'loaded_at'=>null]];
         }
-        if (str_contains($this->sql, 'SELECT sh,company,cmr_status,loading_status,pallets,ctn FROM shipments')) {
+        if (src_has($this->sql, 'SELECT sh,company,cmr_status,loading_status,pallets,ctn FROM shipments')) {
             return [[
                 'sh'=>'NL2611700016','company'=>'Example Customer BV','cmr_status'=>'Cancelled',
                 'loading_status'=>'Pending','pallets'=>2,'ctn'=>13
             ]];
         }
-        if (str_contains($this->sql, 'FROM cmr_fields')) {
+        if (src_has($this->sql, 'FROM cmr_fields')) {
             $fields = [];
             foreach ([
                 ['g_l3',21.1,130.6,36.1,4.0,'Arial 9pt',9,'left'],
@@ -46,36 +47,36 @@ class Pl2FakeStatement extends PDOStatement {
             }
             return $fields;
         }
-        if (str_contains($this->sql, 'TIMESTAMPDIFF(DAY,printed_at')) return [];
-        if (str_contains($this->sql, 'GROUP BY loading_status')) return [['loading_status' => 'Pending', 'n' => 3], ['loading_status' => 'Partial', 'n' => 1]]; // RX-06
-        if (str_contains($this->sql, 'SELECT company,COUNT(*) shipments')) {
+        if (src_has($this->sql, 'TIMESTAMPDIFF(DAY,printed_at')) return [];
+        if (src_has($this->sql, 'GROUP BY loading_status')) return [['loading_status' => 'Pending', 'n' => 3], ['loading_status' => 'Partial', 'n' => 1]]; // RX-06
+        if (src_has($this->sql, 'SELECT company,COUNT(*) shipments')) {
             return [['company'=>'Example Customer BV','shipments'=>4,'pallets'=>8]];
         }
-        if (str_contains($this->sql, 'SELECT carrier,COUNT(*) shipments')) {
+        if (src_has($this->sql, 'SELECT carrier,COUNT(*) shipments')) {
             return [['carrier'=>'DHL','shipments'=>3,'pallets'=>6]];
         }
-        if (str_contains($this->sql, 'FROM customers')) {
+        if (src_has($this->sql, 'FROM customers')) {
             return [['id'=>1,'company'=>'Example Customer BV','street'=>'Street 1','postcode_city'=>'Eindhoven','country'=>'Netherlands','country_iso'=>'NL','active'=>1]];
         }
-        if (str_contains($this->sql, 'FROM carriers')) {
+        if (src_has($this->sql, 'FROM carriers')) {
             return [['id'=>1,'name'=>'DHL','contact'=>'Ops','phone'=>'123','email'=>'ops@example.test','notes'=>'','active'=>1]];
         }
-        if (str_contains($this->sql, 'FROM users WHERE deleted_at IS NULL ORDER BY') || str_contains($this->sql, 'FROM users ORDER BY')) {
+        if (src_has($this->sql, 'FROM users WHERE deleted_at IS NULL ORDER BY') || src_has($this->sql, 'FROM users ORDER BY')) {
             return [['id'=>2,'login'=>'warehouse-op','display_name'=>'Warehouse Operator','role'=>'operator','active'=>1,'last_login_at'=>null]];
         }
-        if (str_contains($this->sql, 'FROM history')) return [];
-        if (str_contains($this->sql, 'FROM pallets')) return [];
+        if (src_has($this->sql, 'FROM history')) return [];
+        if (src_has($this->sql, 'FROM pallets')) return [];
         return [];
     }
     public function fetch(int $mode = PDO::FETCH_DEFAULT, int $cursorOrientation = PDO::FETCH_ORI_NEXT, int $cursorOffset = 0): mixed {
         // RX-06: the dashboard reads the month and today counts in one row
-        if (str_contains($this->sql, 'month_n')) return ['month_n' => 2, 'month_p' => 2, 'today_n' => 2, 'today_p' => 2];
+        if (src_has($this->sql, 'month_n')) return ['month_n' => 2, 'month_p' => 2, 'today_n' => 2, 'today_p' => 2];
         return false;
     }
     public function fetchColumn(int $column = 0): mixed {
-        if (str_contains($this->sql, "loading_status='Pending'")) return 3;
-        if (str_contains($this->sql, "loading_status='Partial'")) return 1;
-        if (str_contains($this->sql, "loading_status='Loaded'")) return 2;
+        if (src_has($this->sql, "loading_status='Pending'")) return 3;
+        if (src_has($this->sql, "loading_status='Partial'")) return 1;
+        if (src_has($this->sql, "loading_status='Loaded'")) return 2;
         return 2;
     }
 }
@@ -205,23 +206,23 @@ if ($view==='dashboard') {
         $cmd=escapeshellarg(PHP_BINARY).' '.escapeshellarg(__FILE__).' '.escapeshellarg($name);
         exec($cmd.' 2>&1',$lines,$code);
         $html=implode("\n",$lines); $lines=[];
-        $ok=$code===0 && str_contains($html,'<!doctype html>');
-        if($name==='shipments') $ok=$ok && str_contains($html,'class="pill cancelled">Cancelled</span>') && !preg_match('/class="pill pending">Pending<\/span>/',$html);
-        if($name==='detail') $ok=$ok && str_contains($html,'detail-kpi-pill">Cancelled</span>') && !str_contains($html,'detail-kpi-pill">Pending</span>') && str_contains($html,'<strong>120 kg</strong>'); // v2.2.3 (D6): statuses as list pills, compact weight
-        if($name==='dashboard') $ok=$ok && str_contains($html,'class="pill cancelled">Cancelled</span>') && !preg_match('/class="pill pending">Pending<\/span>/',$html);
-        if($name==='customers') $ok=$ok && str_contains($html,'Example Customer BV');
-        if($name==='carriers') $ok=$ok && str_contains($html,'DHL');
-        if($name==='users') $ok=$ok && str_contains($html,'Warehouse Operator');
-        if($name==='new') $ok=$ok && str_contains($html,'shipment-form')
-            && str_contains($html,'data-cmr-bind="g_l3"')
-            && str_contains($html,'data-cmr-bind="g_desc"')
+        $ok=$code===0 && src_has($html,'<!doctype html>');
+        if($name==='shipments') $ok=$ok && src_has($html,'class="pill cancelled">Cancelled</span>') && !preg_match('/class="pill pending">Pending<\/span>/',$html);
+        if($name==='detail') $ok=$ok && src_has($html,'detail-kpi-pill">Cancelled</span>') && !str_contains($html,'detail-kpi-pill">Pending</span>') && src_has($html,'<strong>120 kg</strong>'); // v2.2.3 (D6): statuses as list pills, compact weight
+        if($name==='dashboard') $ok=$ok && src_has($html,'class="pill cancelled">Cancelled</span>') && !preg_match('/class="pill pending">Pending<\/span>/',$html);
+        if($name==='customers') $ok=$ok && src_has($html,'Example Customer BV');
+        if($name==='carriers') $ok=$ok && src_has($html,'DHL');
+        if($name==='users') $ok=$ok && src_has($html,'Warehouse Operator');
+        if($name==='new') $ok=$ok && src_has($html,'shipment-form')
+            && src_has($html,'data-cmr-bind="g_l3"')
+            && src_has($html,'data-cmr-bind="g_desc"')
             && !str_contains($html,'data-cmr-bind="g_v3"')
             && !str_contains($html,'data-cmr-bind="g_u3"')
-            && str_contains($html,'font-weight:700');
-        if($name==='customers') $ok=$ok && str_contains($html,'assets/customers.js?v=fixture');
-        if($name==='shipments') $ok=$ok && str_contains($html,'assets/shipments.js?v=fixture');
-        if($name==='new') $ok=$ok && str_contains($html,'assets/shipment-form.js?v=fixture');
-        if($name==='password') $ok=$ok && str_contains($html,'autocomplete="current-password"') && str_contains($html,'autocomplete="new-password"');
+            && src_has($html,'font-weight:700');
+        if($name==='customers') $ok=$ok && src_has($html,'assets/customers.js?v=fixture');
+        if($name==='shipments') $ok=$ok && src_has($html,'assets/shipments.js?v=fixture');
+        if($name==='new') $ok=$ok && src_has($html,'assets/shipment-form.js?v=fixture');
+        if($name==='password') $ok=$ok && src_has($html,'autocomplete="current-password"') && src_has($html,'autocomplete="new-password"');
         echo ($ok?'PASS ':'FAIL ').$name.' view executed with simulated PDO; rendered fixture data checked'."\n";
         if(!$ok){$failed[]=$name;echo substr($html,0,1600)."\n";}
     }

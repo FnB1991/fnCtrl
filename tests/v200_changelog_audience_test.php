@@ -1,5 +1,6 @@
 <?php
 declare(strict_types=1);
+require_once __DIR__ . '/_source_match.php';
 // v2.0.0: changelog items may carry an optional 'audience'=>'admin' tag (default 'user' when absent).
 // Non-admins see only user-facing items; admins see everything, including admin-only items and versions.
 $root = dirname(__DIR__);
@@ -71,11 +72,11 @@ $userHtml = render('operator');
 $adminHtml = render('admin');
 
 check('non-admin never sees the word "Licence" admin wording from 1.6.0', !str_contains($userHtml, 'two-column cards'));
-check('admin sees the 1.6.0 licence-page redesign text', str_contains($adminHtml, 'two-column cards'));
+check('admin sees the 1.6.0 licence-page redesign text', src_has($adminHtml, 'two-column cards'));
 check('non-admin does not see the online licence-check admin item', !str_contains($userHtml, 'automatic online licence check'));
-check('admin sees the online licence-check admin item', str_contains($adminHtml, 'automatic online licence check'));
-check('both audiences see the read-only mode user item from 1.5.0', str_contains($userHtml, 'read-only (view-only) mode') && str_contains($adminHtml, 'read-only (view-only) mode'));
-check('non-admin has strictly fewer rendered items than admin', substr_count($userHtml, '<li>') < substr_count($adminHtml, '<li>'));
-check('admin html contains no version with zero items (every version in $data has a card)', substr_count($adminHtml, '<section class="card changelog-version">') === count($data));
+check('admin sees the online licence-check admin item', src_has($adminHtml, 'automatic online licence check'));
+check('both audiences see the read-only mode user item from 1.5.0', src_has($userHtml, 'read-only (view-only) mode') && src_has($adminHtml, 'read-only (view-only) mode'));
+check('non-admin has strictly fewer rendered items than admin', src_count($userHtml, '<li>') < src_count($adminHtml, '<li>'));
+check('admin html contains no version with zero items (every version in $data has a card)', src_count($adminHtml, '<section class="card changelog-version">') === count($data));
 
 exit($fail ? 1 : 0);

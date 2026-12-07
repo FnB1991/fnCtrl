@@ -1,5 +1,6 @@
 <?php
 declare(strict_types=1);
+require_once __DIR__ . '/_source_match.php';
 /*
  * 2026-11-24: a first reference that follows the installation's learned format in shape (same block lengths/classes,
  * same date position) but not in the exact text of a literal block no longer blocks the shipment or falls through to
@@ -67,13 +68,13 @@ check('exact match: unaffected, SH from sh_from_reference() as before', $e1 === 
 [$e2, $r2, $sh2] = validate_shipment($base + ['crn' => [1 => '2611XYZ370099']]);
 check('same shape, different 3-letter code: accepted, SH from the tail (not from the disconnected sh_counters)', $e2 === [] && $sh2 === 'NL' . $today . '370099');
 [$e3, , $sh3] = validate_shipment($base + ['crn' => [1 => 'OLDFMT-123']]);
-check('genuinely different shape: still refused with the format/example message, SH left empty', count($e3) === 1 && str_contains($e3[0], 'manual SH') && $sh3 === '');
+check('genuinely different shape: still refused with the format/example message, SH left empty', count($e3) === 1 && src_has($e3[0], 'manual SH') && $sh3 === '');
 [$e4, , $sh4] = validate_shipment($base + ['crn' => [1 => 'ABC']]);
 check('no date at all: still refused, no crash', count($e4) === 1 && $sh4 === '');
 
 // 4) the fallback never produces a collision with the normal reference-mode exact-match SH for the same input,
 //    and both paths stay inside the save_shipment() uniqueness check (same "sh already exists" guard as before)
 $shipCode = (string)file_get_contents($root . '/app/core/shipments.php');
-check('save_shipment() still checks "sh already exists" for every path (fallback included -- no new bypass)', str_contains($shipCode, "if(\$editSh===null&&\$exists->fetchColumn())throw new RuntimeException(str_replace('{sh}',\$sh,t('err_sh_exists')))"));
+check('save_shipment() still checks "sh already exists" for every path (fallback included -- no new bypass)', src_has($shipCode, "if(\$editSh===null&&\$exists->fetchColumn())throw new RuntimeException(str_replace('{sh}',\$sh,t('err_sh_exists')))"));
 
 exit($fail ? 1 : 0);

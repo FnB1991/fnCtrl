@@ -1,5 +1,6 @@
 <?php
 declare(strict_types=1);
+require_once __DIR__ . '/_source_match.php';
 class TotpFlowStatement extends PDOStatement {
     private mixed $result=false;private int $affected=0;
     public function __construct(private TotpFlowPDO $db,private string $sql){}
@@ -20,9 +21,9 @@ class TotpFlowPDO extends PDO {
     public function inTransaction():bool{return $this->transaction;}
     public function run(string $sql,array $p):array{
         if(str_starts_with($sql,'SELECT * FROM users WHERE login=?')){return ['result'=>($this->user['login']===$p[0]?$this->user:false)];}
-        if(str_contains($sql,'SELECT id,login,display_name,role,active,must_change_pw,language,totp_secret_enc,totp_last_step FROM users')){return ['result'=>((int)$this->user['id']===(int)$p[0]?$this->user:false)];}
+        if(src_has($sql,'SELECT id,login,display_name,role,active,must_change_pw,language,totp_secret_enc,totp_last_step FROM users')){return ['result'=>((int)$this->user['id']===(int)$p[0]?$this->user:false)];}
         if(str_starts_with($sql,'SELECT id FROM trusted_devices')){foreach($this->devices as $d)if($d['user_id']===(int)$p[0]&&hash_equals($d['token_hash'],(string)$p[1])&&$d['expires']>time())return ['result'=>$d['id']];return ['result'=>false];}
-        if(str_starts_with($sql,'SELECT COUNT(*) FROM login_attempts')){$count=0;foreach($this->failures as $f){$match=true;if(str_contains($sql,'ip=? AND login=?'))$match=$f['ip']===$p[0]&&$f['login']===$p[1];elseif(str_contains($sql,'ip=?'))$match=$f['ip']===$p[0];elseif(str_contains($sql,'login=?'))$match=$f['login']===$p[0];if($match)$count++;}return ['result'=>$count];}
+        if(str_starts_with($sql,'SELECT COUNT(*) FROM login_attempts')){$count=0;foreach($this->failures as $f){$match=true;if(src_has($sql,'ip=? AND login=?'))$match=$f['ip']===$p[0]&&$f['login']===$p[1];elseif(src_has($sql,'ip=?'))$match=$f['ip']===$p[0];elseif(src_has($sql,'login=?'))$match=$f['login']===$p[0];if($match)$count++;}return ['result'=>$count];}
         if(str_starts_with($sql,'SELECT MAX(UNIX_TIMESTAMP(created_at))'))return ['result'=>time()];
         if(str_starts_with($sql,'INSERT INTO login_attempts')){$this->failures[]=['ip'=>$p[0],'login'=>$p[1],'success'=>(int)$p[2]];return ['affected'=>1];}
         if(str_starts_with($sql,'DELETE FROM login_attempts WHERE ip=?')){$this->failures=array_values(array_filter($this->failures,fn($f)=>!($f['ip']===$p[0]&&$f['login']===$p[1]&&$f['success']===0)));return ['affected'=>1];}

@@ -1,5 +1,6 @@
 <?php
 declare(strict_types=1);
+require_once __DIR__ . '/_source_match.php';
 $GLOBALS['T']=require dirname(__DIR__).'/lang/en.php';
 function t(string $key,array $vars=[]):string{return (string)($GLOBALS['T'][$key]??$key);}
 require dirname(__DIR__).'/app/core/totp.php';
@@ -11,5 +12,5 @@ if(totp_verify($secret,totp_code($secret,$step-1),$now)!==$step-1)throw new Runt
 if(totp_verify($secret,totp_code($secret,$step+1),$now)!==$step+1)throw new RuntimeException('Next-step window failed.');
 if(totp_verify($secret,totp_code($secret,$step),$now,$step)!==null)throw new RuntimeException('Anti-replay accepted a used step.');
 if(totp_verify($secret,'12345',$now)!==null)throw new RuntimeException('Accepted a malformed code.');
-$generated=totp_generate_secret();if(strlen(totp_base32_decode($generated))!==20||str_contains($generated,'='))throw new RuntimeException('Generated secret is not 20-byte unpadded Base32.');
+$generated=totp_generate_secret();if(strlen(totp_base32_decode($generated))!==20||src_has($generated,'='))throw new RuntimeException('Generated secret is not 20-byte unpadded Base32.');
 echo "PASS RFC 6238 SHA-1 vectors (6 digits), ±1 window, anti-replay, 20-byte Base32 secret\n";

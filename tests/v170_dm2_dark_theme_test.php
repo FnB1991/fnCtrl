@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+require_once __DIR__ . '/_source_match.php';
 /*
  * 1.7.0 DM-2 (dark mode, stage 2) — dark palette, active only under <html data-theme="dark">.
  *
@@ -362,7 +363,7 @@ function dm2_parse_rules(string $css, string $media = ''): array
     $n = strlen($css);
     $i = 0;
     while ($i < $n) {
-        $open = strpos($css, '{', $i);
+        $open = src_pos($css, '{', $i);
         if ($open === false) {
             break;
         }
@@ -428,8 +429,8 @@ function dm2_lum(array $c): float
 $css = (string)file_get_contents($root . '/public/assets/app.css');
 
 // ---- 1. one block, last in the file (BEGIN marker to end of file; the file ends with "}")
-$at = strpos($css, DM2_BEGIN);
-dm2_check('exactly one DM-2 block, from its BEGIN marker to the end of app.css, and the file ends with "}"', $at !== false && substr_count($css, DM2_BEGIN) === 1 && !str_contains($css, '1.7.0 DM-2 dark theme: END') && str_ends_with(rtrim($css), '}'));
+$at = src_pos($css, DM2_BEGIN);
+dm2_check('exactly one DM-2 block, from its BEGIN marker to the end of app.css, and the file ends with "}"', $at !== false && src_count($css, DM2_BEGIN) === 1 && !str_contains($css, '1.7.0 DM-2 dark theme: END') && str_ends_with(rtrim($css), '}'));
 $light = $at === false ? $css : substr($css, 0, $at);
 $block = $at === false ? '' : substr($css, $at);
 
@@ -483,7 +484,7 @@ $groupEnd = static function (string $text, int $from): int {
     }
     return -1;
 };
-$printAt = strpos($stripped, '@media print{');
+$printAt = src_pos($stripped, '@media print{');
 $printGroupsLast = false;
 if ($printAt !== false && ($e1 = $groupEnd($stripped, $printAt)) > 0) {
     $after = ltrim(substr($stripped, $e1));
@@ -544,7 +545,7 @@ foreach (array_unique(array_merge(array_keys($approved), array_keys($got))) as $
     }
 }
 dm2_check('the dark :root rule declares exactly the 125 approved variables with the approved values (Appendix A)', count(DM2_APPROVED) === 125 && $diff === [], implode(' | ', array_slice($diff, 0, 6)));
-$withVar = array_keys(array_filter($darkRoot, static fn (string $v): bool => str_contains($v, 'var(')));
+$withVar = array_keys(array_filter($darkRoot, static fn (string $v): bool => src_has($v, 'var(')));
 $unknown = array_diff(array_keys($darkRoot), array_keys($lightRaw));
 dm2_check('dark :root values are literal (no var()) and every declared variable exists in the light :root', $withVar === [] && $unknown === [], implode(', ', array_merge($withVar, $unknown)));
 
@@ -592,10 +593,10 @@ dm2_check('no other screen rule in the block', $unexpected === [], implode(' | '
 // ---- 10. literals kept, legacy colours absent
 $pinnedOk = true;
 foreach (DM2_PINNED as $p) {
-    $pinnedOk = $pinnedOk && str_contains($light, $p);
+    $pinnedOk = $pinnedOk && src_has($light, $p);
 }
 dm2_check('the two literals pinned by old tests are unchanged (Option A)', $pinnedOk);
-$forbidden = array_values(array_filter(DM2_FORBIDDEN, static fn (string $c): bool => str_contains(strtolower($css), $c)));
+$forbidden = array_values(array_filter(DM2_FORBIDDEN, static fn (string $c): bool => src_has(strtolower($css), $c)));
 dm2_check('no legacy purple forbidden by v126pl2 appears in app.css', $forbidden === [], implode(', ', $forbidden));
 
 // ---- 11. contrast of the design pairs, computed from the block's own values

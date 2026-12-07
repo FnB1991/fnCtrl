@@ -1,6 +1,7 @@
 <?php
 declare(strict_types=1);
 
+require_once __DIR__ . '/_source_match.php';
 /**
  * Verify that every literal t('key') call in app/ and public/ exists in all
  * supported languages, and that EN/PT/NL expose exactly the same key set.
@@ -64,14 +65,14 @@ foreach (['app', 'public'] as $directory) {
             continue;
         }
         $contents = file_get_contents($file->getPathname());
-        if ($contents === false || str_contains($contents, "\0")) {
+        if ($contents === false || src_has($contents, "\0")) {
             continue;
         }
         if (!preg_match_all($pattern, $contents, $matches, PREG_OFFSET_CAPTURE)) {
             continue;
         }
         foreach ($matches[2] as [$key, $offset]) {
-            $line = substr_count(substr($contents, 0, $offset), "\n") + 1;
+            $line = src_count(substr($contents, 0, $offset), "\n") + 1;
             $referenced[$key][] = $file->getPathname() . ':' . $line;
         }
     }

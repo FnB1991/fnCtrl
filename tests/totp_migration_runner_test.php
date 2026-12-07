@@ -1,5 +1,6 @@
 <?php
 declare(strict_types=1);
+require_once __DIR__ . '/_source_match.php';
 class TotpMigrationStatement extends PDOStatement {
     public array $rows=[];
     public function __construct(private TotpMigrationPDO $db,private string $sql){}
@@ -22,7 +23,7 @@ $before014=hash_file('sha256',dirname(__DIR__).'/sql/migrations/014_user_session
 $ran=run_pending_migrations();
 if($ran!==['015_totp_2fa.sql'])throw new RuntimeException('Runner did not select only 015: '.json_encode($ran));
 $statements=array_slice($GLOBALS['totp_migration_pdo']->execs,1);
-if(count($statements)!==4||!str_contains($statements[0],'ADD COLUMN IF NOT EXISTS')||!str_contains($statements[3],'CREATE TABLE IF NOT EXISTS trusted_devices'))throw new RuntimeException('Migration SQL was not executed through the real runner function.');
+if(count($statements)!==4||!src_has($statements[0],'ADD COLUMN IF NOT EXISTS')||!src_has($statements[3],'CREATE TABLE IF NOT EXISTS trusted_devices'))throw new RuntimeException('Migration SQL was not executed through the real runner function.');
 if(hash_file('sha256',dirname(__DIR__).'/sql/migrations/014_user_sessions_maintenance.sql')!==$before014)throw new RuntimeException('Migration 014 was modified.');
 if(($GLOBALS['totp_migration_pdo']->prepared[0]['params'][0]??'')!=='015_totp_2fa.sql')throw new RuntimeException('015 was not recorded by the runner.');
 echo "PASS migration runner contract: 015 applied, 014 unchanged, idempotent SQL clauses present\n";

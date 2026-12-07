@@ -1,5 +1,6 @@
 <?php
 declare(strict_types=1);
+require_once __DIR__ . '/_source_match.php';
 // v1.2.7-pl18: findings from the production queue after pl17 — duplicated house numbers and stale items of older runs.
 $root=dirname(__DIR__);$fail=0;
 function check(string $name,bool $ok):void{global $fail;echo ($ok?'PASS':'FAIL')." $name\n";if(!$ok)$fail++;}
@@ -49,7 +50,7 @@ check('OSM list containing the typed number (119) keeps 119',($r['suggestion']['
 $r=$v('Kerkstr. 6','2645 BR - Delfgauw','NL',['road'=>'Kerkstraat','house_number'=>'6','postcode'=>'2645 BR','city'=>'Delfgauw','country_code'=>'nl']);
 check('normal correction still works (Kerkstr. 6 -> Kerkstraat 6)',($r['differences']['street']['found']??'')==='Kerkstraat 6');
 $r=$v('Route 66 nr 6','2645 BR - Delfgauw','NL',['road'=>'Route 66 nr','house_number'=>'6','postcode'=>'2645 BR','city'=>'Delfgauw','country_code'=>'nl']);
-check('a number typed twice may appear twice',substr_count((string)$r['suggestion']['street'],'6')>=2);
+check('a number typed twice may appear twice',src_count((string)$r['suggestion']['street'],'6')>=2);
 
 // 2. stale items of an older run are superseded; same result reopens; rejected stays rejected
 $pdo->exec("INSERT INTO customers(id,company,street,postcode_city,country,country_iso) VALUES(1,'Old','Kerkstr. 1','2645 BR - Delfgauw','Netherlands','NL'),(2,'Clean','Markt 2','2645 BR - Delfgauw','Netherlands','NL'),(3,'Rej','Dorpstr. 3','2645 BR - Delfgauw','Netherlands','NL')");

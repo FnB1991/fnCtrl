@@ -1,5 +1,6 @@
 <?php
 declare(strict_types=1);
+require_once __DIR__ . '/_source_match.php';
 // v1.4.0-pl1: installer recipe (app/core/install.php) and command (bin/fncontrol-install.php).
 // Part 1: pure functions (checks, validation, temporary password, config.php, SQL splitting, atomic config write).
 // Part 2: install_run() order and refusals against a recording fake database (no MariaDB here; the real run is done
@@ -87,7 +88,7 @@ unlink($tmp . '/cfgtest.php');
 
 $st = install_sql_statements((string)file_get_contents($root . '/sql/schema.sql'));
 check('schema.sql splits into statements, none empty or comment-only', count($st) >= 15 && !array_filter($st, static fn($s) => trim($s) === '' || str_starts_with(ltrim($s), '--')));
-check('schema.sql statements include users and settings tables', (bool)array_filter($st, static fn($s) => str_contains($s, 'CREATE TABLE IF NOT EXISTS users')) && (bool)array_filter($st, static fn($s) => str_contains($s, 'CREATE TABLE IF NOT EXISTS settings')));
+check('schema.sql statements include users and settings tables', (bool)array_filter($st, static fn($s) => src_has($s, 'CREATE TABLE IF NOT EXISTS users')) && (bool)array_filter($st, static fn($s) => src_has($s, 'CREATE TABLE IF NOT EXISTS settings')));
 
 install_write_config($tmp, "<?php return ['x'=>1];\n");
 check('config.php written with mode 0640', is_file($tmp . '/config.php') && (fileperms($tmp . '/config.php') & 0777) === 0640);
@@ -106,15 +107,15 @@ $res = []; foreach ($procs as $i => $ph) { $res[$i] = trim((string)stream_get_co
 $winners = array_keys(array_filter($res, static fn($r) => $r === 'OK'));
 $final = require $race . '/config.php';
 check('concurrent writers: exactly one config.php written, never replaced (' . implode(',', $res) . ')', count($winners) === 1 && ($final['w'] ?? 0) === $winners[0] && glob($race . '/.config.php.*') === []);
-check('no in-place fallback: without hard links the installer refuses instead of publishing a partial config.php', !str_contains((string)file_get_contents($root . '/app/core/install.php'), 'fopen($path') && str_contains((string)file_get_contents($root . '/app/core/install.php'), "throw new RuntimeException(t('install_err_config_link'));"));
-check('config.php written without rename() (rename silently replaces on Linux)', !preg_match('/\brename\s*\(/', preg_replace('#/\*.*?\*/#s', '', (string)file_get_contents($root . '/app/core/install.php'))) && str_contains((string)file_get_contents($root . '/app/core/install.php'), '@link($tmp, $path)'));
+check('no in-place fallback: without hard links the installer refuses instead of publishing a partial config.php', !str_contains((string)file_get_contents($root . '/app/core/install.php'), 'fopen($path') && src_has((string)file_get_contents($root . '/app/core/install.php'), "throw new RuntimeException(t('install_err_config_link'));"));
+check('config.php written without rename() (rename silently replaces on Linux)', !preg_match('/\brename\s*\(/', preg_replace('#/\*.*?\*/#s', '', (string)file_get_contents($root . '/app/core/install.php'))) && src_has((string)file_get_contents($root . '/app/core/install.php'), '@link($tmp, $path)'));
 
 $created = install_prepare_storage($tmp);
 check('storage folders created, secrets 0700, others 0750', count($created) === count(FN_INSTALL_STORAGE) && (fileperms($tmp . '/storage/secrets') & 0777) === 0700 && (fileperms($tmp . '/storage/uploads') & 0777) === 0750);
 
 // ---- Part 2: install_run order and refusals ----
 $GLOBALS['FAKE']->tables = ['users'];
-$refused = false; try { install_run($tmp, $good, static fn($k) => null); } catch (RuntimeException $e) { $refused = str_contains($e->getMessage(), 'not empty'); }
+$refused = false; try { install_run($tmp, $good, static fn($k) => null); } catch (RuntimeException $e) { $refused = src_has($e->getMessage(), 'not empty'); }
 check('install_run refuses a database with tables, before doing anything', $refused && !array_filter($GLOBALS['LOG'], static fn($l) => str_starts_with($l, 'exec:')));
 
 $GLOBALS['FAKE']->tables = [];
@@ -137,13 +138,13 @@ check('order: tables -> CMR positions -> 009 data -> 001..009 recorded -> migrat
     && $pos('totp_key') < $pos('history:Installed'));
 check('1C.3b: the session sql_mode is read before any SQL is executed', $pos('sql_mode') >= 0 && $pos('sql_mode') < $pos('exec:'));
 $marked = array_values(array_filter($L, static fn($l) => str_starts_with($l, 'stmt:INSERT IGNORE INTO schema_migrations')));
-check('exactly the migrations 001..009 are recorded as part of schema.sql', count($marked) === count(glob($root . '/sql/migrations/00[1-9]_*.sql')) && !array_filter($marked, static fn($l) => str_contains($l, '"010_')));
+check('exactly the migrations 001..009 are recorded as part of schema.sql', count($marked) === count(glob($root . '/sql/migrations/00[1-9]_*.sql')) && !array_filter($marked, static fn($l) => src_has($l, '"010_')));
 $admin = $GLOBALS['ADMIN'] ?? [];
 check('admin created with the chosen login, name and language', ($admin[0] ?? '') === 'felipe.b' && ($admin[1] ?? '') === 'Felipe' && ($admin[4] ?? '') === 'pt');
 check('2.4.0: a generated temporary password must always be changed at first sign-in', ($admin[3] ?? null) === 1 && ($r['must_change'] ?? null) === true);
 check('admin password stored as a hash of the shown temporary password', isset($admin[2]) && password_verify($r['admin_password'], $admin[2]) && $admin[2] !== $r['admin_password']);
 $src = (string)file_get_contents($root . '/app/core/install.php');
-check('admin row: role admin, active, must-change flag bound (always 1 for a generated password)', str_contains($src, 'VALUES(?,?,?,"admin",1,?,?)') && str_contains($src, '$mustChange = $chosen ?'));
+check('admin row: role admin, active, must-change flag bound (always 1 for a generated password)', src_has($src, 'VALUES(?,?,?,"admin",1,?,?)') && src_has($src, '$mustChange = $chosen ?'));
 check('wizard pending, 2FA required, owner protected', ($GLOBALS['SETTINGS']['setup_wizard_pending'] ?? '') === '1' && ($GLOBALS['SETTINGS']['admin_2fa_required'] ?? '') === '1' && ($GLOBALS['SETTINGS']['protected_user_logins'] ?? '') === '["felipe.b"]');
 check('new installation starts with free references and sequential shipment numbers (v1.4.0-pl4)', ($GLOBALS['SETTINGS']['ref_config'] ?? '') === '{"mode":"sequential","segments":[],"extra":true,"examples":[]}');
 check('no demo data without --demo', !array_filter($L, static fn($l) => str_starts_with($l, 'shipment:')) && !isset($GLOBALS['SETTINGS']['demo_mode']));
@@ -173,32 +174,32 @@ $tryInstall = static function () use ($tmp, $good): ?Throwable {
 };
 file_put_contents($dataFile, $dataOriginal . "\nSHOW TABLES;\n");
 $e = $tryInstall();
-check('pre-analysis: unsupported SQL in a data migration stops the installer (MigrationSyntaxException naming the statement line)', $e instanceof MigrationSyntaxException && str_contains($e->getMessage(), 'line ') && str_contains($e->getMessage(), 'result set'));
+check('pre-analysis: unsupported SQL in a data migration stops the installer (MigrationSyntaxException naming the statement line)', $e instanceof MigrationSyntaxException && src_has($e->getMessage(), 'line ') && src_has($e->getMessage(), 'result set'));
 check('pre-analysis: no schema statement and no data migration statement executed', $noSqlRun());
 unlink($dataFile);
 $e = $tryInstall();
-check('missing data migration file: refused with the file name', $e instanceof RuntimeException && str_contains($e->getMessage(), 'sql/migrations/' . FN_INSTALL_DATA_MIGRATIONS[0]));
+check('missing data migration file: refused with the file name', $e instanceof RuntimeException && src_has($e->getMessage(), 'sql/migrations/' . FN_INSTALL_DATA_MIGRATIONS[0]));
 check('missing data migration file: no SQL statement executed', $noSqlRun());
 mkdir($dataFile);
 $e = $tryInstall();
-check('data migration path that is not a regular file (a folder, file_get_contents would return ""): refused', $e instanceof RuntimeException && str_contains($e->getMessage(), FN_INSTALL_DATA_MIGRATIONS[0]));
+check('data migration path that is not a regular file (a folder, file_get_contents would return ""): refused', $e instanceof RuntimeException && src_has($e->getMessage(), FN_INSTALL_DATA_MIGRATIONS[0]));
 check('folder instead of the data migration file: no SQL statement executed', $noSqlRun());
 rmdir($dataFile);
 file_put_contents($tmp . '/linked-target.sql', $dataOriginal); // a valid SQL file elsewhere, reached through a link
 symlink($tmp . '/linked-target.sql', $dataFile);
 $e = $tryInstall();
-check('data migration path that is a symbolic link (to a valid SQL file): refused, no SQL statement executed', $e instanceof RuntimeException && str_contains($e->getMessage(), FN_INSTALL_DATA_MIGRATIONS[0]) && $noSqlRun());
+check('data migration path that is a symbolic link (to a valid SQL file): refused, no SQL statement executed', $e instanceof RuntimeException && src_has($e->getMessage(), FN_INSTALL_DATA_MIGRATIONS[0]) && $noSqlRun());
 unlink($dataFile);
 unlink($tmp . '/linked-target.sql');
 file_put_contents($dataFile, $dataOriginal);
 rename($tmp . '/sql/schema.sql', $tmp . '/sql/schema.sql.away');
 $e = $tryInstall();
-check('missing schema.sql: refused with the file name, no SQL statement executed', $e instanceof RuntimeException && str_contains($e->getMessage(), 'sql/schema.sql') && $noSqlRun());
+check('missing schema.sql: refused with the file name, no SQL statement executed', $e instanceof RuntimeException && src_has($e->getMessage(), 'sql/schema.sql') && $noSqlRun());
 rename($tmp . '/sql/schema.sql.away', $tmp . '/sql/schema.sql');
 if (function_exists('posix_geteuid') && posix_geteuid() !== 0) {
     chmod($dataFile, 0000);
     $e = $tryInstall();
-    check('unreadable data migration file: refused, no SQL statement executed', $e instanceof RuntimeException && str_contains($e->getMessage(), FN_INSTALL_DATA_MIGRATIONS[0]) && $noSqlRun());
+    check('unreadable data migration file: refused, no SQL statement executed', $e instanceof RuntimeException && src_has($e->getMessage(), FN_INSTALL_DATA_MIGRATIONS[0]) && $noSqlRun());
     chmod($dataFile, 0644);
 } else {
     echo "SKIP unreadable data migration file (running as root: read permission cannot be removed)\n";
@@ -218,7 +219,7 @@ if (extension_loaded('pdo_sqlite')) {
     $u2 = $lite->query("SELECT x_mm,y_mm FROM cmr_fields WHERE field_key='g_u2'")->fetch(PDO::FETCH_NUM);
     check('CSV alone lacks g_u2 (why 009 data must run)', $hadBefore === 0);
     check('after the 009 data: g_u2 ("Carton(s)") present at 72.3/126.6 like an updated installation', is_array($u2) && abs((float)$u2[0] - 72.3) < 0.01 && abs((float)$u2[1] - 126.6) < 0.01);
-    check('documents.php prints g_u2, so the field must exist', str_contains((string)file_get_contents($root . '/app/core/documents.php'), "'g_u2'=>"));
+    check('documents.php prints g_u2, so the field must exist', src_has((string)file_get_contents($root . '/app/core/documents.php'), "'g_u2'=>"));
 } else {
     echo "SKIP CMR fields SQLite check (pdo_sqlite not available)\n";
 }
@@ -226,14 +227,14 @@ if (extension_loaded('pdo_sqlite')) {
 // ---- Part 3: command line and texts ----
 $cli = $root . '/bin/fncontrol-install.php';
 exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg($cli) . ' --db-pass=secret 2>&1', $o1, $c1);
-check('command refuses --db-pass (exit 1, explains why)', $c1 === 1 && str_contains(implode("\n", $o1), 'shell history'));
+check('command refuses --db-pass (exit 1, explains why)', $c1 === 1 && src_has(implode("\n", $o1), 'shell history'));
 exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg($cli) . ' --help 2>&1', $o2, $c2);
-check('command --help works without config.php', $c2 === 0 && str_contains(implode("\n", $o2), 'FNCONTROL_DB_PASS'));
+check('command --help works without config.php', $c2 === 0 && src_has(implode("\n", $o2), 'FNCONTROL_DB_PASS'));
 $cliSrc = (string)file_get_contents($cli);
-check('command refuses when it cannot confirm the user (no posix)', str_contains($cliSrc, "if (!function_exists('posix_geteuid')) \$fail(t('install_err_posix'));") && in_array('posix', FN_INSTALL_EXTENSIONS, true));
-check('command always refuses root (no override option)', str_contains($cliSrc, 'if (posix_geteuid() === 0) {') && str_contains($cliSrc, "\$fail(t('install_err_root')); }") && !str_contains($cliSrc, 'allow-root'));
-check('command writes config.php only after install_run succeeded', strpos($cliSrc, 'install_run(') < strpos($cliSrc, 'install_write_config('));
-check('command is CLI only', str_contains($cliSrc, "if (PHP_SAPI !== 'cli') { http_response_code(404);"));
+check('command refuses when it cannot confirm the user (no posix)', src_has($cliSrc, "if (!function_exists('posix_geteuid')) \$fail(t('install_err_posix'));") && in_array('posix', FN_INSTALL_EXTENSIONS, true));
+check('command always refuses root (no override option)', src_has($cliSrc, 'if (posix_geteuid() === 0) {') && src_has($cliSrc, "\$fail(t('install_err_root')); }") && !str_contains($cliSrc, 'allow-root'));
+check('command writes config.php only after install_run succeeded', src_pos($cliSrc, 'install_run(') < src_pos($cliSrc, 'install_write_config('));
+check('command is CLI only', src_has($cliSrc, "if (PHP_SAPI !== 'cli') { http_response_code(404);"));
 
 $keys = [];
 foreach (['app/core/install.php', 'bin/fncontrol-install.php', 'app/views/setup.php'] as $f) {

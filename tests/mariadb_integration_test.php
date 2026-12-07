@@ -1,6 +1,7 @@
 <?php
 declare(strict_types=1);
 
+require_once __DIR__ . '/_source_match.php';
 /*
  * TST-02 / DB-01: integration test against a REAL MariaDB/MySQL server, with independent connections (one process per
  * connection, tests/support/mariadb_worker.php). The SQLite doubles used elsewhere cannot show that GET_LOCK, row locks
@@ -255,7 +256,7 @@ check('history: every write recorded', (int)$pdo->query('SELECT COUNT(*) FROM hi
 // DB-02: history stays append-only on the real server, and the daily housekeeping does not try to prune it
 $historyCount = (int)$pdo->query('SELECT COUNT(*) FROM history')->fetchColumn();
 $deleteRefused = false;
-try { $pdo->exec("DELETE FROM history WHERE event_type='Installed'"); } catch (PDOException $e) { $deleteRefused = str_contains($e->getMessage(), 'append-only'); }
+try { $pdo->exec("DELETE FROM history WHERE event_type='Installed'"); } catch (PDOException $e) { $deleteRefused = src_has($e->getMessage(), 'append-only'); }
 check('history: the append-only trigger refuses DELETE', $deleteRefused);
 $hk = fnit_run($root, $cfgA, 'housekeeping');
 check('housekeeping runs on MariaDB and keeps every history row', ($hk['ok'] ?? false) && (int)($hk['result'] ?? -1) >= $historyCount, json_encode($hk));

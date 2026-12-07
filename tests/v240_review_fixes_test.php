@@ -1,5 +1,6 @@
 <?php
 declare(strict_types=1);
+require_once __DIR__ . '/_source_match.php';
 /*
  * 2.4.0: fixes from the 2.3.0 bug/UX review.
  *  H1 a parked customer review belongs to one form and is never shown on, or applied to, another shipment.
@@ -50,41 +51,41 @@ foreach (['en', 'pt', 'nl'] as $lang) {
 }
 check('L9 csv_unescape_cell removes the formula guard', csv_unescape_cell("'+31 20 123 4567") === '+31 20 123 4567' && csv_unescape_cell("'=SUM(A1)") === '=SUM(A1)');
 check('L9 csv_unescape_cell leaves normal text alone', csv_unescape_cell("O'Brien Logistics") === "O'Brien Logistics" && csv_unescape_cell(null) === '');
-check('L9 carriers import uses the shared unescape', str_contains($read('app/views/carriers.php'), "array_map('csv_unescape_cell'"));
+check('L9 carriers import uses the shared unescape', src_has($read('app/views/carriers.php'), "array_map('csv_unescape_cell'"));
 
 // ---- H1 / L2 / M4 / L7: New CMR ---------------------------------------------------------------------------------
 $new = $read('app/views/new.php');
 check('H1 the parked review is gone: the save no longer calls the online services (2.5.0 background check), so it cannot be applied to another shipment', !str_contains($new, 'customer_verify_online(') && !str_contains($new, '$newCustomerReview'));
 check('H1 the parked review is no longer loaded from the session on every page', !str_contains($new, "if(isset(\$_SESSION['new_customer_verification']))\$newCustomerReview=\$_SESSION['new_customer_verification'];"));
-check('H1 (2.5.0) any parked review left from 2.4 is dropped on every load', str_contains($new, "unset(\$_SESSION['new_customer_verification']);") && !str_contains($new, "if(\$_SERVER['REQUEST_METHOD']!=='POST')unset(\$_SESSION['new_customer_verification']);"));
+check('H1 (2.5.0) any parked review left from 2.4 is dropped on every load', src_has($new, "unset(\$_SESSION['new_customer_verification']);") && !str_contains($new, "if(\$_SERVER['REQUEST_METHOD']!=='POST')unset(\$_SESSION['new_customer_verification']);"));
 check('H1 (2.5.0) no review choice is accepted on save any more', !str_contains($new, 'customer_verify_choice') && !str_contains($new, 'name="customer_verify_form"'));
-check('L2 the verified date and source are removed from the request', str_contains($new, "unset(\$_POST['customer_verified_at'],\$_POST['customer_verified_source']);"));
-check('M4 street and postcode/city are required on New CMR', str_contains($new, '<input name="street" value="<?=h((string)$values[\'street\'])?>" required>') && str_contains($new, '<input name="postcode_city" value="<?=h((string)$values[\'postcode_city\'])?>" required>'));
-check('L7 sequential mode asks for a reference instead of a manual SH', str_contains($read('public/assets/shipment-form.js'), 'waitingForRef') && str_contains($new, 'data-sh-enter-reference='));
+check('L2 the verified date and source are removed from the request', src_has($new, "unset(\$_POST['customer_verified_at'],\$_POST['customer_verified_source']);"));
+check('M4 street and postcode/city are required on New CMR', src_has($new, '<input name="street" value="<?=h((string)$values[\'street\'])?>" required>') && src_has($new, '<input name="postcode_city" value="<?=h((string)$values[\'postcode_city\'])?>" required>'));
+check('L7 sequential mode asks for a reference instead of a manual SH', src_has($read('public/assets/shipment-form.js'), 'waitingForRef') && src_has($new, 'data-sh-enter-reference='));
 
 // ---- M1 / L3: General Settings ----------------------------------------------------------------------------------
 $settings = $read('app/views/settings.php');
-check('M1 General Settings refuses a prefix other than 1-4 letters', str_contains($settings, "if(!preg_match('/^[A-Z]{1,4}\$/',\$_POST['sh_prefix']))throw new RuntimeException(t('setup_err_sh_prefix'));"));
-check('L3 non-customer settings are logged as "Settings changed" with their key', str_contains($settings, "?'Customer quality setting changed':'Settings changed';add_history(null,\$event,\$oldValue,\$v,null,\$k,'web');"));
-check('L3 a disabled online-verification box is not saved as off', str_contains($settings, "if(\$k==='verify_customers_online'&&!customer_verification_transport_available())continue;"));
-check('L3 the history shows the setting name', str_contains($read('app/core/history_text.php'), "'sh_prefix'=>'sh_prefix'"));
+check('M1 General Settings refuses a prefix other than 1-4 letters', src_has($settings, "if(!preg_match('/^[A-Z]{1,4}\$/',\$_POST['sh_prefix']))throw new RuntimeException(t('setup_err_sh_prefix'));"));
+check('L3 non-customer settings are logged as "Settings changed" with their key', src_has($settings, "?'Customer quality setting changed':'Settings changed';add_history(null,\$event,\$oldValue,\$v,null,\$k,'web');"));
+check('L3 a disabled online-verification box is not saved as off', src_has($settings, "if(\$k==='verify_customers_online'&&!customer_verification_transport_available())continue;"));
+check('L3 the history shows the setting name', src_has($read('app/core/history_text.php'), "'sh_prefix'=>'sh_prefix'"));
 
 // ---- M2 / M3 / L1: users ------------------------------------------------------------------------------------------
 $users = $read('app/views/users.php');
-check('M3 a login in use gets its own message', str_contains($users, "throw new RuntimeException(t('login_in_use'));"));
-check('M2 a login still in the audit trail is reserved', str_contains($users, "SELECT COUNT(*) FROM history WHERE user_login=? OR (event_type='User deleted' AND new_value=?)") && str_contains($users, "t('login_reserved')"));
-check('M2/M3 both add and rename check the login', substr_count($users, 'user_login_available_guard($pdo,$login') === 2);
-check('L1 the display name is limited to 120 characters', substr_count($users, 'user_display_name_guard($name)') === 2);
+check('M3 a login in use gets its own message', src_has($users, "throw new RuntimeException(t('login_in_use'));"));
+check('M2 a login still in the audit trail is reserved', src_has($users, "SELECT COUNT(*) FROM history WHERE user_login=? OR (event_type='User deleted' AND new_value=?)") && src_has($users, "t('login_reserved')"));
+check('M2/M3 both add and rename check the login', src_count($users, 'user_login_available_guard($pdo,$login') === 2);
+check('L1 the display name is limited to 120 characters', src_count($users, 'user_display_name_guard($name)') === 2);
 $ship = $read('app/core/shipments.php');
-check('L1 loading values and reasons are length-checked', str_contains($ship, 'function loading_input_length_guard') && substr_count($ship, 'loading_input_length_guard($d);') === 2 && substr_count($ship, 'reason_length_guard($reason,') === 2);
+check('L1 loading values and reasons are length-checked', src_has($ship, 'function loading_input_length_guard') && src_count($ship, 'loading_input_length_guard($d);') === 2 && src_count($ship, 'reason_length_guard($reason,') === 2);
 
 // ---- Names instead of logins, L8, L10 -----------------------------------------------------------------------------
-check('History and shipment detail show the person\'s name', str_contains($read('app/views/history.php'), "display_user_identity((string)\$r['user_login'])") && str_contains($read('app/views/detail.php'), "display_user_identity((string)\$e['user_login'])"));
-check('History user filter also matches a name', str_contains($read('app/views/history.php'), 'display_name LIKE ?'));
+check('History and shipment detail show the person\'s name', src_has($read('app/views/history.php'), "display_user_identity((string)\$r['user_login'])") && src_has($read('app/views/detail.php'), "display_user_identity((string)\$e['user_login'])"));
+check('History user filter also matches a name', src_has($read('app/views/history.php'), 'display_name LIKE ?'));
 $ht = $read('app/core/history_text.php');
-check('L8 a creation lists values only', str_contains($ht, "if (\$b === []) { if (\$av === null || \$av === '') continue;"));
-check('L8 an empty quantity is shown as a dash', str_contains($ht, "if (\$key === 'ctn') return (\$value === null || \$value === '') ? '—'"));
-check('L10 array query parameters are dropped in bootstrap', str_contains($read('app/core/bootstrap.php'), 'if (!is_scalar($fnGetValue)) unset($_GET[$fnGetKey]);'));
+check('L8 a creation lists values only', src_has($ht, "if (\$b === []) { if (\$av === null || \$av === '') continue;"));
+check('L8 an empty quantity is shown as a dash', src_has($ht, "if (\$key === 'ctn') return (\$value === null || \$value === '') ? '—'"));
+check('L10 array query parameters are dropped in bootstrap', src_has($read('app/core/bootstrap.php'), 'if (!is_scalar($fnGetValue)) unset($_GET[$fnGetKey]);'));
 
 echo $fail === 0 ? "v240 review fixes: all checks passed\n" : "v240 review fixes: $fail check(s) FAILED\n";
 exit($fail === 0 ? 0 : 1);

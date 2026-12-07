@@ -1,5 +1,6 @@
 <?php
 declare(strict_types=1);
+require_once __DIR__ . '/_source_match.php';
 /*
  * 2026-11-24 (post-release review, Felipe): the format-analysis wizard rejected the exact sequence
  * 2611NNR700120 / 2512NNR370016 / 2610NNR3D0035 as "inconsistent" because the third example embeds a single
@@ -63,7 +64,7 @@ check('ref_infer: a truly different shape (missing letter block) is still reject
 // 3) downstream helpers accept the new segment type
 check('ref_segments_valid: accepts an alnum segment', $inf['ok'] && ref_segments_valid($inf['segments']));
 check('ref_can_build_sh: an alnum counter after a date is enough to build an SH', $inf['ok'] && ref_can_build_sh($inf['segments']));
-check('ref_describe: mentions a number/letter block, not just numbers', $inf['ok'] && str_contains(ref_describe($inf['segments']), 'number/letter'));
+check('ref_describe: mentions a number/letter block, not just numbers', $inf['ok'] && src_has(ref_describe($inf['segments']), 'number/letter'));
 check('ref_example_text: produces a digit-padded example for the alnum segment', $inf['ok'] && preg_match('/^\d{4}NNR\d{6}$/', ref_example_text(['segments' => $inf['segments'], 'examples' => []])) === 1);
 
 // 4) lang coverage for the new segment type

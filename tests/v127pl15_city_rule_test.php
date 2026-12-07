@@ -1,5 +1,6 @@
 <?php
 declare(strict_types=1);
+require_once __DIR__ . '/_source_match.php';
 // v1.2.7-pl15: similarity separates a typo from a case to review; it never hides a city difference.
 $root=dirname(__DIR__);$fail=0;
 function check(string $name,bool $ok):void{global $fail;echo ($ok?'PASS':'FAIL')." $name\n";if(!$ok)$fail++;}
@@ -56,9 +57,9 @@ check('clean match: verified and timestamped',!empty($r['verified'])&&!empty($r[
 // 10. backend + UI + translations
 check('city_mismatch is not applicable',!customer_review_type_applicable('city_mismatch'));
 $q=file_get_contents("$root/app/core/customer_quality.php");
-check('bulk verification enqueues city_mismatch and carries city_found into suggestions',str_contains($q,"'city_mismatch'")&&str_contains($q,"\$suggested['city_found']="));
+check('bulk verification enqueues city_mismatch and carries city_found into suggestions',src_has($q,"'city_mismatch'")&&src_has($q,"\$suggested['city_found']="));
 $view=file_get_contents("$root/app/views/customers-review.php");
-check('review screen lists and shows city_mismatch',str_contains($view,"'city_mismatch'")&&str_contains($view,"customer_review_city_found"));
-foreach(['en','pt','nl'] as $l){$src=file_get_contents("$root/lang/$l.php");check("$l translations for city_mismatch use {city}",str_contains($src,"'customer_review_type_city_mismatch'=>")&&(bool)preg_match("/'customer_review_city_found'=>'(?=[^']*\\{city\\})(?=[^']*\\{source\\})/",$src)&&(bool)preg_match("/'customer_verify_city_mismatch'=>'[^']*\\{city\\}/",$src));}
+check('review screen lists and shows city_mismatch',src_has($view,"'city_mismatch'")&&src_has($view,"customer_review_city_found"));
+foreach(['en','pt','nl'] as $l){$T=require "$root/lang/$l.php";$found=(string)($T['customer_review_city_found']??'');$mismatch=(string)($T['customer_verify_city_mismatch']??'');check("$l translations for city_mismatch use {city}",isset($T['customer_review_type_city_mismatch'])&&str_contains($found,'{city}')&&str_contains($found,'{source}')&&str_contains($mismatch,'{city}'));}
 @unlink($GLOBALS['FN_CUSTOMER_RATE_PATH']);@unlink($GLOBALS['FN_CUSTOMER_PAUSE_PATH']);
 exit($fail?1:0);

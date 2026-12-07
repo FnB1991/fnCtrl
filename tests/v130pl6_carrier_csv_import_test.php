@@ -1,5 +1,6 @@
 <?php
 declare(strict_types=1);
+require_once __DIR__ . '/_source_match.php';
 // v1.3.0-pl6 (review fix): carriers CSV import run for real against a database (SQLite in memory) through
 // the real carrier_csv_import() in helpers.php. A CSV with only some address columns must keep the others.
 $root=dirname(__DIR__);$fail=0;
@@ -27,7 +28,7 @@ $r=$row('Acme');
 check('partial CSV: 1 row processed',$n===1);
 check('partial CSV: street updated',$r['street']==='New St 9'&&$r['contact']==='Bob');
 check('partial CSV: postcode_city and country kept',$r['postcode_city']==='1000 AA Amsterdam'&&$r['country']==='NL');
-check('partial CSV: SQL lists only street among the address columns',(bool)array_filter($pdo->log,fn($s)=>str_contains($s,'INSERT INTO carriers(name,contact,phone,email,notes,street) VALUES(?,?,?,?,?,?)')&&!str_contains($s,'postcode_city')));
+check('partial CSV: SQL lists only street among the address columns',(bool)array_filter($pdo->log,fn($s)=>src_has($s,'INSERT INTO carriers(name,contact,phone,email,notes,street) VALUES(?,?,?,?,?,?)')&&!str_contains($s,'postcode_city')));
 check('partial CSV: audit sees before and after',count($audit)===1&&$audit[0][1]['street']==='Old St 1'&&$audit[0][2]['street']==='New St 9');
 
 // 2) old CSV without address columns: address untouched

@@ -1,5 +1,6 @@
 <?php
 declare(strict_types=1);
+require_once __DIR__ . '/_source_match.php';
 $root=dirname(__DIR__);$read=static fn(string $p):string=>(string)file_get_contents($root.'/'.$p);
 $checks=[
  ['app/core/helpers.php','function db_column_exists','optional columns are detected safely'],
@@ -42,4 +43,4 @@ NEEDLE
  ,'Loaded shipments do not show Correct in detail'],
  ['app/views/new.php',"t('err_loaded_correct')",'direct correction request reports the loaded-specific message'],
 ];
-foreach($checks as [$file,$needle,$label]){$ok=str_contains($read($file),trim($needle));echo ($ok?'PASS ':'FAIL ').$label."\n";if(!$ok)exit(1);}
+foreach($checks as [$file,$needle,$label]){$ok=src_has($read($file),trim($needle));echo ($ok?'PASS ':'FAIL ').$label."\n";if(!$ok)exit(1);}

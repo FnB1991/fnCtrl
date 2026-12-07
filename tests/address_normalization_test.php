@@ -1,5 +1,6 @@
 <?php
 declare(strict_types=1);
+require_once __DIR__ . '/_source_match.php';
 require_once dirname(__DIR__).'/app/core/helpers.php';
 $failed=0;
 $cases=[
@@ -18,10 +19,10 @@ foreach($cases as $input=>$expected){
     if(normalize_address_commas($actual)!==$actual){echo "FAIL idempotence\n";$failed++;}
 }
 $customers=file_get_contents(dirname(__DIR__).'/app/views/customers.php');
-$ok=str_contains($customers,"normalize_address_commas(clean_spaces((string)(\$_POST['street']??'')))")
-    &&str_contains($customers,"normalize_address_commas(clean_spaces((string)(\$x['street']??(\$before['street']??''))))")
-    &&str_contains($customers,"normalize_address_commas(clean_spaces((string)(\$_POST['postcode_city']??'')))")
-    &&str_contains($customers,"normalize_address_commas(clean_spaces((string)(\$x['postcode_city']??\$x['postcode - city']??(\$before['postcode_city']??''))))");
+$ok=src_has($customers,"normalize_address_commas(clean_spaces((string)(\$_POST['street']??'')))")
+    &&src_has($customers,"normalize_address_commas(clean_spaces((string)(\$x['street']??(\$before['street']??''))))")
+    &&src_has($customers,"normalize_address_commas(clean_spaces((string)(\$_POST['postcode_city']??'')))")
+    &&src_has($customers,"normalize_address_commas(clean_spaces((string)(\$x['postcode_city']??\$x['postcode - city']??(\$before['postcode_city']??''))))");
 echo ($ok?'PASS ':'FAIL ')."customer save and CSV import use the shared normalizer\n";
 if(!$ok)$failed++;
 exit($failed===0?0:1);

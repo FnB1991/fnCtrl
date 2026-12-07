@@ -1,5 +1,6 @@
 <?php
 declare(strict_types=1);
+require_once __DIR__ . '/_source_match.php';
 /*
  * 2.5.0: New CMR customer check. Typed customer details are standardized (letter case, legal forms, postcode, VAT),
  * compared field by field with the saved customers (exact match fills in the saved details, a similar one is shown
@@ -46,14 +47,14 @@ $ship = (string)file_get_contents($root . '/app/core/shipments.php'); $js = (str
 $cust = (string)file_get_contents($root . '/app/views/customers.php');
 // TST-01: checked by request in tests/front_controller_behaviour_test.php (customer match/verify: GET refused, CSRF, permissions)
 // TST-01: checked by request in tests/front_controller_behaviour_test.php (verify releases the session before the online services)
-check('saving a New CMR never calls the online services', !str_contains($new, 'customer_verify_online(') && str_contains($new, 'customer_verify_cache_get('));
-check('the New CMR has the customer check panel', str_contains($new, 'id="customer-match"') && str_contains($new, "data-match-url=\"<?=h(app_url('api-customer-match'))?>\""));
-check('a reused customer prints the saved, standardized details', str_contains($ship, 'if($editSh===null&&$customerId!==null)$snapshot=shipment_use_saved_customer($pdo,$customerId,$snapshot,$sh);'));
-check('app.js runs the check when a customer field is left', str_contains($js, "getElementById('customer-match')") && str_contains($js, "addEventListener('change',()=>{clearTimeout(timer);timer=setTimeout(run,250);})"));
-check('typing errors are matched automatically only with the same postcode and house number', str_contains((string)file_get_contents($root . '/app/core/customer_quality.php'), 'if($postal((string)$r[\'postcode_city\'])!==$typedPostal||$digits((string)$r[\'street\'])!==$typedNumbers)continue;'));
-check('the save reuses a typing-error match unless the operator kept the typed customer', str_contains($ship, 'if($editSh===null&&$customerId===null&&empty($d[\'customer_keep_typed\'])&&setting(\'customer_auto_reuse\',\'1\')===\'1\'){$customerId=customer_typo_match($snapshot);'));
-check('Undo and Keep as typed tell the server to keep the typed customer', substr_count($js, "if(keep)keep.value='1';") === 2 && str_contains($new, 'name="customer_keep_typed"'));
-check('Customers page: standardize preview and apply', str_contains($cust, "action==='standardize_preview'") && str_contains($cust, "action==='standardize_apply'") && str_contains($cust, 'customer_standardize_apply('));
+check('saving a New CMR never calls the online services', !str_contains($new, 'customer_verify_online(') && src_has($new, 'customer_verify_cache_get('));
+check('the New CMR has the customer check panel', src_has($new, 'id="customer-match"') && src_has($new, "data-match-url=\"<?=h(app_url('api-customer-match'))?>\""));
+check('a reused customer prints the saved, standardized details', src_has($ship, 'if($editSh===null&&$customerId!==null)$snapshot=shipment_use_saved_customer($pdo,$customerId,$snapshot,$sh);'));
+check('app.js runs the check when a customer field is left', src_has($js, "getElementById('customer-match')") && src_has($js, "addEventListener('change',()=>{clearTimeout(timer);timer=setTimeout(run,250);})"));
+check('typing errors are matched automatically only with the same postcode and house number', src_has((string)file_get_contents($root . '/app/core/customer_quality.php'), 'if($postal((string)$r[\'postcode_city\'])!==$typedPostal||$digits((string)$r[\'street\'])!==$typedNumbers)continue;'));
+check('the save reuses a typing-error match unless the operator kept the typed customer', src_has($ship, 'if($editSh===null&&$customerId===null&&empty($d[\'customer_keep_typed\'])&&setting(\'customer_auto_reuse\',\'1\')===\'1\'){$customerId=customer_typo_match($snapshot);'));
+check('Undo and Keep as typed tell the server to keep the typed customer', src_count($js, "if(keep)keep.value='1';") === 2 && src_has($new, 'name="customer_keep_typed"'));
+check('Customers page: standardize preview and apply', src_has($cust, "action==='standardize_preview'") && src_has($cust, "action==='standardize_apply'") && src_has($cust, 'customer_standardize_apply('));
 foreach (['en', 'pt', 'nl'] as $l) { $lang = require $root . "/lang/$l.php"; $missing = array_filter(['cm_vat', 'cm_standardized', 'cm_filled', 'cm_saved_found', 'cm_undo', 'cm_similar', 'cm_typed', 'cm_saved', 'cm_found', 'cm_use_saved', 'cm_keep_typed', 'cm_checking', 'cm_verified', 'cm_suggest', 'cm_use_suggestion', 'cm_bulk_title', 'cm_bulk_intro', 'cm_bulk_preview', 'cm_bulk_apply', 'cm_bulk_none', 'cm_bulk_done', 'cm_bulk_expired', 'cm_before', 'cm_after', 'cm_field', 'cm_typo'], static fn($k) => !isset($lang[$k])); check("$l has the customer check texts", $missing === [], implode(',', $missing)); }
 
 echo $fail === 0 ? "OK\n" : "FAILED: $fail\n";

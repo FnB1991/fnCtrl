@@ -1,5 +1,6 @@
 <?php
 declare(strict_types=1);
+require_once __DIR__ . '/_source_match.php';
 // v1.5.0: online licence check — signed status answers, replay/forgery protection, block rules, offline tolerance.
 $root = dirname(__DIR__); $fail = 0;
 function check(string $name, bool $ok): void { global $fail; echo ($ok ? 'PASS' : 'FAIL') . " $name\n"; if (!$ok) $fail++; }
@@ -46,9 +47,9 @@ check('no licence (trial) is not affected by the online state', license_apply_on
 
 // wiring
 $auth = (string)file_get_contents($root . '/app/core/auth.php');
-check('require_login runs the check and the block gate', str_contains($auth, 'license_online_maybe_check();') && str_contains($auth, 'license_block_gate($u);'));
+check('require_login runs the check and the block gate', src_has($auth, 'license_online_maybe_check();') && src_has($auth, 'license_block_gate($u);'));
 $prod = (string)file_get_contents($root . '/app/core/product.php');
-check('the check URL is fixed in product.php (https)', str_contains($prod, "'https://licence.fnsolutions.online/api/check.php'"));
-check('cron script exists and is CLI-only', str_contains((string)file_get_contents($root . '/bin/fncontrol-license-check.php'), "PHP_SAPI !== 'cli'"));
+check('the check URL is fixed in product.php (https)', src_has($prod, "'https://licence.fnsolutions.online/api/check.php'"));
+check('cron script exists and is CLI-only', src_has((string)file_get_contents($root . '/bin/fncontrol-license-check.php'), "PHP_SAPI !== 'cli'"));
 foreach (['en', 'nl', 'pt'] as $lg) { $L = require $root . "/lang/$lg.php"; check("$lg has the online licence texts", isset($L['license_blocked_revoked'], $L['license_blocked_offline'], $L['license_online_check_now'], $L['license_status_blocked'], $L['license_online_result_updated'])); }
 exit($fail ? 1 : 0);

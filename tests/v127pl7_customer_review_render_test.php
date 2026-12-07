@@ -1,5 +1,6 @@
 <?php
 declare(strict_types=1);
+require_once __DIR__ . '/_source_match.php';
 require_once dirname(__DIR__).'/app/core/typed.php';
 if(session_status()!==PHP_SESSION_ACTIVE)session_start();
 class Pl7ReviewStmt extends PDOStatement {
@@ -32,10 +33,10 @@ function current_lang():string{return 'en';}
 $_SERVER['REQUEST_METHOD']='GET';$_GET=[];$_POST=[];
 ob_start();require dirname(__DIR__).'/app/views/customers-review.php';$html=ob_get_clean();
 $checks=[
- str_contains($html,'customer-review-table'),
- str_contains($html,'customer-verify-all'),
- str_contains($html,'customer-review.js'),
- str_contains($html,'<colgroup>'),
+ src_has($html,'customer-review-table'),
+ src_has($html,'customer-verify-all'),
+ src_has($html,'customer-review.js'),
+ src_has($html,'<colgroup>'),
 ];
 foreach($checks as $ok)if(!$ok){fwrite(STDERR,"FAIL customer review page render\n");exit(1);}
 echo "PASS customer review page renders toolbar, queue table and external assets\n";

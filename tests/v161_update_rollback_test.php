@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+require_once __DIR__ . '/_source_match.php';
 /*
  * v1.6.1 (Entrega 1C.2) — verifiable rollback: automatic rollback (update_rollback_files) and manual Revert
  * (update_revert_latest_files) on disposable installations with real files.
@@ -390,7 +391,7 @@ foreach ($scenarios as $s => [$mode, $state, $needs]) {
         file_put_contents($base . '/context.json', json_encode($ctxData));
         $before = [];
         foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator($root, FilesystemIterator::SKIP_DOTS)) as $f) {
-            if (!str_contains($f->getPathname(), '/storage/')) {
+            if (!src_has($f->getPathname(), '/storage/')) {
                 $before[substr($f->getPathname(), strlen($root) + 1)] = (string)file_get_contents($f->getPathname());
             }
         }
@@ -583,7 +584,7 @@ foreach ($scenarios as $s => [$mode, $state, $needs]) {
                 ur_check($s, 'history = failed, rollback_incomplete', $hist === ['failed', 'rollback_incomplete'], implode(',', $hist));
                 ur_check($s, 'no report could be written', $reports === []);
                 $rows = json_decode((string)ur_read($root . '/storage/updates/history/updates.json'), true);
-                ur_check($s, 'history says the report was NOT WRITTEN', str_contains((string)($rows[0]['detail'] ?? ''), 'report NOT WRITTEN'));
+                ur_check($s, 'history says the report was NOT WRITTEN', src_has((string)($rows[0]['detail'] ?? ''), 'report NOT WRITTEN'));
                 ur_check($s, 'files were restored but recovery is not declared without evidence', $isOriginal());
                 ur_check($s, 'maintenance.flag kept on', is_file($flag));
                 break;
@@ -592,7 +593,7 @@ foreach ($scenarios as $s => [$mode, $state, $needs]) {
                 ur_check($s, 'no exception', $exc === null, json_encode($exc));
                 ur_check($s, 'history ends with rolled back', end($hist) === 'rolled back', implode(',', $hist));
                 $rows = json_decode((string)ur_read($root . '/storage/updates/history/updates.json'), true);
-                ur_check($s, 'rolled back entry carries the update_id and says migrations are not reverted', ($rows[0]['update_id'] ?? '') === UR_ID && str_contains((string)$rows[0]['detail'], 'Database migrations are NOT reverted'));
+                ur_check($s, 'rolled back entry carries the update_id and says migrations are not reverted', ($rows[0]['update_id'] ?? '') === UR_ID && src_has((string)$rows[0]['detail'], 'Database migrations are NOT reverted'));
                 ur_check($s, 'report kind manual, verified, in the backup of this update', ($last['kind'] ?? '') === 'manual' && ($last['result'] ?? '') === 'verified' && ($last['backup_dir'] ?? '') === $bk && $r['report'] === $bk . '/' . basename((string)$r['report']));
                 ur_check($s, 'all files back to the original (old.txt restored, b.php removed)', $isOriginal());
                 ur_check($s, 'maintenance.flag removed again', !is_file($flag));

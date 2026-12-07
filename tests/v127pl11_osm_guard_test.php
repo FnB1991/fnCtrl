@@ -1,5 +1,6 @@
 <?php
 declare(strict_types=1);
+require_once __DIR__ . '/_source_match.php';
 // v1.2.7-pl11: OSM suggestions must use local names and never lose data already in the record.
 function setting(string $key,string $default=''):string{return $key==='verify_customers_online'?'1':$default;}
 function t(string $key,array $vars=[]):string{return $key;}
@@ -64,6 +65,6 @@ check('genuine street correction still suggested',($r['differences']['street']['
 check('not_found and postcode_mismatch are not applicable',!customer_review_type_applicable('address_not_found')&&!customer_review_type_applicable('postcode_mismatch')&&customer_review_type_applicable('address_suggestion'));
 check('postcode formats shared with normalization',customer_postcode_format_ok('2645 BR','NL')&&!customer_postcode_format_ok('249','NL'));
 $view=file_get_contents(dirname(__DIR__).'/app/views/customers-review.php');
-check('review view hides Apply for non-applicable types and translates type labels',str_contains($view,"customer_review_type_applicable((string)\$item['item_type'])")&&str_contains($view,"t('customer_review_type_'.\$item['item_type'])")&&!str_contains($view,'<option value="">All</option>'));
+check('review view hides Apply for non-applicable types and translates type labels',src_has($view,"customer_review_type_applicable((string)\$item['item_type'])")&&src_has($view,"t('customer_review_type_'.\$item['item_type'])")&&!str_contains($view,'<option value="">All</option>'));
 @unlink($GLOBALS['FN_CUSTOMER_RATE_PATH']);@unlink($GLOBALS['FN_CUSTOMER_PAUSE_PATH']);
 exit($fail?1:0);

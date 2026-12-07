@@ -1,5 +1,6 @@
 <?php
 declare(strict_types=1);
+require_once __DIR__ . '/_source_match.php';
 // v1.2.7-pl13: second ChatGPT review of pl12 — OSM failure isolation, incomplete VIES address, unit/apartment numbers.
 function setting(string $key,string $default=''):string{return $key==='verify_customers_online'?'1':$default;}
 function t(string $key,array $vars=[]):string{return $key;}
@@ -18,7 +19,7 @@ $fail=0;
 function osm(array $addr):array{return ['ok'=>true,'status'=>200,'body'=>json_encode([['address'=>$addr]])];}
 function empty200():array{return ['ok'=>true,'status'=>200,'body'=>'[]'];}
 function vies(bool $valid,string $address='',string $name='X BV'):array{return ['ok'=>true,'status'=>200,'body'=>json_encode(['isValid'=>$valid,'name'=>$name,'address'=>$address])];}
-function mock(array $osm,?array $vies=null):void{$GLOBALS['osmQ']=$osm;$GLOBALS['viesR']=$vies;$GLOBALS['FN_CUSTOMER_HTTP_MOCK']=static function(string $url){if(str_contains($url,'ec.europa.eu'))return $GLOBALS['viesR']??['ok'=>false,'status'=>0,'body'=>'','error'=>'transport'];return array_shift($GLOBALS['osmQ'])??empty200();};}
+function mock(array $osm,?array $vies=null):void{$GLOBALS['osmQ']=$osm;$GLOBALS['viesR']=$vies;$GLOBALS['FN_CUSTOMER_HTTP_MOCK']=static function(string $url){if(src_has($url,'ec.europa.eu'))return $GLOBALS['viesR']??['ok'=>false,'status'=>0,'body'=>'','error'=>'transport'];return array_shift($GLOBALS['osmQ'])??empty200();};}
 function check(string $name,bool $ok):void{global $fail;echo ($ok?'PASS':'FAIL')." $name\n";if(!$ok)$fail++;}
 function unpause():void{@unlink($GLOBALS['FN_CUSTOMER_PAUSE_PATH']);}
 $rondeel=['company'=>'Ziva Events','street'=>'Het Rondeel, Ringveste 5','postcode_city'=>'3992 DD - Houten','country'=>'Netherlands','country_iso'=>'NL','vat_number'=>'NL123456789B01'];
@@ -60,18 +61,18 @@ check('street segment corrected, building part kept',($r['suggestion']['street']
 // P1 units, apartments, slash numbers
 mock([osm(['road'=>'Main Street','house_number'=>'10','postcode'=>'AB1 2CD','city'=>'London','country_code'=>'gb'])]);
 $r=customer_verify_online(['company'=>'X','street'=>'Apt 3, Main Street 10','postcode_city'=>'London AB1 2CD','country'=>'United Kingdom','country_iso'=>'GB']);
-check('Apt 3, Main Street 10: apartment kept',str_contains((string)$r['suggestion']['street'],'Apt 3')&&str_contains((string)$r['suggestion']['street'],'10'));
+check('Apt 3, Main Street 10: apartment kept',src_has((string)$r['suggestion']['street'],'Apt 3')&&src_has((string)$r['suggestion']['street'],'10'));
 mock([osm(['road'=>'High Street','house_number'=>'10','postcode'=>'AB1 2CD','city'=>'London','country_code'=>'gb'])]);
 $r=customer_verify_online(['company'=>'X','street'=>'Unit 4, 10 High Street','postcode_city'=>'London AB1 2CD','country'=>'United Kingdom','country_iso'=>'GB']);
-check('Unit 4, 10 High Street: unit kept',str_contains((string)$r['suggestion']['street'],'Unit 4'));
+check('Unit 4, 10 High Street: unit kept',src_has((string)$r['suggestion']['street'],'Unit 4'));
 foreach(['Suite 200, Main Street 10'=>'Suite 200','Main Street 10, Bus 2'=>'Bus 2','Apartment 7, Main Street 10'=>'Apartment 7'] as $typed=>$part){
   mock([osm(['road'=>'Main Street','house_number'=>'10','postcode'=>'AB1 2CD','city'=>'London','country_code'=>'gb'])]);
   $r=customer_verify_online(['company'=>'X','street'=>$typed,'postcode_city'=>'London AB1 2CD','country'=>'United Kingdom','country_iso'=>'GB']);
-  check("$typed: '$part' kept",str_contains((string)$r['suggestion']['street'],$part));
+  check("$typed: '$part' kept",src_has((string)$r['suggestion']['street'],$part));
 }
 mock([osm(['road'=>'Saryan Street','postcode'=>'0002','city'=>'Yerevan','country_code'=>'am'])]);
 $r=customer_verify_online(['company'=>'X','street'=>'Saryan 4/55','postcode_city'=>'0002 - Yerevan','country'=>'Armenia','country_iso'=>'AM']);
-check('Saryan 4/55: slash number kept',str_contains((string)$r['suggestion']['street'],'4/55'));
+check('Saryan 4/55: slash number kept',src_has((string)$r['suggestion']['street'],'4/55'));
 $p=customer_split_street_number('Saryan 4/55');
 check('split recognises slash numbers',$p['name']==='Saryan'&&$p['number']==='4/55');
 $p=customer_split_street_number('Hoofdstraat 12-14');

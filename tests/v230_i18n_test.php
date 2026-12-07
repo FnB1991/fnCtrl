@@ -1,5 +1,6 @@
 <?php
 declare(strict_types=1);
+require_once __DIR__ . '/_source_match.php';
 /*
  * 2.3.0: nothing on screen may appear in a language other than the selected one.
  *
@@ -27,7 +28,7 @@ require $root . '/app/core/history_text.php';
 $code = '';
 foreach (['app', 'public', 'bin'] as $dir) {
     foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator($root . '/' . $dir, FilesystemIterator::SKIP_DOTS)) as $f) {
-        if ($f->isFile() && str_ends_with($f->getFilename(), '.php') && !str_contains($f->getPathname(), '/Lib/')) $code .= file_get_contents($f->getPathname()) . "\n";
+        if ($f->isFile() && str_ends_with($f->getFilename(), '.php') && !src_has($f->getPathname(), '/Lib/')) $code .= file_get_contents($f->getPathname()) . "\n";
     }
 }
 preg_match_all("/add_history\(\s*[^,]+,\s*'([^']+)'/", $code, $m1);
@@ -98,7 +99,7 @@ foreach (['pt', 'nl'] as $lang) {
     $leftVals = array_values(array_intersect($vals, ['Active', 'No', 'Printed', 'Pending']));
     check("$lang: status and yes/no values are translated" . ($leftVals ? ': ' . implode(', ', $leftVals) : ''), $leftVals === []);
     $payload = history_payload_text(json_encode(['planned_driver_name' => 'Jan', 'cmr_status' => 'Printed', 'street' => 'Kade 1']), 'Correction');
-    check("$lang: technical before/after values use translated field names and keep addresses hidden", !str_contains($payload, 'planned_driver_name') && !str_contains($payload, 'Kade 1') && str_contains($payload, 'Jan'));
+    check("$lang: technical before/after values use translated field names and keep addresses hidden", !str_contains($payload, 'planned_driver_name') && !str_contains($payload, 'Kade 1') && src_has($payload, 'Jan'));
 }
 
 // ---- Part 2: static guard -----------------------------------------------------------------------------
@@ -108,16 +109,16 @@ $allowed = ['/app/core/install.php', '/app/core/sql_statements.php', '/app/core/
 foreach (['app', 'public'] as $dir) {
     foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator($root . '/' . $dir, FilesystemIterator::SKIP_DOTS)) as $f) {
         $p = $f->getPathname();
-        if (!$f->isFile() || !str_ends_with($p, '.php') || str_contains($p, '/Lib/')) continue;
+        if (!$f->isFile() || !str_ends_with($p, '.php') || src_has($p, '/Lib/')) continue;
         $rel = substr($p, strlen($root));
         $src = (string)file_get_contents($p);
         foreach (explode("\n", $src) as $i => $line) {
             $at = $rel . ':' . ($i + 1);
-            $skip = false; foreach ($allowed as $a) if (str_contains($rel, $a)) $skip = true;
+            $skip = false; foreach ($allowed as $a) if (src_has($rel, $a)) $skip = true;
             if (!$skip && preg_match("/new RuntimeException\(\s*'[A-Za-z]/", $line)) $offences[] = "$at literal RuntimeException message";
             if (preg_match("/flash\('(ok|error|warn|info)',\s*['\"][A-Za-z]/", $line)) $offences[] = "$at literal flash message";
             if (preg_match("/'error'\s*=>\s*'[A-Za-z][^']* [^']*'/", $line)) $offences[] = "$at literal JSON error";
-            if (!$skip && preg_match("/\bexit\(\s*'[A-Za-z][^']*[a-z] [a-z]/", $line) && !str_contains($line, "PHP_SAPI")) $offences[] = "$at literal exit() text";
+            if (!$skip && preg_match("/\bexit\(\s*'[A-Za-z][^']*[a-z] [a-z]/", $line) && !src_has($line, "PHP_SAPI")) $offences[] = "$at literal exit() text";
         }
     }
 }

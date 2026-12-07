@@ -1,5 +1,6 @@
 <?php
 declare(strict_types=1);
+require_once __DIR__ . '/_source_match.php';
 /*
  * TST-01: behaviour of the front controller (public/index.php + routes.php + endpoints.php), checked by sending real
  * HTTP requests through tests/_harness.php fn_probe(). Replaces the source-text checks on public/index.php that the
@@ -18,7 +19,7 @@ check('front controller: a known page with its permission does not answer 404/40
 $base = fn_probe_server()[0];
 $ctx = stream_context_create(['http' => ['ignore_errors' => true, 'header' => 'X-Fn-Probe: ' . base64_encode((string)json_encode(['trace_file' => tempnam(sys_get_temp_dir(), 'p')] + fn_probe_user([])))]]);
 $body = (string)@file_get_contents($base . '/no-such-page/deep', false, $ctx); $st = (int)preg_replace('#^HTTP/\S+\s+(\d+).*#', '$1', $http_response_header[0] ?? '');
-check('unknown paths answer a real 404 before any routing (no sign-in check, no app page)', $st === 404 && str_contains($body, '404'));
+check('unknown paths answer a real 404 before any routing (no sign-in check, no app page)', $st === 404 && src_has($body, '404'));
 $r = $get('no-such-route', [], ['dashboard.view']);
 check('an unknown ?p= route answers 404', $r['status'] === 404);
 $r = $get('view', [], []);
@@ -32,11 +33,11 @@ check('New CMR in correction mode (?edit=) needs shipments.correct instead of sh
 foreach (['setup', 'references', 'password', 'changelog', 'search'] as $route) check("page {$route} is a registered route (not 404)", fn_is_page_route_probe($route));
 function fn_is_page_route_probe(string $route): bool { require_once dirname(__DIR__) . '/app/core/routes.php'; return fn_is_page_route($route); }
 $r = $get('settings', [], ['admin.integrity'], 'operator', ['returns' => []]);
-check('General Settings without admin.settings goes to the first tab the user may open', $r['status'] === 302 && str_contains((string)($r['headers']['location'] ?? ''), 'p=integrity'));
+check('General Settings without admin.settings goes to the first tab the user may open', $r['status'] === 302 && src_has((string)($r['headers']['location'] ?? ''), 'p=integrity'));
 $r = $get('reports', [], ['reports.view'], 'admin', ['features' => ['analytics' => false], 'headers' => ['Accept' => 'application/json']]);
 check('Analytics without the licence module: refused before the permission check, admin included', $r['status'] === 403 && in_array('require_login', $names($r), true) && !in_array('require_perm:reports.view', $names($r), true));
 $r = $get('label-test', [], []);
-check('old route label-test signs in and redirects to the label tab of Page setup', $r['status'] === 302 && str_contains((string)($r['headers']['location'] ?? ''), 'p=page-setup') && str_contains((string)($r['headers']['location'] ?? ''), 'tab=label'));
+check('old route label-test signs in and redirects to the label tab of Page setup', $r['status'] === 302 && src_has((string)($r['headers']['location'] ?? ''), 'p=page-setup') && src_has((string)($r['headers']['location'] ?? ''), 'tab=label'));
 
 // ---- SEC-01: central CSRF check ------------------------------------------------------------------------------------
 foreach (['loading-save', 'loading-scan-api', 'keepalive', 'print-event', 'customers', 'carriers', 'settings', 'api-customer-match'] as $route) {
@@ -51,7 +52,7 @@ check('D-2: signed in, fetch POST with a wrong token: 419 with a JSON body', $r[
 // ---- D-2: POST without a signed-in user ------------------------------------------------------------------------------
 foreach (['new', 'customers', 'carriers', 'settings'] as $route) {
     $r = fn_probe(['method' => 'POST', 'get' => ['p' => $route], 'post' => ['_csrf' => 'whatever']]);
-    check("D-2: browser POST {$route} without a session: redirect to the sign-in page, nothing runs", $r['status'] === 302 && str_contains((string)($r['headers']['location'] ?? ''), 'login.php') && $r['calls'] === []);
+    check("D-2: browser POST {$route} without a session: redirect to the sign-in page, nothing runs", $r['status'] === 302 && src_has((string)($r['headers']['location'] ?? ''), 'login.php') && $r['calls'] === []);
 }
 foreach (['loading-save', 'loading-scan-api', 'api-customer-match'] as $route) {
     foreach ([['Accept' => 'application/json'], ['X-Requested-With' => 'fetch']] as $h) {
@@ -94,13 +95,13 @@ check('loading-save-batch: GET refused', $r['status'] === 405);
 $r = $post('loading-save-batch', ['sh' => ['NL1'], 'carrier_choice' => 'DHL'], [], 'operator', $carriers);
 check('loading-save-batch: without loading.confirm 403', $r['status'] === 403 && !in_array('mark_loaded_batch', $names($r), true));
 $r = $post('loading-save-batch', ['sh' => ['NL1', 'NL2'], 'carrier_choice' => 'DHL'], ['loading.confirm'], 'operator', $carriers + ['returns' => ['mark_loaded_batch' => ['throw' => 'BatchLoadException', 'message' => 'NL2 failed']]]);
-check('loading-save-batch: a failure part-way (BatchLoadException) is reported as 422 with its message, not a generic 500', $r['status'] === 422 && str_contains($r['body'], 'NL2 failed') && array_key_exists('loaded', (array)json_decode($r['body'], true)));
+check('loading-save-batch: a failure part-way (BatchLoadException) is reported as 422 with its message, not a generic 500', $r['status'] === 422 && src_has($r['body'], 'NL2 failed') && array_key_exists('loaded', (array)json_decode($r['body'], true)));
 
 $r = $get('loading-data', ['q' => str_repeat('a', 150)], ['loading.view'], 'operator', ['returns' => ['loading_pending_rows' => [['sh' => 'NL1', 'ctn' => 12, 'planned_pickup_date' => 'x', 'planned_driver_name' => 'y', 'planned_trailer_plate' => 'z', 'planned_truck_plate' => null, 'pallet_total' => '3', 'pallet_scanned' => '1']], 'loading_pending_count' => 1]]);
 $j = json_decode($r['body'], true); $row = $j['rows'][0] ?? [];
 check('loading-data: needs loading.view; JSON rows carry the formatted quantity text, not the raw carton count', $r['status'] === 200 && ($row['qty_text'] ?? '') !== '' && !array_key_exists('ctn', $row) && in_array('require_perm:loading.view', $names($r), true));
 check('loading-data: pallet_total / pallet_scanned are integers for the batch checkbox; planned driver/date/trailer are not sent', ($row['pallet_total'] ?? null) === 3 && ($row['pallet_scanned'] ?? null) === 1 && !isset($row['planned_driver_name']) && ($row['planned_truck_plate'] ?? null) === '');
-check('loading-data: the search text is cut to 100 characters, never cached', strlen((string)(fn_probe_args($r, 'loading_pending_rows')[0] ?? '')) === 100 && str_contains((string)($r['headers']['cache-control'] ?? ''), 'no-store'));
+check('loading-data: the search text is cut to 100 characters, never cached', strlen((string)(fn_probe_args($r, 'loading_pending_rows')[0] ?? '')) === 100 && src_has((string)($r['headers']['cache-control'] ?? ''), 'no-store'));
 
 // ---- scanning ------------------------------------------------------------------------------------------------------
 $scan = ['sh' => 'NL1', 'code' => 'NL1-P01', 'source' => 'camera', 'client_event_id' => 'e1', 'expected_user' => 'op1'];
@@ -129,9 +130,9 @@ check('scan reset: 2+ SH use the group reset', fn_probe_args($r, 'pallet_scan_re
 $r = $post('loading-scan-reset', ['sh' => 'NL1'], []);
 check('scan reset: without loading.confirm 403', $r['status'] === 403 && !in_array('pallet_scan_reset', $names($r), true));
 $r = $get('csrf-token', [], []);
-check('csrf-token: a signed-in scan page gets the current token and login as JSON, never cached', ($j = json_decode($r['body'], true)) && $j['token'] === 'tok' && $j['login'] === 'op1' && str_contains((string)($r['headers']['cache-control'] ?? ''), 'no-store'));
+check('csrf-token: a signed-in scan page gets the current token and login as JSON, never cached', ($j = json_decode($r['body'], true)) && $j['token'] === 'tok' && $j['login'] === 'op1' && src_has((string)($r['headers']['cache-control'] ?? ''), 'no-store'));
 $r = $get('loading-scan', [], []);
-check('camera allowed only on the scan page (Permissions-Policy camera=(self))', str_contains((string)($r['headers']['permissions-policy'] ?? ''), 'camera=(self)'));
+check('camera allowed only on the scan page (Permissions-Policy camera=(self))', src_has((string)($r['headers']['permissions-policy'] ?? ''), 'camera=(self)'));
 $r = $get('loading', [], []);
 check('other pages do not get the camera permission from the front controller', !str_contains((string)($r['headers']['permissions-policy'] ?? ''), 'camera=(self)'));
 
@@ -139,14 +140,14 @@ check('other pages do not get the camera permission from the front controller', 
 foreach (['print-cmr' => 'cmr', 'print-labels' => 'labels', 'both' => ''] as $old => $only) {
     $r = $get($old, ['sh' => 'NL1'], ['shipments.print']);
     $loc = (string)($r['headers']['location'] ?? '');
-    check("old print page {$old} redirects to the print page (bookmarks keep working)", $r['status'] === 302 && str_contains($loc, 'p=print-docs') && str_contains($loc, 'sh=NL1') && str_contains($loc, 'only=' . $only) && str_contains($loc, 'auto=1'));
+    check("old print page {$old} redirects to the print page (bookmarks keep working)", $r['status'] === 302 && src_has($loc, 'p=print-docs') && src_has($loc, 'sh=NL1') && src_has($loc, 'only=' . $only) && src_has($loc, 'auto=1'));
 }
 $r = $get('print-cmr', ['sh' => 'NL1'], []);
 check('old print pages need shipments.print', $r['status'] === 403);
 $r = $post('print-event', ['sh' => 'NL1', 'kind' => 'cmr', 'ajax' => '1'], ['shipments.print'], 'operator', ['db' => []]);
 check('print-event: POST + CSRF + shipments.print; the print page gets JSON {ok:true}', $r['status'] === 200 && json_decode($r['body'], true) === ['ok' => true]);
 $r = $post('print-event', ['sh' => 'NL1', 'kind' => 'cmr'], ['shipments.print']);
-check('print-event without ajax redirects to the CMR PDF', $r['status'] === 302 && str_contains((string)($r['headers']['location'] ?? ''), 'p=pdf-cmr'));
+check('print-event without ajax redirects to the CMR PDF', $r['status'] === 302 && src_has((string)($r['headers']['location'] ?? ''), 'p=pdf-cmr'));
 $r = $post('print-event', ['sh' => 'NL1', 'kind' => 'labels', 'ajax' => '1'], ['shipments.print'], 'operator', ['features' => ['labels' => false]]);
 check('label print events are refused without the labels module (400)', $r['status'] === 400);
 $r = $post('print-event', ['sh' => 'NL1', 'kind' => 'other'], ['shipments.print']);

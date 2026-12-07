@@ -1,5 +1,6 @@
 <?php
 declare(strict_types=1);
+require_once __DIR__ . '/_source_match.php';
 /*
  * 2026-11-25: regression test for the critical idempotency race identified in the release-readiness
  * audit of commit c334de5 ("fix(shipments): trust syntactically valid create_token without session
@@ -56,12 +57,12 @@ require $root . '/app/core/shipments.php';
 // drifting into a hand-written reimplementation that could silently stop matching production.
 // ---------------------------------------------------------------------------------------------------
 $viewCode = (string)file_get_contents($root . '/app/views/new.php');
-check('0. (static) session-ownership (provenance) check is still present in new.php', str_contains($viewCode, "isset(\$_SESSION['_shipment_create_tokens'][\$postedToken])"));
+check('0. (static) session-ownership (provenance) check is still present in new.php', src_has($viewCode, "isset(\$_SESSION['_shipment_create_tokens'][\$postedToken])"));
 if (!preg_match(
-    '/\$postedToken=\(string\)\(\$_POST\[.create_token.\]\?\?.{2}\);'
-    . '\s*\n\s*\$sessionToken=\(\$edit===.{2}&&isset\(\$_SESSION\[._shipment_create_tokens.\]\[\$postedToken\]\)\)\?\$postedToken:null;'
-    . '\s*\n\s*\$sh=save_shipment\(\$_POST,\$edit!==.{2}\?\$edit:null,\$sessionToken\);'
-    . '(\s*\n\s*if\(\$sessionToken!==null\)unset\(\$_SESSION\[._shipment_create_tokens.\]\[\$sessionToken\]\);[^\n]*)?/',
+    '/' . src_code_regex('$postedToken=(string)($_POST[\'create_token\']??\'\');')
+    . '\s*' . src_code_regex('$sessionToken=($edit===\'\'&&isset($_SESSION[\'_shipment_create_tokens\'][$postedToken]))?$postedToken:null;')
+    . '\s*' . src_code_regex('$sh=save_shipment($_POST,$edit!==\'\'?$edit:null,$sessionToken);')
+    . '(\s*' . src_code_regex('if($sessionToken!==null)unset($_SESSION[\'_shipment_create_tokens\'][$sessionToken]);') . '[^\n]*)?/',
     $viewCode, $m
 )) {
     echo "FAIL could not extract the token-resolution-and-submission block from app/views/new.php -- aborting\n";

@@ -1,5 +1,6 @@
 <?php
 declare(strict_types=1);
+require_once __DIR__ . '/_source_match.php';
 // v1.3.0-pl3: runs the REAL mark_loaded() on SQLite: with unscanned pallets it refuses without confirm_incomplete=1,
 // accepts with it and writes "Loaded with unscanned pallets" inside the same transaction.
 $root=dirname(__DIR__);$fail=0;
@@ -42,7 +43,7 @@ $pdo->exec("INSERT INTO shipments(sh,cmr_status,loading_status,printed_at) VALUE
 $pdo->exec("INSERT INTO pallets(sh,pallet_no,code,status,scanned_at) VALUES('S3',1,'S3-P01','active',NULL)");
 $pdo->exec("CREATE TRIGGER fail_unscanned BEFORE INSERT ON history WHEN NEW.event_type='Loaded with unscanned pallets' BEGIN SELECT RAISE(ABORT,'forced'); END");
 $e='none';try{mark_loaded('S3',$base+['confirm_incomplete'=>'1']);}catch(Throwable $x){$e=$x->getMessage();}
-check('"Loaded with unscanned pallets" fails -> the whole loading is rolled back (same transaction)',str_contains($e,'forced')&&$pdo->query("SELECT loading_status FROM shipments WHERE sh='S3'")->fetchColumn()==='Pending'&&(int)$pdo->query("SELECT COUNT(*) FROM history WHERE sh='S3'")->fetchColumn()===0);
+check('"Loaded with unscanned pallets" fails -> the whole loading is rolled back (same transaction)',src_has($e,'forced')&&$pdo->query("SELECT loading_status FROM shipments WHERE sh='S3'")->fetchColumn()==='Pending'&&(int)$pdo->query("SELECT COUNT(*) FROM history WHERE sh='S3'")->fetchColumn()===0);
 $pdo->exec('DROP TRIGGER fail_unscanned');
 $GLOBALS['can_load']=false;$e='none';try{mark_loaded('S3',$base+['confirm_incomplete'=>'1']);}catch(RuntimeException $x){$e=$x->getMessage();}
 check('ARC-01: without loading.confirm the domain function refuses by exception (no redirect, nothing written)',$e==='permission_denied'&&$pdo->query("SELECT loading_status FROM shipments WHERE sh='S3'")->fetchColumn()==='Pending');

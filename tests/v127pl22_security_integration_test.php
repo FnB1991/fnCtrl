@@ -1,5 +1,6 @@
 <?php
 declare(strict_types=1);
+require_once __DIR__ . '/_source_match.php';
 // v1.2.7-pl22: manual SH numbering inside the shipment transaction, 90-day IP removal and the admin 2FA policy,
 // run against a real database (SQLite in memory) through the real helpers.php / auth.php functions.
 $root=dirname(__DIR__);$fail=0;
@@ -38,7 +39,7 @@ $pdo->beginTransaction();$next=sh_manual_next($pdo);$pdo->commit();
 check('a rolled-back save does not burn the number (M0002 reused)',str_ends_with($burned,'M0002')&&$next===$burned);
 check('sh_manual_next does not commit by itself',(function()use($pdo){$pdo->beginTransaction();sh_manual_next($pdo);$in=$pdo->inTransaction();$pdo->rollBack();return $in;})());
 $ship=file_get_contents("$root/app/core/shipments.php");
-$lockPos=strpos($ship,'shipment_write_locked(function (PDO $pdo)');$callPos=strpos($ship,'sh_manual_next($pdo)');
+$lockPos=src_pos($ship,'shipment_write_locked(function (PDO $pdo)');$callPos=src_pos($ship,'sh_manual_next($pdo)');
 check('save_shipment numbers the SH inside shipment_write_locked() (transaction + lock first; order checked by behaviour in tests/engineering_remediation_test.php)',$lockPos!==false&&$callPos!==false&&$lockPos<$callPos);
 check('no other caller uses the old signature',!preg_match('/sh_manual_next\(\s*\)\s*;/',$ship.file_get_contents("$root/app/core/helpers.php")));
 
@@ -53,7 +54,7 @@ check('a value that is not a parseable IP becomes null rather than being stored 
 check('history_ip_cleanup no longer exists: there is nothing left to UPDATE after 90 days',!function_exists('history_ip_cleanup'));
 login_security_history('h','Login blocked','IP/login threshold reached (5 failures in 15 minutes)','10.1.2.3');
 check('login_security_history stores the truncated IP, never the full one',$pdo->query("SELECT ip_address FROM history WHERE user_login='h'")->fetchColumn()==='10.1.2.0');
-check('auth.php truncates the IP before writing it to history',str_contains(file_get_contents("$root/app/core/auth.php"),'history_ip_for_storage($ip)'));
+check('auth.php truncates the IP before writing it to history',src_has(file_get_contents("$root/app/core/auth.php"),'history_ip_for_storage($ip)'));
 // daily/manual housekeeping still cleans the ordinary (mutable) tables, but never touches history
 $pdo->exec("INSERT INTO history(ts,user_login,event_type,ip_address) VALUES(datetime('now','-120 days'),'f','Login','10.9.9.0')");
 $pdo->exec("INSERT INTO login_attempts(created_at) VALUES(datetime('now','-40 days'))");
@@ -63,8 +64,8 @@ privacy_housekeeping_daily();
 check('privacy_housekeeping never issues an UPDATE/DELETE against history (old row untouched)',$pdo->query("SELECT ip_address FROM history WHERE user_login='f'")->fetchColumn()==='10.9.9.0');
 check('privacy_housekeeping still deletes 30-day-old login attempts',(int)$pdo->query("SELECT COUNT(*) FROM login_attempts WHERE created_at < datetime('now','-30 days')")->fetchColumn()===0);
 check('privacy_housekeeping still deletes expired trusted devices',(int)$pdo->query("SELECT COUNT(*) FROM trusted_devices WHERE id=99")->fetchColumn()===0);
-check('require_login triggers the daily housekeeping',str_contains(file_get_contents("$root/app/core/auth.php"),'privacy_housekeeping_daily();'));
-check('cron script exists for idle days and does not reference the removed cleanup',is_file("$root/bin/fncontrol-housekeeping.php")&&str_contains(file_get_contents("$root/bin/fncontrol-housekeeping.php"),'privacy_housekeeping();')&&!str_contains(file_get_contents("$root/bin/fncontrol-housekeeping.php"),'history_ip_cleanup'));
+check('require_login triggers the daily housekeeping',src_has(file_get_contents("$root/app/core/auth.php"),'privacy_housekeeping_daily();'));
+check('cron script exists for idle days and does not reference the removed cleanup',is_file("$root/bin/fncontrol-housekeeping.php")&&src_has(file_get_contents("$root/bin/fncontrol-housekeeping.php"),'privacy_housekeeping();')&&!str_contains(file_get_contents("$root/bin/fncontrol-housekeeping.php"),'history_ip_cleanup'));
 check('nothing in the app still calls the removed history_ip_cleanup()',!str_contains(file_get_contents("$root/app/core/helpers.php"),'history_ip_cleanup('));
 // login path: attempts cleanup still runs every time
 $pdo->exec("INSERT INTO login_attempts(created_at) VALUES(datetime('now','-40 days'))");
@@ -73,10 +74,10 @@ check('login path runs the daily housekeeping (RX-04: the 30-day clean-up no lon
 $GLOBALS['_settings_cache']['privacy_housekeeping_at']=(string)(time()-90000);login_attempt_cleanup();
 check('... and once a day is due, the login path removes the 30-day-old attempts',(int)$pdo->query("SELECT COUNT(*) FROM login_attempts WHERE created_at < datetime('now','-30 days')")->fetchColumn()===0);
 $login=file_get_contents("$root/public/login.php");
-check('2FA key unavailable at sign-in: recovery message instead of "wrong code"',str_contains($login,"t('totp_key_unavailable_login')")&&str_contains($login,'$keyProblem'));
-check('key-problem history line is rate limited (once per sign-in, once per 5 minutes per login)',str_contains($login,'empty($pending[\'key_problem_logged\'])')&&str_contains($login,"event_type='2FA key unavailable' AND ts>=UTC_TIMESTAMP()-INTERVAL 5 MINUTE"));
-check('key-problem check and insert are atomic (per-login named lock) and fail closed',str_contains($login,'$locked=db_named_lock(db(),$lockName,2)')&&str_contains($login,'finally{if($locked)db_named_unlock(db(),$lockName);}')&&str_contains($login,'if($locked){')&&!str_contains($login,'$recent=false'));
-check('cron script exists for idle days',is_file("$root/bin/fncontrol-housekeeping.php")&&str_contains(file_get_contents("$root/bin/fncontrol-housekeeping.php"),'privacy_housekeeping();'));
+check('2FA key unavailable at sign-in: recovery message instead of "wrong code"',src_has($login,"t('totp_key_unavailable_login')")&&src_has($login,'$keyProblem'));
+check('key-problem history line is rate limited (once per sign-in, once per 5 minutes per login)',src_has($login,'empty($pending[\'key_problem_logged\'])')&&src_has($login,"event_type='2FA key unavailable' AND ts>=UTC_TIMESTAMP()-INTERVAL 5 MINUTE"));
+check('key-problem check and insert are atomic (per-login named lock) and fail closed',src_has($login,'$locked=db_named_lock(db(),$lockName,2)')&&src_has($login,'finally{if($locked)db_named_unlock(db(),$lockName);}')&&src_has($login,'if($locked){')&&!str_contains($login,'$recent=false'));
+check('cron script exists for idle days',is_file("$root/bin/fncontrol-housekeeping.php")&&src_has(file_get_contents("$root/bin/fncontrol-housekeeping.php"),'privacy_housekeeping();'));
 
 // --- admin 2FA policy ---
 $pdo->exec("INSERT INTO users(id,role,totp_enabled_at) VALUES(1,'admin',NULL),(2,'admin','2026-01-01 00:00:00'),(3,'operator',NULL)");
@@ -98,7 +99,7 @@ $GLOBALS['FN_TOTP_STORAGE_AVAILABLE']=true;$GLOBALS['_settings_cache']['admin_2f
 check('setting off disables the policy',admin_2fa_enrollment_required(['id'=>1,'role'=>'admin'])===false);
 $GLOBALS['_settings_cache']['admin_2fa_required']='1';
 $auth=file_get_contents("$root/app/core/auth.php");
-check('require_login redirects to the password page but lets session pings through',str_contains($auth,"['password','keepalive','session-status','update-database']")&&str_contains($auth,"t('admin_2fa_unavailable')")&&str_contains($auth,"t('admin_2fa_required_message')"));
-check('admins cannot turn 2FA off while required',str_contains(file_get_contents("$root/app/views/password.php"),"t('admin_2fa_cannot_disable')"));
-check('settings page has the admin 2FA switch',str_contains(file_get_contents("$root/app/views/settings.php"),'name="admin_2fa_required"'));
+check('require_login redirects to the password page but lets session pings through',src_has($auth,"['password','keepalive','session-status','update-database']")&&src_has($auth,"t('admin_2fa_unavailable')")&&src_has($auth,"t('admin_2fa_required_message')"));
+check('admins cannot turn 2FA off while required',src_has(file_get_contents("$root/app/views/password.php"),"t('admin_2fa_cannot_disable')"));
+check('settings page has the admin 2FA switch',src_has(file_get_contents("$root/app/views/settings.php"),'name="admin_2fa_required"'));
 exit($fail===0?0:1);

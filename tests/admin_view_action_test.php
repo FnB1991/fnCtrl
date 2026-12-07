@@ -1,5 +1,6 @@
 <?php
 declare(strict_types=1);
+require_once __DIR__ . '/_source_match.php';
 /** Execute 1.1.1 administration views and POST actions against a deterministic PDO-compatible fixture. */
 class AdminTestRedirect extends RuntimeException {}
 class AdminFakeStatement extends PDOStatement {
@@ -43,28 +44,28 @@ class AdminFakePDO extends PDO {
         if(str_starts_with($q,'SELECT GET_LOCK(')||str_starts_with($q,'SELECT RELEASE_LOCK('))return [['v'=>1]]; // v1.4.0-pl6: licence seat lock
         if(str_starts_with($q,'SHOW TABLES'))return array_map(fn($x)=>['table'=>$x],['users','roles','role_permissions','user_permissions','user_sessions','settings','history','schema_migrations']);
         if(str_starts_with($q,'SHOW COLUMNS'))return array_map(fn($x)=>['Field'=>$x],['id','login','display_name','role','active','deleted_at']);
-        if(str_contains($q,'FROM schema_migrations'))return array_map(fn($x)=>['version'=>$x],$this->applied);
-        if(str_contains($q,'FROM roles')&&str_starts_with($q,'SELECT `key`'))return array_values($this->roles);
-        if(str_contains($q,'SELECT COUNT(*) FROM roles'))return [['count'=>isset($this->roles[(string)($p[0]??'')])?1:0]];
-        if(str_contains($q,'SELECT is_system FROM roles')){$r=$this->roles[(string)($p[0]??'')]??null;return $r?[['is_system'=>$r['is_system']]]:[];}
-        if(str_contains($q,'SELECT COUNT(*) FROM users WHERE role=?')){$n=0;foreach($this->users as $u)if($u['role']===$p[0]&&$u['deleted_at']===null)$n++;return [['count'=>$n]];}
-        if(str_contains($q,"SELECT COUNT(*) FROM users WHERE active=1 AND role='admin'")){$n=0;foreach($this->users as $u)if($u['active']===1&&$u['role']==='admin'&&$u['id']!==(int)$p[0]&&$u['deleted_at']===null)$n++;return [['count'=>$n]];}
+        if(src_has($q,'FROM schema_migrations'))return array_map(fn($x)=>['version'=>$x],$this->applied);
+        if(src_has($q,'FROM roles')&&str_starts_with($q,'SELECT `key`'))return array_values($this->roles);
+        if(src_has($q,'SELECT COUNT(*) FROM roles'))return [['count'=>isset($this->roles[(string)($p[0]??'')])?1:0]];
+        if(src_has($q,'SELECT is_system FROM roles')){$r=$this->roles[(string)($p[0]??'')]??null;return $r?[['is_system'=>$r['is_system']]]:[];}
+        if(src_has($q,'SELECT COUNT(*) FROM users WHERE role=?')){$n=0;foreach($this->users as $u)if($u['role']===$p[0]&&$u['deleted_at']===null)$n++;return [['count'=>$n]];}
+        if(src_has($q,"SELECT COUNT(*) FROM users WHERE active=1 AND role='admin'")){$n=0;foreach($this->users as $u)if($u['active']===1&&$u['role']==='admin'&&$u['id']!==(int)$p[0]&&$u['deleted_at']===null)$n++;return [['count'=>$n]];}
         if(str_starts_with($q,'SELECT password_hash FROM users')){$u=$this->users[(int)$p[0]]??null;return $u?[['password_hash'=>$u['password_hash']]]:[];}
-        if(str_starts_with($q,'SELECT')&&str_contains($q,'FROM users WHERE id=?')){$u=$this->users[(int)($p[0]??0)]??null;if(!$u||($u['deleted_at']!==null&&str_contains($q,'deleted_at IS NULL')))return [];return [$u];}
-        if(str_contains($q,'FROM users WHERE')&&str_contains($q,'deleted_at IS NOT NULL'))return array_values(array_filter($this->users,fn($u)=>$u['deleted_at']!==null));
-        if(str_contains($q,'FROM users WHERE')&&str_contains($q,'deleted_at IS NULL'))return array_values(array_filter($this->users,fn($u)=>$u['deleted_at']===null));
-        if(str_starts_with($q,'SELECT')&&str_contains($q,'FROM user_permissions WHERE user_id=?')){$id=(int)$p[0];$out=[];foreach($this->userPerms[$id]??[] as $perm=>$allowed)$out[]=['perm'=>$perm,'allowed'=>$allowed];return $out;}
-        if(str_starts_with($q,'SELECT')&&str_contains($q,'FROM user_permissions')){$out=[];foreach($this->userPerms as $id=>$items)foreach($items as $perm=>$allowed)$out[]=['user_id'=>$id,'perm'=>$perm,'allowed'=>$allowed];return $out;}
-        if(str_starts_with($q,'SELECT')&&str_contains($q,'FROM role_permissions WHERE role_key=?')){$out=[];foreach($this->rolePerms[(string)$p[0]]??[] as $perm=>$allowed)$out[]=['perm'=>$perm,'allowed'=>$allowed];return $out;}
-        if(str_starts_with($q,'SELECT')&&str_contains($q,'FROM role_permissions')){$out=[];foreach($this->rolePerms as $role=>$items)foreach($items as $perm=>$allowed)$out[]=['role_key'=>$role,'perm'=>$perm,'allowed'=>$allowed];return $out;}
-        if(str_contains($q,'FROM login_attempts'))return !empty($GLOBALS['with_attempts'])?[['ip'=>'192.0.2.10','login'=>'operator','failures'=>5,'last_attempt'=>'2026-11-17 10:00:00']]:[];
-        if(str_starts_with($q,'SELECT')&&str_contains($q,'FROM history'))return $this->history;
+        if(str_starts_with($q,'SELECT')&&src_has($q,'FROM users WHERE id=?')){$u=$this->users[(int)($p[0]??0)]??null;if(!$u||($u['deleted_at']!==null&&src_has($q,'deleted_at IS NULL')))return [];return [$u];}
+        if(src_has($q,'FROM users WHERE')&&src_has($q,'deleted_at IS NOT NULL'))return array_values(array_filter($this->users,fn($u)=>$u['deleted_at']!==null));
+        if(src_has($q,'FROM users WHERE')&&src_has($q,'deleted_at IS NULL'))return array_values(array_filter($this->users,fn($u)=>$u['deleted_at']===null));
+        if(str_starts_with($q,'SELECT')&&src_has($q,'FROM user_permissions WHERE user_id=?')){$id=(int)$p[0];$out=[];foreach($this->userPerms[$id]??[] as $perm=>$allowed)$out[]=['perm'=>$perm,'allowed'=>$allowed];return $out;}
+        if(str_starts_with($q,'SELECT')&&src_has($q,'FROM user_permissions')){$out=[];foreach($this->userPerms as $id=>$items)foreach($items as $perm=>$allowed)$out[]=['user_id'=>$id,'perm'=>$perm,'allowed'=>$allowed];return $out;}
+        if(str_starts_with($q,'SELECT')&&src_has($q,'FROM role_permissions WHERE role_key=?')){$out=[];foreach($this->rolePerms[(string)$p[0]]??[] as $perm=>$allowed)$out[]=['perm'=>$perm,'allowed'=>$allowed];return $out;}
+        if(str_starts_with($q,'SELECT')&&src_has($q,'FROM role_permissions')){$out=[];foreach($this->rolePerms as $role=>$items)foreach($items as $perm=>$allowed)$out[]=['role_key'=>$role,'perm'=>$perm,'allowed'=>$allowed];return $out;}
+        if(src_has($q,'FROM login_attempts'))return !empty($GLOBALS['with_attempts'])?[['ip'=>'192.0.2.10','login'=>'operator','failures'=>5,'last_attempt'=>'2026-11-17 10:00:00']]:[];
+        if(str_starts_with($q,'SELECT')&&src_has($q,'FROM history'))return $this->history;
         if(str_starts_with($q,'INSERT INTO users')){$id=max(array_keys($this->users))+1;$this->users[$id]=['id'=>$id,'login'=>$p[0],'display_name'=>$p[1],'password_hash'=>$p[2],'role'=>$p[3],'language'=>$p[4],'active'=>1,'must_change_pw'=>1,'last_login_at'=>null,'deleted_at'=>null];$affected=1;return [];}
         if(str_starts_with($q,'UPDATE users SET login=')){$id=(int)$p[5];if(isset($this->users[$id])){[$this->users[$id]['login'],$this->users[$id]['display_name'],$this->users[$id]['language'],$this->users[$id]['role'],$this->users[$id]['active']] = [$p[0],$p[1],$p[2],$p[3],$p[4]];$affected=1;}return [];}
         if(str_starts_with($q,'UPDATE users SET password_hash=')){$id=(int)$p[1];if(isset($this->users[$id])){$this->users[$id]['password_hash']=$p[0];$this->users[$id]['must_change_pw']=1;$affected=1;}return [];}
         if(str_starts_with($q,'UPDATE users SET active=0,login=')){$id=(int)$p[2];if(isset($this->users[$id])){$this->users[$id]['active']=0;$this->users[$id]['login']=$p[0];$this->users[$id]['password_hash']=$p[1];$this->users[$id]['deleted_at']='2026-11-17 12:00:00';$affected=1;}return [];}
         if(str_starts_with($q,'INSERT INTO user_permissions')){$id=(int)$p[0];$this->userPerms[$id][(string)$p[1]]=(int)$p[2];$affected=1;return [];}
-        if(str_starts_with($q,'DELETE FROM user_permissions')){$id=(int)$p[0];if(str_contains($q,'perm NOT LIKE'))$this->userPerms[$id]=array_filter($this->userPerms[$id]??[],fn($v,$k)=>str_starts_with((string)$k,'admin.'),ARRAY_FILTER_USE_BOTH);else unset($this->userPerms[$id]);$affected=1;return [];}
+        if(str_starts_with($q,'DELETE FROM user_permissions')){$id=(int)$p[0];if(src_has($q,'perm NOT LIKE'))$this->userPerms[$id]=array_filter($this->userPerms[$id]??[],fn($v,$k)=>str_starts_with((string)$k,'admin.'),ARRAY_FILTER_USE_BOTH);else unset($this->userPerms[$id]);$affected=1;return [];}
         if(str_starts_with($q,'DELETE FROM user_sessions')){$id=(int)$p[0];unset($this->userSessions[$id]);$affected=1;return [];}
         if(str_starts_with($q,'INSERT INTO roles')){$key=(string)$p[0];$this->roles[$key]=['key'=>$key,'name_en'=>$p[1],'name_pt'=>$p[2],'name_nl'=>$p[3],'is_system'=>0];$affected=1;return [];}
         if(str_starts_with($q,'UPDATE roles SET name_en=')){$key=(string)$p[3];if(isset($this->roles[$key])){[$this->roles[$key]['name_en'],$this->roles[$key]['name_pt'],$this->roles[$key]['name_nl']]=[$p[0],$p[1],$p[2]];$affected=1;}return [];}
@@ -199,29 +200,29 @@ function run_case(string $case):void{
  $renderDir=sys_get_temp_dir().'/fncontrol_111_render';if(in_array($case,['users_view','users_view_operator','users_view_attempts','matrix_view','user_dialog_create','user_dialog_edit','user_dialog_delete','database_view','database_view_pending','system_update_view','login_maintenance'],true)){if(!is_dir($renderDir))mkdir($renderDir,0750,true);file_put_contents($renderDir.'/'.$case.'.html',$out);}
  $assert=static function(bool $ok,string $msg)use($case,$out){if(!$ok)throw new RuntimeException($case.': '.$msg.'; output='.substr(strip_tags($out),0,400));};
  switch($case){
-  case 'users_view_attempts':$assert(str_contains($out,'login-attempts-table')&&str_contains($out,'unblock_pair')&&str_contains($out,'unblock_ip'),'recent login attempts and unblock actions rendered');break;
-  case 'users_view':$assert(substr_count($out,'<th>')===7,'seven user table columns including read-only 2FA status');$assert(str_contains($out,'data-user-dialog="edit"')&&str_contains($out,'data-user-dialog="delete"'),'edit/delete modal actions');$assert(!str_contains($out,'role-select')&&!str_contains($out,'permission-grid-form'),'old inline controls removed');$assert(str_contains($out,'data-user-dialog="create"'),'add user opens a dialog');$assert(str_contains($out,'personalized-badge'),'personalized role has a separate pill');break;
-  case 'protected_user_list_ui':$assert(str_contains($out,'🔒')&&preg_match('/data-user-dialog="edit"[^>]*disabled/',$out)===1&&preg_match('/data-user-dialog="delete"[^>]*disabled/',$out)===1,'protected account shows lock and disables edit/delete controls');break;
+  case 'users_view_attempts':$assert(src_has($out,'login-attempts-table')&&src_has($out,'unblock_pair')&&src_has($out,'unblock_ip'),'recent login attempts and unblock actions rendered');break;
+  case 'users_view':$assert(src_count($out,'<th>')===7,'seven user table columns including read-only 2FA status');$assert(src_has($out,'data-user-dialog="edit"')&&src_has($out,'data-user-dialog="delete"'),'edit/delete modal actions');$assert(!str_contains($out,'role-select')&&!str_contains($out,'permission-grid-form'),'old inline controls removed');$assert(src_has($out,'data-user-dialog="create"'),'add user opens a dialog');$assert(src_has($out,'personalized-badge'),'personalized role has a separate pill');break;
+  case 'protected_user_list_ui':$assert(src_has($out,'🔒')&&preg_match('/data-user-dialog="edit"[^>]*disabled/',$out)===1&&preg_match('/data-user-dialog="delete"[^>]*disabled/',$out)===1,'protected account shows lock and disables edit/delete controls');break;
   case 'users_view_operator':$assert(!str_contains($out,'roles_matrix_tab')&&!str_contains($out,'tab=matrix'),'matrix tab hidden from non-Admin');break;
-  case 'matrix_view':$assert(str_contains($out,'role_matrix_title')===false&&str_contains($out,'Choose what each role can access'),'matrix rendered');$assert(str_contains($out,'admin-role-col'),'Admin column locked styling');$assert(substr_count($out,'name="matrix[')>=19,'permission matrix inputs rendered');break;
-  case 'user_dialog_edit':$assert(str_contains($out,'data-user-tab="data"')&&str_contains($out,'data-user-tab="permissions"'),'two edit tabs');$assert(str_contains($out,'Role default')&&str_contains($out,'This user'),'permission exception columns');break;
-  case 'user_dialog_admin_denied':$assert(str_contains($out,'Only an Admin can manage an Admin account.'),'non-Admin cannot load Admin editor');break;
-  case 'user_dialog_delete':$assert(str_contains($out,'data-delete-login')&&str_contains($out,'data-delete-submit disabled'),'typed login confirmation');break;
+  case 'matrix_view':$assert(src_has($out,'role_matrix_title')===false&&src_has($out,'Choose what each role can access'),'matrix rendered');$assert(src_has($out,'admin-role-col'),'Admin column locked styling');$assert(src_count($out,'name="matrix[')>=19,'permission matrix inputs rendered');break;
+  case 'user_dialog_edit':$assert(src_has($out,'data-user-tab="data"')&&src_has($out,'data-user-tab="permissions"'),'two edit tabs');$assert(src_has($out,'Role default')&&src_has($out,'This user'),'permission exception columns');break;
+  case 'user_dialog_admin_denied':$assert(src_has($out,'Only an Admin can manage an Admin account.'),'non-Admin cannot load Admin editor');break;
+  case 'user_dialog_delete':$assert(src_has($out,'data-delete-login')&&src_has($out,'data-delete-submit disabled'),'typed login confirmation');break;
   case 'edit_self_role_denied':$assert($db->users[1]['role']==='admin','self role change refused on server');break;
   case 'edit_admin_as_operator_denied':$assert($db->users[4]['role']==='admin','non-Admin cannot edit Admin');break;
   case 'custom_role_assignment':$assert($db->users[2]['role']==='custom'&&!isset($db->userPerms[2])&&$db->rolePerms['custom']['shipments.view']===1&&$db->rolePerms['custom']['customers.view']===0,'custom role assignment uses exactly its role matrix');break;
   case 'edit_user':$assert($db->users[2]['login']==='ops-new'&&$db->users[2]['role']==='viewer'&&$db->users[2]['language']==='pt','profile data and role saved; state='.json_encode($db->users[2]).'; flash='.json_encode($GLOBALS['admin_flash']));$assert(!isset($db->userPerms[2]),'role change clears old exceptions');break;
   case 'protected_user_edit_post':$assert($db->users[2]['login']==='operator'&&$db->users[2]['role']==='operator'&&$db->users[2]['active']===1&&($GLOBALS['admin_flash'][0][1]??'')===t('protected_user_locked'),'direct edit/data/role/active POST rejected');break;
   case 'protected_user_permissions_post':case 'protected_user_restore_permissions_post':$assert(($db->userPerms[2]['customers.edit']??null)===0&&($GLOBALS['admin_flash'][0][1]??'')===t('protected_user_locked'),'direct permissions POST rejected');break;
-  case 'protected_user_temp_password_post':$json=json_decode($out,true);$assert(($json['ok']??true)===false&&$db->users[2]['password_hash']===$GLOBALS['protected_original_hash'],'direct temporary-password POST rejected');$assert(str_contains((string)($json['error']??''), t('protected_user_locked')),'temporary-password rejection reason');break;
+  case 'protected_user_temp_password_post':$json=json_decode($out,true);$assert(($json['ok']??true)===false&&$db->users[2]['password_hash']===$GLOBALS['protected_original_hash'],'direct temporary-password POST rejected');$assert(src_has((string)($json['error']??''), t('protected_user_locked')),'temporary-password rejection reason');break;
   case 'protected_user_delete_post':$assert($db->users[2]['login']==='operator'&&$db->users[2]['deleted_at']===null&&($GLOBALS['admin_flash'][0][1]??'')===t('protected_user_locked'),'direct delete POST rejected');break;
-  case 'protected_user_dialog_direct':$assert(str_contains($out,t('protected_user_locked'))&&str_contains($out,'alert error'),'direct dialog request blocked with HTTP 403');break;
+  case 'protected_user_dialog_direct':$assert(src_has($out,t('protected_user_locked'))&&src_has($out,'alert error'),'direct dialog request blocked with HTTP 403');break;
   case 'self_permissions_denied':$assert(isset($db->userPerms[1])===false,'self permission edit refused');break;
   case 'nonadmin_admin_permission_exception':$assert(($db->userPerms[3]['admin.settings']??0)===1&&!isset($db->userPerms[3]['admin.users']),'non-Admin cannot change admin.* user exceptions');break;
   case 'save_user_permissions':$assert(($db->userPerms[2]['shipments.print']??0)===1&&($db->userPerms[2]['shipments.view']??0)===1,'permission saved with dependency; perms='.json_encode($db->userPerms).'; flash='.json_encode($GLOBALS['admin_flash']));break;
   case 'restore_user_permissions':$assert(empty($db->userPerms[2]),'exceptions restored to role defaults');break;
   case 'temporary_password':$json=json_decode($out,true);$assert(($json['ok']??false)===true&&preg_match('/^Fn!/',(string)($json['password']??''))===1,'one-time temporary password returned');$assert(!isset($db->userSessions[2]),'existing sessions invalidated on password reset');break;
-  case 'delete_user':$assert($db->users[2]['login']==='deleted-2'&&$db->users[2]['active']===0&&$db->users[2]['password_hash']===''&&$db->users[2]['deleted_at']!==null,'account anonymized; user='.json_encode($db->users[2]).'; flash='.json_encode($GLOBALS['admin_flash']));$assert(!isset($db->userPerms[2])&&!isset($db->userSessions[2]),'permissions and sessions removed; perms='.json_encode($db->userPerms).'; sessions='.json_encode($db->userSessions));$assert(str_contains($GLOBALS['admin_history'][0]['details'],'operator'),'original login kept in new history detail');break;
+  case 'delete_user':$assert($db->users[2]['login']==='deleted-2'&&$db->users[2]['active']===0&&$db->users[2]['password_hash']===''&&$db->users[2]['deleted_at']!==null,'account anonymized; user='.json_encode($db->users[2]).'; flash='.json_encode($GLOBALS['admin_flash']));$assert(!isset($db->userPerms[2])&&!isset($db->userSessions[2]),'permissions and sessions removed; perms='.json_encode($db->userPerms).'; sessions='.json_encode($db->userSessions));$assert(src_has($GLOBALS['admin_history'][0]['details'],'operator'),'original login kept in new history detail');break;
   case 'delete_self':$assert($db->users[1]['login']==='admin','self deletion refused');break;
   case 'last_admin':$assert($db->users[4]['login']==='last-admin','last active Admin deletion refused');break;
   case 'save_matrix_admin_perm_denied':$assert(($db->rolePerms['operator']['admin.users']??1)===0,'non-Admin cannot change admin.* role permissions');break;
@@ -231,20 +232,20 @@ function run_case(string $case):void{
   case 'rename_role':$assert($db->roles['custom']['name_en']==='Custom Renamed','custom role renamed');break;
   case 'delete_role_used':$assert(isset($db->roles['custom']),'role with assigned user protected');break;
   case 'delete_role_unused':$assert(!isset($db->roles['custom']),'unused custom role deleted');break;
-  case 'user_dialog_create':$assert(str_contains($out,'user-create-dialog-form')&&str_contains($out,'name="action" value="add"'),'create user dialog is rendered on demand');break;
+  case 'user_dialog_create':$assert(src_has($out,'user-create-dialog-form')&&src_has($out,'name="action" value="add"'),'create user dialog is rendered on demand');break;
   case 'operator_create_role_denied':case 'operator_rename_role_denied':case 'operator_delete_role_denied':case 'save_matrix_admin_perm_denied':$assert(($GLOBALS['admin_flash'][0][1]??'')===t('admin_user_admin_only'),'non-Admin role matrix action rejected server-side');break;
 
-  case 'database_view':$assert(str_contains($out,'database_updated')===false&&str_contains($out,'Updated')&&!str_contains($out,'migrationConfirmDialog')&&!str_contains($out,'understand-migrations'),'zero-pending database screen is clean and has no confirmation checkbox');$assert(str_contains($out,'assets/update-database.js')&&!str_contains($out,'nonce="admin-test-nonce"'),'migration confirmation behavior is loaded from external JavaScript');break;
-  case 'database_view_pending':$assert(str_contains($out,'013_roles_user_admin.sql')&&str_contains($out,'014_user_sessions_maintenance.sql')&&!str_contains($out,'id="migrationConfirmDialog" class="admin-dialog" open'),'pending migrations listed and confirmation remains closed until click');break;
+  case 'database_view':$assert(src_has($out,'database_updated')===false&&src_has($out,'Updated')&&!str_contains($out,'migrationConfirmDialog')&&!str_contains($out,'understand-migrations'),'zero-pending database screen is clean and has no confirmation checkbox');$assert(src_has($out,'assets/update-database.js')&&!str_contains($out,'nonce="admin-test-nonce"'),'migration confirmation behavior is loaded from external JavaScript');break;
+  case 'database_view_pending':$assert(src_has($out,'013_roles_user_admin.sql')&&src_has($out,'014_user_sessions_maintenance.sql')&&!str_contains($out,'id="migrationConfirmDialog" class="admin-dialog" open'),'pending migrations listed and confirmation remains closed until click');break;
   case 'database_backup':$assert(count($GLOBALS['admin_flash'])>0,'backup action executed');break;
   case 'database_migrate':$assert(in_array('014_user_sessions_maintenance.sql',$db->applied,true),'migration action executed');break;
-  case 'system_update_view':$assert(str_contains($out,'manual-maintenance-card')&&str_contains($out,'Disabled'),'maintenance card rendered');break;
+  case 'system_update_view':$assert(src_has($out,'manual-maintenance-card')&&src_has($out,'Disabled'),'maintenance card rendered');break;
   case 'maintenance_enable':$assert(setting('maintenance_mode')==='1'&&setting('maintenance_session_version')==='2'&&is_file(update_storage('maintenance.flag')),'maintenance enabled, epoch incremented and shared flag created; settings='.json_encode($GLOBALS['admin_settings']).'; flash='.json_encode($GLOBALS['admin_flash']));break;
   case 'maintenance_disable':$assert(setting('maintenance_mode')==='0'&&!is_file(update_storage('maintenance.flag')),'maintenance disabled and shared flag removed; settings='.json_encode($GLOBALS['admin_settings']).'; flash='.json_encode($GLOBALS['admin_flash']));break;
-  case 'index_user_dialog_route':$assert(str_contains($out,'Edit user')&&str_contains($out,'operator'),'front controller routes user dialog endpoint');break;
-  case 'history_view_user_deleted':$assert(str_contains($out,'Usuário excluído'),'delete event translated in History');break;
-  case 'login_maintenance':$assert(str_contains($out,'maintenance_title')===false&&str_contains($out,'Scheduled maintenance')&&str_contains($out,'login.php?maintenance=1&amp;admin=1'),'maintenance page and Admin link rendered');$assert(!str_contains($out,'name="password"'),'normal login form hidden');break;
-  case 'login_admin_form':$assert(str_contains($out,'name="password"')&&str_contains($out,'Only Admin accounts can sign in'),'Admin-only login form rendered');break;
+  case 'index_user_dialog_route':$assert(src_has($out,'Edit user')&&src_has($out,'operator'),'front controller routes user dialog endpoint');break;
+  case 'history_view_user_deleted':$assert(src_has($out,'Usuário excluído'),'delete event translated in History');break;
+  case 'login_maintenance':$assert(src_has($out,'maintenance_title')===false&&src_has($out,'Scheduled maintenance')&&src_has($out,'login.php?maintenance=1&amp;admin=1'),'maintenance page and Admin link rendered');$assert(!str_contains($out,'name="password"'),'normal login form hidden');break;
+  case 'login_admin_form':$assert(src_has($out,'name="password"')&&src_has($out,'Only Admin accounts can sign in'),'Admin-only login form rendered');break;
   case 'login_admin_post':$assert(($GLOBALS['admin_login_admin_only']??false)===true,'login action enforces Admin-only mode');break;
  }
  echo 'PASS '.$case."\n";

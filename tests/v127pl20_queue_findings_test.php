@@ -1,5 +1,6 @@
 <?php
 declare(strict_types=1);
+require_once __DIR__ . '/_source_match.php';
 // v1.2.7-pl20: findings from the production queue after pl19 (real cases).
 $root=dirname(__DIR__);$fail=0;
 function check(string $name,bool $ok):void{global $fail;echo ($ok?'PASS':'FAIL')." $name\n";if(!$ok)$fail++;}
@@ -32,7 +33,7 @@ check('same postcode typo still suggested (no regression)',($r['differences']['p
 // 2. script
 $GLOBALS['urls']=[];
 $r=run(['road'=>'Цара Душана','house_number'=>'212','postcode'=>'11080','city'=>'Земун'],'Cara Dusana 212, ZEMUN','11080 - Beograd','RS');
-check('Serbia asks Latin Serbian names',str_contains(rawurldecode($GLOBALS['urls'][0]??''),'accept-language=sr-Latn,en'));
+check('Serbia asks Latin Serbian names',src_has(rawurldecode($GLOBALS['urls'][0]??''),'accept-language=sr-Latn,en'));
 check('Latin record never gets a Cyrillic street/city',($r['suggestion']['street']??'')==='Cara Dusana 212, ZEMUN'&&($r['suggestion']['postcode_city']??'')==='11080 - Beograd'&&!$r['differences']);
 $r=run(['road'=>'Mike Alasa','house_number'=>'9','postcode'=>'11000','city'=>'Beograd'],'Mike Alasa 9','11000 - Beograd','RS');
 check('Latin OSM answer still verifies normally',!empty($r['verified'])&&!$r['differences']);

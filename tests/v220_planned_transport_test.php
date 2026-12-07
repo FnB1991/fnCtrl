@@ -1,5 +1,6 @@
 <?php
 declare(strict_types=1);
+require_once __DIR__ . '/_source_match.php';
 /*
  * 2.2.0: optional planned transport details on the CMR (planned pickup date, driver name, truck and trailer plates)
  * and the automatic CMR date.
@@ -64,10 +65,10 @@ $sh2 = save_shipment(v220_payload(['crn' => [1 => '2611NNR370012']]));
 $row2 = v220_row($sh2);
 check('create: none of the planned details is required; empty values are stored as NULL', $row2['planned_pickup_date'] === null && $row2['planned_driver_name'] === null && $row2['planned_truck_plate'] === null && $row2['planned_trailer_plate'] === null && $row2['cmr_date'] === $today);
 
-check('validation: an impossible pickup date is refused', str_contains(v220_throws(v220_payload(['crn' => [1 => '2611NNR370013'], 'planned_pickup_date' => '2026-02-30'])), t('err_planned_pickup_date')));
-check('validation: a pickup date that is not Y-m-d is refused', str_contains(v220_throws(v220_payload(['crn' => [1 => '2611NNR370013'], 'planned_pickup_date' => '03-12-2026'])), t('err_planned_pickup_date')));
-check('validation: a driver name over 100 characters is refused', str_contains(v220_throws(v220_payload(['crn' => [1 => '2611NNR370013'], 'planned_driver_name' => str_repeat('a', 101)])), t('err_driver_name_length')));
-check('validation: a trailer plate over 40 characters is refused', str_contains(v220_throws(v220_payload(['crn' => [1 => '2611NNR370013'], 'planned_trailer_plate' => str_repeat('A', 41)])), t('err_plate_length')));
+check('validation: an impossible pickup date is refused', src_has(v220_throws(v220_payload(['crn' => [1 => '2611NNR370013'], 'planned_pickup_date' => '2026-02-30'])), t('err_planned_pickup_date')));
+check('validation: a pickup date that is not Y-m-d is refused', src_has(v220_throws(v220_payload(['crn' => [1 => '2611NNR370013'], 'planned_pickup_date' => '03-12-2026'])), t('err_planned_pickup_date')));
+check('validation: a driver name over 100 characters is refused', src_has(v220_throws(v220_payload(['crn' => [1 => '2611NNR370013'], 'planned_driver_name' => str_repeat('a', 101)])), t('err_driver_name_length')));
+check('validation: a trailer plate over 40 characters is refused', src_has(v220_throws(v220_payload(['crn' => [1 => '2611NNR370013'], 'planned_trailer_plate' => str_repeat('A', 41)])), t('err_plate_length')));
 check('validation: limits are inclusive (100-character driver, 40-character plates accepted)', v220_throws(v220_payload(['crn' => [1 => '2611NNR370013'], 'planned_driver_name' => str_repeat('a', 100), 'planned_truck_plate' => str_repeat('A', 40), 'planned_trailer_plate' => str_repeat('B', 40)])) === '');
 
 // correction: the CMR date becomes the date of the valid correction; planned details can be changed or cleared
@@ -87,35 +88,35 @@ check('correction: history "after" carries the new CMR date and planned details'
 // ---- Part 2: static wiring --------------------------------------------------------------------------
 $mig = (string)file_get_contents($root . '/sql/migrations/027_shipment_planned_transport.sql');
 foreach (['planned_pickup_date DATE NULL', 'planned_driver_name VARCHAR(100) NULL', 'planned_truck_plate VARCHAR(40) NULL', 'planned_trailer_plate VARCHAR(40) NULL'] as $def) {
-    check("migration 027: ADD COLUMN IF NOT EXISTS $def", str_contains($mig, 'ADD COLUMN IF NOT EXISTS ' . $def));
+    check("migration 027: ADD COLUMN IF NOT EXISTS $def", src_has($mig, 'ADD COLUMN IF NOT EXISTS ' . $def));
 }
 check('migration 027: purely additive (no DROP/UPDATE/DELETE statement outside comments)', !preg_match('/^\s*(DROP|UPDATE|DELETE)\b/mi', $mig));
 // the real splitter the migration runner uses: exactly the four ADD COLUMN statements, none swallowed by a comment
 require_once $root . '/app/core/sql_statements.php';
 $stmts = array_map(static fn($s) => $s->sql, sql_split_statements($mig, '', '027_shipment_planned_transport.sql'));
 check('migration 027: the runner\'s splitter yields exactly 4 statements, one ADD COLUMN per planned column, in order', count($stmts) === 4
-    && str_contains($stmts[0], 'planned_pickup_date DATE NULL AFTER planned_carrier') && str_contains($stmts[1], 'planned_driver_name VARCHAR(100) NULL AFTER planned_pickup_date')
-    && str_contains($stmts[2], 'planned_truck_plate VARCHAR(40) NULL AFTER planned_driver_name') && str_contains($stmts[3], 'planned_trailer_plate VARCHAR(40) NULL AFTER planned_truck_plate'));
+    && src_has($stmts[0], 'planned_pickup_date DATE NULL AFTER planned_carrier') && src_has($stmts[1], 'planned_driver_name VARCHAR(100) NULL AFTER planned_pickup_date')
+    && src_has($stmts[2], 'planned_truck_plate VARCHAR(40) NULL AFTER planned_driver_name') && src_has($stmts[3], 'planned_trailer_plate VARCHAR(40) NULL AFTER planned_truck_plate'));
 
 $new = (string)file_get_contents($root . '/app/views/new.php');
-check('form: the CMR date is no longer a selectable date input', !str_contains($new, 'type="date" name="cmr_date"') && str_contains($new, 'class="cmr-date-auto"') && str_contains($new, ' readonly '));
-check('form: the four optional planned inputs are present and not required', (bool)preg_match('/name="planned_pickup_date"(?![^>]*required)/', $new) && str_contains($new, 'name="planned_driver_name" maxlength="100"') && str_contains($new, 'name="planned_truck_plate" maxlength="40"') && str_contains($new, 'name="planned_trailer_plate" maxlength="40"'));
+check('form: the CMR date is no longer a selectable date input', !str_contains($new, 'type="date" name="cmr_date"') && src_has($new, 'class="cmr-date-auto"') && src_has($new, ' readonly '));
+check('form: the four optional planned inputs are present and not required', (bool)preg_match('/name="planned_pickup_date"(?![^>]*required)/', $new) && src_has($new, 'name="planned_driver_name" maxlength="100"') && src_has($new, 'name="planned_truck_plate" maxlength="40"') && src_has($new, 'name="planned_trailer_plate" maxlength="40"'));
 
 $docs = (string)file_get_contents($root . '/app/core/documents.php');
 check('print: the CMR print layer does not use any planned transport field (print unchanged)', !preg_match('/planned_(pickup_date|driver_name|truck_plate|trailer_plate)/', $docs));
-check('print: boxes 4 and 21 still print the stored cmr_date', str_contains($docs, "'t_date'=>date('d-m-Y',strtotime(\$s['cmr_date']))") && str_contains($docs, "'e_date'=>date('d-m-Y',strtotime(\$s['cmr_date']))"));
+check('print: boxes 4 and 21 still print the stored cmr_date', src_has($docs, "'t_date'=>date('d-m-Y',strtotime(\$s['cmr_date']))") && src_has($docs, "'e_date'=>date('d-m-Y',strtotime(\$s['cmr_date']))"));
 
 $loading = (string)file_get_contents($root . '/app/views/loading.php');
 $idx = (string)file_get_contents($root . '/public/index.php');
 $js = (string)file_get_contents($root . '/public/assets/app.js');
-check('Outbound: page and auto-refresh share loading_pending_rows()', str_contains($loading, '$rows=loading_pending_rows($loadingQ);') && str_contains((string)file_get_contents($root.'/app/core/endpoints.php'), '$rows = loading_pending_rows($loadingQ);')); // JSON shape: tests/front_controller_behaviour_test.php
-check('Outbound: Planned pickup column in the page and in the auto-refresh rows, empty-row colspan widened', str_contains($loading, "t('loading_planned_pickup')") && str_contains($js, 'x.planned_pickup_text') && str_contains($loading, "can('loading.confirm')?8:7") && str_contains($js, 'td.colSpan=canConfirm?8:7;'));
-check('Outbound: batch confirmation pre-fills the truck plate only when every selected shipment has the same planned plate', str_contains($loading, 'data-batch-truck=') && str_contains($js, 'trucks.length===1&&trucks[0]!==\'\''));
+check('Outbound: page and auto-refresh share loading_pending_rows()', src_has($loading, '$rows=loading_pending_rows($loadingQ);') && src_has((string)file_get_contents($root.'/app/core/endpoints.php'), '$rows = loading_pending_rows($loadingQ);')); // JSON shape: tests/front_controller_behaviour_test.php
+check('Outbound: Planned pickup column in the page and in the auto-refresh rows, empty-row colspan widened', src_has($loading, "t('loading_planned_pickup')") && src_has($js, 'x.planned_pickup_text') && src_has($loading, "can('loading.confirm')?8:7") && src_has($js, 'td.colSpan=canConfirm?8:7;'));
+check('Outbound: batch confirmation pre-fills the truck plate only when every selected shipment has the same planned plate', src_has($loading, 'data-batch-truck=') && src_has($js, 'trucks.length===1&&trucks[0]!==\'\''));
 $scan = (string)file_get_contents($root . '/app/views/loading-scan.php');
-check('scan confirmation: truck plate pre-filled from the planned truck plate', str_contains($scan, 'value="<?=h($truckPrefill)?>"'));
+check('scan confirmation: truck plate pre-filled from the planned truck plate', src_has($scan, 'value="<?=h($truckPrefill)?>"'));
 
 $hist = (string)file_get_contents($root . '/app/core/history_text.php'); // v2.3.0: shared History renderer
-check('history: corrections written before 2.2.0 (no cmr_date in "after") do not show a change to "-"', str_contains($hist, "'planned_trailer_plate'], true) && !array_key_exists(\$key, \$a)) continue;"));
+check('history: corrections written before 2.2.0 (no cmr_date in "after") do not show a change to "-"', src_has($hist, "'planned_trailer_plate'], true) && !array_key_exists(\$key, \$a)) continue;"));
 
 foreach (['en', 'pt', 'nl'] as $lang) {
     $L = require $root . "/lang/$lang.php";

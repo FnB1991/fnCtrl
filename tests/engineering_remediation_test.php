@@ -1,5 +1,6 @@
 <?php
 declare(strict_types=1);
+require_once __DIR__ . '/_source_match.php';
 /*
  * Behaviour of the changes made by the engineering remediation (audit 2026-12-07): each block names the finding.
  * Runs the real functions against SQLite (or recording connections); MariaDB-specific behaviour (named locks across
@@ -29,7 +30,7 @@ class RemPdo extends PDO
     {
         $this->log[] = $q;
         if (preg_match("/GET_LOCK\('([^']+)'/", $q, $mm)) return parent::query('SELECT ' . ($this->grant[$mm[1]] ?? 1));
-        if (str_contains($q, 'RELEASE_LOCK(')) return parent::query('SELECT 1');
+        if (src_has($q, 'RELEASE_LOCK(')) return parent::query('SELECT 1');
         if ($q === 'SELECT DATABASE()') return parent::query("SELECT 'fnctrl_test'");
         return parent::query(self::tr($q));
     }
@@ -148,19 +149,19 @@ check('db_lock_name: a name with characters outside [A-Za-z0-9_.:-] is refused (
 $err = ''; try { db_lock_name($pdo, str_repeat('n', 48)); } catch (InvalidArgumentException $e) { $err = 'refused'; }
 check('db_lock_name: a name over 47 characters is refused', $err === 'refused');
 $pdo->log = [];
-check('db_named_lock: obtained -> true; unlock releases exactly that name', db_named_lock($pdo, 'x_lock', 5, 'x_lock') === true && (db_named_unlock($pdo, 'x_lock') || true) && array_values(array_filter($pdo->log, fn($q) => str_contains($q, '_LOCK('))) === ["SELECT GET_LOCK('fnctrl_test.x_lock',5)", "SELECT RELEASE_LOCK('fnctrl_test.x_lock')"]);
+check('db_named_lock: obtained -> true; unlock releases exactly that name', db_named_lock($pdo, 'x_lock', 5, 'x_lock') === true && (db_named_unlock($pdo, 'x_lock') || true) && array_values(array_filter($pdo->log, fn($q) => src_has($q, '_LOCK('))) === ["SELECT GET_LOCK('fnctrl_test.x_lock',5)", "SELECT RELEASE_LOCK('fnctrl_test.x_lock')"]);
 $pdo->log = []; $pdo->grant = ['fnctrl_test.y_lock' => 0];
 $got = db_named_lock($pdo, 'y_lock', 1); db_named_unlock($pdo, 'y_lock');
-check('db_named_lock: not obtained -> false, and the unlock that follows releases nothing', $got === false && !array_filter($pdo->log, fn($q) => str_contains($q, 'RELEASE_LOCK')));
+check('db_named_lock: not obtained -> false, and the unlock that follows releases nothing', $got === false && !array_filter($pdo->log, fn($q) => src_has($q, 'RELEASE_LOCK')));
 $GLOBALS['FN_CODE_CHANGED_AT_OVERRIDE'] = time() - 60; // files changed a minute ago (update, rollback, re-upgrade)
 $pdo->log = []; $pdo->grant = ['fnctrl_test.z_lock' => 0];
 $got = db_named_lock($pdo, 'z_lock', 1, 'z_legacy');
-check('rolling update: the old unscoped name is taken first; when the scoped one fails, the old one is released again', $got === false && array_values(array_filter($pdo->log, fn($q) => str_contains($q, '_LOCK('))) === ["SELECT GET_LOCK('z_legacy',1)", "SELECT GET_LOCK('fnctrl_test.z_lock',1)", "SELECT RELEASE_LOCK('z_legacy')"]);
+check('rolling update: the old unscoped name is taken first; when the scoped one fails, the old one is released again', $got === false && array_values(array_filter($pdo->log, fn($q) => src_has($q, '_LOCK('))) === ["SELECT GET_LOCK('z_legacy',1)", "SELECT GET_LOCK('fnctrl_test.z_lock',1)", "SELECT RELEASE_LOCK('z_legacy')"]);
 $pdo->grant = []; $pdo->log = [];
 db_named_lock($pdo, 'w_lock', 1, 'w_legacy'); db_named_lock($pdo, 'w_lock', 1, 'w_legacy'); db_named_unlock($pdo, 'w_lock');
-check('nested locks of the same name are counted: one unlock releases one level', count(array_filter($pdo->log, fn($q) => str_contains($q, 'RELEASE_LOCK'))) === 2);
+check('nested locks of the same name are counted: one unlock releases one level', count(array_filter($pdo->log, fn($q) => src_has($q, 'RELEASE_LOCK'))) === 2);
 db_named_unlock($pdo, 'w_lock'); db_named_unlock($pdo, 'w_lock');
-check('... the second unlock releases the rest; a third releases nothing', count(array_filter($pdo->log, fn($q) => str_contains($q, 'RELEASE_LOCK'))) === 4);
+check('... the second unlock releases the rest; a third releases nothing', count(array_filter($pdo->log, fn($q) => src_has($q, 'RELEASE_LOCK'))) === 4);
 // D-1: the window depends only on when the application files last changed, never on stored database state
 check('D-1: files changed 1 minute ago -> legacy names included', db_lock_legacy_window(1_000_000, 1_000_000 - 60) === true);
 check('D-1: files unchanged for 2 days -> scoped names only', db_lock_legacy_window(1_000_000, 1_000_000 - 2 * FN_LOCK_LEGACY_GRACE) === false);
@@ -178,15 +179,15 @@ require_once $root . '/app/core/shipments.php';
 $GLOBALS['FN_CODE_CHANGED_AT_OVERRIDE'] = time() - 2 * FN_LOCK_LEGACY_GRACE;
 $pdo->log = [];
 $r = shipment_write_locked(static function (PDO $p): string { $p->query('SELECT 42'); return 'done'; });
-$seq = array_values(array_filter($pdo->log, fn($q) => in_array($q, ['BEGIN', 'COMMIT', 'ROLLBACK', 'SELECT 42'], true) || str_contains($q, '_LOCK(')));
+$seq = array_values(array_filter($pdo->log, fn($q) => in_array($q, ['BEGIN', 'COMMIT', 'ROLLBACK', 'SELECT 42'], true) || src_has($q, '_LOCK(')));
 check('shipment_write_locked: transaction, then the lock, then the work, then release, then commit', $r === 'done' && $seq === ['BEGIN', "SELECT GET_LOCK('fnctrl_test.cmr_shipment_write',10)", 'SELECT 42', "SELECT RELEASE_LOCK('fnctrl_test.cmr_shipment_write')", 'COMMIT']);
 $pdo->log = []; $err = '';
 try { shipment_write_locked(static function (PDO $p): void { throw new RuntimeException('boom'); }); } catch (RuntimeException $e) { $err = $e->getMessage(); }
-$seq = array_values(array_filter($pdo->log, fn($q) => in_array($q, ['BEGIN', 'COMMIT', 'ROLLBACK'], true) || str_contains($q, '_LOCK(')));
+$seq = array_values(array_filter($pdo->log, fn($q) => in_array($q, ['BEGIN', 'COMMIT', 'ROLLBACK'], true) || src_has($q, '_LOCK(')));
 check('shipment_write_locked: a failure rolls back and releases the lock it holds', $err === 'boom' && $seq === ['BEGIN', "SELECT GET_LOCK('fnctrl_test.cmr_shipment_write',10)", 'ROLLBACK', "SELECT RELEASE_LOCK('fnctrl_test.cmr_shipment_write')"]);
 $pdo->log = []; $pdo->grant = ['fnctrl_test.cmr_shipment_write' => 0]; $err = ''; $ran = false;
 try { shipment_write_locked(static function (PDO $p) use (&$ran): void { $ran = true; }); } catch (RuntimeException $e) { $err = $e->getMessage(); }
-check('shipment_write_locked: lock timeout -> the write is refused (err_shipment_lock), the work never runs, nothing is released', $err === t('err_shipment_lock') && !$ran && !array_filter($pdo->log, fn($q) => str_contains($q, 'RELEASE_LOCK')) && in_array('ROLLBACK', $pdo->log, true));
+check('shipment_write_locked: lock timeout -> the write is refused (err_shipment_lock), the work never runs, nothing is released', $err === t('err_shipment_lock') && !$ran && !array_filter($pdo->log, fn($q) => src_has($q, 'RELEASE_LOCK')) && in_array('ROLLBACK', $pdo->log, true));
 $pdo->grant = [];
 
 // ---- ARC-01: domain permission checks throw, never redirect -----------------------------------------------------------------

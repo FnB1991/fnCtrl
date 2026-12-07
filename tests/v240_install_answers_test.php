@@ -1,5 +1,6 @@
 <?php
 declare(strict_types=1);
+require_once __DIR__ . '/_source_match.php';
 // 2.4.0 (installer panel): the installer's answers file (--answers) and the options only it can give:
 // chosen admin password, must-change flag, 2FA policy, preset installation code, company details, licence, JSON output.
 // Uses the same recording fake database as v140pl1_installer_test.php (no MariaDB here).
@@ -50,7 +51,7 @@ $_SESSION = [];
 require $root . '/app/core/install.php';
 
 $helpers = (string)file_get_contents($root . '/app/core/helpers.php');
-check('the copied password rule matches helpers.php (10 characters, letters and digits)', str_contains($helpers, 'if (strlen($pw) < 10) return t(\'password_too_short\');') && str_contains($helpers, "if (!preg_match('/[A-Za-z]/',\$pw) || !preg_match('/[0-9]/',\$pw)) return t('password_letters_numbers');"));
+check('the copied password rule matches helpers.php (10 characters, letters and digits)', src_has($helpers, 'if (strlen($pw) < 10) return t(\'password_too_short\');') && src_has($helpers, "if (!preg_match('/[A-Za-z]/',\$pw) || !preg_match('/[0-9]/',\$pw)) return t('password_letters_numbers');"));
 
 $tmp = sys_get_temp_dir() . '/fnans_' . bin2hex(random_bytes(4));
 mkdir($tmp, 0700);
@@ -95,7 +96,7 @@ $err = ''; try { install_read_answers($write(str_repeat(' ', 70000))); } catch (
 check('refuses a file over 64 KB', $err === t('install_err_answers_file'));
 $err = ''; try { install_read_answers($tmp . '/missing.json'); } catch (RuntimeException $e) { $err = $e->getMessage(); }
 check('refuses a missing file', $err === t('install_err_answers_file'));
-check('the owner check exists (a file of another user is refused)', str_contains((string)file_get_contents($root . '/app/core/install.php'), "\$st['uid'] !== posix_geteuid()"));
+check('the owner check exists (a file of another user is refused)', src_has((string)file_get_contents($root . '/app/core/install.php'), "\$st['uid'] !== posix_geteuid()"));
 
 // ---- validation of the new answers ----
 $in = $a['in'];
@@ -144,11 +145,11 @@ check('a generated password must always be changed, even if the answers say othe
 
 // ---- command ----
 $cli = (string)file_get_contents($root . '/bin/fncontrol-install.php');
-check('command accepts --answers and --json', str_contains($cli, "'answers:', 'json'"));
-check('answers file read before any question or database access', strpos($cli, 'install_read_answers(') < strpos($cli, '$in = $answers !== null'));
-check('answers file deleted even when the command refuses to run as root', str_contains($cli, "if (isset(\$opts['answers']) && is_file(\$option('answers')) && !is_link(\$option('answers'))) @unlink(\$option('answers'));"));
-check('JSON result never carries a chosen password (only the generated one, empty otherwise)', str_contains($cli, "'admin_password' => \$result['admin_password']") && str_contains((string)file_get_contents($root . '/app/core/install.php'), "'admin_password' => \$chosen ? '' : \$password"));
-check('licence failure is reported, never fatal', str_contains($cli, "\$licenseResult['ok'] = \$licErr === '';") && !preg_match('/licErr[^;]*\$fail/', $cli));
+check('command accepts --answers and --json', src_has($cli, "'answers:', 'json'"));
+check('answers file read before any question or database access', src_pos($cli, 'install_read_answers(') < src_pos($cli, '$in = $answers !== null'));
+check('answers file deleted even when the command refuses to run as root', src_has($cli, "if (isset(\$opts['answers']) && is_file(\$option('answers')) && !is_link(\$option('answers'))) @unlink(\$option('answers'));"));
+check('JSON result never carries a chosen password (only the generated one, empty otherwise)', src_has($cli, "'admin_password' => \$result['admin_password']") && src_has((string)file_get_contents($root . '/app/core/install.php'), "'admin_password' => \$chosen ? '' : \$password"));
+check('licence failure is reported, never fatal', src_has($cli, "\$licenseResult['ok'] = \$licErr === '';") && !preg_match('/licErr[^;]*\$fail/', $cli));
 foreach (['en', 'pt', 'nl'] as $l) {
     $L = require $root . '/lang/' . $l . '.php';
     $missing = array_filter(['install_err_admin_password', 'install_err_install_id', 'install_err_sh_prefix', 'install_err_company', 'install_err_answers_file', 'install_err_answers_mode', 'install_err_answers_owner', 'install_err_answers_format', 'install_step_config', 'install_step_license', 'install_license_ok', 'install_license_failed', 'install_verify_admin_ready'], static fn($k) => !isset($L[$k]) || $L[$k] === '');

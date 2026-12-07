@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+require_once __DIR__ . '/_source_match.php';
 /*
  * 1.7.0 DM-1 (dark mode, stage 1) — semantic colour tokens without any visual change.
  *
@@ -119,7 +120,7 @@ $css = (string)file_get_contents($root . '/public/assets/app.css');
 // v127pl2_customers_columns_test requires app.css to end with "}"), and it ends with a "@media print" group.
 // Only that block is excluded here, before every original DM-1 check below runs unchanged on the rest of the file.
 const DM1_DM2_BEGIN = '/* 1.7.0 DM-2 dark theme: BEGIN.';
-$dm2At = strpos($css, DM1_DM2_BEGIN);
+$dm2At = src_pos($css, DM1_DM2_BEGIN);
 $dm2AtEnd = false;
 if ($dm2At !== false && ($printAt = strrpos($css, '@media print')) !== false && $printAt > $dm2At) {
     $depth = 0;
@@ -132,7 +133,7 @@ if ($dm2At !== false && ($printAt = strrpos($css, '@media print')) !== false && 
     }
     $dm2AtEnd = $j < strlen($css) && rtrim(substr($css, $j + 1)) === '';
 }
-dm1_check('the DM-2 block is a single block at the very end of app.css (BEGIN marker once, a @media print group closes the file)', $dm2At !== false && substr_count($css, DM1_DM2_BEGIN) === 1 && $dm2AtEnd);
+dm1_check('the DM-2 block is a single block at the very end of app.css (BEGIN marker once, a @media print group closes the file)', $dm2At !== false && src_count($css, DM1_DM2_BEGIN) === 1 && $dm2AtEnd);
 if ($dm2At !== false) {
     $css = substr($css, 0, $dm2At);
 }
@@ -143,11 +144,11 @@ dm1_check('reference stylesheet is the frozen pre-DM-1 app.css (SHA-256)', hash(
 // ---- token block
 // The block sits right after the first rule, because alpha5_static_test requires app.css to START with
 // "[hidden]{display:none!important}" (that rule has no colour, so it is unaffected by the tokens).
-$begin = strpos($css, DM1_BEGIN);
-$end = strpos($css, DM1_END);
+$begin = src_pos($css, DM1_BEGIN);
+$end = src_pos($css, DM1_END);
 $blockAt = strlen(DM1_FIRST_RULE);
 dm1_check('app.css still starts with the [hidden] rule required by alpha5_static_test', str_starts_with($css, DM1_FIRST_RULE) && str_starts_with($reference, DM1_FIRST_RULE));
-dm1_check('exactly one DM-1 token block, directly after the first rule of app.css', $begin === $blockAt && $end !== false && $end > $begin && substr_count($css, DM1_BEGIN) === 1 && substr_count($css, DM1_END) === 1);
+dm1_check('exactly one DM-1 token block, directly after the first rule of app.css', $begin === $blockAt && $end !== false && $end > $begin && src_count($css, DM1_BEGIN) === 1 && src_count($css, DM1_END) === 1);
 $block = $begin === $blockAt && $end !== false && $end > $begin ? substr($css, $begin, $end + strlen(DM1_END) - $begin) : '';
 $body = $block !== '' ? substr($css, 0, $begin) . substr($css, $begin + strlen($block)) : $css;
 $blockLines = explode("\n", trim($block));
@@ -212,7 +213,7 @@ function dm1_colour_literals(string $css): array
     $depth = 0;
     while ($i < $n) {
         if (substr($css, $i, 2) === '/*') {
-            $close = strpos($css, '*/', $i + 2);
+            $close = src_pos($css, '*/', $i + 2);
             $i = $close === false ? $n : $close + 2;
             continue;
         }
@@ -225,7 +226,7 @@ function dm1_colour_literals(string $css): array
                 $selStart = $i;
                 continue;
             }
-            $close = strpos($css, '}', $i);
+            $close = src_pos($css, '}', $i);
             $body = (string)preg_replace('#/\*.*?\*/#s', '', substr($css, $i + 1, (int)$close - $i - 1));
             preg_match_all('/([-\w]+)\s*:([^;]*)/', $body, $decls, PREG_SET_ORDER);
             foreach ($decls as $d) {
@@ -269,7 +270,7 @@ dm1_check('no colour literal outside token definitions and the approved exceptio
 dm1_check('physical-document previews kept their literal colours (21 declarations)', $paperKept === 21, (string)$paperKept);
 dm1_check('the two declarations pinned by existing tests kept their literals', $pinnedKept === 2, (string)$pinnedKept);
 $referenceLiterals = count(dm1_colour_literals($reference));
-$tokenUses = array_sum(array_map(static fn (string $name): int => substr_count($body, 'var(' . $name . ')'), array_keys($tokens)));
+$tokenUses = array_sum(array_map(static fn (string $name): int => src_count($body, 'var(' . $name . ')'), array_keys($tokens)));
 dm1_check('colour literals in the reference = token uses + kept literals (no colour lost or added)', $referenceLiterals > 0 && $referenceLiterals === $tokenUses + $paperKept + $pinnedKept, $referenceLiterals . ' vs ' . $tokenUses . '+' . $paperKept . '+' . $pinnedKept);
 
 echo 'DM-1 theme tokens: ' . ($failures === 0 ? 'all checks passed' : $failures . ' failed checks') . "\n";

@@ -1,15 +1,16 @@
 <?php
 declare(strict_types=1);
+require_once __DIR__ . '/_source_match.php';
 class ExportPermissionFakeStatement extends PDOStatement {
     public function __construct(private string $sql){}
     public function execute(?array $params=null): bool {return true;}
-    public function fetch(int $mode=PDO::FETCH_DEFAULT,int $cursorOrientation=PDO::FETCH_ORI_NEXT,int $cursorOffset=0): mixed { if(str_contains($this->sql,'FROM users'))return ['id'=>41,'login'=>'test','display_name'=>'Test','role'=>'operator','active'=>1,'must_change_pw'=>0,'language'=>'en']; return false; }
+    public function fetch(int $mode=PDO::FETCH_DEFAULT,int $cursorOrientation=PDO::FETCH_ORI_NEXT,int $cursorOffset=0): mixed { if(src_has($this->sql,'FROM users'))return ['id'=>41,'login'=>'test','display_name'=>'Test','role'=>'operator','active'=>1,'must_change_pw'=>0,'language'=>'en']; return false; }
     public function fetchAll(int $mode=PDO::FETCH_DEFAULT,mixed ...$args): array {
-        if(str_contains($this->sql,'FROM role_permissions'))return [
+        if(src_has($this->sql,'FROM role_permissions'))return [
             ['perm'=>'customers.view','allowed'=>1],
             ['perm'=>'customers.export','allowed'=>0],
         ];
-        if(str_contains($this->sql,'FROM user_permissions'))return [
+        if(src_has($this->sql,'FROM user_permissions'))return [
             ['perm'=>'customers.export','allowed'=>1],
         ];
         return [];

@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+require_once __DIR__ . '/_source_match.php';
 /*
  * v1.6.1 (Entrega 1B) — regression tests for update_apply() and its step functions in app/core/system_updates.php.
  *
@@ -409,7 +410,7 @@ foreach ($scenarios as $s) {
                 ua_check($s, 'backup notes (DATABASE_BACKUP.txt, manifest.json, VERSION.before)', str_ends_with((string)ua_read($bk . '/DATABASE_BACKUP.txt'), $dbBackupName) && json_decode((string)ua_read($bk . '/manifest.json'), true) == $manifest && ua_read($bk . '/VERSION.before') === "1.6.0\n");
                 ua_check($s, 'staging holds the package files (staging is not cleaned up)', count($stages) === 1 && ua_read($stages[0] . '/app/new/b.php') === 'new b');
                 $cs = (string)ua_read($root . '/storage/updates/CHECKSUMS.sha256');
-                ua_check($s, 'CHECKSUMS.sha256 and CHECKSUMS-1.6.1.sha256 written with real hashes', $checksums && is_file($root . '/storage/updates/CHECKSUMS-1.6.1.sha256') && str_contains($cs, hash('sha256', 'new a') . '  app/a.php') && str_contains($cs, hash('sha256', 'new b') . '  app/new/b.php'));
+                ua_check($s, 'CHECKSUMS.sha256 and CHECKSUMS-1.6.1.sha256 written with real hashes', $checksums && is_file($root . '/storage/updates/CHECKSUMS-1.6.1.sha256') && src_has($cs, hash('sha256', 'new a') . '  app/a.php') && src_has($cs, hash('sha256', 'new b') . '  app/new/b.php'));
                 ua_check($s, 'LAST_UPDATE_BACKUP points at the backup folder', $r['last_backup'] === $bk);
                 ua_check($s, 'dump and migrations called once', $r['calls'] === ['migration_backup' => 1, 'run_pending_migrations' => 1]);
                 $inv = json_decode((string)ua_read($bk . '/inventory.json'), true);
@@ -454,20 +455,20 @@ foreach ($scenarios as $s) {
                 $leftTmp = glob($root . '/storage/updates/CHECKSUMS*.tmp') ?: [];
                 if ($s === 'opcache_false') {
                     ua_check($s, 'child really ran without OPcache (replaced function used)', $r['opcache_loaded'] === false);
-                    ua_check($s, 'WARNING for opcache_reset() returning false', str_contains($detail, 'WARNING: OPcache reset returned false'), $detail);
+                    ua_check($s, 'WARNING for opcache_reset() returning false', src_has($detail, 'WARNING: OPcache reset returned false'), $detail);
                 } elseif ($s === 'opcache_throws') {
-                    ua_check($s, 'WARNING for opcache_reset() throwing', str_contains($detail, 'WARNING: OPcache reset failed: simulated OPcache failure'), $detail);
+                    ua_check($s, 'WARNING for opcache_reset() throwing', src_has($detail, 'WARNING: OPcache reset failed: simulated OPcache failure'), $detail);
                 } elseif ($s === 'opcache_true') {
                     ua_check($s, 'control: no OPcache warning when the reset succeeds', !str_contains($detail, 'OPcache'), $detail);
                 } elseif ($s === 'baseline_absent_fail') {
-                    ua_check($s, 'warnings for both CHECKSUMS files', str_contains($detail, 'CHECKSUMS-1.6.1.sha256 could not be written') && str_contains($detail, 'CHECKSUMS.sha256 could not be written'), $detail);
+                    ua_check($s, 'warnings for both CHECKSUMS files', src_has($detail, 'CHECKSUMS-1.6.1.sha256 could not be written') && src_has($detail, 'CHECKSUMS.sha256 could not be written'), $detail);
                     ua_check($s, 'no CHECKSUMS file pretends to exist', !is_file($vfile) && !is_file($mfile));
                 } elseif ($s === 'baseline_hash_fail') {
-                    ua_check($s, 'WARNING names the file that could not be hashed', str_contains($detail, 'integrity baseline (CHECKSUMS) failed: cannot hash app/secret.php'), $detail);
+                    ua_check($s, 'WARNING names the file that could not be hashed', src_has($detail, 'integrity baseline (CHECKSUMS) failed: cannot hash app/secret.php'), $detail);
                     ua_check($s, 'neither CHECKSUMS file replaced: previous baseline kept byte for byte', ua_read($vfile) === $oldBaseline && ua_read($mfile) === $oldBaseline);
                     ua_check($s, 'no temporary file written', $leftTmp === []);
                 } elseif ($s === 'baseline_replace_fail' || $s === 'baseline_partial') {
-                    ua_check($s, 'warnings for both CHECKSUMS files', str_contains($detail, 'CHECKSUMS-1.6.1.sha256 could not be written') && str_contains($detail, 'CHECKSUMS.sha256 could not be written'), $detail);
+                    ua_check($s, 'warnings for both CHECKSUMS files', src_has($detail, 'CHECKSUMS-1.6.1.sha256 could not be written') && src_has($detail, 'CHECKSUMS.sha256 could not be written'), $detail);
                     ua_check($s, 'previous baseline files kept byte for byte (not mistaken for the new one)', ua_read($vfile) === $oldBaseline && ua_read($mfile) === $oldBaseline);
                     if ($s === 'baseline_partial') {
                         ua_check($s, 'no partial temporary file left behind', $leftTmp === [], implode(', ', $leftTmp));
@@ -496,7 +497,7 @@ foreach ($scenarios as $s) {
                     ua_check($s, 'SAFE: the file changed during the migrations is NOT replaced by the old one', ua_read($root . '/app/a.php') === 'tampered');
                 } else {
                     $want = $s === 'finalize_baseline_throws' ? 'integrity baseline (CHECKSUMS) failed:' : 'integrity baseline (CHECKSUMS): CHECKSUMS-1.6.1.sha256 could not be written';
-                    ua_check($s, 'applied entry carries the WARNING: ' . $want, str_contains($detail, $want), $detail);
+                    ua_check($s, 'applied entry carries the WARNING: ' . $want, src_has($detail, $want), $detail);
                 }
                 echo "PASS [{$s}] SAFE (1C.3a): no old files restored after the migrations started\n";
                 break;
@@ -598,7 +599,7 @@ foreach ($scenarios as $s) {
                     $blocked = $s === 'swap_fail' ? 'public/index.php' : 'locked/old2.txt';
                     $ops = array_column($report['operations'] ?? [], 'op', 'path');
                     ua_check($s, "1C.2 SAFE: unchanged {$blocked} is recognised as intact, not rewritten", ($ops[$blocked] ?? '') === 'intact');
-                    ua_check($s, '1C.2 SAFE: no failed rollback copy', array_filter($r['warnings'], static fn (string $w): bool => str_contains($w, '.rollback.tmp')) === []);
+                    ua_check($s, '1C.2 SAFE: no failed rollback copy', array_filter($r['warnings'], static fn (string $w): bool => src_has($w, '.rollback.tmp')) === []);
                     ua_check($s, '1C.2 SAFE: every operation and the final check verified', array_filter(array_merge($report['operations'] ?? [], $report['final'] ?? []), static fn (array $o): bool => $o['ok'] !== true) === []);
                     echo "PASS [{$s}] SAFE (1C.2): rollback verified operation by operation and reported\n";
                 }

@@ -1,5 +1,6 @@
 <?php
 declare(strict_types=1);
+require_once __DIR__ . '/_source_match.php';
 class AddressMigrationFakeStatement extends PDOStatement {
     public function __construct(private string $sql) {}
     public function execute(?array $params = null): bool {
@@ -15,7 +16,7 @@ class AddressMigrationFakeStatement extends PDOStatement {
     }
     public function fetchColumn(int $column = 0): mixed { return false; }
     public function fetchAll(int $mode = PDO::FETCH_DEFAULT, mixed ...$args): array {
-        if(str_contains($this->sql,'FROM customers'))return $GLOBALS['address_migration_db']->customers;
+        if(src_has($this->sql,'FROM customers'))return $GLOBALS['address_migration_db']->customers;
         return [];
     }
 }

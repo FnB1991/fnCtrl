@@ -1,17 +1,20 @@
 <?php
 declare(strict_types=1);
+require_once __DIR__ . '/_source_match.php';
 // v1.2.7-pl14: acceptance run in production — placeholders and same-postcode city level.
 $root=dirname(__DIR__);$fail=0;
 function check(string $name,bool $ok):void{global $fail;echo ($ok?'PASS':'FAIL')." $name\n";if(!$ok)$fail++;}
 // 1. Real language files: placeholders use {name}, never :name, in the keys added since pl11
+// TST-01: reads the loaded language arrays (not the file text), so the check is independent of the file layout
 foreach(['en','pt','nl'] as $l){
-  $src=file_get_contents("$root/lang/$l.php");
+  $T=require "$root/lang/$l.php";
   foreach(['customer_review_postcode_found'=>['{postcode}','{source}'],'customer_verify_postcode_mismatch'=>['{postcode}']] as $k=>$need){
-    $ok=(bool)preg_match("/'".$k."'=>'((?:[^'\\\\]|\\\\.)*)'/",$src,$m);$v=$m[1]??'';
+    $v=is_string($T[$k]??null)?$T[$k]:'';$ok=$v!=='';
     foreach($need as $ph)$ok=$ok&&str_contains($v,$ph);
     check("$l $k uses {placeholders}",$ok&&!preg_match('/(?<![a-z]):(postcode|source)\b/',$v));
   }
-  check("$l has no :word placeholders in customer_review_/customer_verify_ keys",!preg_match("/'customer_(review|verify)_[a-z_]+'=>'[^']*(?<![a-zA-Z0-9]):[a-z_]{3,}\b[^']*'/",$src));
+  $colon=array_filter($T,static fn($v,$k)=>is_string($k)&&preg_match('/^customer_(review|verify)_[a-z_]+$/',$k)&&is_string($v)&&preg_match('/(?<![a-zA-Z0-9]):[a-z_]{3,}\b/',$v),ARRAY_FILTER_USE_BOTH);
+  check("$l has no :word placeholders in customer_review_/customer_verify_ keys",$colon===[]);
 }
 // 2. Same postcode, clearly different city name -> typed city kept; typo still suggested
 function setting(string $key,string $default=''):string{return $key==='verify_customers_online'?'1':$default;}

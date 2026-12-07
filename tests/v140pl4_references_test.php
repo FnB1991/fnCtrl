@@ -1,5 +1,6 @@
 <?php
 declare(strict_types=1);
+require_once __DIR__ . '/_source_match.php';
 // v1.4.0-pl4: configurable reference format and shipment numbering (app/core/references.php).
 $root = dirname(__DIR__); $fail = 0;
 function check(string $name, bool $ok): void { global $fail; echo ($ok ? 'PASS' : 'FAIL') . " $name\n"; if (!$ok) $fail++; }
@@ -76,7 +77,7 @@ $fill = static function (int $good, int $junk) use ($addShip): void {
     for ($i = 1; $i <= $junk; $i++) $addShip('NLJ' . $i, 'auto', [['crn', 'J' . str_repeat(chr(65 + $i % 26), 1 + intdiv($i, 26))]]);
 };
 $reset(); $fill(33, 27); $setCfg(null); $late = ref_config();
-check('format found after the first 30 references (27 unusable newer ones, 33 usable older ones)', $late['mode'] === 'reference' && ref_describe($late['segments']) === 'year and month (YYMM) + “NNR” + number of 1 or more digits' && str_contains((string)$pdo->query("SELECT details FROM history WHERE event_type='Reference format learned'")->fetchColumn(), 'matches 33 of 60'));
+check('format found after the first 30 references (27 unusable newer ones, 33 usable older ones)', $late['mode'] === 'reference' && ref_describe($late['segments']) === 'year and month (YYMM) + “NNR” + number of 1 or more digits' && src_has((string)$pdo->query("SELECT details FROM history WHERE event_type='Reference format learned'")->fetchColumn(), 'matches 33 of 60'));
 $reset(); $fill(3, 40); $setCfg(null); $minority = ref_config();
 check('a format that accepts less than half of the sample is not imposed (free references, nothing saved or recorded)', $minority['mode'] === 'sequential' && $minority['segments'] === [] && $pdo->query("SELECT COUNT(*) FROM settings")->fetchColumn() == 0 && (int)$pdo->query("SELECT COUNT(*) FROM history")->fetchColumn() === 0);
 // windows of 3 not aligned to multiples of 3: newest first J,G,G,G,J,J repeated (groups 0-2, 3-5 never hold 3 usable ones)
@@ -98,9 +99,9 @@ $oldShip = ['company' => 'X', 'street' => 'S 1', 'postcode_city' => '1000 AA', '
 [$newErr] = validate_shipment($oldShip); [$editErr] = validate_shipment($oldShip, true);
 check('a new shipment must follow the format, an edited old one with an older-format reference is accepted', $newErr !== [] && $editErr === []);
 $shipCode = (string)file_get_contents($root . '/app/core/shipments.php');
-check('editing an existing shipment does not re-check its first reference against the current format', str_contains($shipCode, 'validate_shipment($d,$editSh!==null)') && str_contains($shipCode, "if(!\$editing&&!\$manual&&\$refCfg['mode']==='reference'"));
+check('editing an existing shipment does not re-check its first reference against the current format', src_has($shipCode, 'validate_shipment($d,$editSh!==null)') && src_has($shipCode, "if(!\$editing&&!\$manual&&\$refCfg['mode']==='reference'"));
 $codeHits = [];
-foreach (['app', 'public', 'bin'] as $dir) foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator("$root/$dir", FilesystemIterator::SKIP_DOTS)) as $f) if (in_array($f->getExtension(), ['php', 'js', 'csv'], true) && str_contains((string)file_get_contents($f->getPathname()), 'NNR')) $codeHits[] = substr($f->getPathname(), strlen($root) + 1);
+foreach (['app', 'public', 'bin'] as $dir) foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator("$root/$dir", FilesystemIterator::SKIP_DOTS)) as $f) if (in_array($f->getExtension(), ['php', 'js', 'csv'], true) && src_has((string)file_get_contents($f->getPathname()), 'NNR')) $codeHits[] = substr($f->getPathname(), strlen($root) + 1);
 check('no reference format of the first installation written in the application code', $codeHits === []);
 $setCfg($pdo->query("SELECT setting_value FROM settings WHERE setting_key='ref_config'")->fetchColumn());
 
@@ -132,14 +133,14 @@ $setCfg((string)json_encode(['mode' => 'sequential', 'segments' => $po['segments
 [$e1, $r1, $sh1] = validate_shipment(['company' => 'X', 'street' => 'S 1', 'postcode_city' => '1000 AA', 'country' => 'Netherlands', 'pallets' => '1', 'ctn' => '1', 'gross_kg' => '1', 'crn' => [1 => 'po 12399'], 'po' => []]);
 check('sequential format: valid reference accepted, SH left to the transaction', $e1 === [] && $sh1 === '' && $r1[0]['ref_type'] === 'crn' && $r1[0]['ref_value'] === 'PO12399');
 [$e2] = validate_shipment(['company' => 'X', 'street' => 'S 1', 'postcode_city' => '1000 AA', 'country' => 'Netherlands', 'pallets' => '1', 'ctn' => '1', 'gross_kg' => '1', 'crn' => [1 => 'PO-12399', 2 => 'XYZ'], 'po' => []]);
-check('without additional references, a reference outside the format is refused with the format and an example', count($e2) === 1 && str_contains($e2[0], 'Reference 2') && str_contains($e2[0], 'PO-12345'));
+check('without additional references, a reference outside the format is refused with the format and an example', count($e2) === 1 && src_has($e2[0], 'Reference 2') && src_has($e2[0], 'PO-12345'));
 $setCfg((string)json_encode(['mode' => 'sequential', 'segments' => $po['segments'], 'extra' => true, 'examples' => []]));
 [$e3, $r3] = validate_shipment(['company' => 'X', 'street' => 'S 1', 'postcode_city' => '1000 AA', 'country' => 'Netherlands', 'pallets' => '1', 'ctn' => '1', 'gross_kg' => '1', 'crn' => [1 => 'PO-12399', 2 => 'XYZ'], 'po' => []]);
 check('with additional references, it is accepted as "other"', $e3 === [] && $r3[1]['ref_type'] === 'other');
 $setCfg((string)json_encode(['mode' => 'reference', 'segments' => $custom['segments'], 'extra' => true, 'examples' => []]));
 [$e4, , $sh4] = validate_shipment(['company' => 'X', 'street' => 'S 1', 'postcode_city' => '1000 AA', 'country' => 'Netherlands', 'pallets' => '1', 'ctn' => '1', 'gross_kg' => '1', 'crn' => [1 => '2611-ABC-09'], 'po' => []]);
 [$e5, , $sh5] = validate_shipment(['company' => 'X', 'street' => 'S 1', 'postcode_city' => '1000 AA', 'country' => 'Netherlands', 'pallets' => '1', 'ctn' => '1', 'gross_kg' => '1', 'crn' => [1 => 'ABC'], 'po' => []]);
-check('reference mode: SH from the first reference; wrong first reference = message, no crash', $e4 === [] && $sh4 === 'NL261109' && count($e5) === 1 && $sh5 === '' && str_contains($e5[0], 'manual SH'));
+check('reference mode: SH from the first reference; wrong first reference = message, no crash', $e4 === [] && $sh4 === 'NL261109' && count($e5) === 1 && $sh5 === '' && src_has($e5[0], 'manual SH'));
 $setCfg('{"mode":"sequential","segments":[],"extra":true,"examples":[]}');
 [$e6, $r6, $sh6] = validate_shipment(['company' => 'X', 'street' => 'S 1', 'postcode_city' => '1000 AA', 'country' => 'Netherlands', 'pallets' => '1', 'ctn' => '1', 'gross_kg' => '1', 'crn' => [1 => 'anything / 123'], 'po' => []]);
 check('free references (new installation): anything accepted, SH sequential', $e6 === [] && $sh6 === '' && $r6[0]['ref_type'] === 'other');
@@ -153,8 +154,8 @@ check('sequential SH = prefix + YYMM + "-" + 4 digits, same counter as manual nu
 $threw = false; try { sh_sequence_next($pdo, '-'); } catch (LogicException $e) { $threw = true; }
 check('sequential numbering refuses to run outside the shipment transaction', $threw);
 $ship = (string)file_get_contents($root . '/app/core/shipments.php');
-check('save_shipment numbers sequential SHs inside the lock, after GET_LOCK', strpos($ship, 'GET_LOCK("cmr_shipment_write"') < strpos($ship, "\$sh=sh_sequence_next(\$pdo,'-')") && str_contains($ship, "elseif(!\$manual&&ref_config()['mode']!=='reference'){\$needsAutoSequence=true;"));
-check('a typed manual SH cannot imitate a sequential number', str_contains($ship, "'\\d{4}-\\d{4,}\$/',\$sh)"));
+check('save_shipment numbers sequential SHs inside the lock, after GET_LOCK', src_pos($ship, 'GET_LOCK("cmr_shipment_write"') < src_pos($ship, "\$sh=sh_sequence_next(\$pdo,'-')") && src_has($ship, "elseif(!\$manual&&ref_config()['mode']!=='reference'){\$needsAutoSequence=true;"));
+check('a typed manual SH cannot imitate a sequential number', src_has($ship, "'\\d{4}-\\d{4,}\$/',\$sh)"));
 
 // 5) the setup form (wizard step and p=references), saving through the real settings table
 $pdo->exec("DELETE FROM settings WHERE setting_key='ref_config'");
@@ -187,15 +188,15 @@ if ($node !== '') {
     echo "SKIP JavaScript pattern check (node not available)\n";
 }
 $jsSrc = (string)file_get_contents($root . '/public/assets/shipment-form.js');
-check('form script uses the configured pattern, no fixed NNR rule left', str_contains($jsSrc, 'cfg.refRegex') && !str_contains($jsSrc, 'NNR'));
+check('form script uses the configured pattern, no fixed NNR rule left', src_has($jsSrc, 'cfg.refRegex') && !str_contains($jsSrc, 'NNR'));
 
 // 7) screens
 $setup = (string)file_get_contents($root . '/app/views/setup.php');
-check('wizard: 4 steps with References as step 2', str_contains($setup, "\$steps = [1 => t('setup_step1'), 2 => t('ref_step'), 3 => t('setup_step2'), 4 => t('setup_step3')];") && str_contains($setup, "require __DIR__ . '/partials/reference-form.php';"));
-check('reference page asks admin.settings', str_contains((string)file_get_contents($root . '/app/views/references.php'), "require_perm('admin.settings')")); // registered route: tests/front_controller_behaviour_test.php
-check('settings show the current format with a change button', str_contains((string)file_get_contents($root . '/app/views/settings.php'), 'id="references"'));
-check('New CMR shows the expected format next to the references', str_contains((string)file_get_contents($root . '/app/views/new.php'), 'ref-format-hint'));
+check('wizard: 4 steps with References as step 2', src_has($setup, "\$steps = [1 => t('setup_step1'), 2 => t('ref_step'), 3 => t('setup_step2'), 4 => t('setup_step3')];") && src_has($setup, "require __DIR__ . '/partials/reference-form.php';"));
+check('reference page asks admin.settings', src_has((string)file_get_contents($root . '/app/views/references.php'), "require_perm('admin.settings')")); // registered route: tests/front_controller_behaviour_test.php
+check('settings show the current format with a change button', src_has((string)file_get_contents($root . '/app/views/settings.php'), 'id="references"'));
+check('New CMR shows the expected format next to the references', src_has((string)file_get_contents($root . '/app/views/new.php'), 'ref-format-hint'));
 $missing = [];
-foreach (['en', 'pt', 'nl'] as $l) { $L = require "$root/lang/$l.php"; foreach (['ref_title', 'ref_step', 'ref_intro', 'ref_extra_question', 'ref_mode_reference', 'ref_mode_sequential', 'ref_seg_date', 'ref_seg_num_range', 'ref_err_inconsistent', 'err_ref_pattern', 'ref_hint'] as $k) if (($L[$k] ?? '') === '') $missing[] = "$l:$k"; if (!str_contains((string)$L['err_sh_format'], '{pattern}')) $missing[] = "$l:err_sh_format"; }
+foreach (['en', 'pt', 'nl'] as $l) { $L = require "$root/lang/$l.php"; foreach (['ref_title', 'ref_step', 'ref_intro', 'ref_extra_question', 'ref_mode_reference', 'ref_mode_sequential', 'ref_seg_date', 'ref_seg_num_range', 'ref_err_inconsistent', 'err_ref_pattern', 'ref_hint'] as $k) if (($L[$k] ?? '') === '') $missing[] = "$l:$k"; if (!src_has((string)$L['err_sh_format'], '{pattern}')) $missing[] = "$l:err_sh_format"; }
 check('texts in en/pt/nl', $missing === []);
 exit($fail ? 1 : 0);

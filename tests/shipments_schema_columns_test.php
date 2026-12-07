@@ -1,5 +1,6 @@
 <?php
 declare(strict_types=1);
+require_once __DIR__ . '/_source_match.php';
 $root=dirname(__DIR__);
 $schema=(string)file_get_contents($root.'/sql/schema.sql');
 $shipments=(string)file_get_contents($root.'/app/core/shipments.php');
@@ -16,7 +17,7 @@ foreach($migrations as $file){
 }
 $used=[];
 if(preg_match_all('/INSERT\s+INTO\s+shipments\s*\(([^)]*)\)/i',$shipments,$matches))
-    foreach($matches[1] as $list){if(str_contains($list,'$columns'))continue;foreach(explode(',',$list) as $c)$used[]=strtolower(trim($c," \t\n\r\0\x0B`"));}
+    foreach($matches[1] as $list){if(src_has($list,'$columns'))continue;foreach(explode(',',$list) as $c)$used[]=strtolower(trim($c," \t\n\r\0\x0B`"));}
 if(preg_match("/\$columns='([^']+)'/",$shipments,$dynamicColumns))foreach(explode(',',$dynamicColumns[1]) as $c)$used[]=strtolower(trim($c));
 if(preg_match_all('/UPDATE\s+shipments\s+SET\s+(.*?)\s+WHERE/is',$shipments,$matches))
     foreach($matches[1] as $list)foreach(explode(',',$list) as $assignment)if(preg_match('/^\s*`?([a-z][a-z0-9_]*)`?\s*=/i',$assignment,$c))$used[]=strtolower($c[1]);
