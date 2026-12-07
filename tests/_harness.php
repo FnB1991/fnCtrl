@@ -11,10 +11,10 @@ declare(strict_types=1);
  * headers, body and the ordered list of sign-in/permission/domain calls the request made.
  */
 if (!function_exists('check')) {
-    function check(string $label, bool $ok): void
+    function check(string $label, bool $ok, string $detail = ''): void
     {
         $GLOBALS['fn_harness_failed'] = ($GLOBALS['fn_harness_failed'] ?? 0) + ($ok ? 0 : 1);
-        echo ($ok ? 'PASS ' : 'FAIL ') . $label . "\n";
+        echo ($ok ? 'PASS ' : 'FAIL ') . $label . (!$ok && $detail !== '' ? '  [' . $detail . ']' : '') . "\n";
     }
 }
 function fn_harness_finish(string $name): never
