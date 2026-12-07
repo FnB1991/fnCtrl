@@ -101,7 +101,7 @@ if ($customerImportPreview && $canEdit):?><section class="card customer-import-p
 <?php endif;?>
 <?php if ($canEdit):?>
 <details class="card add-panel" id="customer-edit-form" <?=$editRow ? 'open' : ''?>>
- <summary class="panel-trigger">＋ <?=h($editRow ? t('edit_customer') : t('add_customer'))?></summary>
+ <summary class="panel-trigger"><?=h($editRow ? t('edit_customer') : '＋ '.t('add_customer'))?></summary>
  <form method="post" action="index.php?p=customers" class="panel-body"><?=csrf_field()?><?=$returnHidden?><input type="hidden" name="action" value="save"><input type="hidden" name="id" value="<?=$editId?>">
   <div class="formgrid">
    <label><?=h(t('company_label'))?><input name="company" value="<?=h($editRow['company'] ?? '')?>" required></label>

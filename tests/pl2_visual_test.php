@@ -15,7 +15,7 @@ $check = static function (string $name, bool $ok) use (&$checks): void {
 $check('desktop chart mobile SVG hidden with matching specificity', src_has($css, '.dashboard-chart svg.dashboard-chart-mobile{display:none}'));
 $check('mobile breakpoint hides wide and shows mobile SVG with matching specificity', src_has($css, '.dashboard-chart svg.dashboard-chart-wide{display:none}') && src_has($css, '.dashboard-chart svg.dashboard-chart-mobile{display:block}'));
 $check('shipment SH column uses 12 percent and no-wrap', src_has($css, '.shipments-table th:nth-child(1),.shipments-table td:nth-child(1){width:12%}') && src_has($css, '.shipments-table td:nth-child(1) .sh-link{white-space:nowrap}'));
-$check('shipment date column uses 12 percent and keeps date cells together', src_has($css, '.shipments-table th:nth-child(6),.shipments-table td:nth-child(6){width:12%}') && src_has($css, '.shipments-table td:nth-child(6) .date-cell{white-space:nowrap}'));
+$check('shipment date column uses 13 percent and keeps date cells together (2.6.0)', src_has($css, '.shipments-table th:nth-child(6),.shipments-table td:nth-child(6){width:13%}') && src_has($css, '.shipments-table td:nth-child(6) .date-cell{white-space:nowrap}'));
 $check('shipment customer uses 22 percent and references wrap between values', src_has($css, '.shipments-table th:nth-child(2),.shipments-table td:nth-child(2){width:22%}') && src_has($css, '.shipment-ref-list>span{display:block;overflow-wrap:break-word;word-break:normal}'));
 $desktopStart = src_pos($css, '@media(min-width:900px){');
 $desktopEnd = $desktopStart === false ? false : src_pos($css, "\n}", $desktopStart);

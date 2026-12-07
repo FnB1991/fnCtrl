@@ -12,7 +12,7 @@ $needles = [
     ["normalize_address_commas(clean_spaces((string)(\$_POST['company']??'')))",'customer form normalizes company names','customers'],
     ["normalize_address_commas(clean_spaces((string)(\$x['company']??\$x['company_name']??\$x['company name']??(\$before['company']??''))))",'customer CSV import normalizes company names','customers'],
     ["'company'=>normalize_address_commas(clean_spaces((string)\$d['company']))",'shipment snapshots use normalized company for new records','helpers'],
-    ['.customers-table.has-actions th:nth-child(8),.customers-table.has-actions td:nth-child(8){width:14%}','customer desktop widths include the 14% actions column (8 columns since 1.2.7)','css'],
+    ['.customers-table.has-actions th:nth-child(8),.customers-table.has-actions td:nth-child(8){width:16%}','customer desktop widths include the 16% actions column (8 columns since 1.2.7; 2.6.0: Edit and more fit without spilling)','css'],
     ['.carriers-table th:nth-child(7),.carriers-table td:nth-child(7){width:16%}','carrier desktop widths include the specified 16% actions column','css'],
     ['@media(min-width:900px){','fixed table layouts are constrained to desktop media query','css'],
     ["t('pallets_qty_short')",'shipment list uses compact Pal. · Qty heading','shipments'],

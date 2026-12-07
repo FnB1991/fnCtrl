@@ -862,6 +862,22 @@ document.addEventListener('click', (event) => {
   const link = event.target.closest('.mobile-more-sheet a');
   if (link) document.querySelector('.mobile-more')?.removeAttribute('open');
 });
+// Escape closes the open disclosure menus (phone "More" sheet, language menu) and returns focus to
+// their button, like the customer/carrier row menus.
+document.addEventListener('keydown', (event) => {
+  if (event.key !== 'Escape') return;
+  document.querySelectorAll('details.mobile-more[open], details.profile-menu[open]').forEach((menu) => {
+    const hadFocus = menu.contains(document.activeElement);
+    menu.removeAttribute('open');
+    if (hadFocus) menu.querySelector('summary')?.focus();
+  });
+});
+// A tap or click outside an open disclosure menu closes it.
+document.addEventListener('click', (event) => {
+  document.querySelectorAll('details.mobile-more[open], details.profile-menu[open]').forEach((menu) => {
+    if (!menu.contains(event.target)) menu.removeAttribute('open');
+  });
+});
 /* v1.2.7-pl23: accessibility helpers */
 (function () {
   function initLoadingPause() {
@@ -1368,3 +1384,13 @@ document.querySelectorAll('details.filter-disclosure[data-collapse-mobile="1"]')
     }
   });
 })();
+
+// Settings sub-tabs scroll sideways on phones: bring the active tab into view instead of leaving it cut off at the edge
+document.addEventListener('DOMContentLoaded', () => {
+  document.querySelectorAll('.admin-fnctrl-tabs').forEach((nav) => {
+    const active = nav.querySelector('a.active');
+    if (!active || nav.scrollWidth <= nav.clientWidth) return;
+    const offset = active.getBoundingClientRect().left - nav.getBoundingClientRect().left + nav.scrollLeft;
+    nav.scrollLeft = Math.max(0, offset - (nav.clientWidth - active.offsetWidth) / 2);
+  });
+});

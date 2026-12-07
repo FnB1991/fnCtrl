@@ -1021,7 +1021,7 @@ return [
 'history_verification_osm_failed' => 'OpenStreetMap request failed',
 'history_verification_vies_failed' => 'VIES request failed',
 'history_verification_transport_failed' => 'Online verification transport unavailable',
-'search_minimum' => 'Enter at least 2 characters to search.','search_nothing' => 'Nothing found for «{q}».','search_view_all' => 'View all ({n})','reprint_action' => 'Reprint','apply_update_dialog' => 'Apply update…','rollback_dialog' => 'Revert last update…','confirm_caps' => 'CONFIRM','update_backup_reminder' => 'A backup will be created before applying the update.','search_shipments' => 'Shipments','search_customers' => 'Customers','search_carriers' => 'Carriers',
+'search_minimum' => 'Enter at least 2 characters to search.','search_nothing' => 'Nothing found for “{q}”.','search_view_all' => 'View all ({n})','reprint_action' => 'Reprint','apply_update_dialog' => 'Apply update…','rollback_dialog' => 'Revert last update…','confirm_caps' => 'CONFIRM','update_backup_reminder' => 'A backup will be created before applying the update.','search_shipments' => 'Shipments','search_customers' => 'Customers','search_carriers' => 'Carriers',
     'customer_auto_saved' => 'New customer saved: {company}',
     'skip_to_content' => 'Skip to content',
 

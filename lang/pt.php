@@ -1021,7 +1021,7 @@ return [
 'history_verification_osm_failed' => 'Falha na consulta ao OpenStreetMap',
 'history_verification_vies_failed' => 'Falha na consulta ao VIES',
 'history_verification_transport_failed' => 'Transporte de verificação online indisponível',
-'search_minimum' => 'Digite pelo menos 2 caracteres para buscar.','search_nothing' => 'Nada encontrado para «{q}».','search_view_all' => 'Ver todos ({n})','reprint_action' => 'Reimprimir','apply_update_dialog' => 'Aplicar atualização…','rollback_dialog' => 'Reverter última atualização…','confirm_caps' => 'CONFIRMAR','update_backup_reminder' => 'Um backup será criado antes de aplicar a atualização.','search_shipments' => 'Envios','search_customers' => 'Clientes','search_carriers' => 'Transportadoras',
+'search_minimum' => 'Digite pelo menos 2 caracteres para buscar.','search_nothing' => 'Nada encontrado para “{q}”.','search_view_all' => 'Ver todos ({n})','reprint_action' => 'Reimprimir','apply_update_dialog' => 'Aplicar atualização…','rollback_dialog' => 'Reverter última atualização…','confirm_caps' => 'CONFIRMAR','update_backup_reminder' => 'Um backup será criado antes de aplicar a atualização.','search_shipments' => 'Envios','search_customers' => 'Clientes','search_carriers' => 'Transportadoras',
     'customer_auto_saved' => 'Cliente novo salvo: {company}',
     'skip_to_content' => 'Pular para o conteúdo',
 

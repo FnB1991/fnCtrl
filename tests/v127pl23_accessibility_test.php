@@ -58,7 +58,7 @@ if (!function_exists('h')) {
 }
 $a = lang_link_attrs('pt', 'pt');
 $b = lang_link_attrs('nl', 'pt');
-check('language link has lang, hreflang, full name and aria-current on the active one', src_has($a, 'lang="pt"') && src_has($a, 'hreflang="pt"') && src_has($a, 'aria-label="Português"') && src_has($a, 'aria-current="true"') && !str_contains($b, 'aria-current'));
+check('language link has lang, hreflang, full name and aria-current on the active one', src_has($a, 'lang="pt"') && src_has($a, 'hreflang="pt"') && src_has($a, 'aria-label="PT – Português"') && src_has($a, 'aria-current="true"') && !str_contains($b, 'aria-current'));
 check('header, mobile sheet, login and privacy page use lang_link_attrs', src_count($render, 'lang_link_attrs($code,$lang)') === 2 && src_count($read('public/login.php'), 'lang_link_attrs(') === 3 && src_has($read('public/privacy.php'), 'lang_link_attrs($code,$lang)'));
 // v2.0.0: the header language switcher became a dropdown (reusing .profile-menu/.profile-dropdown for the
 // collapsed-by-default behaviour) -- the links themselves still sit in a labelled <nav class="langs ...">,

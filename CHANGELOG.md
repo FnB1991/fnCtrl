@@ -118,6 +118,22 @@ Accessibility (axe-core 4.14, WCAG 2.2 A/AA rules, 23 pages × 3 widths × light
   the "Pending" pill on the shipment detail meets 4.5:1; links inside notices and the calibration steps are
   underlined.
 
+UI/UX audit (33 pages × 390/430/768/1024/1280/1440 px × light/dark = 396 renders; axe-core 0 violations;
+keyboard and interaction checks; no redesign, same palette, type and components)
+- Tables (Customers, Carriers, Users, History, Check customers) no longer scroll inside their card at 1024–1280 px,
+  which hid the Actions column: the shared `.grid` minimum width is now `min(980px, 100%)`. Column widths adjusted
+  so the Customers status pill, Users actions and Shipments quantity/date stay inside their cells.
+- Outbound: the Start button wraps instead of being cut at 1280 px; carrier names wrap instead of an ellipsis at
+  900–1279 px; the search field uses the full width on phones.
+- Check customers: the "Customer ID" header no longer overlaps "Type"; merge buttons wrap inside the column;
+  phone cards show field labels.
+- Settings tabs on phones scroll as one line and the active tab is scrolled into view.
+- Collapsed sidebar (900–1100 px): the avatar keeps its round shape; main navigation links have an accessible name.
+- Tablet (761–899 px) dark theme: the product name in the top bar is visible again.
+- Escape and a tap outside close the phone "More" sheet and the language menu; focus returns to their button.
+- Language links are named "EN – English" (visible text first); the "← Settings" link on References is a button
+  with a 24 px+ target; "＋" shows only on "Add" panel titles, not on "Edit"; search quotes are consistent.
+
 ## 2.5.0
 
 MINOR release. Package: `2.4.1 → 2.5.0`. **No migration, no new permission.** A new customer check on the New CMR,

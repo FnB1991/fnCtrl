@@ -1021,7 +1021,7 @@ return [
 'history_verification_osm_failed' => 'OpenStreetMap-verzoek mislukt',
 'history_verification_vies_failed' => 'VIES-verzoek mislukt',
 'history_verification_transport_failed' => 'Transport voor online verificatie niet beschikbaar',
-'search_minimum' => 'Voer minimaal 2 tekens in om te zoeken.','search_nothing' => 'Niets gevonden voor «{q}».','search_view_all' => 'Alles bekijken ({n})','reprint_action' => 'Opnieuw afdrukken','apply_update_dialog' => 'Update toepassen…','rollback_dialog' => 'Laatste update terugdraaien…','confirm_caps' => 'BEVESTIGEN','update_backup_reminder' => 'Er wordt een back-up gemaakt voordat de update wordt toegepast.','search_shipments' => 'Verzendingen','search_customers' => 'Klanten','search_carriers' => 'Vervoerders',
+'search_minimum' => 'Voer minimaal 2 tekens in om te zoeken.','search_nothing' => 'Niets gevonden voor “{q}”.','search_view_all' => 'Alles bekijken ({n})','reprint_action' => 'Opnieuw afdrukken','apply_update_dialog' => 'Update toepassen…','rollback_dialog' => 'Laatste update terugdraaien…','confirm_caps' => 'BEVESTIGEN','update_backup_reminder' => 'Er wordt een back-up gemaakt voordat de update wordt toegepast.','search_shipments' => 'Verzendingen','search_customers' => 'Klanten','search_carriers' => 'Vervoerders',
     'customer_auto_saved' => 'Nieuwe klant opgeslagen: {company}',
     'skip_to_content' => 'Naar inhoud',
 

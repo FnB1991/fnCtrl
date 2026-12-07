@@ -103,7 +103,7 @@ function dm1_check(string $label, bool $ok, string $detail = ''): void
 // 2026-12-07 (2.6.0, DC-06): re-pinned after removing 60 unused leaf rules (no selector of theirs can match any
 // markup or script) and the two tokens only they used, then regenerating the fixture with
 // tests/tools/regenerate_theme_reference.php.
-const DM1_REFERENCE_SHA256 = 'a25f2e92128f1f4e4f2d9b3a107a6c6a504e48341a27f19b1d7ff2566b25ed2c';
+const DM1_REFERENCE_SHA256 = '5f0d1c393046ca563bc4a2d24e4a95858ebd775bfe66b8e2c8adb19c54fa1a73';
 const DM1_BEGIN = '/* 1.7.0 DM-1 colour tokens: BEGIN.';
 const DM1_END = "/* 1.7.0 DM-1 colour tokens: END */\n";
 const DM1_FIRST_RULE = "[hidden]{display:none!important}\n";

@@ -12,5 +12,5 @@ $refFormAction = app_url('references');
 $refSaveLabel = t('save');
 require __DIR__ . '/partials/reference-form.php';
 ?>
-<p><a href="<?= h(app_url('settings')) ?>">← <?= h(t('admin_settings')) ?></a></p>
+<p><a class="btn btn-secondary btn-sm" href="<?= h(app_url('settings')) ?>">← <?= h(t('admin_settings')) ?></a></p>
 <?php page_footer();

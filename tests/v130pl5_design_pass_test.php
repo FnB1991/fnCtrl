@@ -24,7 +24,7 @@ check('shipments/loading cards: extra lines stay in the value column, compact ro
 check('users cards: label above value', src_has($pl5, '.users-table tbody td::before{display:block}'));
 check('Check customers: cards on phones', src_has($pl5, '.customer-review-table tr{border:1px solid'));
 check('shipment page tables fit the phone; dates on one line', src_has($pl5, 'table.grid.detail-table{min-width:0!important') && src_count($read('app/views/detail.php'), 'class="tablewrap detail-tablewrap"><table class="grid detail-table') === 3 && src_has($pl5, 'table.grid.detail-table td:first-child,table.grid.detail-table .date-cell{white-space:nowrap}'));
-check('tablet shows the logo in the top bar, navy on the light bar (not white)', src_has($pl5, '@media(min-width:761px) and (max-width:899px){.mobile-brand{display:flex;color:var(--brand-navy)!important}}') && !str_contains($pl5, '(max-width:899px){.mobile-brand{display:flex;color:#fff'));
+check('tablet shows the logo in the top bar in the theme text colour: navy on the light bar, light on the dark bar (2.6.0)', src_has($pl5, '@media(min-width:761px) and (max-width:899px){.mobile-brand{display:flex;color:var(--ink)!important}}') && !str_contains($pl5, '(max-width:899px){.mobile-brand{display:flex;color:#fff'));
 check("What's new: badges same width so the text lines up", src_has($pl5, '.changelog-version li>.pill{flex:none;min-width:84px'));
 check('no "*" on tick boxes (it appeared before the checkbox)', src_has($read('public/assets/app.js'), ':not([type="checkbox"]):not([type="radio"]),select[required],textarea[required]'));
 $ch = $read('app/data/changelog.php');

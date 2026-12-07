@@ -51,11 +51,11 @@ function page_header(string $title): void
     echo '<script type="application/json" id="fn-i18n">'.json_encode($jsTexts, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT).'</script>';
     echo '<a class="skip-link" href="#main">'.h(t('skip_to_content')).'</a>';
     if ($u) {
-        echo '<aside class="sidebar"><a class="sidebrand" href="'.h(app_url($homeRoute)).'"><img src="'.h($brandSrc).'" alt=""><span class="brand-lockup"><b><span>fn</span><em>Ctrl</em></b><small>Precision in Every Operation.</small></span></a><nav class="sidenav" aria-label="'.h(t('main_navigation')).'">';
+        echo '<aside class="sidebar"><a class="sidebrand" href="'.h(app_url($homeRoute)).'"><img src="'.h($brandSrc).'" alt="fnCtrl"><span class="brand-lockup" aria-hidden="true"><b><span>fn</span><em>Ctrl</em></b><small>Precision in Every Operation.</small></span></a><nav class="sidenav" aria-label="'.h(t('main_navigation')).'">';
         foreach ($main as $p => $key) {
             $perm = fn_route_permission($p);
             if ($perm !== null && can($perm)) {
-                echo '<a class="'.((($_GET['p'] ?? 'dashboard') === $p) ? 'active' : '').'" href="'.h(app_url($p)).'"><span class="ico" aria-hidden="true">'.nav_icon($icons[$p]).'</span><span>'.h(t($key)).'</span></a>';
+                echo '<a class="'.((($_GET['p'] ?? 'dashboard') === $p) ? 'active' : '').'" href="'.h(app_url($p)).'" title="'.h(t($key)).'" aria-label="'.h(t($key)).'"><span class="ico" aria-hidden="true">'.nav_icon($icons[$p]).'</span><span>'.h(t($key)).'</span></a>';
             }
         }
         // Check customers lives inside the Customers page (admins only), no own menu entry

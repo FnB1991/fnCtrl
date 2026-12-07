@@ -36,7 +36,7 @@ check('customers: open review counter only for admins', src_count($customers, "(
 check('review page: 403 for non-admins', src_has($review, "if(!is_admin_role_user(\$u)||(\$u['role']??'')!=='admin'){http_response_code(403);"));
 check('history: undo customer change only for admins', src_has($history, "\$canReviewCustomers=function_exists('can')&&is_admin_role_user()&&function_exists('current_user')&&((current_user()['role']??'')==='admin')"));
 // TST-01: checked by request in tests/front_controller_behaviour_test.php (bulk verify refused for non-admins)
-check('users: fixed action columns so Edit lines up', src_has($css, 'main table.grid.users-table tbody td .user-row-actions-inner{grid-template-columns:88px 88px!important;justify-content:end}'));
+check('users: fixed action columns so Edit lines up (2.6.0: 76 px each, fits the actions column)', src_has($css, 'main table.grid.users-table tbody td .user-row-actions-inner{grid-template-columns:76px 76px!important;justify-content:end}'));
 $i = src_pos($css, '/* 1.3.0-pl7');
 check('pl7 CSS block comes after pl5', $i !== false && $i > (int)src_pos($css, '/* 1.3.0-pl5'));
 exit($fail ? 1 : 0);
