@@ -45,6 +45,23 @@ foreach (['loading-save', 'loading-scan-api', 'keepalive', 'print-event', 'custo
 }
 $r = fn_probe(['method' => 'POST', 'get' => ['p' => 'loading-save'], 'post' => []] + fn_probe_user(['loading.confirm']));
 check('POST without a CSRF token: 419', $r['status'] === 419);
+$r = fn_probe(['method' => 'POST', 'get' => ['p' => 'loading-save'], 'post' => ['_csrf' => 'wrong'], 'headers' => ['Accept' => 'application/json']] + fn_probe_user(['loading.confirm']));
+check('D-2: signed in, fetch POST with a wrong token: 419 with a JSON body', $r['status'] === 419 && (json_decode($r['body'], true)['csrf'] ?? false) === true);
+
+// ---- D-2: POST without a signed-in user ------------------------------------------------------------------------------
+foreach (['new', 'customers', 'carriers', 'settings'] as $route) {
+    $r = fn_probe(['method' => 'POST', 'get' => ['p' => $route], 'post' => ['_csrf' => 'whatever']]);
+    check("D-2: browser POST {$route} without a session: redirect to the sign-in page, nothing runs", $r['status'] === 302 && str_contains((string)($r['headers']['location'] ?? ''), 'login.php') && $r['calls'] === []);
+}
+foreach (['loading-save', 'loading-scan-api', 'api-customer-match'] as $route) {
+    foreach ([['Accept' => 'application/json'], ['X-Requested-With' => 'fetch']] as $h) {
+        $r = fn_probe(['method' => 'POST', 'get' => ['p' => $route], 'post' => ['_csrf' => 'whatever'], 'headers' => $h]);
+        $j = json_decode($r['body'], true);
+        check("D-2: fetch POST {$route} without a session (" . array_key_first($h) . "): 401 JSON {expired, login}", $r['status'] === 401 && ($j['expired'] ?? false) === true && ($j['login'] ?? false) === true && $r['calls'] === []);
+    }
+}
+$r = $post('loading-save', ['sh' => ''], ['loading.confirm']);
+check('D-2: signed in with a valid token: the POST is processed (reaches the handler)', $r['status'] !== 419 && $r['status'] !== 401 && in_array('require_perm:loading.confirm', fn_probe_call_names($r), true));
 
 // ---- loading endpoints ---------------------------------------------------------------------------------------------
 $r = $get('loading-save', [], ['loading.confirm']);

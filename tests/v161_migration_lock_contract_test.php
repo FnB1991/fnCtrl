@@ -26,7 +26,8 @@ final class LockRecordingPdo extends PDO
 $GLOBALS['pdo'] = new LockRecordingPdo('sqlite::memory:', null, null, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
 function db(): PDO { return $GLOBALS['pdo']; }
 function t(string $k, array $v = []): string { return $k; }
-function setting(string $k, string $d = ''): string { return $k === 'named_lock_scope_since' ? (string)(time() - 3600) : $d; } // inside the grace period
+function setting(string $k, string $d = ''): string { return $d; }
+$GLOBALS['FN_CODE_CHANGED_AT_OVERRIDE'] = time() - 3600; // files changed an hour ago: inside the rolling-update window
 function save_setting(string $k, string $v): void {}
 function migration_table_ready(): void { db()->query('SELECT schema_migrations_probe'); }
 require $root . '/app/core/sql_statements.php';

@@ -17,7 +17,9 @@ $args = json_decode((string)base64_decode((string)$argsB64), true) ?: [];
 if (!is_array($cfg) || !is_dir((string)$root . '/app/core')) { fwrite(STDOUT, '{"ok":false,"error":"bad arguments"}' . PHP_EOL); exit(2); }
 
 $GLOBALS['CONFIG'] = ['db' => $cfg, 'app' => ['timezone' => 'Europe/Amsterdam', 'base_url' => 'http://localhost', 'installed' => true, 'app_secret' => str_repeat('a', 64)]];
-date_default_timezone_set('Europe/Amsterdam'); // what bootstrap.php does with app.timezone
+date_default_timezone_set('Europe/Amsterdam');
+// D-1: simulate "application files changed N seconds ago" (null = use the real ctime of the copied files)
+if (isset($args['changed_at'])) $GLOBALS['FN_CODE_CHANGED_AT_OVERRIDE'] = (int)$args['changed_at']; // what bootstrap.php does with app.timezone
 $_SESSION = isset($args['uid']) ? ['uid' => (int)$args['uid']] : [];
 $T = require $root . '/lang/en.php';
 $GLOBALS['T'] = $T;

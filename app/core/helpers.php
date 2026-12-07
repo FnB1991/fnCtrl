@@ -114,10 +114,32 @@ function uuidv4(): string {
 }
 function csrf_token(): string { if (empty($_SESSION['_csrf'])) $_SESSION['_csrf'] = bin2hex(random_bytes(32)); return $_SESSION['_csrf']; }
 function csrf_field(): string { return '<input type="hidden" name="_csrf" value="'.h(csrf_token()).'">'; }
+/** A request made by the app's own JavaScript (fetch/XHR), which expects JSON rather than a page or a redirect. */
+function request_wants_json(): bool {
+    return str_contains((string)($_SERVER['HTTP_ACCEPT'] ?? ''), 'application/json') || !empty($_SERVER['HTTP_X_REQUESTED_WITH']);
+}
+/**
+ * D-2: a POST that reaches the front controller without a signed-in user. A browser form goes to the sign-in page (and
+ * back to this page afterwards), the app's own fetch/XHR calls get a machine-readable 401, as for an expired session.
+ * Runs before the CSRF check, so a lost session is reported as such instead of as an expired form.
+ */
+function reject_post_without_session(): never {
+    if (request_wants_json()) {
+        http_response_code(401); header('Content-Type: application/json; charset=utf-8');
+        echo json_encode(['ok' => false, 'expired' => true, 'login' => true, 'error' => t('session_expired_login')]); exit;
+    }
+    $next = function_exists('login_return_param') ? login_return_param() : '';
+    redirect('login.php' . ($next !== '' ? '?' . ltrim($next, '&') : ''));
+}
 function csrf_check(): void {
     if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $t = (string)($_POST['_csrf'] ?? '');
-        if (!hash_equals(csrf_token(), $t)) { http_response_code(419); header('Content-Type: text/plain; charset=utf-8'); exit(function_exists('t') && isset($GLOBALS['T']) ? t('err_csrf_invalid') : 'Invalid CSRF token. Reload and try again.'); }
+        if (!hash_equals(csrf_token(), $t)) {
+            http_response_code(419);
+            $message = function_exists('t') && isset($GLOBALS['T']) ? t('err_csrf_invalid') : 'Invalid CSRF token. Reload and try again.';
+            if (request_wants_json()) { header('Content-Type: application/json; charset=utf-8'); exit((string)json_encode(['ok' => false, 'csrf' => true, 'error' => $message])); }
+            header('Content-Type: text/plain; charset=utf-8'); exit($message);
+        }
     }
 }
 function flash(string $type, string $message): void { $_SESSION['_flash'][] = [$type, $message]; }

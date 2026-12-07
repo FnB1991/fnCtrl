@@ -10,10 +10,14 @@ declare(strict_types=1);
  * - db_named_lock() returns false when the lock is not obtained (timeout, error); callers refuse the operation.
  * - db_named_unlock() releases only the locks the matching db_named_lock() call actually obtained.
  *
- * Rolling update: processes still running the previous code take the old, unscoped names. For a grace period after
- * this code first runs on a database (FN_LOCK_LEGACY_GRACE seconds, recorded in the setting named_lock_scope_since),
- * the legacy name is taken first as well, so an old and a new process can never hold "the" lock at the same time.
- * After the grace period no process of the previous version can still be running, and only the scoped name is used.
+ * Rolling update and rollback (D-1): a process of the previous version takes the old, unscoped names. Such a process
+ * can only exist shortly after the application files changed: an update, a rollback, a manual copy, or an update that
+ * stopped half way. The legacy name is therefore taken as well while the newest status-change time (ctime) of VERSION
+ * and app/core/*.php is less than FN_LOCK_LEGACY_GRACE seconds old. ctime is set by the filesystem on every write,
+ * rename, copy or restore and cannot be set back by tools that preserve modification times (unzip, cp -a, rsync -a),
+ * so a rollback followed by a re-upgrade, however much later, opens the window again. No database state is involved,
+ * so nothing has to be reset on rollback. It is checked on every lock call (no cache), so a request still running
+ * when files are swapped sees the change too. Outside the window only "<schema>.<name>" is used.
  */
 const FN_LOCK_LEGACY_GRACE = 86400;
 const FN_LOCK_NAME_MAX = 47;
@@ -45,16 +49,28 @@ function db_lock_name(PDO $pdo, string $name): string
     return strlen($full) <= 64 && preg_match('/^[A-Za-z0-9_$.:-]+$/', $schema) ? $full : substr(hash('sha256', $schema), 0, 16) . '.' . $name;
 }
 
-/** True while processes of the previous version (unscoped lock names) may still be running against this database. */
-function db_lock_legacy_window(): bool
+/** Newest ctime of the files that decide which lock names a process uses (VERSION and app/core/*.php). */
+function fn_code_changed_at(): int
 {
-    try {
-        $since = (int)setting('named_lock_scope_since', '0');
-        if ($since <= 0) { save_setting('named_lock_scope_since', (string)time()); return true; }
-        return time() - $since < FN_LOCK_LEGACY_GRACE;
-    } catch (Throwable $e) {
-        return true; // cannot tell: keep excluding the previous version too
-    }
+    // tests set this in-process to simulate "files changed N seconds ago"; nothing outside PHP code can set it
+    if (isset($GLOBALS['FN_CODE_CHANGED_AT_OVERRIDE'])) return (int)$GLOBALS['FN_CODE_CHANGED_AT_OVERRIDE'];
+    $root = dirname(__DIR__, 2);
+    $files = array_merge([$root . '/VERSION'], glob(__DIR__ . '/*.php') ?: []);
+    clearstatcache();
+    $newest = 0;
+    foreach ($files as $f) { $c = @filectime($f); if ($c !== false && $c > $newest) $newest = $c; }
+    return $newest;
+}
+
+/**
+ * True while processes of the previous version (unscoped lock names) may still be running: the application files
+ * changed less than FN_LOCK_LEGACY_GRACE seconds ago. Unknown change time (0) counts as "may be running".
+ */
+function db_lock_legacy_window(?int $now = null, ?int $changedAt = null): bool
+{
+    $changedAt ??= fn_code_changed_at();
+    if ($changedAt <= 0) return true;
+    return ($now ?? time()) - $changedAt < FN_LOCK_LEGACY_GRACE;
 }
 
 /** @return WeakMap<PDO, array<string, list<list<string>>>> the locks each connection holds, per logical name (a stack per nested call) */

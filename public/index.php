@@ -4,7 +4,8 @@ declare(strict_types=1);
  * Front controller. Order of work for every request:
  * 1. bootstrap (configuration, session, lifetime and maintenance checks, language $T);
  * 2. unknown paths get a real 404; a sign-in waiting for its 2FA code goes back to that step;
- * 3. SEC-01: one central CSRF check for every POST (each handler and view still checks too);
+ * 3. every POST: without a signed-in user -> sign-in (browser) or 401 JSON (fetch); then SEC-01, one central CSRF check
+ *    (each handler and view still checks too);
  * 4. JSON/file endpoints (endpoints.php), then pages (routes.php: permission first, then app/views/<route>.php).
  */
 if (!defined('FNCONTROL_TEST_BOOTSTRAP')) require dirname(__DIR__) . '/app/core/bootstrap.php';
@@ -18,7 +19,11 @@ if (!empty($_SESSION['pending_2fa']) && empty($_SESSION['uid'])) {
     $pending = $_SESSION['pending_2fa'];
     if (time() - (int)($pending['started_at'] ?? 0) > 300) unset($_SESSION['pending_2fa']); else redirect('login.php?step=2fa');
 }
-if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') csrf_check();
+if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
+    // D-2: no signed-in user -> sign-in page (browser) or 401 JSON (fetch); a signed-in user without a valid token -> 419
+    if (current_user() === null) reject_post_without_session();
+    csrf_check();
+}
 $p = (string)($_GET['p'] ?? 'dashboard');
 if ($p === 'loading-scan') {
     // the camera is allowed on this page only; every other page keeps camera=() from bootstrap.

@@ -57,6 +57,7 @@ function fnit_run(string $root, array $cfg, string $action, array $args = []): a
 /** @param array<string,mixed> $args @param array<string,mixed> $cfg @return array{proc:resource,out:resource} */
 function fnit_start(string $root, array $cfg, string $action, array $args = []): array
 {
+    if (!array_key_exists('changed_at', $args) && isset($GLOBALS['fnit_changed_at'])) $args['changed_at'] = $GLOBALS['fnit_changed_at'];
     $cmd = [PHP_BINARY, __DIR__ . '/support/mariadb_worker.php', $root, base64_encode((string)json_encode($cfg)), $action, base64_encode((string)json_encode($args))];
     $proc = proc_open($cmd, [0 => ['pipe', 'r'], 1 => ['pipe', 'w'], 2 => ['file', sys_get_temp_dir() . '/fnit-worker.log', 'a']], $pipes);
     if (!is_resource($proc)) throw new RuntimeException('cannot start worker');
@@ -98,13 +99,11 @@ check('migrations: every migration file is recorded as applied', (int)$pdo->quer
 $again = fnit_run($root, $cfgA, 'migrate');
 check('migrations: a second run applies nothing (idempotent, other connection)', ($again['ok'] ?? false) && $again['result'] === [], json_encode($again));
 
-$setSince = static function (PDO $p, int $since): void {
-    $p->prepare('REPLACE INTO settings(setting_key,setting_value) VALUES("named_lock_scope_since",?)')->execute([(string)$since]);
-};
+// D-1: the rolling-update window follows the ctime of the application files; workers get a simulated change time
 $isFree = static function (PDO $p, string $name): bool { $st = $p->prepare('SELECT IS_FREE_LOCK(?)'); $st->execute([$name]); return (int)$st->fetchColumn() === 1; };
 
 // ---------------------------------------------------------------- DB-01 named locks, real server, two connections
-$setSince($pdo, time() - 2 * 86400); // after the rolling-update grace period: scoped names only
+$GLOBALS['fnit_changed_at'] = time() - 2 * 86400; // files unchanged for 2 days: scoped names only
 $scoped = fnit_run($root, $cfgA, 'lockname', ['name' => 'cmr_shipment_write'])['result'] ?? '';
 check('lock name carries the schema', $scoped === $dbName . '.cmr_shipment_write', (string)$scoped);
 
@@ -120,7 +119,6 @@ check('a refused B holds nothing', ($try['result']['held'] ?? ['x']) === [], jso
 // another installation on the same server (database B) is no longer blocked
 $pdoB = new PDO(sprintf('mysql:host=%s;port=%d;dbname=%s;charset=utf8mb4', $base['host'], $base['port'], $dbNameB), $base['user'], $base['pass'], [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
 $pdoB->exec('CREATE TABLE settings(setting_key VARCHAR(100) PRIMARY KEY, setting_value TEXT)');
-$setSince($pdoB, time() - 2 * 86400);
 $scopedB = $dbNameB . '.cmr_shipment_write';
 $tryB = fnit_run($root, $cfgB, 'try', ['name' => 'cmr_shipment_write', 'legacy' => 'cmr_shipment_write', 'timeout' => 1, 'check' => [$scopedB, $scoped]]);
 check('other schema on the same server gets its own lock at once', ($tryB['result']['got'] ?? false) === true && ($tryB['result']['waited'] ?? 9) < 0.5, json_encode($tryB));
@@ -132,7 +130,7 @@ $tryAfter = fnit_run($root, $cfgA, 'try', ['name' => 'cmr_shipment_write', 'lega
 check('lock is free again for B after A ends', ($tryAfter['result']['got'] ?? false) === true && ($tryAfter['result']['held_after'] ?? ['x']) === [], json_encode($tryAfter));
 
 // rolling update: during the grace period a process of the previous version (plain GET_LOCK on the old name) excludes new code
-$setSince($pdo, time());
+$GLOBALS['fnit_changed_at'] = time(); // files just changed (update in progress)
 $old = fnit_start($root, $cfgA, 'hold_raw', ['name' => 'cmr_shipment_write', 'seconds' => 2]);
 check('previous-version process holds the unscoped lock', fnit_until_held($old));
 $tryLegacy = fnit_run($root, $cfgA, 'try', ['name' => 'cmr_shipment_write', 'legacy' => 'cmr_shipment_write', 'timeout' => 1, 'check' => [$scoped, 'cmr_shipment_write']]);
@@ -145,7 +143,22 @@ $oldTry = new PDO(sprintf('mysql:host=%s;port=%d;dbname=%s;charset=utf8mb4', $ba
 check('grace period: an old process cannot take the legacy name while new code holds it', (int)$oldTry->query("SELECT GET_LOCK('cmr_shipment_write',1)")->fetchColumn() === 0);
 fnit_wait($newHolder);
 check('grace period: both names released', $isFree($pdo, 'cmr_shipment_write') && $isFree($pdo, $scoped));
-$setSince($pdo, time() - 2 * 86400);
+$GLOBALS['fnit_changed_at'] = time() - 2 * 86400;
+
+// D-1: rollback to 2.5.0 and re-upgrade long after the first installation. Old window long closed: an old process
+// is not excluded (expected outside the window). Then the re-upgrade rewrites a core file: with the REAL file ctime
+// (no simulation) the window is open again and the old process excludes the new code.
+$old = fnit_start($root, $cfgA, 'hold_raw', ['name' => 'cmr_shipment_write', 'seconds' => 3]);
+fnit_until_held($old);
+$closed = fnit_run($root, $cfgA, 'try', ['name' => 'cmr_shipment_write', 'legacy' => 'cmr_shipment_write', 'timeout' => 1, 'check' => [$scoped], 'changed_at' => time() - 30 * 86400]);
+check('re-upgrade: with files unchanged for 30 days the window is closed (scoped name only)', ($closed['result']['got'] ?? false) === true, json_encode($closed));
+touch($root . '/app/core/locks.php'); // the re-upgrade writes the files again (ctime = now)
+clearstatcache();
+$GLOBALS['fnit_changed_at'] = null;
+$reopened = fnit_run($root, $cfgA, 'try', ['name' => 'cmr_shipment_write', 'legacy' => 'cmr_shipment_write', 'timeout' => 1, 'check' => [$scoped, 'cmr_shipment_write']]);
+check('re-upgrade: real file ctime reopens the window; an old process holding the legacy lock excludes the new code', ($reopened['result']['got'] ?? true) === false && ($reopened['result']['held'] ?? ['x']) === [], json_encode($reopened));
+fnit_wait($old);
+$GLOBALS['fnit_changed_at'] = time() - 2 * 86400;
 
 // the migration and user-slot locks are scoped the same way
 foreach (['fncontrol_migrations', 'fncontrol_user_slot'] as $ln) {

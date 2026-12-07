@@ -1926,4 +1926,5 @@ The database password is typed without echo or read from FNCONTROL_DB_PASS; it i
 'err_page_setup_invalid'=>'Check the CMR print settings: copies 1 to 4, offsets between -50 and 50 mm, scale between 0.5 and 2, place of issue up to 80 characters.',
 'cmr_default_goods_label'=>'Default goods description (box 9)',
 'cmr_default_goods_help'=>'Used when the New CMR form leaves Goods empty. Empty here = "Computer Parts".',
+'session_expired_login'=>'You are not signed in any more. Sign in again, then repeat the action.',
 ];

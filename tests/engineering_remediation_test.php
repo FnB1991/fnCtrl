@@ -136,7 +136,7 @@ check('user_error_message: a domain message is shown and not counted as an error
 @unlink($errFile);
 
 // ---- DB-01: schema-scoped named locks -----------------------------------------------------------------------------------------
-save_setting('named_lock_scope_since', (string)(time() - 2 * FN_LOCK_LEGACY_GRACE)); // after the grace period: scoped name only
+$GLOBALS['FN_CODE_CHANGED_AT_OVERRIDE'] = time() - 2 * FN_LOCK_LEGACY_GRACE; // files unchanged for 2 days: scoped name only
 check('db_lock_name: "<schema>.<name>"', db_lock_name($pdo, 'cmr_shipment_write') === 'fnctrl_test.cmr_shipment_write');
 final class LongSchemaPdo extends RemPdo { public function query(string $q, ?int $m = null, mixed ...$a): PDOStatement|false { if ($q === 'SELECT DATABASE()') return PDO::query("SELECT '" . str_repeat('s', 50) . "'"); return parent::query($q, $m, ...$a); } }
 $lp = new LongSchemaPdo('sqlite::memory:');
@@ -152,7 +152,7 @@ check('db_named_lock: obtained -> true; unlock releases exactly that name', db_n
 $pdo->log = []; $pdo->grant = ['fnctrl_test.y_lock' => 0];
 $got = db_named_lock($pdo, 'y_lock', 1); db_named_unlock($pdo, 'y_lock');
 check('db_named_lock: not obtained -> false, and the unlock that follows releases nothing', $got === false && !array_filter($pdo->log, fn($q) => str_contains($q, 'RELEASE_LOCK')));
-save_setting('named_lock_scope_since', (string)(time() - 60)); // within the grace period after an update
+$GLOBALS['FN_CODE_CHANGED_AT_OVERRIDE'] = time() - 60; // files changed a minute ago (update, rollback, re-upgrade)
 $pdo->log = []; $pdo->grant = ['fnctrl_test.z_lock' => 0];
 $got = db_named_lock($pdo, 'z_lock', 1, 'z_legacy');
 check('rolling update: the old unscoped name is taken first; when the scoped one fails, the old one is released again', $got === false && array_values(array_filter($pdo->log, fn($q) => str_contains($q, '_LOCK('))) === ["SELECT GET_LOCK('z_legacy',1)", "SELECT GET_LOCK('fnctrl_test.z_lock',1)", "SELECT RELEASE_LOCK('z_legacy')"]);
@@ -161,13 +161,21 @@ db_named_lock($pdo, 'w_lock', 1, 'w_legacy'); db_named_lock($pdo, 'w_lock', 1, '
 check('nested locks of the same name are counted: one unlock releases one level', count(array_filter($pdo->log, fn($q) => str_contains($q, 'RELEASE_LOCK'))) === 2);
 db_named_unlock($pdo, 'w_lock'); db_named_unlock($pdo, 'w_lock');
 check('... the second unlock releases the rest; a third releases nothing', count(array_filter($pdo->log, fn($q) => str_contains($q, 'RELEASE_LOCK'))) === 4);
-$pdo->exec("DELETE FROM settings WHERE setting_key='named_lock_scope_since'"); unset($GLOBALS['_settings_cache']['named_lock_scope_since']);
-check('first run of this version on a database: the grace period starts now (legacy names included)', db_lock_legacy_window() === true && abs((int)setting_fresh('named_lock_scope_since') - time()) < 5);
-function setting_fresh(string $k): string { $st = db()->prepare('SELECT setting_value FROM settings WHERE setting_key=?'); $st->execute([$k]); return (string)$st->fetchColumn(); }
+// D-1: the window depends only on when the application files last changed, never on stored database state
+check('D-1: files changed 1 minute ago -> legacy names included', db_lock_legacy_window(1_000_000, 1_000_000 - 60) === true);
+check('D-1: files unchanged for 2 days -> scoped names only', db_lock_legacy_window(1_000_000, 1_000_000 - 2 * FN_LOCK_LEGACY_GRACE) === false);
+check('D-1: unknown change time -> legacy names included (fail safe)', db_lock_legacy_window(1_000_000, 0) === true);
+// rollback, then a re-upgrade long after the first install: the re-upgrade rewrites the files, so the window opens again
+$firstInstall = 1_000_000; $reUpgrade = $firstInstall + 30 * 86400;
+check('D-1: re-upgrade 30 days after the first install opens the window again', db_lock_legacy_window($reUpgrade + 120, $reUpgrade) === true);
+unset($GLOBALS['FN_CODE_CHANGED_AT_OVERRIDE']);
+check('D-1: real files: the newest ctime of VERSION and app/core/*.php is used', fn_code_changed_at() >= (int)@filectime($root . '/VERSION') && fn_code_changed_at() > 0);
+check('D-1: no settings row is written by the lock code', !in_array('named_lock_scope_since', $pdo->query('SELECT setting_key FROM settings')->fetchAll(PDO::FETCH_COLUMN), true));
+$GLOBALS['FN_CODE_CHANGED_AT_OVERRIDE'] = time() - 2 * FN_LOCK_LEGACY_GRACE;
 
 // ---- G-1 / DUP-01: shipment_write_locked() ------------------------------------------------------------------------------------
 require_once $root . '/app/core/shipments.php';
-save_setting('named_lock_scope_since', (string)(time() - 2 * FN_LOCK_LEGACY_GRACE));
+$GLOBALS['FN_CODE_CHANGED_AT_OVERRIDE'] = time() - 2 * FN_LOCK_LEGACY_GRACE;
 $pdo->log = [];
 $r = shipment_write_locked(static function (PDO $p): string { $p->query('SELECT 42'); return 'done'; });
 $seq = array_values(array_filter($pdo->log, fn($q) => in_array($q, ['BEGIN', 'COMMIT', 'ROLLBACK', 'SELECT 42'], true) || str_contains($q, '_LOCK(')));

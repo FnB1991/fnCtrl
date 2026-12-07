@@ -1926,4 +1926,5 @@ Het databasewachtwoord wordt onzichtbaar ingetypt of gelezen uit FNCONTROL_DB_PA
 'err_page_setup_invalid'=>'Controleer de CMR-afdrukinstellingen: 1 tot 4 exemplaren, verschuivingen tussen -50 en 50 mm, schaal tussen 0,5 en 2, plaats van uitgifte maximaal 80 tekens.',
 'cmr_default_goods_label'=>'Standaard goederenomschrijving (vak 9)',
 'cmr_default_goods_help'=>'Gebruikt als Goederen op het nieuwe CMR leeg blijft. Leeg hier = "Computer Parts".',
+'session_expired_login'=>'U bent niet meer aangemeld. Meld u opnieuw aan en herhaal de actie.',
 ];
