@@ -1924,8 +1924,6 @@ The database password is typed without echo or read from FNCONTROL_DB_PASS; it i
 'cm_typo'=>'Spelling corrected from the saved customer: {fields}.',
 'carrier_rows_skipped'=>'Skipped {count} rows with the wrong number of columns (file lines {lines}).',
 'err_page_setup_invalid'=>'Check the CMR print settings: copies 1 to 4, offsets between -50 and 50 mm, scale between 0.5 and 2, place of issue up to 80 characters.',
-'history_retention_label'=>'Keep sign-in events (days)',
-'history_retention_help'=>'0 = keep for good. 90 to 3650: successful sign-ins, sign-outs and expired sessions older than this are removed by the daily housekeeping. All other history (shipments, changes, security events) is always kept.',
 'cmr_default_goods_label'=>'Default goods description (box 9)',
 'cmr_default_goods_help'=>'Used when the New CMR form leaves Goods empty. Empty here = "Computer Parts".',
 ];

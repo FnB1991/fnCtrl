@@ -384,15 +384,6 @@ function history_ip_for_storage(?string $ip): ?string {
 }
 /** All retention rules in one place: login attempts 30 days, expired trusted devices. History IPs are
  *  truncated at write time (history_ip_for_storage()) and need no later cleanup; see the note above. */
-/** Removes routine sign-in events older than the retention, in batches; returns the number of rows removed. */
-function history_retention_prune(int $batch=5000, int $maxBatches=20): int {
-    $days=history_retention_days(); if($days===0)return 0;
-    $cutoff=gmdate('Y-m-d H:i:s',time()-$days*86400);$types=history_retention_event_types();
-    $sql='DELETE FROM history WHERE ts<? AND event_type IN ('.implode(',',array_fill(0,count($types),'?')).') LIMIT '.max(1,$batch);
-    $removed=0;
-    for($i=0;$i<$maxBatches;$i++){$st=db()->prepare($sql);$st->execute([$cutoff,...$types]);$n=$st->rowCount();$removed+=$n;if($n<$batch)break;}
-    return $removed;
-}
 /** days after which a printed, not loaded shipment counts as overdue (Settings, 1-60, default 2). */
 function stale_pending_days(): int {
     $d=(int)setting('stale_pending_days','2');
@@ -403,8 +394,7 @@ function privacy_housekeeping(): void {
     try { db()->exec("DELETE FROM trusted_devices WHERE expires_at < UTC_TIMESTAMP()"); } catch (Throwable $e) { /* migration 015 may not have run yet */ }
     // sessions nobody used for 2 days are past every session limit (at most 24 hours) and are removed
     try { db()->exec("DELETE FROM user_sessions WHERE last_seen_at < UTC_TIMESTAMP() - INTERVAL 2 DAY"); } catch (Throwable $e) {}
-    // DB-02: routine sign-in events past the optional history retention (off by default)
-    try { history_retention_prune(); } catch (Throwable $e) {}
+    // DB-02: history is append-only and is never pruned here (see settings_values.php)
     // backups past their retention are removed even when no new backup is made
     try { require_once __DIR__ . '/backup_crypto.php'; backup_prune(dirname(__DIR__, 2) . '/storage/backups', backup_retention_days()); } catch (Throwable $e) {}
 }

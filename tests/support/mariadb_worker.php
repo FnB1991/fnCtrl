@@ -77,6 +77,10 @@ try {
                 $out(['ok' => true, 'result' => ['error' => $e->getMessage(), 'held_after' => worker_held($pdo, (array)($args['check'] ?? []))]]);
             }
             break;
+        case 'housekeeping':
+            privacy_housekeeping();
+            $out(['ok' => true, 'result' => (int)$pdo->query('SELECT COUNT(*) FROM history')->fetchColumn()]);
+            break;
         case 'migrate':
             $out(['ok' => true, 'result' => run_pending_migrations()]);
             break;

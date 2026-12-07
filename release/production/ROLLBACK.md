@@ -2,6 +2,17 @@
 
 Rollback is never automatic against production data. Every step below is run by a person, after reading it.
 
+## 2.6.0 → 2.5.0
+
+Files only: 2.6.0 has no migration. Use "rollback latest files" on the System update page (section 1). What stays
+behind is harmless to 2.5.0:
+- the settings rows `named_lock_scope_since` and, if an administrator set it, `cmr_default_goods` (2.5.0 ignores
+  both);
+- the three removed font files (`Inter-Thin`, `Inter-ExtraLight`, `Inter-Light`) are restored by the file rollback;
+  2.5.0 never loaded them.
+Lock names after a rollback: 2.5.0 uses the unscoped names again. During the 24 hours after 2.6.0 first ran, 2.6.0
+requests also took those names, so a mixed window stays safe; after a rollback no 2.6.0 code is left running.
+
 ## What can be rolled back, and how
 
 | Layer | Rollback available in 2.2.0 | How |

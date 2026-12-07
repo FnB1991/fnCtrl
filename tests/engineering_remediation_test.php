@@ -113,17 +113,13 @@ $n = carrier_csv_import($pdo, ['name', 'contact', 'phone', 'email', 'notes'], [[
 check('carrier_csv_import: rows after a malformed row are still imported', $n === 2 && (int)$pdo->query("SELECT COUNT(*) FROM carriers WHERE name IN ('A Co','B Co')")->fetchColumn() === 2);
 check('carrier_csv_import: the malformed rows are reported by file line (header = line 1)', $skipped === [3, 5]);
 
-// ---- DB-02: optional history retention, routine sign-in events only -------------------------------------------------------
-$old = gmdate('Y-m-d H:i:s', time() - 400 * 86400); $recent = gmdate('Y-m-d H:i:s', time() - 10 * 86400);
-foreach ([['Login', $old], ['Logout', $old], ['Session expired', $old], ['Login', $recent], ['Login locked', $old], ['2FA disabled', $old], ['CMR created', $old], ['Settings changed', $old]] as [$type, $ts]) $pdo->prepare('INSERT INTO history(ts,event_type,user_login) VALUES(?,?,?)')->execute([$ts, $type, 'u']);
-check('history retention is off by default: nothing is removed', history_retention_days() === 0 && history_retention_prune() === 0 && (int)$pdo->query('SELECT COUNT(*) FROM history')->fetchColumn() === 8);
-save_setting('history_retention_days', '30');
-check('history retention below 90 days is raised to 90', history_retention_days() === 90);
-save_setting('history_retention_days', '365');
-$removed = history_retention_prune(2);
-$left = $pdo->query('SELECT event_type FROM history ORDER BY id')->fetchAll(PDO::FETCH_COLUMN);
-check('history retention removes only old successful sign-ins, sign-outs and expired sessions (in batches)', $removed === 3 && $left === ['Login', 'Login locked', '2FA disabled', 'CMR created', 'Settings changed']);
-save_setting('history_retention_days', '0');
+// ---- DB-02: history is append-only; the daily housekeeping never deletes it ----------------------------------------------
+$old = gmdate('Y-m-d H:i:s', time() - 4000 * 86400);
+foreach (['Login', 'Logout', 'Session expired', 'CMR created'] as $type) $pdo->prepare('INSERT INTO history(ts,event_type,user_login) VALUES(?,?,?)')->execute([$old, $type, 'u']);
+$historyBefore = (int)$pdo->query('SELECT COUNT(*) FROM history')->fetchColumn();
+privacy_housekeeping();
+check('DB-02: housekeeping keeps every history row, however old', (int)$pdo->query('SELECT COUNT(*) FROM history')->fetchColumn() === $historyBefore && $historyBefore >= 4);
+check('DB-02: no retention function exists', !function_exists('history_retention_prune') && !function_exists('history_retention_days'));
 
 // ---- RX-04 / DUP-06: housekeeping keeps the retention rules in one place ---------------------------------------------------
 $pdo->exec("INSERT INTO login_attempts(created_at) VALUES(datetime('now','-40 days')),(datetime('now','-1 days'))");

@@ -1,4 +1,30 @@
-# fnCtrl — upgrade an existing installation to 2.5.0
+# fnCtrl — upgrade an existing installation to 2.6.0
+
+**2.6.0** is a MINOR release on top of 2.5.0: engineering remediation from the 2026-12-07 audit (central CSRF check,
+database-scoped named locks, route table, fewer queries per request, History date filter in local days, carriers
+CSV import that skips bad rows) and one new optional Page setup field, "Default goods description". PHP, JavaScript,
+CSS and language files; three unused font files are removed. **No migration, no new permission.** Package
+`fnctrl-update-2.5.0-to-2.6.0`; it requires exactly **2.5.0**.
+
+Before installing:
+- **Maintenance mode** as usual (System update page). The update is safe while requests are still running: for 24
+  hours after the new code first runs, it also takes the old, unscoped lock names (`cmr_shipment_write`,
+  `fncontrol_migrations`, `fncontrol_user_slot`), so a request still running 2.5.0 code and one running 2.6.0 can
+  never write shipments at the same time. After that only `<database>.<name>` is used, and two installations on one
+  MariaDB server stop waiting on each other. Nothing to configure.
+- Every POST is now also checked centrally for the CSRF token. The token itself does not change, so forms already
+  open in a browser keep working.
+- The goods text used when a New CMR leaves it empty stays "Computer Parts" until an administrator sets another one
+  in Page setup.
+
+Verify: the footer shows v2.6.0; create one New CMR and print it; on History filter today's date: today's entries,
+including those after midnight local time, are listed.
+
+Roll back: System update → "rollback latest files" (see `ROLLBACK.md`, section "2.6.0"). No database step is needed.
+
+---
+
+## 2.5.0
 
 **2.5.0** is a MINOR release on top of 2.4.1: the New CMR compares the typed customer with the saved customers field
 by field, standardizes letter case ("acme gmbh" → "Acme GmbH"), and runs the online address check in the background

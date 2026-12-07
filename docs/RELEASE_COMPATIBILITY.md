@@ -28,7 +28,8 @@
 | 2.2.3 → 2.3.0 | Yes | MINOR, direct, one migration (`029_security_hardening.sql`: two `users` columns, `client_ip_header` kept for existing installs, `loading.manual_entry` copied from `loading.confirm`, orphan `admin.label_test` rows removed); one new permission. |
 | 2.3.0 → 2.4.0 | Yes | MINOR, direct, no new migration, no new permission (2.3.0 review fixes, error summary sent with the licence check, installer `--answers`/`--json`, dead-code removal; four files deleted). |
 | 2.4.0 → 2.4.1 | Yes | PATCH, direct, no migration (row menu clipped, activate/deactivate state, short tables on tablets) |
-| 2.4.1 → 2.5.0 | Yes | MINOR, direct, no migration (New CMR customer check, letter case, background online check, bulk standardize). Current `UPGRADE.md` |
+| 2.4.1 → 2.5.0 | Yes | MINOR, direct, no migration (New CMR customer check, letter case, background online check, bulk standardize). |
+| 2.5.0 → 2.6.0 | Yes | MINOR, direct, no migration, no new permission (engineering remediation: central CSRF, schema-scoped named locks with a 24-hour legacy window, route table, default goods setting). Current `UPGRADE.md` |
 | 2.3.0 → 2.4.1 | Yes | One package that also carries 2.4.0, for an installation that did not apply 2.4.0; same notes as 2.4.0 |
 | Skipping two or more MINOR versions in one package | Not built or tested | The update engine's `requires` check (exact-string match, see `VERSIONING_POLICY.md` §5) refuses this by construction; always apply the latest package for each intermediate version |
 
@@ -84,6 +85,7 @@ action is needed for this range. This section exists so a future change has some
 | 2.4.0 | None | Code, language and CSS changes only; no schema change, no new permission rows. Still 30 migrations |
 | 2.4.1 | None | No schema change |
 | 2.5.0 | None | No schema change, no new permission rows. Online check results are cached as files in `storage/verification/cache/` (no table). Still 30 migrations |
+| 2.6.0 | None | No schema change, no new permission rows. One settings row (`named_lock_scope_since`) is written by the new lock code. Still 30 migrations |
 
 **Process note (added 2026-11-25):** the line above was wrong for several commits because a later change added a
 migration to an already-labelled "1.8.0" branch without this file being revisited. Before any release is tagged

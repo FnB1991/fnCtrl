@@ -1,5 +1,86 @@
 # Changelog
 
+## 2.6.0
+
+MINOR release. Package: `2.5.0 → 2.6.0`. **No migration, no new permission.** Engineering remediation from the
+2026-12-07 audit, plus one new optional setting (the reason this is MINOR and not PATCH, `docs/VERSIONING_POLICY.md`
+§2 question 1). The update changes no stored data; the new code adds one settings row (`named_lock_scope_since`) the
+first time it takes a named lock.
+
+New setting
+- Page setup: **Default goods description** (`cmr_default_goods`, max 200 characters) used when a New CMR leaves the
+  goods empty. Without the setting the previous text "Computer Parts" is kept, so existing printouts do not change.
+
+Security
+- SEC-01: one central CSRF check for every POST through `public/index.php` (before any endpoint or view runs); the
+  per-view checks stay as a second line.
+- SEC-02: the CSRF token is rotated after the second factor (`totp_complete_login()`), together with the session id.
+- SEC-03: page-setup values are range-checked (`page_setup_cmr_values()`: copies 1–4, scale 0.5–2.0, offsets
+  ±50 mm, place of issue ≤ 80 characters); a bad value is refused with a message.
+- SEC-04: customer search escapes `%`/`_` (`sql_like_contains()`, `ESCAPE '!'`, independent of `sql_mode`) and is
+  limited to 100 characters; the same helper is used by the History user filter.
+- SEC-05 (decision, no change): `app_secret` stays in the database; moving it is not worth the migration risk
+  while backups are encrypted. SEC-06 (decision, no change): `public/image.php` stays public, with its SVG sandbox.
+  See `release/production/SECURITY.md`.
+
+Database and locking
+- DB-01: named locks (`GET_LOCK`) are scoped to the database (`<schema>.<name>`, a 16-character hash when longer than
+  64 characters), so two installations on one MariaDB server no longer wait on each other. `db_named_lock()` /
+  `db_named_unlock()` (`app/core/locks.php`) release only what was actually obtained and report a failure instead of
+  proceeding. **Rolling update:** for 24 hours after the new code first runs (`named_lock_scope_since`) the old
+  unscoped name is taken as well, so a request still running 2.5.0 code and one running 2.6.0 can never write at the
+  same time.
+- DB-02 (decision): no history retention. `history` stays append-only (its triggers refuse `DELETE`, verified on
+  MariaDB by the integration test); growth is handled by index-friendly date ranges and pagination. A retention period
+  would need a migration that changes the triggers and an owner decision (`docs/ARCHITECTURE.md`).
+- DB-03 (decision): history keeps the login text; no `user_id` migration.
+
+Fixes
+- BUG-01: the avatar initial of a name starting with an accented letter showed "�" (byte cut); now the first
+  character.
+- BUG-02: the History date filter used UTC days; it now uses local days (`local_day_range_utc()`, DST-safe) with
+  an index-friendly range instead of `DATE(ts)`. Invalid dates are ignored.
+- BUG-03: the carriers CSV import stopped silently at the first row with a wrong column count; such rows are now
+  skipped and listed by line number.
+- OBS-01: errors caught by the page handler and by `user_error_message()` are recorded in the error summary sent to
+  fnAdmin.
+- CQ-03/CQ-04: the history text of a correction is in English ("Customer updated (correction of SH …)"); older
+  entries are still shown as stored.
+
+Requests and performance (fewer queries per request; no timing claims were measured)
+- RX-01 session/licence gates run once per request; RX-02 session limits read through `setting()`; RX-03 language
+  file loaded once; RX-04 login-attempt cleanup only in the daily housekeeping; RX-05 CSV export streams rows and
+  skips the page count; RX-06 dashboard counts in two queries; RX-07 roles and role permissions cached per
+  request; RX-08 licence online check returns before verifying when its TTL has not passed; RX-09 customer lookup
+  on the New CMR is debounced and aborts the previous request.
+
+Code structure (no framework)
+- ARC-04/DUP-07: one route table (`app/core/routes.php`) used by the front controller and the navigation;
+  endpoints moved to `app/core/endpoints.php`; `public/index.php` reduced to dispatch.
+- ARC-01: domain functions check permissions with `domain_require()` (exception, no redirect), so they also work
+  from CLI and tests. ARC-03: `shipment_save()` returns `sh`, `customer_created`, `correction_kind`
+  (`save_shipment()` remains as a wrapper). CQ-02: the save is split into smaller functions and reads the current
+  shipment once.
+- DUP-01..10: one locked-transaction helper (`shipment_write_locked()`), one loading-request parser, one session
+  registration, one raw history insert, one CSV formula guard (`csv_safe_cell()`), one session-limit function, one
+  JS HTML escape (`window.fnEscapeHtml`), one default-goods function.
+- Dead code removed: unreachable legacy print renderers and stale routes in `index.php`, `history_display_details()`,
+  `sh_from_crn()`, `customer_csv_safe()`/`customer_csv_unescape()`, three unused Inter font weights (516 KB), 53
+  unused translation keys (16 of them defined twice).
+
+Tests and tooling
+- `tests/front_controller_behaviour_test.php` drives `public/index.php` through PHP's built-in server
+  (`tests/support/probe_router.php`): routing, permissions, CSRF and every endpoint. Source-text checks replaced by
+  behavioural checks where the behaviour is now tested (`tests/engineering_remediation*_test.php`).
+- `tests/mariadb_integration_test.php` (TST-02) runs against a real MariaDB with one process per connection: lock
+  exclusion and release, other schema independent, rolling-update window, create, parallel same-token
+  idempotency, parallel numbering, rollback, correction, scanning replay, loading, revert, batch, cancel, migration
+  idempotency, append-only history and housekeeping. CI starts a MariaDB 11.8 service and requires the test (`FN_REQUIRE_TOOLS=phpstan,mariadb`).
+- `tests/static_resources_test.php`: translation keys exist, en/pt/nl parity and placeholders, CSS classes styled.
+- `.php-cs-fixer.dist.php` (PSR-12), Prettier and `.editorconfig`; CI reports layout differences and runs Semgrep,
+  both non-blocking. The tree itself is **not** reformatted yet (76 tests still compare code layout; see
+  `docs/TESTING.md`). PHPStan stays at level 6 (clean); level 7 reports 128 findings.
+
 ## 2.5.0
 
 MINOR release. Package: `2.4.1 → 2.5.0`. **No migration, no new permission.** A new customer check on the New CMR,

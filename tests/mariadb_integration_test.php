@@ -239,6 +239,13 @@ $cancel = fnit_run($root, $cfgA, 'cancel', ['uid' => $uid, 'sh' => $sh3, 'reason
 check('cancel: shipment cancelled', ($cancel['ok'] ?? false) && (string)$pdo->query('SELECT cmr_status FROM shipments WHERE sh=' . $pdo->quote($sh3))->fetchColumn() === 'Cancelled', json_encode($cancel));
 check('cancel: a second cancel is refused', (fnit_run($root, $cfgA, 'cancel', ['uid' => $uid, 'sh' => $sh3, 'reason' => 'Again please'])['ok'] ?? true) === false);
 check('history: every write recorded', (int)$pdo->query('SELECT COUNT(*) FROM history WHERE sh=' . $pdo->quote($sh1))->fetchColumn() >= 5);
+// DB-02: history stays append-only on the real server, and the daily housekeeping does not try to prune it
+$historyCount = (int)$pdo->query('SELECT COUNT(*) FROM history')->fetchColumn();
+$deleteRefused = false;
+try { $pdo->exec("DELETE FROM history WHERE event_type='Installed'"); } catch (PDOException $e) { $deleteRefused = str_contains($e->getMessage(), 'append-only'); }
+check('history: the append-only trigger refuses DELETE', $deleteRefused);
+$hk = fnit_run($root, $cfgA, 'housekeeping');
+check('housekeeping runs on MariaDB and keeps every history row', ($hk['ok'] ?? false) && (int)($hk['result'] ?? -1) >= $historyCount, json_encode($hk));
 check('no named lock left behind after all writes', $isFree($pdo, $scoped) && $isFree($pdo, 'cmr_shipment_write'));
 
 fn_harness_finish('mariadb_integration_test');

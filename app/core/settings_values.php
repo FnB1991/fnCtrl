@@ -24,15 +24,10 @@ function shipment_default_goods(): string {
 /** @param array<mixed> $d */
 function shipment_goods(array $d): string { $g = trim((string)($d['goods'] ?? '')); return $g !== '' ? $g : shipment_default_goods(); }
 
-/**
- * DB-02: optional retention for routine sign-in events. Setting history_retention_days: 0 (default) keeps everything;
- * otherwise 90 to 3650 days. Only the event types in history_retention_event_types() are ever removed: shipment,
- * loading, customer, carrier, settings, permission and security events (failed or blocked sign-ins, 2FA and password
- * changes) are kept for good, because they are the audit trail.
+/*
+ * DB-02 (decision): there is no history retention. The history table is append-only by design (triggers
+ * history_no_update / history_no_delete reject every UPDATE and DELETE, see release/production/SECURITY.md "Audit
+ * trail"), so nothing in the application deletes history. Growth is handled by index-friendly date ranges
+ * (local_day_range_utc()) and pagination. A retention period would need a migration that changes the triggers and an
+ * explicit owner decision; it is documented in docs/ARCHITECTURE.md.
  */
-function history_retention_days(): int {
-    $d=(int)setting('history_retention_days','0');
-    return $d<=0?0:max(90,min(3650,$d));
-}
-/** @return list<string> */
-function history_retention_event_types(): array { return ['Login','Logout','Session expired']; }

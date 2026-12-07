@@ -33,9 +33,11 @@ The empty `storage/` folders are kept with `.gitkeep`.
 
     php bin/run-tests.php
 
-Runs the PHP lint, the PHP test suite (against SQLite, no external dependencies) and PHPStan when it is installed
-(`composer install`). CI (`.github/workflows/ci.yml`) runs this command on every push and pull request, checks the
-bundled third-party hashes (`bin/fncontrol-third-party.php`), and in a separate job runs the Chromium browser tests
-listed in `tests/browser-tests.txt`.
+Runs the PHP lint, the PHP test suite and PHPStan when it is installed (`composer install`). Most tests use SQLite
+doubles; `tests/mariadb_integration_test.php` runs against a real MariaDB when `FN_TEST_MARIADB_*` is set (CI starts a
+MariaDB service and requires it). CI (`.github/workflows/ci.yml`) also checks the bundled third-party hashes
+(`bin/fncontrol-third-party.php`), runs the Chromium browser tests listed in `tests/browser-tests.txt`, and reports
+(without failing) PSR-12/Prettier layout differences and Semgrep findings. Details: `docs/TESTING.md`.
+Architecture and recorded decisions: `docs/ARCHITECTURE.md`.
 
 This repository does not authorize any release or deployment. Production is never touched from here.

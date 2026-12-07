@@ -1924,8 +1924,6 @@ Het databasewachtwoord wordt onzichtbaar ingetypt of gelezen uit FNCONTROL_DB_PA
 'cm_typo'=>'Spelling gecorrigeerd volgens de opgeslagen klant: {fields}.',
 'carrier_rows_skipped'=>'{count} regels overgeslagen met een verkeerd aantal kolommen (bestandsregels {lines}).',
 'err_page_setup_invalid'=>'Controleer de CMR-afdrukinstellingen: 1 tot 4 exemplaren, verschuivingen tussen -50 en 50 mm, schaal tussen 0,5 en 2, plaats van uitgifte maximaal 80 tekens.',
-'history_retention_label'=>'Aanmeldgebeurtenissen bewaren (dagen)',
-'history_retention_help'=>'0 = altijd bewaren. 90 tot 3650: geslaagde aanmeldingen, afmeldingen en verlopen sessies ouder dan dit worden door het dagelijkse onderhoud verwijderd. Alle andere geschiedenis (zendingen, wijzigingen, beveiligingsgebeurtenissen) blijft altijd bewaard.',
 'cmr_default_goods_label'=>'Standaard goederenomschrijving (vak 9)',
 'cmr_default_goods_help'=>'Gebruikt als Goederen op het nieuwe CMR leeg blijft. Leeg hier = "Computer Parts".',
 ];
