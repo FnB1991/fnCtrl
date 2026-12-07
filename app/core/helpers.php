@@ -553,6 +553,8 @@ function csv_unescape_cell(?string $value): string { $value=(string)$value; retu
 /**
  * @param array<mixed> $head
  * @param iterable<mixed> $rows
+ * @param list<int>|null $skippedLines receives the file line numbers of skipped rows
+ * @param-out list<int> $skippedLines
  */
 function carrier_csv_import(PDO $pdo,array $head,iterable $rows,bool $hasAddrColumns,?callable $onRow=null,?array &$skippedLines=null):int{
     // BUG-03: a row with the wrong number of columns is skipped and reported (file line number), like the customers

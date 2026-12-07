@@ -1,0 +1,7 @@
+# CQ-01: Prettier covers fnCtrl's own JavaScript and CSS only
+*
+!public/
+!public/assets/
+!public/assets/*.js
+!public/assets/*.css
+public/assets/*.min.*

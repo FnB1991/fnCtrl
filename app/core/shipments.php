@@ -345,7 +345,7 @@ function shipment_save_locked(PDO $pdo, array $d, ?string $editSh, array $actor,
     $cmrDate=shipment_cmr_date_today();
     $plannedReady=shipment_planned_transport_ready();$planned=shipment_planned_transport($d);$plannedHistory=$plannedReady?$planned:[];
     $rev=1;
-    if($editSh!==null&&$cur!==null){
+    if($cur!==null){ // set only for a correction
         $rev=(int)$cur['rev']+1;
         $sql='UPDATE shipments SET customer_id=?,rev=?,company=?,street=?,postcode_city=?,country=?,country_iso=?,is_amazon=?,pallets=?,ctn=?,gross_kg=?,net_kg=0,net_kg_manual=?,goods=?,instructions=?,planned_carrier=?,cmr_date=?'.($plannedReady?',planned_pickup_date=?,planned_driver_name=?,planned_truck_plate=?,planned_trailer_plate=?':'').',last_change_at=UTC_TIMESTAMP(),last_change_by=? WHERE sh=?';
         $pdo->prepare($sql)->execute([$customerId,$rev,$snapshot['company'],$snapshot['street'],$snapshot['postcode_city'],$snapshot['country'],$snapshot['country_iso'],(int)$amazon,$pallets,(int)$d['ctn'],$gross,$netValue,$goods,trim((string)($d['instructions']??'')),trim((string)($d['planned_carrier']??'')),$cmrDate,...($plannedReady?array_values($planned):[]),$recordedBy,$editSh]);
@@ -360,7 +360,7 @@ function shipment_save_locked(PDO $pdo, array $d, ?string $editSh, array $actor,
     }
     shipment_write_refs_and_pallets($pdo,$sh,$refs,$pallets,$editSh!==null);
     $newSnapshot=array_merge($snapshot,['pallets'=>$pallets,'ctn'=>(int)$d['ctn'],'gross_kg'=>$gross,'goods'=>$goods,'planned_carrier'=>trim((string)($d['planned_carrier']??'')),'cmr_date'=>$cmrDate]+$plannedHistory);
-    if($editSh!==null&&$correctionDiff!==null){
+    if($correctionDiff!==null){ // set only for a correction
         add_history($sh,'Correction',['shipment'=>$cur,'refs'=>$curRefs],['shipment'=>$newSnapshot,'refs'=>$refs],$rev,'Shipment corrected: '.shipment_correction_diff_text(array_merge($correctionDiff['printed'],$correctionDiff['planned'])).'; previous references preserved in history; pallet records reconciled.');
     } else {
         // CQ-03: the pallet count is computed first, not assigned inside the string concatenation

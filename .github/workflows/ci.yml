@@ -109,3 +109,39 @@ jobs:
             echo "::endgroup::"
           done < tests/browser-tests.txt
           exit $failed
+
+  # CQ-01: layout check (PSR-12 for PHP, Prettier for JS/CSS). REPORT ONLY for now: the existing code is not formatted
+  # yet, and 76 source-text tests still compare exact code layout (TST-01), so formatting the tree would fail them.
+  # Turn continue-on-error off once the tree has been formatted in its own commit (see docs/TESTING.md).
+  format:
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+
+      - name: Set up PHP 8.3
+        uses: shivammathur/setup-php@accd6127cb78bee3e8082180cb391013d204ef9f # 2.37.0
+        with:
+          php-version: '8.3'
+          tools: composer
+
+      - name: Install dev tools
+        run: composer install --no-interaction --no-progress --prefer-dist
+
+      - name: PHP layout (PSR-12, no changes written)
+        run: vendor/bin/php-cs-fixer check --diff --show-progress=none
+
+      - name: JS/CSS layout (Prettier, no changes written)
+        run: npx --yes prettier@3.8.1 --check .
+
+  # Optional static security scan; findings are informational and never block a merge
+  semgrep:
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+
+      - name: Semgrep (PHP and JavaScript rules, report only)
+        run: |
+          python3 -m pip install --no-cache-dir semgrep==1.188.0
+          semgrep scan --config p/php --config p/javascript --metrics=off --exclude app/Lib --exclude tests

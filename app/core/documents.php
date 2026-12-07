@@ -239,6 +239,7 @@ function page_setup_cmr_values(array $post): array {
     $out['place_city']=$city;
     return $out;
 }
+/** @return array{sx:float,sy:float,ox:float,oy:float} */
 function cmr_print_transform(): array {
     return ['sx'=>(float)setting('cmr_scale_x','1.00'),'sy'=>(float)setting('cmr_scale_y','1.02'),'ox'=>(float)setting('cmr_offset_x_mm','0'),'oy'=>(float)setting('cmr_offset_y_mm','0')];
 }

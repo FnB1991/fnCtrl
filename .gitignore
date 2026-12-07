@@ -43,3 +43,6 @@ Thumbs.db
 /storage/phpstan/
 /storage/logs/*
 !/storage/logs/.gitkeep
+
+# Formatter cache
+/storage/php-cs-fixer.cache
