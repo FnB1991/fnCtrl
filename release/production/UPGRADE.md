@@ -1,4 +1,24 @@
-# fnCtrl — upgrade an existing installation to 2.4.1
+# fnCtrl — upgrade an existing installation to 2.5.0
+
+**2.5.0** is a MINOR release on top of 2.4.1: the New CMR compares the typed customer with the saved customers field
+by field, standardizes letter case ("acme gmbh" → "Acme GmbH"), and runs the online address check in the background
+instead of on save; Customers gets "Standardize saved customers". PHP, JavaScript, CSS and language files; no
+migration, no new permission. Package `fnctrl-update-2.4.1-to-2.5.0`; it requires exactly **2.4.1** (apply 2.4.1
+first). `storage/` must stay writable, as before: online check results are kept in `storage/verification/cache/`.
+
+Behaviour changes to know before installing:
+- **No review screen on save.** Suggestions from the online check appear beside the customer fields while the form
+  is filled in; a suggestion that is not taken is saved as typed.
+- **Saved customers win.** A New CMR for a customer that is already saved prints the saved, standardized details.
+- After installing, an administrator can open Customers → "Standardize saved customers" to preview and apply the
+  same standardization to the existing records.
+
+Verify: on New CMR type a saved customer in lower case and leave the field: "Saved customer found" appears and the
+fields show the saved spelling.
+
+---
+
+## 2.4.1
 
 **2.4.1** is a PATCH release: the Customers/Carriers "⋯" row menu is no longer cut off (also on phone cards),
 Activate/Deactivate can no longer be flipped back by a double click, and short tables (System health, shipment

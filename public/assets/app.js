@@ -163,7 +163,7 @@ document.querySelectorAll('details.filter-disclosure[data-collapse-mobile="1"]')
  let timer=null,seq=0,dismissed=new Set(),undo=null,lastKey='';
  const post=(endpoint,v)=>{const fd=new FormData();fd.append('_csrf',csrf);for(const k in v)fd.append(k,v[k]);return fetch(endpoint,{method:'POST',body:fd,credentials:'same-origin',headers:{'Accept':'application/json'}}).then(r=>r.ok?r.json():null).catch(()=>null);};
  const show=html=>{panel.innerHTML=html;panel.hidden=html==='';};
- const table=(fields,leftHead,rightHead,leftKey,rightKey)=>'<table class="customer-match-table"><thead><tr><th></th><th>'+esc(leftHead)+'</th><th>'+esc(rightHead)+'</th></tr></thead><tbody>'+Object.keys(fields).map(k=>{const f=fields[k];const diff=f.same===false||f.diff===true;return '<tr class="'+(diff?'is-diff':'is-same')+'"><th scope="row">'+esc(label(k))+'</th><td>'+esc(f[leftKey])+'</td><td>'+esc(f[rightKey])+'</td></tr>';}).join('')+'</tbody></table>';
+ const table=(fields,leftHead,rightHead,leftKey,rightKey)=>'<table class="customer-match-table"><thead><tr><th></th><th>'+esc(leftHead)+'</th><th>'+esc(rightHead)+'</th></tr></thead><tbody>'+Object.keys(fields).filter(k=>(fields[k][leftKey]||'')!==''||(fields[k][rightKey]||'')!=='').map(k=>{const f=fields[k];const diff=f.same===false||f.diff===true;return '<tr class="'+(diff?'is-diff':'is-same')+'"><th scope="row">'+esc(label(k))+'</th><td>'+esc(f[leftKey])+'</td><td>'+esc(f[rightKey])+'</td></tr>';}).join('')+'</tbody></table>';
  function verify(v){
   if(d.verify!=='1'||!v.company||!v.street||!v.postcode_city||!v.country)return;
   const my=++seq;panel.insertAdjacentHTML('beforeend','<p class="customer-match-checking muted" data-checking>'+esc(d.tChecking)+'</p>');
@@ -184,7 +184,7 @@ document.querySelectorAll('details.filter-disclosure[data-collapse-mobile="1"]')
    const parts=[];const active=document.activeElement;
    // standardized spelling of what was typed (never rewrites the field being typed in)
    const std={};(r.changed||[]).forEach(k=>{const e=el(k);if(e&&e!==active&&r.standardized&&r.standardized[k])std[k]=r.standardized[k];});
-   if(Object.keys(std).length){setValues(std);parts.push('<p class="customer-match-note">'+esc(d.tStandardized.replace('{fields}',Object.keys(std).map(label).join(', ')))+'</p>');}
+   if(Object.keys(std).length){setValues(std);lastKey=JSON.stringify(values());parts.push('<p class="customer-match-note">'+esc(d.tStandardized.replace('{fields}',Object.keys(std).map(label).join(', ')))+'</p>');}
    const m=r.match;
    if(m&&m.kind==='exact'){
     const before=values();const fill={};for(const k in m.fields){if(!m.fields[k].exact&&m.fields[k].saved)fill[k]=m.fields[k].saved;}
