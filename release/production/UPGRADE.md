@@ -18,6 +18,10 @@ Before installing:
   `<database>.<name>` is used, and two installations on one MariaDB server stop waiting on each other. Nothing to
   configure. With OPcache `validate_timestamps=0`, reload PHP-FPM after the update (as for every release), otherwise
   workers keep running the old code past the window.
+- OPcache: the built-in updater resets OPcache in the PHP-FPM pool that runs it. After a **manual** file copy
+  (method B), or if the site runs in more than one PHP-FPM pool, reload PHP-FPM before leaving maintenance mode: with
+  the default `opcache.revalidate_freq=2`, requests in the first seconds can otherwise combine cached old files with
+  new ones (seen in the local upgrade test, where the PHP server runs in a separate process from the updater).
 - A POST from a browser whose session has expired now returns to the sign-in page (not an error page).
 - Every POST is now also checked centrally for the CSRF token. The token itself does not change, so forms already
   open in a browser keep working.
