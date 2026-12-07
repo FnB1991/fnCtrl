@@ -1,4 +1,31 @@
-# fnCtrl — upgrade an existing installation to 2.3.0
+# fnCtrl — upgrade an existing installation to 2.4.0
+
+**2.4.0** is a MINOR release on top of 2.3.0 (see `CHANGELOG.md`). Package: `fnctrl-update-2.3.0-to-2.4.0`. It
+requires exactly **2.3.0**, has **no SQL migration and no new permission**. Apply it with Method A below. An
+installation still on 2.2.3 applies `fnctrl-update-2.2.3-to-2.3.0` first (the 2.3.0 section below).
+
+Behaviour changes to know before installing:
+- **Logins are never reused.** A login in use, or one that belonged to a deleted user, cannot be given to another
+  user. Screens show the person's display name; the login appears on hover.
+- **Shipment number prefix** in General Settings must be 1 to 4 capital letters (the setup wizard already required
+  it). An installation whose saved prefix breaks this rule keeps it until someone saves General Settings.
+- **Error summary.** Requests that end in "temporarily unavailable" are counted in `storage/logs/error-summary.json`
+  (created on the first error; `storage/` must stay writable, as before). The total, the time and a short scrubbed
+  description of the last error (no paths, quoted values, e-mail addresses or long numbers) are sent with the online
+  licence check to fnAdmin. Full details stay in the PHP error log.
+- The package deletes four files nobody uses: `app/core/migration_journal.php`,
+  `tests/v161_migration_journal_test.php`, `tests/browser-legacy/*` and `public/assets/img/apple-touch-icon.png`.
+
+Verify after the upgrade:
+- Footer shows `fnCtrl v2.4.0`; the update-database page shows no pending migration (still 30 applied).
+- General Settings → **System health** has the new line "Unexpected errors" ("None recorded" on a healthy site).
+- New CMR: street and postcode/city show the required marker; a customer with a postcode such as `111 51 Stockholm`
+  keeps it whole on the CMR preview.
+- History shows names instead of logins.
+
+---
+
+## 2.3.0
 
 **2.3.0** is a MINOR release on top of 2.2.3 (see `CHANGELOG.md`). Package: `fnctrl-update-2.2.3-to-2.3.0`. It
 requires exactly **2.2.3** and contains **one SQL migration, `029_security_hardening.sql`**, and **one new
