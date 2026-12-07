@@ -1506,6 +1506,9 @@ main:has(.loading-batch-bar:not(.is-empty)) .loading-table-wrap{padding-bottom:7
 /* 2.4.0 (review L5): longer translations of the refresh buttons wrap instead of running off a phone screen */
 .loading-refresh-actions{flex-wrap:wrap}
 .loading-refresh-actions>*{max-width:100%}
+/* 2.4.1: short tables (System health, shipment details, the Dashboard chart data) shrink to the content area instead of scrolling sideways on laptops and tablets (the global
+   .grid minimum width of 980px hid their last column, "What to do" or "PO", behind a scrollbar below 1300px) */
+@media(min-width:701px){.health-table,.detail-table,.chart-data-table{min-width:0}}
 /* 1.7.0 DM-2 dark theme: BEGIN. Runs to the end of the file. Active only under <html data-theme="dark">; the light theme above is untouched. Values: DM-2 technical plan Revision 6, Appendix A. */
 :root[data-theme="dark"]{
  --accent:#4CC4CD;

@@ -1960,4 +1960,8 @@ A senha do banco é digitada sem aparecer ou lida de FNCONTROL_DB_PASS; ela nunc
 'health_errors_none'=>'Nenhum registrado',
 'health_errors_value'=>'{n} no total · último {ago}',
 'health_errors_hint'=>'Páginas falharam com "temporariamente indisponível" nas últimas 24 horas. O log de erros do PHP tem os detalhes; o fornecedor é avisado junto com a verificação da licença.',
+'customer_activated'=>'Cliente {name} ativado.',
+'customer_deactivated'=>'Cliente {name} desativado.',
+'carrier_activated'=>'Transportadora {name} ativada.',
+'carrier_deactivated'=>'Transportadora {name} desativada.',
 ];

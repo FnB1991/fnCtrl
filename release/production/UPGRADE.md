@@ -1,4 +1,15 @@
-# fnCtrl — upgrade an existing installation to 2.4.0
+# fnCtrl — upgrade an existing installation to 2.4.1
+
+**2.4.1** is a PATCH release: the Customers/Carriers "⋯" row menu is no longer cut off (also on phone cards),
+Activate/Deactivate can no longer be flipped back by a double click, and short tables (System health, shipment
+details) no longer scroll sideways on laptops and tablets. PHP, JavaScript, CSS and language files; no migration, no
+new permission. Package `fnctrl-update-2.4.0-to-2.4.1` for an installation on 2.4.0; an installation still on 2.3.0
+uses `fnctrl-update-2.3.0-to-2.4.1`, which also carries everything of 2.4.0 (read the 2.4.0 notes below first).
+Verify: on Customers, search one customer and open "⋯": Verify and Deactivate are fully visible.
+
+---
+
+## 2.4.0
 
 **2.4.0** is a MINOR release on top of 2.3.0 (see `CHANGELOG.md`). Package: `fnctrl-update-2.3.0-to-2.4.0`. It
 requires exactly **2.3.0**, has **no SQL migration and no new permission**. Apply it with Method A below. An

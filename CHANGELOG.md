@@ -1,5 +1,24 @@
 # Changelog
 
+## 2.4.1
+
+PATCH release. Package: `2.4.0 → 2.4.1` (and `2.3.0 → 2.4.1` for an installation that skipped 2.4.0). **No
+migration, no new permission.**
+- Customers and Carriers: the "⋯" row menu was cut off by the table's scroll box on the last rows (with a single
+  search result only a thin strip showed). The open menu is now placed in the viewport (`public/assets/app.js`),
+  opens upwards when there is no room below, and closes on scroll, resize, Escape, a click outside, or when another
+  menu opens. On phone cards, where the button sits on the left, the menu starts at the button's left edge instead
+  of running off the screen.
+- Activate / Deactivate of a customer or carrier posts the wanted state: a double click or an old browser tab used to
+  flip it back (`active=1-active`). The message now says what happened ("Customer … deactivated.") instead of
+  "Carrier data saved.", and the audit entry is written only when the state really changed.
+- System health, the shipment details tables and the Dashboard chart data no longer scroll sideways on laptops and
+  tablets (701–1300 px): the global table minimum width of 980 px hid their last column ("What to do", "PO") behind a
+  scrollbar. One CSS rule before the DM-2 block; reference fixture and both pinned hashes updated.
+- Found in a browser sweep of 23 screens at five screen sizes (light and dark theme) and the main flows (New CMR,
+  correction, pallet scan and loading, carriers, CSV exports, Portuguese and Dutch); no PHP or console errors.
+- `tests/v241_row_menu_test.php`.
+
 ## 2.4.0
 
 MINOR release. Package: `2.3.0 → 2.4.0`. **No migration, no new permission.** Contents: the fixes from the 2.3.0
