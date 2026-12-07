@@ -8,7 +8,7 @@ $checks=[
  'New page setup permission is catalogued'=>str_contains($auth,"'admin.page_setup'")&&str_contains($render,"'page-setup'=>'admin.page_setup'"),
  'Operator default denies admin.page_setup'=>str_contains($auth,"if (str_starts_with(\$perm, 'admin.')) return false;"),
  'Footer and login expose What’s new'=>str_contains($render,"app_url('changelog')")&&str_contains((string)file_get_contents($root.'/public/login.php'),"app_url('changelog')"),
- 'Changelog starts at the newest version (2.3.0) and includes 1.0.x'=>($data[0]['version']??'')==='2.3.0'&&in_array('1.0.x',array_column($data,'version'),true),
+ 'Changelog starts at the newest version (2.4.0) and includes 1.0.x'=>($data[0]['version']??'')==='2.4.0'&&in_array('1.0.x',array_column($data,'version'),true),
  'Changelog content is translated in EN/PT/NL'=>isset($data[0]['items'][0]['en'],$data[0]['items'][0]['pt'],$data[0]['items'][0]['nl']),
  'Current version shows installed pill (computed from VERSION, pl21)'=>str_contains($view,"\$installed=\$belongsTo(\$currentVersion")&&str_contains($view,"t('installed')"),
  'New CMR responsible block follows cargo and precedes generate buttons'=>strpos($new,"t('section_cargo')")<strpos($new,"t('responsible_section')")&&strpos($new,"t('responsible_section')")<strpos($new,"t('create_cmr')"), /* v1.3.0-pl2: single Create CMR button */
