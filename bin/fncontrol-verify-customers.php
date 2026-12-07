@@ -62,6 +62,6 @@ try {
     }
     echo json_encode($total, JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT)."\n";
 } finally {
-    flock($fp,LOCK_UN);
+    flock($fp, LOCK_UN);
     fclose($fp);
 }

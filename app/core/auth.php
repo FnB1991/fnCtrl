@@ -780,7 +780,7 @@ function require_perm(string $perm): array
     $u = require_login();
     if ($perm === FN_ADMIN_ROLE_ONLY ? !is_admin_role_user($u) : !can($perm)) {
         http_response_code(403);
-        if (str_contains((string)($_SERVER['HTTP_ACCEPT'] ?? ''),'application/json')) {
+        if (str_contains((string)($_SERVER['HTTP_ACCEPT'] ?? ''), 'application/json')) {
             header('Content-Type: application/json; charset=utf-8');
             echo json_encode(['ok' => false,'error' => t('permission_denied')]);
             exit;

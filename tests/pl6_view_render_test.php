@@ -427,7 +427,7 @@ if ($view === 'dashboard') {
         echo ($ok ? 'PASS ' : 'FAIL ').$name.' view executed with simulated PDO; rendered fixture data checked'."\n";
         if (!$ok) {
             $failed[] = $name;
-            echo substr($html,0,1600)."\n";
+            echo substr($html, 0, 1600)."\n";
         }
     }
     echo count($views) - count($failed).'/'.count($views).' view renders passed'."\n";

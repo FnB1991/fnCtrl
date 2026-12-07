@@ -1002,20 +1002,20 @@ function customer_standardize_apply(array $rows): int
             $sets = [];
             $params = [];
             foreach ($after as $f => $v) {
-                if (!in_array($f,['company','street','postcode_city','country','country_iso','vat_number'],true)) {
+                if (!in_array($f, ['company','street','postcode_city','country','country_iso','vat_number'], true)) {
                     continue;
                 }$sets[] = $f.'=?';
                 $params[] = (string)$v;
             }
-            if (db_column_exists('customers','identity_key')) {
+            if (db_column_exists('customers', 'identity_key')) {
                 $sets[] = 'identity_key=?';
                 $params[] = customer_identity_key($after);
             }
             $params[] = $id;
-            $pdo->prepare('UPDATE customers SET '.implode(',',$sets).' WHERE id=?')->execute($params);
+            $pdo->prepare('UPDATE customers SET '.implode(',', $sets).' WHERE id=?')->execute($params);
             $q = $pdo->prepare('SELECT * FROM customers WHERE id=?');
             $q->execute([$id]);
-            audit_party_change('customer',$id,$cur,$q->fetch(PDO::FETCH_ASSOC) ?: null,'Customer updated',null,'Customer details standardized');
+            audit_party_change('customer', $id, $cur, $q->fetch(PDO::FETCH_ASSOC) ?: null, 'Customer updated', null, 'Customer details standardized');
             $pdo->commit();
             $done++;
         } catch (Throwable $e) {

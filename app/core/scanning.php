@@ -328,13 +328,13 @@ function pallet_scan_group_response(PDO $pdo, array $shList, string $result, ?st
   */
 function pallet_scan_reset_group(PDO $pdo, array $shList, string $user): int
 {
-    $shList = array_values(array_unique(array_filter(array_map(static fn ($v) => trim((string)$v),$shList),static fn ($v) => $v !== '')));
+    $shList = array_values(array_unique(array_filter(array_map(static fn ($v) => trim((string)$v), $shList), static fn ($v) => $v !== '')));
     if (!$shList) {
         throw new ScanRequestException('No shipments in this scan session');
     }
     $total = 0;
     foreach ($shList as $sh) {
-        $total += pallet_scan_reset($pdo,$sh,$user);
+        $total += pallet_scan_reset($pdo, $sh, $user);
     }
     return $total;
 }

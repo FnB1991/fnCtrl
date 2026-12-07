@@ -422,11 +422,11 @@ function calibration_pdf(): never
     $pdf->text(10, 146, 'A: distance from the LEFT paper edge, then from the TOP paper edge.', 9);
     $pdf->text(10, 152, 'B: the same. Enter the four numbers in Page setup > Two-point calibration.', 9);
     // control rulers (also transformed) to check the result after saving
-    [$rx1,$ry] = cmr_apply_transform($cal,30,200);
-    [$rx2] = cmr_apply_transform($cal,130,200);
-    $pdf->line($rx1,$ry,$rx2,$ry,0.4);
-    $pdf->line($rx1,$ry - 3,$rx1,$ry + 3,0.4);
-    $pdf->line($rx2,$ry - 3,$rx2,$ry + 3,0.4);
-    $pdf->text(($rx1 + $rx2) / 2,$ry - 2,'should measure 100 mm',8,true,'center');
+    [$rx1,$ry] = cmr_apply_transform($cal, 30, 200);
+    [$rx2] = cmr_apply_transform($cal, 130, 200);
+    $pdf->line($rx1, $ry, $rx2, $ry, 0.4);
+    $pdf->line($rx1, $ry - 3, $rx1, $ry + 3, 0.4);
+    $pdf->line($rx2, $ry - 3, $rx2, $ry + 3, 0.4);
+    $pdf->text(($rx1 + $rx2) / 2, $ry - 2, 'should measure 100 mm', 8, true, 'center');
     $pdf->output('CMR-calibration.pdf');
 }

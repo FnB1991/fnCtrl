@@ -361,10 +361,10 @@ function totp_qr_png_data_uri(string $payload): string
     $chunk = static function (string $type, string $data): string {
         return pack('N', strlen($data)).$type.$data.pack('N', crc32($type.$data));
     };
-    $idat = gzcompress($raw,9);
+    $idat = gzcompress($raw, 9);
     if ($idat === false) {
         throw new RuntimeException('QR image compression failed');
     }
-    $png = "\x89PNG\r\n\x1a\n".$chunk('IHDR',pack('NNCCCCC',$pixels,$pixels,8,0,0,0,0)).$chunk('IDAT',$idat).$chunk('IEND','');
+    $png = "\x89PNG\r\n\x1a\n".$chunk('IHDR', pack('NNCCCCC', $pixels, $pixels, 8, 0, 0, 0, 0)).$chunk('IDAT', $idat).$chunk('IEND', '');
     return 'data:image/png;base64,'.base64_encode($png);
 }

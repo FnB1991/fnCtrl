@@ -172,7 +172,7 @@ jobs:
           tar -xzf /tmp/gitleaks.tgz -C /tmp gitleaks
 
       - name: Secret scan (working tree)
-        run: /tmp/gitleaks dir . --no-banner --redact --exit-code 1
+        run: /tmp/gitleaks dir . --no-banner --redact --verbose --exit-code 1
 
       - name: Secret scan (git history)
-        run: /tmp/gitleaks git . --no-banner --redact --exit-code 1
+        run: /tmp/gitleaks git . --no-banner --redact --verbose --exit-code 1

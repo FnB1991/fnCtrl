@@ -118,7 +118,7 @@ $ok = src_has($migration, "SELECT role_key,'customers.review',1 FROM role_permis
  && src_has($migration, "SELECT user_id,'customers.merge',1 FROM user_permissions WHERE perm='admin.settings' AND allowed=1")
  && !str_contains($migration, "perm='customers.edit'");
 if (!$ok) {
-    fwrite(STDERR,"FAIL review/merge permissions must be copied from admin.settings only\n");
+    fwrite(STDERR, "FAIL review/merge permissions must be copied from admin.settings only\n");
     exit(1);
 }
 echo "PASS migration grants review/merge only from admin.settings for roles and users\n";

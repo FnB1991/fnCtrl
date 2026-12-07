@@ -62,6 +62,6 @@ check('hyphenated SH of another shipment: wrong_shipment', $r['result'] === 'wro
 $r = $scan('NL2611-0001-P01.AAAAAA');
 check('hyphenated SH with forged token: invalid_token', $r['result'] === 'invalid_token');
 $r = $scan($qr('MAN-RET-7-P01'), 'camera', 'MAN-RET-7');
-check('typed manual SH with hyphens: ok',$r['result'] === 'ok' && $r['scanned'] === 1);
+check('typed manual SH with hyphens: ok', $r['result'] === 'ok' && $r['scanned'] === 1);
 echo $fail ? "FAIL ($fail)\n" : "OK\n";
 exit($fail ? 1 : 0);

@@ -156,7 +156,7 @@ $curA = json_decode((string)$rowA['current_value'], true);
 $sugA = json_decode((string)$rowA['suggested_value'], true);
 check('same suggestion after the address changed: item A reopened (not a new item)', $rowA['status'] === 'open' && (int)$pdo->query("SELECT COUNT(*) FROM customer_review_items WHERE customer_id=1 AND item_type='address_suggestion' AND status='open'")->fetchColumn() === 1);
 check('reopened item: current_value shows the current address', ($curA['street'] ?? '') === 'Kerk str. 1');
-check('reopened item: suggested_value refreshed and created_at renewed',($sugA['street'] ?? '') === 'Kerkstraat 1' && !empty($sugA['_verified_at']) && $rowA['created_at'] !== '2020-01-01 00:00:00' && $rowA['resolved_at'] === null);
+check('reopened item: suggested_value refreshed and created_at renewed', ($sugA['street'] ?? '') === 'Kerkstraat 1' && !empty($sugA['_verified_at']) && $rowA['created_at'] !== '2020-01-01 00:00:00' && $rowA['resolved_at'] === null);
 @unlink($GLOBALS['FN_CUSTOMER_RATE_PATH']);
 @unlink($GLOBALS['FN_CUSTOMER_PAUSE_PATH']);
 exit($fail ? 1 : 0);

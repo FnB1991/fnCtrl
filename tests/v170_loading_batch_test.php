@@ -148,7 +148,7 @@ check('batch: selection of only blanks refused the same as empty', $e === 'err_b
 
 // --- a duplicate SH in the posted list is not double-processed ---
 seed('B7');
-$r3 = mark_loaded_batch(['B7','B7'],$base);
-check('batch: a duplicated SH in the list is only processed once',$r3['loaded'] === ['B7']);
+$r3 = mark_loaded_batch(['B7','B7'], $base);
+check('batch: a duplicated SH in the list is only processed once', $r3['loaded'] === ['B7']);
 
 exit($fail === 0 ? 0 : 1);

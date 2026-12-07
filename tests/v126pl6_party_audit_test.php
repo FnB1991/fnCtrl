@@ -21,7 +21,7 @@ $e = $GLOBALS['audit_events'][0] ?? [];
 $expected = ['company','street','postcode_city','country','country_iso','vat_number','active'];
 $ok = ($e['before'] ?? null) === $before && ($e['after'] ?? null) === $after && src_has((string)($e['details'] ?? ''), 'customer #42') && src_has((string)($e['details'] ?? ''), 'company, street, postcode_city, country, country_iso, vat_number, active');
 if (!$ok) {
-    fwrite(STDERR,"FAIL complete before/after audit payload\n");
+    fwrite(STDERR, "FAIL complete before/after audit payload\n");
     exit(1);
 }
 echo "PASS customer #42 audit stores exact reversible before/after values for all seven required fields\n";

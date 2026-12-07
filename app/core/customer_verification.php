@@ -682,13 +682,13 @@ function customer_verify_cache_put(array $input, array $result): void
     if (!is_dir($dir) && !@mkdir($dir, 0750, true) && !is_dir($dir)) {
         return;
     }
-    @file_put_contents($dir.'/'.customer_verify_cache_key($input).'.json',json_encode($result,JSON_UNESCAPED_UNICODE),LOCK_EX);
+    @file_put_contents($dir.'/'.customer_verify_cache_key($input).'.json', json_encode($result, JSON_UNESCAPED_UNICODE), LOCK_EX);
     // the suggestion itself is what the services returned: when the operator takes it, the save finds it as checked
     if (!empty($result['differences']) && !empty($result['verified_at']) && is_array($result['suggestion'] ?? null)) {
         $sg = $result['suggestion'] + ['vat_number' => $input['vat_number'] ?? ''];
         $clean = $result;
         $clean['differences'] = [];
-        @file_put_contents($dir.'/'.customer_verify_cache_key($sg).'.json',json_encode($clean,JSON_UNESCAPED_UNICODE),LOCK_EX);
+        @file_put_contents($dir.'/'.customer_verify_cache_key($sg).'.json', json_encode($clean, JSON_UNESCAPED_UNICODE), LOCK_EX);
     }
 }
 /**
@@ -702,6 +702,6 @@ function customer_verify_with_cache(array $input): array
         return $cached + ['cached' => true];
     }
     $result = customer_verify_online($input);
-    customer_verify_cache_put($input,$result);
+    customer_verify_cache_put($input, $result);
     return $result;
 }

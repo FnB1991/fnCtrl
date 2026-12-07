@@ -81,7 +81,7 @@ check('3 -> 3B: letter not added', ($r['suggestion']['street'] ?? '') === 'Lilla
 $r = run(['road' => 'Walter-Gropius-Straße','house_number' => '12a','postcode' => '80807','city' => 'München'], 'Walter Gropius Strasse 12A', '80807 - München', 'DE');
 check('12A vs 12a: same letter, street correction kept', ($r['differences']['street']['found'] ?? '') === 'Walter-Gropius-Straße 12a');
 $r = run(['road' => 'Chanturia Street','house_number' => '5','postcode' => '0108','city' => 'Tbilisi'], '5 Chanturia', '0108 - Tbilisi', 'GE');
-check('"5 Chanturia": the C of the street name is not read as a house letter (correction still offered)',($r['differences']['street']['found'] ?? '') === '5 Chanturia Street');
+check('"5 Chanturia": the C of the street name is not read as a house letter (correction still offered)', ($r['differences']['street']['found'] ?? '') === '5 Chanturia Street');
 @unlink($GLOBALS['FN_CUSTOMER_RATE_PATH']);
 @unlink($GLOBALS['FN_CUSTOMER_PAUSE_PATH']);
 exit($fail ? 1 : 0);

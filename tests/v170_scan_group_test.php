@@ -126,13 +126,13 @@ try {
 } catch (ScanRequestException $x) {
     $e = 'refused';
 }
-check('group scan: empty shipment list refused',$e === 'refused');
+check('group scan: empty shipment list refused', $e === 'refused');
 $e = 'none';
 try {
-    pallet_scan_reset_group($pdo,['  ',''],'joao');
+    pallet_scan_reset_group($pdo, ['  ',''], 'joao');
 } catch (ScanRequestException $x) {
     $e = 'refused';
 }
-check('group reset: list of only blanks refused the same as empty',$e === 'refused');
+check('group reset: list of only blanks refused the same as empty', $e === 'refused');
 
 exit($fail === 0 ? 0 : 1);

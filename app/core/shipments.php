@@ -1070,8 +1070,8 @@ function cancel_shipment(string $sh, string $reason): void
     if (trim($reason) === '') {
         throw new RuntimeException(t('err_cancel_reason'));
     }
-    reason_length_guard($reason,'cancel_reason');
-    shipment_write_locked(static function (PDO $pdo) use ($sh,$reason): void {
+    reason_length_guard($reason, 'cancel_reason');
+    shipment_write_locked(static function (PDO $pdo) use ($sh, $reason): void {
         $q = $pdo->prepare('SELECT * FROM shipments WHERE sh=? FOR UPDATE');
         $q->execute([$sh]);
         $s = $q->fetch();
@@ -1086,6 +1086,6 @@ function cancel_shipment(string $sh, string $reason): void
             throw new RuntimeException(t('err_admin_cancel_loaded'));
         }
         $pdo->prepare('UPDATE shipments SET cmr_status="Cancelled",cancelled_at=UTC_TIMESTAMP(),cancelled_by=?,cancel_reason=? WHERE sh=?')->execute([$user['login'],$reason,$sh]);
-        add_history($sh,$s['loading_status'] === 'Loaded' ? 'Cancelled After Loading' : 'Cancelled',$s['cmr_status'],'Cancelled',(int)$s['rev'],$reason);
+        add_history($sh, $s['loading_status'] === 'Loaded' ? 'Cancelled After Loading' : 'Cancelled', $s['cmr_status'], 'Cancelled', (int)$s['rev'], $reason);
     });
 }

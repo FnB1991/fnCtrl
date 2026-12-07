@@ -1398,5 +1398,5 @@ function update_exit_maintenance(string $password): void
     }$f = update_storage('maintenance.flag');
     if (is_file($f)) {
         @unlink($f);
-    }update_history_add('maintenance_disabled',trim((string)@file_get_contents(update_root().'/VERSION')),trim((string)@file_get_contents(update_root().'/VERSION')),'Maintenance mode manually disabled by Admin.');
+    }update_history_add('maintenance_disabled', trim((string)@file_get_contents(update_root().'/VERSION')), trim((string)@file_get_contents(update_root().'/VERSION')), 'Maintenance mode manually disabled by Admin.');
 }

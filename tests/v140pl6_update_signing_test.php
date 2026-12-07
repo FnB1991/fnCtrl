@@ -113,8 +113,8 @@ if (!class_exists(ZipArchive::class) || !function_exists('sodium_crypto_sign_key
     check('fixed key: a broken config.php key changes nothing', $ok($signed) === 'ok');
     $GLOBALS['test_fixed_keys'] = [];
     exec("$cli keygen ".escapeshellarg($keyFile).' 2>&1', $o4, $rc4);
-    check('CLI keygen refuses to overwrite an existing key',$rc4 !== 0);
+    check('CLI keygen refuses to overwrite an existing key', $rc4 !== 0);
 }
-array_map('unlink',glob("$tmp/*") ?: []);
+array_map('unlink', glob("$tmp/*") ?: []);
 @rmdir($tmp);
 exit($fail === 0 ? 0 : 1);

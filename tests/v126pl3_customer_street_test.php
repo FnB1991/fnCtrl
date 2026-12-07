@@ -64,4 +64,4 @@ foreach ($checks as $name => $ok) {
     echo ($ok ? 'PASS' : 'FAIL').' '.$name.PHP_EOL;
 }
 @unlink($GLOBALS['FN_CUSTOMER_RATE_PATH']);
-exit(in_array(false,$checks,true) ? 1 : 0);
+exit(in_array(false, $checks, true) ? 1 : 0);

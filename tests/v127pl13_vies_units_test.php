@@ -141,7 +141,7 @@ check('Saryan 4/55: slash number kept', src_has((string)$r['suggestion']['street
 $p = customer_split_street_number('Saryan 4/55');
 check('split recognises slash numbers', $p['name'] === 'Saryan' && $p['number'] === '4/55');
 $p = customer_split_street_number('Hoofdstraat 12-14');
-check('split still recognises ranges',$p['name'] === 'Hoofdstraat' && $p['number'] === '12-14');
+check('split still recognises ranges', $p['name'] === 'Hoofdstraat' && $p['number'] === '12-14');
 @unlink($GLOBALS['FN_CUSTOMER_RATE_PATH']);
 unpause();
 exit($fail ? 1 : 0);
