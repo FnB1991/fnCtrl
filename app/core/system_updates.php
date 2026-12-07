@@ -1019,6 +1019,7 @@ function update_rollback_conclude(array $run, string $from, string $to, string $
             update_rollback_keep_maintenance($flag, $updateId);
             throw new UpdateRollbackHistoryFailure(t('err_rollback_history_write'));
         }
+        update_restore_integrity_baseline($from, $to);
         if (is_file($flag)) {
             @unlink($flag); // if this fails, the Updates page keeps showing "update maintenance active" (1C.5)
         }
@@ -1027,6 +1028,30 @@ function update_rollback_conclude(array $run, string $from, string $to, string $
     $kept = update_rollback_keep_maintenance($flag, $updateId);
     update_history_add('rollback_incomplete', $from, $to, $detail . '; ' . $run['summary'] . ($kept ? '; maintenance mode stays on' : '; WARNING: maintenance.flag could not be written'), $updateId);
     return false;
+}
+
+/**
+ * After a verified rollback the Integrity page must compare the files with the RESTORED version, not with the
+ * baseline the rolled-back update wrote. The restored version's own baseline (CHECKSUMS-<from>.sha256, written when it
+ * was installed by an update) becomes current again; without one, a current baseline that belongs to the rolled-back
+ * version is removed (the page then says that no baseline exists instead of listing every restored file as modified).
+ * Informational only: a failure here never changes the rollback result.
+ */
+function update_restore_integrity_baseline(string $from, string $to): void
+{
+    $current = update_storage('CHECKSUMS.sha256');
+    $restored = update_storage('CHECKSUMS-' . $from . '.sha256');
+    $rolledBack = update_storage('CHECKSUMS-' . $to . '.sha256');
+    if (preg_match('/^[0-9A-Za-z.+-]+$/', $from) === 1 && is_file($restored) && !is_link($restored)) {
+        $data = @file_get_contents($restored);
+        if ($data !== false && $data !== '' && @file_put_contents($current . '.tmp', $data, LOCK_EX) !== false && @rename($current . '.tmp', $current)) {
+            @chmod($current, 0640);
+        }
+        return;
+    }
+    if (is_file($current) && is_file($rolledBack) && @hash_file('sha256', $current) === @hash_file('sha256', $rolledBack)) {
+        @unlink($current);
+    }
 }
 
 /**
