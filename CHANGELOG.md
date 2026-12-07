@@ -60,6 +60,7 @@ No change in behaviour.
   the file on existing installations.
 - Release markers ("v2.3.0 (S2): ") removed from 237 PHP comments; the explanations stay. The history of each change
   is in git and this changelog.
+- PHPStan raised from level 4 to level 5 (no findings).
 
 ## 2.3.0
 
