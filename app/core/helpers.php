@@ -22,7 +22,10 @@ function db_column_exists(string $table, string $column): bool {
     }
 }
 
-/** Active users available to someone allowed to assign shipment responsibility. */
+/**
+ * Active users available to someone allowed to assign shipment responsibility.
+ * @return array<mixed>
+ */
 function active_responsibility_users(): array {
     return db()->query("SELECT login,display_name FROM users WHERE active=1 AND deleted_at IS NULL ORDER BY display_name,login")->fetchAll(PDO::FETCH_ASSOC);
 }
@@ -31,13 +34,18 @@ function active_responsibility_users(): array {
  * may this actor choose another user as the responsible person? $perm is
  * 'shipments.assign_responsible' (new CMR) or 'loading.assign_responsible' ("Loaded by"). Admin always may;
  * any other role only with the permission (role matrix or per-user override, see can()).
+ * @param array<mixed> $actor
  */
 function actor_may_assign_responsible(array $actor, string $perm): bool {
     if (($actor['role'] ?? '') === 'admin') return true;
     return function_exists('can') && can($perm);
 }
 
-/** Resolve the responsible login; the requested user is deliberately ignored without the $perm permission. */
+/**
+ * Resolve the responsible login; the requested user is deliberately ignored without the $perm permission.
+ * @param array<mixed> $data
+ * @param array<mixed> $actor
+ */
 function resolve_shipment_responsible(array $data, array $actor, string $perm = 'shipments.assign_responsible'): string {
     $login = (string)($actor['login'] ?? '');
     if (actor_may_assign_responsible($actor, $perm)) {
@@ -130,6 +138,7 @@ function csrf_check(): void {
     }
 }
 function flash(string $type, string $message): void { $_SESSION['_flash'][] = [$type, $message]; }
+/** @return array<mixed> */
 function flashes(): array { $x = $_SESSION['_flash'] ?? []; unset($_SESSION['_flash']); return $x; }
 function setting(string $key, string $default = ''): string {
     if (!isset($GLOBALS['_settings_cache'])) { $GLOBALS['_settings_cache'] = []; foreach (db()->query('SELECT setting_key, setting_value FROM settings') as $r) $GLOBALS['_settings_cache'][$r['setting_key']] = $r['setting_value']; }
@@ -140,7 +149,10 @@ function save_setting(string $key, string $value): void {
     $GLOBALS['_settings_cache'][$key] = $value;
 }
 
-/** Logins protected from changes by other users. Managed only by the CLI tool. */
+/**
+ * Logins protected from changes by other users. Managed only by the CLI tool.
+ * @return array<mixed>
+ */
 function protected_user_logins(): array {
     $raw = setting('protected_user_logins', '[]');
     $decoded = json_decode($raw, true);
@@ -156,6 +168,7 @@ function protected_user_logins(): array {
 function is_protected_user_login(string $login): bool {
     return in_array(mb_strtolower(trim($login)), protected_user_logins(), true);
 }
+/** @param array<mixed> $protectedLogins */
 function assert_protected_user_target_access(string $actorLogin, string $targetLogin, ?array $protectedLogins = null): void {
     $protectedLogins = $protectedLogins ?? protected_user_logins();
     $protected = array_map(static fn($v) => mb_strtolower(trim((string)$v)), $protectedLogins);
@@ -163,6 +176,7 @@ function assert_protected_user_target_access(string $actorLogin, string $targetL
         throw new RuntimeException(t('protected_user_locked'));
     }
 }
+/** @param array<mixed> $logins */
 function save_protected_user_logins(array $logins): void {
     $clean = [];
     foreach ($logins as $login) {
@@ -217,10 +231,14 @@ function upload_setting_replace(string $key, string $newRelative): void {
     $path = dirname(__DIR__, 2) . '/' . $old;
     if (is_file($path) && !is_link($path)) @unlink($path);
 }
-/* a count of exactly 1 uses the singular "<key>_one" when the catalogue has one */
+/** a count of exactly 1 uses the singular "<key>_one" when the catalogue has one
+ * @param array<mixed> $vars
+ */
 function t(string $key, array $vars = []): string { global $T; $n=$vars['count']??$vars['n']??null; if($n!==null&&(string)$n==='1'&&isset($T[$key.'_one']))$key.='_one'; $value=(string)($T[$key] ?? $key); foreach($vars as $k=>$v){$value=str_replace('{'.$k.'}',(string)$v,$value);} return $value; }
+/** @param array<mixed> $params */
 function app_url(string $page = 'dashboard', array $params = []): string { return 'index.php?' . http_build_query(['p'=>$page] + $params); }
 function require_post(): void { if ($_SERVER['REQUEST_METHOD'] !== 'POST') { http_response_code(405); exit(isset($GLOBALS['T']) ? t('err_method_not_allowed') : 'Method not allowed'); } }
+/** @return array<mixed> */
 function country_iso_map(): array {
     static $map = [
         'netherlands'=>'NL','the netherlands'=>'NL','nederland'=>'NL','países baixos'=>'NL','holanda'=>'NL',
@@ -304,6 +322,7 @@ function fmt_local(?string $utc): string {
     try{return (new DateTimeImmutable($utc,new DateTimeZone('UTC')))->setTimezone(app_timezone())->format('d-m-Y H:i');}
     catch(Throwable){return $utc;}
 }
+/** @return array<mixed> */
 function trusted_proxy_list(?string $configured = null): array {
     $configured = $configured ?? setting('trusted_proxies', '127.0.0.1,::1,10.97.0.1');
     $items = preg_split('/[,\s]+/', trim($configured)) ?: [];
@@ -321,6 +340,10 @@ function trusted_proxy_list(?string $configured = null): array {
  * existing installations, so nobody's lockouts or audit addresses change on upgrade.
  */
 function client_ip_header_mode(): string { $m = function_exists('setting') ? setting('client_ip_header', '') : ''; return $m === 'cf-connecting-ip' ? $m : ''; }
+/**
+ * @param array<mixed> $server
+ * @param array<mixed> $trustedProxies
+ */
 function client_ip_from_server(array $server, array $trustedProxies, ?string $headerMode = null): ?string {
     $remote = trim((string)($server['REMOTE_ADDR'] ?? ''));
     if ($remote === '' || filter_var($remote, FILTER_VALIDATE_IP) === false) return null;
@@ -331,6 +354,10 @@ function client_ip_from_server(array $server, array $trustedProxies, ?string $he
     }
     return $remote;
 }
+/**
+ * @param array<mixed> $server
+ * @return array<mixed>
+ */
 function client_ip_info(?array $server = null): array {
     $server ??= $_SERVER;
     $remote = trim((string)($server['REMOTE_ADDR'] ?? ''));
@@ -340,6 +367,10 @@ function client_ip_info(?array $server = null): array {
     return ['remote_addr' => $remote !== '' && filter_var($remote, FILTER_VALIDATE_IP) !== false ? $remote : '—',
         'trusted_proxy' => $isTrusted, 'client_ip' => client_ip_from_server($server, $trusted) ?? '—'];
 }
+/**
+ * @param array<mixed> $server
+ * @param array<mixed> $trustedProxies
+ */
 function client_ip(?array $server = null, ?array $trustedProxies = null, ?string $headerMode = null): ?string {
     $server ??= $_SERVER;
     $trustedProxies ??= trusted_proxy_list();
@@ -403,7 +434,11 @@ function add_history(?string $sh, string $type, mixed $before = null, mixed $aft
     return $eventId;
 }
 
-/** Record a complete, reversible customer/carrier audit event. */
+/**
+ * Record a complete, reversible customer/carrier audit event.
+ * @param array<mixed> $before
+ * @param array<mixed> $after
+ */
 function audit_party_change(string $kind, int $id, ?array $before, ?array $after, string $event, ?string $sh=null, string $context='', string $source='web'): void {
     $fields = $kind === 'customer'
         ? ['company','street','postcode_city','country','country_iso','vat_number','active']
@@ -444,6 +479,7 @@ function password_problem(string $pw): ?string {
     foreach (FN_WEAK_PASSWORDS as $weak) { if ($folded === password_fold_for_weak_check($weak)) return t('password_too_common'); }
     return null;
 }
+/** @return array<mixed> */
 function parse_csv_rows(string $file): array {
     $rows=[]; $fh=fopen($file,'rb'); if (!$fh) return $rows;
     $headers=fgetcsv($fh); if (!$headers) { fclose($fh); return $rows; }
@@ -493,6 +529,7 @@ function format_weight(mixed $value, bool $unit = true): string {
     return $unit ? $formatted.' kg' : $formatted;
 }
 
+/** @return array<mixed> */
 function display_user_identity(string $login): array {
     static $cache=[];if(isset($cache[$login]))return $cache[$login];
     try{$q=db()->prepare('SELECT display_name,login FROM users WHERE login=? LIMIT 1');$q->execute([$login]);$r=$q->fetch(PDO::FETCH_ASSOC);if($r)return $cache[$login]=['name'=>(string)$r['display_name'],'login'=>(string)$r['login']];}catch(Throwable){}
@@ -509,6 +546,10 @@ function display_user_identity(string $login): array {
  */
 /** undo the export's formula guard (a leading apostrophe before = + @ -) on import. */
 function csv_unescape_cell(?string $value): string { $value=(string)$value; return preg_replace("/^(\\s*)'(?=\\s*[=+@-])/u",'$1',$value,1) ?? $value; }
+/**
+ * @param array<mixed> $head
+ * @param iterable<mixed> $rows
+ */
 function carrier_csv_import(PDO $pdo,array $head,iterable $rows,bool $hasAddrColumns,?callable $onRow=null):int{
     $head=array_map(fn($x)=>trim((string)preg_replace('/^\xEF\xBB\xBF/','',(string)$x)),$head);
     $addrLen=['street'=>150,'postcode_city'=>150,'country'=>80];

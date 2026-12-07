@@ -3,6 +3,7 @@ declare(strict_types=1);
 require_once __DIR__ . '/passwords.php';
 require_once __DIR__ . '/license.php'; // v1.4.0-pl6
 
+/** @return array<mixed> */
 function current_user(): ?array {
     static $loaded = false, $user = null;
     if ($loaded) return $user;
@@ -14,6 +15,7 @@ function current_user(): ?array {
     }
     return $user;
 }
+/** @return array<mixed> */
 function session_limits(): array {
     $idle=max(5,min(480,(int)setting('session_idle_minutes','60')))*60;
     $absolute=max(1,min(24,(int)setting('session_max_hours','12')))*3600;
@@ -100,6 +102,7 @@ function session_rotate_after_password_change(int $userId): void {
         ->execute([hash('sha256', session_id()), $userId, $version, gmdate('Y-m-d H:i:s')]);
     $_SESSION['session_version'] = $version; $_SESSION['session_registered'] = 1;
 }
+/** @return array<mixed> */
 function require_login(): array {
     enforce_session_lifetime();
     $u=current_user();
@@ -154,6 +157,7 @@ function totp_storage_available(): bool {
     }
     return $GLOBALS['FN_TOTP_STORAGE_AVAILABLE']=$ok;
 }
+/** @param array<mixed> $u */
 function admin_2fa_enrollment_required(array $u): bool {
     if (($u['role']??'')!=='admin' || !admin_2fa_policy_active()) return false;
     if (!array_key_exists('totp_enabled_at',$u)) {
@@ -168,10 +172,12 @@ function login_attempt_cleanup(): void {
     try { db()->exec("DELETE FROM trusted_devices WHERE expires_at < UTC_TIMESTAMP()"); } catch (Throwable $e) { /* migration 015 may not have run yet */ }
     if (function_exists('privacy_housekeeping_daily')) privacy_housekeeping_daily(); // history clean-up at most once a day
 }
+/** @param array<mixed> $args */
 function login_attempt_count(string $where, array $args): int {
     $st=db()->prepare("SELECT COUNT(*) FROM login_attempts WHERE success=0 AND created_at >= UTC_TIMESTAMP() - INTERVAL 15 MINUTE AND $where");
     $st->execute($args); return (int)$st->fetchColumn();
 }
+/** @param array<mixed> $args */
 function login_block_remaining(string $where, array $args): int {
     $st=db()->prepare("SELECT MAX(UNIX_TIMESTAMP(created_at)) FROM login_attempts WHERE success=0 AND created_at >= UTC_TIMESTAMP() - INTERVAL 15 MINUTE AND $where");
     $st->execute($args); $first=$st->fetchColumn();
@@ -271,6 +277,7 @@ function login_failures_clear(string $ip, string $login): void
 function logout_user(): void { destroy_user_session(false); redirect('login.php'); }
 
 
+/** @return array<mixed> */
 function permission_catalog(): array {
     return ['dashboard.view','shipments.view','shipments.create','shipments.assign_responsible','shipments.print','shipments.correct','shipments.cancel','shipments.export','loading.view','loading.confirm','loading.assign_responsible','loading.manual_entry','customers.view','customers.edit','customers.export','carriers.view','carriers.edit','carriers.export','history.view','reports.view','reports.export','admin.users','admin.settings','admin.updates','admin.database','admin.integrity','admin.page_setup'];
 }
@@ -289,6 +296,7 @@ function permission_default(string $role, string $perm): bool {
     if ($role === 'viewer') return $perm === 'dashboard.view';
     return $role === 'operator';
 }
+/** @return array<mixed> */
 function permission_dependencies(string $perm): array {
     if (in_array($perm, ['shipments.print','shipments.correct','shipments.cancel'], true)) return ['shipments.view'];
     if (in_array($perm, ['customers.edit','customers.export'], true)) return ['customers.view'];
@@ -301,10 +309,12 @@ function permission_dependencies(string $perm): array {
     if ($perm === 'reports.export') return ['reports.view'];
     return [];
 }
+/** @return array<mixed> */
 function roles_all(): array {
     try { return db()->query('SELECT `key`,name_en,name_pt,name_nl,is_system FROM roles ORDER BY is_system DESC, name_en')->fetchAll(PDO::FETCH_ASSOC); }
     catch(Throwable $e) { return [['key'=>'admin','name_en'=>'Admin','name_pt'=>'Administrador','name_nl'=>'Beheerder','is_system'=>1],['key'=>'operator','name_en'=>'Operator','name_pt'=>'Operador','name_nl'=>'Operator','is_system'=>1],['key'=>'viewer','name_en'=>'Viewer','name_pt'=>'Visualizador','name_nl'=>'Kijker','is_system'=>1]]; }
 }
+/** @param array<mixed> $role */
 function role_name(array $role): string { $lang=current_lang();$key=['en'=>'name_en','pt'=>'name_pt','nl'=>'name_nl'][$lang]??'name_en';return (string)($role[$key]??$role['key']??''); }
 function role_label(string $key): string { foreach(roles_all() as $role)if((string)$role['key']===$key)return role_name($role);return $key; }
 function role_permission_default(string $role, string $perm): bool {
@@ -361,6 +371,10 @@ function can(string $perm): bool {
     foreach(permission_dependencies($perm) as $dep)if(!can($dep))return false;
     return true;
 }
+/**
+ * @param array<mixed> $selected
+ * @return array<mixed>
+ */
 function normalize_permission_selection(array $selected): array {
     $all=permission_catalog();$set=array_fill_keys(array_intersect($all,array_map('strval',$selected)),true);$changed=true;
     while($changed){$changed=false;foreach($all as $perm){$deps=permission_dependencies($perm);if(isset($set[$perm]))foreach($deps as $dep)if(!isset($set[$dep])){$set[$dep]=true;$changed=true;}if(!isset($set[$perm]))continue;}}
@@ -386,7 +400,9 @@ function enforce_maintenance_access(): void {
  * unknown keys for everyone but Admin. The explicit check below says what is meant and cannot be opened by a catalog change.
  */
 const FN_ADMIN_ROLE_ONLY = '@admin-role';
+/** @param array<mixed> $u */
 function is_admin_role_user(?array $u = null): bool { $u ??= current_user(); return is_array($u) && ($u['role'] ?? '') === 'admin' && license_perm_allowed('customers.review'); }
+/** @return array<mixed> */
 function require_perm(string $perm): array {
     $u=require_login();
     if ($perm === FN_ADMIN_ROLE_ONLY ? !is_admin_role_user($u) : !can($perm)) {

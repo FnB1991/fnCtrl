@@ -5,6 +5,7 @@ declare(strict_types=1);
  * Older hashes keep working and are upgraded at the next successful sign-in (fn_password_needs_rehash()).
  */
 function fn_password_algo(): string { return defined('PASSWORD_ARGON2ID') ? PASSWORD_ARGON2ID : PASSWORD_BCRYPT; }
+/** @return array<mixed> */
 function fn_password_options(): array { return defined('PASSWORD_ARGON2ID') ? [] : ['cost' => 12]; }
 function fn_password_hash(string $pw): string { return password_hash($pw, fn_password_algo(), fn_password_options()); }
 function fn_password_needs_rehash(string $hash): bool { return password_needs_rehash($hash, fn_password_algo(), fn_password_options()); }

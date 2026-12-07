@@ -95,6 +95,7 @@ function totp_trusted_device_valid(int $userId): bool {
     $st=db()->prepare('SELECT id FROM trusted_devices WHERE user_id=? AND token_hash=? AND expires_at>UTC_TIMESTAMP() LIMIT 1');$st->execute([$userId,hash('sha256',$token)]);$id=$st->fetchColumn();
     if(!$id)return false; db()->prepare('UPDATE trusted_devices SET last_used_at=UTC_TIMESTAMP() WHERE id=?')->execute([(int)$id]); return true;
 }
+/** @param array<mixed> $u */
 function totp_complete_login(array $u,string $ip): void {
     db()->prepare('UPDATE users SET failed_logins=0,locked_until=NULL,last_login_at=UTC_TIMESTAMP() WHERE id=?')->execute([$u['id']]);
     session_regenerate_id(true); $_SESSION['uid']=(int)$u['id']; $selectedLang=(string)($_SESSION['lang']??$u['language']);

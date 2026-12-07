@@ -41,6 +41,10 @@ function history_mask_ip(?string $ip): string {
 // day-to-day shipment/customer/carrier events that make up most of the log.
 // event names, details and before/after values are rendered in the user's language by app/core/history_text.php;
 // the stored English text stays the audit record and is not shown raw any more.
+/**
+ * @param array<mixed> $r
+ * @return array<mixed>
+ */
 function history_technical_details(array $r): array {
     $event=(string)$r['event_type'];
     return [

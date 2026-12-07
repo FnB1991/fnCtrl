@@ -6,7 +6,7 @@ declare(strict_types=1);
  * Coordinates passed to text() use millimetres from the top-left corner.
  */
 final class MiniPDF {
-    private array $pages=[]; private string $content=''; private float $w; private float $h; private array $images=[];
+    /** @var array<mixed> */ private array $pages=[]; private string $content=''; private float $w; private float $h; /** @var array<mixed> */ private array $images=[];
     public function __construct(float $w=210,float $h=297) { $this->w=$w; $this->h=$h; $this->addPage(); }
     private function n(float $v): string { return rtrim(rtrim(number_format($v,3,'.',''),'0'),'.'); }
     private function esc(string $s): string { $s=str_replace('≈','__APPROX__',$s); $s=iconv('UTF-8','Windows-1252//TRANSLIT//IGNORE',$s) ?: $s; $s=str_replace('__APPROX__',chr(0x88),$s); return str_replace(['\\','(',')',"\r","\n"],['\\\\','\\(','\\)',' ',' '],$s); }

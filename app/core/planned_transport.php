@@ -10,6 +10,7 @@ function shipment_planned_transport_ready(): bool { return db_column_exists('shi
  * the optional planned transport details of a CMR form post (planning data only, never printed on the CMR).
  * Text is trimmed with inner whitespace collapsed, plates are upper-cased, and an empty value becomes null.
  * @return array{planned_pickup_date:?string,planned_driver_name:?string,planned_truck_plate:?string,planned_trailer_plate:?string}
+ * @param array<mixed> $d
  */
 function shipment_planned_transport(array $d): array {
     $text=static fn(string $k): string=>clean_spaces((string)($d[$k]??''));
@@ -28,7 +29,10 @@ function shipment_cmr_date_today(): string { return date('Y-m-d'); }
  * migration 027 has run; before that they come back as null.
  * @return list<array<string,mixed>>
  */
-/** pending shipments matching an optional search, used by the Outbound page and its refresh. */
+/**
+ * pending shipments matching an optional search, used by the Outbound page and its refresh.
+ * @return array<mixed>
+ */
 function loading_pending_filter(string $q): array {
     $q=trim($q);if($q==='')return ['',[]];$like='%'.$q.'%';
     return [' AND (s.sh LIKE ? OR s.company LIKE ? OR s.planned_carrier LIKE ? OR EXISTS(SELECT 1 FROM shipment_refs r2 WHERE r2.sh=s.sh AND (r2.crn LIKE ? OR r2.crn_display LIKE ? OR r2.ref_value LIKE ? OR r2.po LIKE ?)))',array_fill(0,7,$like)];
@@ -40,6 +44,7 @@ function loading_pending_count(string $q=''): int {
 }
 /** the Outbound list is capped (oldest CMR date first) so a large backlog no longer renders and refreshes every row. */
 const FN_OUTBOUND_LIMIT = 300;
+/** @return array<mixed> */
 function loading_pending_rows(string $q='', int $limit=FN_OUTBOUND_LIMIT): array {
     [$where,$args]=loading_pending_filter($q);$limit=max(1,min(2000,$limit));
     $planned=shipment_planned_transport_ready()?'s.planned_pickup_date,s.planned_driver_name,s.planned_truck_plate,s.planned_trailer_plate,':'NULL planned_pickup_date,NULL planned_driver_name,NULL planned_truck_plate,NULL planned_trailer_plate,';

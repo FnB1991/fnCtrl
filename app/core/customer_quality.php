@@ -5,6 +5,7 @@ require_once __DIR__ . '/license.php'; // v1.4.0-pl6
 /* postcodes that contain a space (SE/CZ/SK/GR "111 51", GB "SW1A 1AA", CA "K1A 0B1",
  * IE "D02 X285", NL "1011 AB") are recognised by the country's own pattern before the generic
  * "first word = postcode" split, so they are no longer cut in two. */
+/** @return array<mixed> */
 function customer_spaced_postcode_patterns(): array {
     return [
         'SE'=>'\d{3}\s\d{2}','CZ'=>'\d{3}\s\d{2}','SK'=>'\d{3}\s\d{2}','GR'=>'\d{3}\s\d{2}',
@@ -12,6 +13,7 @@ function customer_spaced_postcode_patterns(): array {
         'NL'=>'\d{4}\s[A-Z]{2}',
     ];
 }
+/** @return array<mixed> */
 function customer_quality_split(string $value, string $iso = ''): array {
     $value=trim(preg_replace('/\s+/u',' ',$value)??$value);
     if(preg_match('/^(.+?)\s+-\s+(.+)$/u',$value,$m))return [trim($m[1]),trim($m[2])];
@@ -22,6 +24,7 @@ function customer_quality_split(string $value, string $iso = ''): array {
     if(preg_match('/^(\S+)\s+(.+)$/u',$value,$m))return [trim($m[1]),trim($m[2])];
     return [$value,''];
 }
+/** @return array<mixed> */
 function customer_postcode_formats(): array {
     return [
           'NL'=>'/^\d{4}\s[A-Z]{2}$/','SE'=>'/^\d{3}\s\d{2}$/','CZ'=>'/^\d{3}\s\d{2}$/','SK'=>'/^\d{3}\s\d{2}$/','GR'=>'/^\d{3}\s\d{2}$/',
@@ -30,6 +33,10 @@ function customer_postcode_formats(): array {
           'BE'=>'/^\d{4}$/','AT'=>'/^\d{4}$/','CH'=>'/^\d{4}$/','DK'=>'/^\d{4}$/','NO'=>'/^\d{4}$/','LU'=>'/^\d{4}$/','HU'=>'/^\d{4}$/','SI'=>'/^\d{4}$/','BG'=>'/^\d{4}$/','CA'=>'/^[A-Z]\d[A-Z]\s\d[A-Z]\d$/'
         ];
 }
+/**
+ * @param array<mixed> $c
+ * @return array<mixed>
+ */
 function customer_normalize(array $c): array {
     $data=$c;$changes=[];$warnings=[];
     foreach(['company','street','postcode_city','country','country_iso','vat_number'] as $f){
@@ -73,6 +80,7 @@ function customer_normalize(array $c): array {
     foreach($c as $k=>$v)if(array_key_exists($k,$data)&&$v!==$data[$k])$changes[$k]=[$v,$data[$k]];
     return ['data'=>$data,'changes'=>$changes,'warnings'=>array_values(array_unique($warnings))];
 }
+/** @param array<mixed> $c */
 function customer_identity_key(array $c): string {
     $normal=static function(string $s,bool $compact=false):string{
         $s=mb_strtolower(trim($s),'UTF-8');$s=str_replace('ß','ss',$s);
@@ -98,6 +106,7 @@ function customer_quality_similarity(string $a,string $b):float{
     $clean=static function($s){$s=mb_strtolower($s,'UTF-8');$s=iconv('UTF-8','ASCII//TRANSLIT//IGNORE',$s)?:$s;return preg_replace('/[^a-z0-9]/','',$s)??'';};
     $a=$clean($a);$b=$clean($b);if($a===$b)return 1.0;if($a===''||$b==='')return 0.0;similar_text($a,$b,$pct);return $pct/100;
 }
+/** @param array<mixed> $suggested */
 function customer_review_hash(string $type,array $suggested):string{
     unset($suggested['_verified_at'],$suggested['_verified_source']);
     return hash('sha256',$type.'|'.(string)json_encode($suggested,JSON_UNESCAPED_UNICODE|JSON_INVALID_UTF8_SUBSTITUTE));
@@ -112,6 +121,10 @@ function customer_review_supersede(int $customerId,?string $keepType=null,?strin
         db()->prepare("UPDATE customer_review_items SET status='auto_closed',resolved_at=UTC_TIMESTAMP() WHERE customer_id=? AND status='open' AND item_type IN ($types)")->execute([$customerId]);
     }
 }
+/**
+ * @param array<mixed> $current
+ * @param array<mixed> $suggested
+ */
 function customer_review_enqueue(int $customerId,string $type,array $current,array $suggested=[],?int $otherId=null):void{
     if($customerId<1)return;
     $exists=db()->prepare('SELECT 1 FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME=? LIMIT 1');
@@ -124,6 +137,10 @@ function customer_review_enqueue(int $customerId,string $type,array $current,arr
     db()->prepare("UPDATE customer_review_items SET current_value=?,suggested_value=?,other_customer_id=?,status='open',created_at=CURRENT_TIMESTAMP,resolved_at=NULL,resolved_by=NULL WHERE customer_id=? AND item_type=? AND suggestion_hash=? AND status='auto_closed'")->execute([$cur,$sug,$otherId,$customerId,$type,$hash]);
     db()->prepare('INSERT IGNORE INTO customer_review_items(customer_id,other_customer_id,item_type,current_value,suggested_value,suggestion_hash) VALUES(?,?,?,?,?,?)')->execute([$customerId,$otherId,$type,$cur,$sug,$hash]);
 }
+/**
+ * @param array<mixed> $candidate
+ * @param array<mixed> $existing
+ */
 function customer_quality_is_suspect(array $candidate,array $existing):bool{
     $name=customer_quality_similarity((string)($candidate['company']??''),(string)($existing['company']??''));
     $addr=customer_quality_similarity((string)($candidate['street']??'').' '.(string)($candidate['postcode_city']??''),(string)($existing['street']??'').' '.(string)($existing['postcode_city']??''));
@@ -132,6 +149,10 @@ function customer_quality_is_suspect(array $candidate,array $existing):bool{
     // Same physical address with a different legal entity is review-only, never an automatic merge.
     return ($name>=.85&&$addr>=.85)||($addr>=.93&&$name>=.5)||($sameAddress&&$name<.99);
 }
+/**
+ * @param array<mixed> $c
+ * @return array<mixed>
+ */
 function customer_quality_find_suspects(array $c,int $excludeId=0):array{
     $q=db()->prepare('SELECT id,company,street,postcode_city,country_iso FROM customers WHERE active=1 AND country_iso=? AND id<>? ORDER BY id DESC LIMIT 1000');
     $q->execute([strtoupper((string)($c['country_iso']??'')),$excludeId]);$out=[];
@@ -141,6 +162,10 @@ function customer_quality_find_suspects(array $c,int $excludeId=0):array{
         if(customer_quality_is_suspect($c,$r))$out[]=$r+['name_score'=>$ns,'address_score'=>$as];
     }return $out;
 }
+/**
+ * @param array<mixed> $data
+ * @return array<mixed>
+ */
 function customer_quality_apply(array $data,int $id=0,string $source='manual'):array{
     $normalized=customer_normalize($data);
     $enabled=setting('customer_auto_normalize','1')==='1';
@@ -156,15 +181,18 @@ function customer_quality_apply(array $data,int $id=0,string $source='manual'):a
     return $result;
 }
 
+/** @param array<mixed> $data */
 function customer_quality_record_review(int $id,array $data,string $source=''):void{
     if($id<1)return;
     $normalized=customer_normalize($data);$auto=setting('customer_auto_normalize','1')==='1';
     foreach($normalized['warnings'] as $warning)customer_review_enqueue($id,$warning,$data,[]);
     if(!$auto&&$normalized['changes'])customer_review_enqueue($id,'postcode_invalid',$data,$normalized['data']);
 }
+/** @param array<mixed> $data */
 function customer_quality_store_key(int $id,array $data):void{
     if($id>0&&db_column_exists('customers','identity_key'))db()->prepare('UPDATE customers SET identity_key=? WHERE id=?')->execute([customer_identity_key($data),$id]);
 }
+/** @return array<mixed> */
 function customer_quality_rebuild_keys(int $limit=200,int $after=0):array{
     $limit=max(1,min(200,$limit));$q=db()->prepare('SELECT id,company,street,postcode_city,country_iso FROM customers WHERE identity_key IS NULL OR identity_key=\'\' ORDER BY id LIMIT '.$limit);$q->execute();$rows=$q->fetchAll(PDO::FETCH_ASSOC);
     $up=db()->prepare('UPDATE customers SET identity_key=? WHERE id=?');foreach($rows as $r)$up->execute([customer_identity_key($r),(int)$r['id']]);
@@ -226,6 +254,10 @@ function customer_undo_auto_event(int $historyId): void {
 }
 
 
+/**
+ * @param array<mixed> $row
+ * @param array<mixed> $notes
+ */
 function customer_verification_clear_unresolved(array $row,array $notes):void{
     // pl16: an unresolved postcode/city difference means the record is no longer verified. The old timestamp is cleared
     // (verified_source is kept as the last source used) and the change is logged.
@@ -234,6 +266,7 @@ function customer_verification_clear_unresolved(array $row,array $notes):void{
     $why=array_values(array_filter([!empty($notes['postcode_found'])?'postcode':'',!empty($notes['city_found'])?'city':'']));
     add_history(null,'Customer verification cleared',['verified_at'=>$row['verified_at']],['verified_at'=>null],null,'customer #'.(int)$row['id'].' unresolved '.implode('+',$why).' difference','auto');
 }
+/** @return array<mixed> */
 function customer_bulk_verify_batch(int $limit=10,?int $afterId=null,bool $dryRun=false):array {
     // the batch writes (verified_at, review queue, history) -> not while read-only, not without the module (web and CLI)
     if(!$dryRun&&(!license_writable()||!license_feature('verification')))return ['processed'=>0,'verified'=>0,'review'=>0,'failed'=>0,'last_id'=>$afterId??0,'done'=>true,'disabled'=>true,'license'=>true];
@@ -293,6 +326,10 @@ function customer_bulk_verify_batch(int $limit=10,?int $afterId=null,bool $dryRu
     return $stats;
 }
 
+/**
+ * @param array<mixed> $before
+ * @param array<mixed> $after
+ */
 function customer_record_auto_normalization(int $id,?array $before,array $after,string $source='auto'):void{
     if($id<1||!$before)return;
     $fields=['company','street','postcode_city','country','country_iso','vat_number','active'];$b=[];$a=[];

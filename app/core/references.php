@@ -20,7 +20,10 @@ require_once __DIR__ . '/timezone.php';
  * Segments: date (YY + MM), lit (fixed text), num (digits, min..max; max null = no limit), alpha (letters, min..max).
  */
 
-/** The free configuration of a new installation until the admin gives examples. */
+/**
+ * The free configuration of a new installation until the admin gives examples.
+ * @return array<mixed>
+ */
 function ref_config_free(): array
 {
     return ['mode' => 'sequential', 'segments' => [], 'extra' => true, 'examples' => [], 'legacy' => false];
@@ -130,7 +133,10 @@ function ref_config_first_save(string $json, string $details): ?array
     return ref_config();
 }
 
-/** A shipment number can be built from the reference only when the pattern has a date followed later by a number. */
+/**
+ * A shipment number can be built from the reference only when the pattern has a date followed later by a number.
+ * @param array<mixed> $segments
+ */
 function ref_can_build_sh(array $segments): bool
 {
     $seenDate = false;
@@ -147,6 +153,7 @@ function ref_can_build_sh(array $segments): bool
  * The pattern as a regular expression that works in PHP (PCRE) and in JavaScript.
  * Named groups: yy, mm (date) and num (the LAST number after the date: the counter used for the SH).
  * $strictDate: month must be 01-12 (the old rule for the first reference); loose = any 2 digits (old "is a CRN" rule).
+ * @param array<mixed> $segments
  */
 function ref_regex(array $segments, bool $strictDate = true, bool $relaxLiterals = false): string
 {
@@ -181,6 +188,7 @@ function ref_regex(array $segments, bool $strictDate = true, bool $relaxLiterals
  * date position) even if a literal block's exact text differs -- see ref_regex()'s $relaxLiterals. Used to decide
  * whether a reference that fails ref_match() strictly is still "the same format" and can get an SH via
  * sh_from_reference_tail(), rather than being refused outright or pushed into the disconnected sh_counters sequence.
+ * @param array<mixed> $cfg
  */
 function ref_shape_match(string $reference, array $cfg): bool
 {
@@ -190,7 +198,10 @@ function ref_shape_match(string $reference, array $cfg): bool
     return $n !== '' && (bool)preg_match('/' . $re . '/', $n);
 }
 
-/** @return array<string,string>|null the named groups when the reference follows the pattern */
+/**
+ * @return array<string,string>|null the named groups when the reference follows the pattern
+ * @param array<mixed> $cfg
+ */
 function ref_match(string $reference, array $cfg, bool $strictDate = true): ?array
 {
     $re = ref_regex($cfg['segments'], $strictDate);
@@ -200,7 +211,10 @@ function ref_match(string $reference, array $cfg, bool $strictDate = true): ?arr
     return array_filter($m, static fn($k): bool => is_string($k), ARRAY_FILTER_USE_KEY);
 }
 
-/** SH from the first reference (mode "reference"). Throws when the reference does not follow the pattern. */
+/**
+ * SH from the first reference (mode "reference"). Throws when the reference does not follow the pattern.
+ * @param array<mixed> $cfg
+ */
 function sh_from_reference(string $reference, array $cfg, string $prefix): string
 {
     $m = ref_match($reference, $cfg, true);
@@ -332,7 +346,10 @@ function ref_infer(array $examples, ?int $currentYear = null): array
     return ['ok' => true, 'segments' => $segments, 'can_reference' => ref_can_build_sh($segments), 'normalized' => $norm];
 }
 
-/** The pattern in words, e.g. "year and month (YYMM) + ABC + number of 6 digits". */
+/**
+ * The pattern in words, e.g. "year and month (YYMM) + ABC + number of 6 digits".
+ * @param array<mixed> $segments
+ */
 function ref_describe(array $segments): string
 {
     if ($segments === []) return t('ref_free');
@@ -353,7 +370,10 @@ function ref_describe(array $segments): string
     return implode(' + ', $parts);
 }
 
-/** An example of a valid reference for messages (first saved example, or one generated from the pattern). */
+/**
+ * An example of a valid reference for messages (first saved example, or one generated from the pattern).
+ * @param array<mixed> $cfg
+ */
 function ref_example_text(array $cfg): string
 {
     if (!empty($cfg['examples'])) return (string)$cfg['examples'][0];
@@ -370,7 +390,11 @@ function ref_example_text(array $cfg): string
     return $out;
 }
 
-/** Saves a configuration (already validated) and records it in the history. */
+/**
+ * Saves a configuration (already validated) and records it in the history.
+ * @param array<mixed> $segments
+ * @param array<mixed> $examples
+ */
 function ref_config_save(array $segments, string $mode, bool $extra, array $examples): void
 {
     if (!ref_segments_valid($segments)) throw new RuntimeException(t('ref_err_complex'));
@@ -381,7 +405,10 @@ function ref_config_save(array $segments, string $mode, bool $extra, array $exam
     add_history(null, 'Reference format changed', $before === '' ? 'none' : $before, $json, null, ref_describe($segments), 'web');
 }
 
-/** Values the shipment form script needs (data attributes). @return array<string,string> */
+/**
+ * Values the shipment form script needs (data attributes).
+ * @return array<string,string>
+ */
 function ref_form_config(): array
 {
     $c = ref_config();
@@ -394,6 +421,7 @@ function ref_form_config(): array
  *   action=save     learn again on the server and save (never trusts a pattern sent by the browser)
  *   action=free     the company has no fixed format: any reference, shipment numbers always sequential
  * @return array{saved:bool,state:array<string,mixed>}
+ * @param array<mixed> $post
  */
 function ref_setup_handle_post(array $post): array
 {
@@ -424,7 +452,10 @@ function ref_setup_handle_post(array $post): array
     return ['saved' => false, 'state' => $state];
 }
 
-/** Initial form state from the saved configuration (for the "Reference format" page). @return array<string,mixed> */
+/**
+ * Initial form state from the saved configuration (for the "Reference format" page).
+ * @return array<string,mixed>
+ */
 function ref_setup_state_from_config(): array
 {
     $c = ref_config();

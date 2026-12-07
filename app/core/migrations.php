@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/sql_statements.php';
 
+/** @return array<mixed> */
 function migration_files(): array {
     $files=glob(dirname(__DIR__,2).'/sql/migrations/*.sql') ?: [];
     sort($files,SORT_STRING); return $files;
@@ -62,6 +63,7 @@ function run_pending_migrations(): array
     }
 }
 
+/** @return array<mixed> */
 function run_pending_migrations_locked(PDO $pdo, string $sqlMode): array
 {
     migration_table_ready();

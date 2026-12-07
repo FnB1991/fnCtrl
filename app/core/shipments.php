@@ -3,6 +3,10 @@ declare(strict_types=1);
 require_once __DIR__ . '/timezone.php';
 require_once __DIR__.'/planned_transport.php'; // planned transport details, automatic CMR date, Outbound rows
 
+/**
+ * @param array<mixed> $d
+ * @return array<mixed>
+ */
 function validate_shipment(array $d, bool $editing=false): array {
     $errors=[];$company=trim((string)($d['company']??''));
     if($company==='')$errors[]=t('err_company_required');
@@ -62,6 +66,10 @@ function validate_shipment(array $d, bool $editing=false): array {
     }
     return [$errors,$refs,$sh,$amazon,$manual];
 }
+/**
+ * @param array<mixed> $d
+ * @return array<mixed>
+ */
 function customer_snapshot(array $d): array {
     $raw=[
         'company'=>normalize_address_commas(clean_spaces((string)$d['company'])),
@@ -73,6 +81,7 @@ function customer_snapshot(array $d): array {
     if(function_exists('customer_normalize') && setting('customer_auto_normalize','1')==='1')$raw=customer_normalize($raw)['data'];
     return $raw;
 }
+/** @param array<mixed> $snapshot */
 function find_matching_customer(array $snapshot, ?PDO $pdo=null): ?int {
     $pdo ??= db();
     // The setting controls only fuzzy/normalized identity-key reuse.
@@ -93,6 +102,10 @@ function find_matching_customer(array $snapshot, ?PDO $pdo=null): ?int {
     // Legacy no-match contract: return ($id===false||$id===null||$id==='')?null:(int)$id;
     return null;
 }
+/**
+ * @param array<mixed> $snapshot
+ * @param array<mixed> $d
+ */
 function customer_insert_from_shipment(PDO $pdo,array $snapshot,array $d): int {
     $cols=['company','street','postcode_city','country','country_iso'];
     $vals=[$snapshot['company'],normalize_address_commas($snapshot['street']),normalize_address_commas($snapshot['postcode_city']),$snapshot['country'],$snapshot['country_iso']];
@@ -115,6 +128,12 @@ function customer_insert_from_shipment(PDO $pdo,array $snapshot,array $d): int {
  * goods, instructions, planned carrier = box 16, references) plus the customer VAT number, which keeps the full
  * correction behaviour; 'planned' = the four planned transport fields from 2.2.0, which are never printed.
  * Each list is label => [old, new], only for fields whose value differs. Pure function, no database access.
+ * @param array<mixed> $old
+ * @param array<mixed> $oldRefs
+ * @param array<mixed> $snapshot
+ * @param array<mixed> $d
+ * @param array<mixed> $refs
+ * @return array<mixed>
  */
 function shipment_correction_diff(array $old, array $oldRefs, array $snapshot, array $d, array $refs, bool $amazon, bool $plannedReady, ?string $oldVat = null): array {
     $text = static fn(mixed $v): string => trim(str_replace(["\r\n", "\r"], "\n", (string)($v ?? '')));
@@ -163,13 +182,17 @@ function shipment_correction_diff(array $old, array $oldRefs, array $snapshot, a
     }
     return ['printed' => $printed, 'planned' => $planned];
 }
-/** "Pallets: 2 → 3; Driver: — → J. Smith" for the history log (English, like the rest of the technical log). */
+/**
+ * "Pallets: 2 → 3; Driver: — → J. Smith" for the history log (English, like the rest of the technical log).
+ * @param array<mixed> $changes
+ */
 function shipment_correction_diff_text(array $changes): string {
     $show = static function (string $v): string { $v = str_replace("\n", ' / ', $v); if ($v === '') return '—'; return mb_strlen($v) > 120 ? mb_substr($v, 0, 117).'...' : $v; };
     $parts = [];
     foreach ($changes as $label => [$o, $n]) $parts[] = $label.': '.$show((string)$o).' → '.$show((string)$n);
     return implode('; ', $parts);
 }
+/** @param array<mixed> $d */
 function save_shipment(array $d, ?string $editSh=null, ?string $createToken=null): string {
     $GLOBALS['FN_LAST_CUSTOMER_CREATED']=false;
     // 'planned' after a planned-transport-only correction (no new revision, nothing to reprint), else ''
@@ -334,6 +357,7 @@ function shipment_create_attempts_table_exists(PDO $pdo): bool {
     $q->execute(['shipment_create_attempts']);
     return $exists=(bool)$q->fetchColumn();
 }
+/** @return array<mixed> */
 function shipment_claim_attempt_in_transaction(PDO $pdo, string $token): array {
     if($token===''||!preg_match('/^[a-f0-9]{32}$/',$token))return ['state'=>'claimed']; // no/malformed token: behave as if idempotency were not in play rather than blocking a legitimate submission
     // 2026-11-25 (audit fix H-2): an update applies new files before running pending migrations (the
@@ -390,6 +414,7 @@ function shipment_record_attempt_failed(string $token, string $errorMessage): vo
         }
     }catch(Throwable $e){ /* diagnostics only; never let a failure here mask the real error being thrown */ }
 }
+/** @return array<mixed> */
 function get_shipment(string $sh): ?array {
     $q=db()->prepare('SELECT * FROM shipments WHERE sh=?');$q->execute([$sh]);$s=$q->fetch();if(!$s)return null;
     $q=db()->prepare('SELECT * FROM shipment_refs WHERE sh=? AND active=1 ORDER BY position');$q->execute([$sh]);$s['refs']=$q->fetchAll();return $s;
@@ -397,12 +422,16 @@ function get_shipment(string $sh): ?array {
 // 2026-11-24: $eventId lets several shipments loaded together (see mark_loaded_batch()) share one loading_event_id,
 // so a future report can find "everything that went on this truck" by that id. A single-shipment call omits it and
 // keeps generating its own, same as before.
-/** loading values longer than their database columns get a field message, not a database error. */
+/**
+ * loading values longer than their database columns get a field message, not a database error.
+ * @param array<mixed> $d
+ */
 function loading_input_length_guard(array $d): void {
     foreach(['load_notes'=>[500,'load_notes'],'truck_plate'=>[40,'truck_plate'],'loaded_carrier'=>[150,'loading_carrier']] as $key=>[$max,$label])
         if(mb_strlen(trim((string)($d[$key]??'')),'UTF-8')>$max) throw new RuntimeException(t('err_field_too_long',['field'=>t($label),'max'=>(string)$max]));
 }
 function reason_length_guard(string $reason,string $label): void { if(mb_strlen(trim($reason),'UTF-8')>500) throw new RuntimeException(t('err_field_too_long',['field'=>t($label),'max'=>'500'])); }
+/** @param array<mixed> $d */
 function mark_loaded(string $sh,array $d,?string $eventId=null): void {
     if(trim((string)($d['loaded_carrier']??''))==='') throw new RuntimeException(t('err_actual_carrier'));
     loading_input_length_guard($d);
@@ -449,6 +478,11 @@ final class BatchLoadException extends RuntimeException {
     /** @param string[] $loaded SH already marked loaded before this exception was thrown (not rolled back). */
     public function __construct(string $message,public readonly array $loaded=[]) { parent::__construct($message); }
 }
+/**
+ * @param array<mixed> $shList
+ * @param array<mixed> $d
+ * @return array<mixed>
+ */
 function mark_loaded_batch(array $shList,array $d): array {
     require_perm('loading.confirm');
     $shList=array_values(array_unique(array_filter(array_map(static fn($v)=>trim((string)$v),$shList),static fn($v)=>$v!=='')));

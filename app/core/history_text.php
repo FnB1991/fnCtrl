@@ -243,6 +243,7 @@ function history_field_list_text(string $list): string {
 /**
  * The details text of one History row in the user's language. Free text typed by a user (a cancellation reason,
  * a reprint reason, a manual SH reason) is kept as typed, with a translated caption.
+ * @param array<mixed> $row
  */
 function history_detail_text(array $row): string {
     $details = trim((string)($row['details'] ?? ''));
@@ -258,7 +259,10 @@ function history_detail_text(array $row): string {
     return app_relative_path_text($text);
 }
 
-/** @internal the template catalogue behind history_detail_text(); returns the input when nothing matches. */
+/**
+ * @internal the template catalogue behind history_detail_text(); returns the input when nothing matches.
+ * @param array<mixed> $row
+ */
 function history_detail_template_text(string $d, string $event, array $row = []): string {
     if ($d === '') return '';
     // Shipments
@@ -353,6 +357,7 @@ function history_setting_label(string $key): string {
  * The timeline lines of one row: field-by-field changes from the before/after snapshots, then the details sentence
  * when the snapshots say nothing (or when it carries something the snapshots do not, such as a reason).
  * @return list<string>
+ * @param array<mixed> $r
  */
 function history_timeline_changes(array $r): array {
     // add_history() stores scalar values as plain text ("Printed"), which json_decode() turns into null;

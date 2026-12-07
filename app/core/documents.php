@@ -56,6 +56,10 @@ function label_pdf_text(FPDF $pdf, float $x, float $y, string $text, float $size
         $pdf->Text($x, $y, $text);
     }
 }
+/**
+ * @param array<mixed> $s
+ * @param array<mixed> $palletCodes
+ */
 function render_labels_pdf(array $s, array $palletCodes, bool $isSample = false): never {
     $root = dirname(__DIR__, 2);
     require_once $root . '/app/Lib/FPDF/fpdf.php';
@@ -198,7 +202,10 @@ function label_test_pdf(): never {
  * one source for the CMR print transform (same defaults everywhere; scale Y historically 1.02).
  * x' = x*sx + ox ; y' = 5 + (y-5)*sy + oy  (all mm from the paper's top-left corner)
  */
-/** carrier address lines for CMR box 16 (empty when the carrier is not registered or has no address). */
+/**
+ * carrier address lines for CMR box 16 (empty when the carrier is not registered or has no address).
+ * @return array<mixed>
+ */
 function cmr_carrier_address_fields(string $carrierName): array {
     $out=['carrier_str'=>'','carrier_city'=>'','carrier_cty'=>''];
     if($carrierName===''||!function_exists('db_column_exists')||!db_column_exists('carriers','street'))return $out;
@@ -206,16 +213,26 @@ function cmr_carrier_address_fields(string $carrierName): array {
     if(!$r)return $out;
     return ['carrier_str'=>trim((string)$r['street']),'carrier_city'=>trim((string)$r['postcode_city']),'carrier_cty'=>trim((string)$r['country'])];
 }
+/** @return array<mixed> */
 function cmr_print_transform(): array {
     return ['sx'=>(float)setting('cmr_scale_x','1.00'),'sy'=>(float)setting('cmr_scale_y','1.02'),'ox'=>(float)setting('cmr_offset_x_mm','0'),'oy'=>(float)setting('cmr_offset_y_mm','0')];
 }
+/**
+ * @param array<mixed> $c
+ * @return array<mixed>
+ */
 function cmr_apply_transform(array $c,float $x,float $y): array { return [$x*$c['sx']+$c['ox'],5+($y-5)*$c['sy']+$c['oy']]; }
-/** Calibration marks A (top-left) and B (bottom-right), nominal positions in mm. */
+/**
+ * Calibration marks A (top-left) and B (bottom-right), nominal positions in mm.
+ * @return array<mixed>
+ */
 function cmr_calibration_marks(): array { return ['A'=>[20.0,30.0],'B'=>[180.0,270.0]]; }
 /**
  * Two-point calibration. The calibration sheet is printed WITH the current transform. The user measures where marks
  * A and B landed (mm from the left and top paper edges). The printer is modelled per axis as q -> q*k + d; the new
  * transform cancels it so that the marks (and every CMR field) land on their nominal positions.
+ * @param array<mixed> $cur
+ * @return array<mixed>
  */
 function cmr_calibration_solve(array $cur,float $ax,float $ay,float $bx,float $by): array {
     $m=cmr_calibration_marks();[$nax,$nay]=$m['A'];[$nbx,$nby]=$m['B'];

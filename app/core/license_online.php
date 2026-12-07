@@ -78,7 +78,10 @@ function license_online_clean_info(array $in): array
     ];
 }
 
-/** last display information from fnAdmin (empty array until the first answer with it). */
+/**
+ * last display information from fnAdmin (empty array until the first answer with it).
+ * @return array<mixed>
+ */
 function license_online_info(): array
 {
     $j = json_decode(setting('license_online_info', ''), true);
@@ -105,7 +108,10 @@ function license_apply_online(array $state, array $online, int $now): array
     return $state;
 }
 
-/** Last verified answer as stored in settings (the "no contact yet" clock starts at the first call). */
+/**
+ * Last verified answer as stored in settings (the "no contact yet" clock starts at the first call).
+ * @return array<mixed>
+ */
 function license_online_stored(): array
 {
     $okAt = (int)setting('license_online_ok_at', '0');
@@ -117,7 +123,10 @@ function license_online_stored(): array
     return ['status' => setting('license_online_status', ''), 'lic' => setting('license_online_lic', ''), 'ok_at' => $okAt];
 }
 
-/** POST JSON with short timeouts; returns [http code, body] or [0, error]. */
+/**
+ * POST JSON with short timeouts; returns [http code, body] or [0, error].
+ * @return array<mixed>
+ */
 function license_online_post(string $url, string $json): array
 {
     if (function_exists('curl_init')) {
@@ -205,7 +214,10 @@ function license_online_maybe_check(): void
     license_online_check(false);
 }
 
-/** Full-page block (or JSON) for a blocked installation; admins may still open the licence page. */
+/**
+ * Full-page block (or JSON) for a blocked installation; admins may still open the licence page.
+ * @param array<mixed> $u
+ */
 function license_block_gate(?array $u): void
 {
     $s = license_state();

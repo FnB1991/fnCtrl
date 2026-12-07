@@ -13,7 +13,11 @@ $file = "$root/third_party.json";
 $inv = json_decode((string)file_get_contents($file), true);
 if (!is_array($inv) || !is_array($inv['components'] ?? null)) { fwrite(STDERR, "third_party.json is missing or invalid\n"); exit(1); }
 
-/** Files of one component: a single file, or every file under a folder except the listed exclusions. */
+/**
+ * Files of one component: a single file, or every file under a folder except the listed exclusions.
+ * @param array<mixed> $c
+ * @return array<mixed>
+ */
 function third_party_files(string $root, array $c): array
 {
     $path = rtrim((string)$c['path'], '/');

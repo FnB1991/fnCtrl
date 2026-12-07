@@ -3,11 +3,19 @@ declare(strict_types=1);
 $me=require_perm('admin.users');
 $pdo=db();
 function user_role_exists(string $key): bool { $q=db()->prepare('SELECT COUNT(*) FROM roles WHERE `key`=?');$q->execute([$key]);return (int)$q->fetchColumn()>0; }
+/** @param array<mixed> $me */
 function user_is_admin_actor(array $me): bool { return ($me['role']??'')==='admin'; }
+/**
+ * @param array<mixed> $me
+ * @param array<mixed> $target
+ */
 function user_target_guard(array $me,array $target): void { assert_protected_user_target_access((string)($me['login']??''),(string)($target['login']??'')); if($target['role']==='admin'&&!user_is_admin_actor($me))throw new RuntimeException(t('admin_user_admin_only'));
  // a non-admin user manager may not touch another user who holds any admin.* permission
  if(!user_is_admin_actor($me)&&(int)($target['id']??0)!==(int)($me['id']??0)&&user_holds_admin_permission($target))throw new RuntimeException(t('admin_user_admin_perm_only')); }
-/** a non-admin user manager may assign only roles without admin.* permissions. */
+/**
+ * a non-admin user manager may assign only roles without admin.* permissions.
+ * @param array<mixed> $me
+ */
 function user_role_assign_guard(array $me,string $role): void { if($role==='admin'&&!user_is_admin_actor($me))throw new RuntimeException(t('admin_role_admin_only')); if(!user_is_admin_actor($me)&&role_grants_admin_permission($role))throw new RuntimeException(t('admin_role_admin_perm_only')); }
 /** a login can be given to a user only when no other user has it and it is not reserved.
  * A login is reserved when the audit trail still records it (a deleted user, or a login that was renamed away),

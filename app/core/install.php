@@ -220,7 +220,10 @@ function install_existing_tables(PDO $pdo): array
     return array_map('strval', $pdo->query('SHOW TABLES')->fetchAll(PDO::FETCH_COLUMN));
 }
 
-/** Creates storage folders with the same permissions the application expects. @return list<string> created paths */
+/**
+ * Creates storage folders with the same permissions the application expects.
+ * @return list<string> created paths
+ */
 function install_prepare_storage(string $root): array
 {
     $created = [];
@@ -362,7 +365,8 @@ function install_write_config(string $root, string $content): void
 }
 
 /**
- * Self-check after installation. @return list<array{key:string,ok:bool,detail:string}>
+ * Self-check after installation.
+ * @return list<array{key:string,ok:bool,detail:string}>
  */
 function install_verify(string $root, int $adminId, bool $expectMustChange = true): array
 {

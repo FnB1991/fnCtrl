@@ -44,6 +44,7 @@ function update_verify_signature(string $manifestRaw, string|false $signature): 
  foreach($keys as $key)if(sodium_crypto_sign_verify_detached($sig,$manifestRaw,$key))return;
  throw new RuntimeException(t('err_update_signature_invalid'));
 }
+/** @return array<mixed> */
 function update_manifest(string $zipPath): array {
  if(!class_exists(ZipArchive::class))throw new RuntimeException(t('err_zip_required'));
  $z=new ZipArchive();if($z->open($zipPath)!==true)throw new RuntimeException(t('err_zip_corrupt'));
@@ -82,6 +83,7 @@ function update_extension_preflight(): void {
     foreach (FN_UPDATE_REQUIRED_EXTENSIONS as $ext) { if (!extension_loaded($ext)) $missing[] = $ext; }
     if ($missing !== []) throw new RuntimeException(t('err_update_extensions_missing', ['extensions' => implode(', ', $missing)]));
 }
+/** @return array<mixed> */
 function update_validate(string $zipPath): array {
  update_dirs();if(PHP_VERSION_ID<80300)throw new RuntimeException(t('err_php_required'));update_extension_preflight();if(!is_file($zipPath)||filesize($zipPath)>min(ini_bytes('upload_max_filesize'),ini_bytes('post_max_size')))throw new RuntimeException(t('err_zip_size'));$m=update_manifest($zipPath);$current=trim((string)file_get_contents(update_root().'/VERSION'));if(($m['requires']??'')!==$current)throw new RuntimeException(t('err_version_requires',['requires'=>$m['requires'],'current'=>$current]));if(version_compare($m['version'],$current,'<=') && $m['version']!==$current.'-test')throw new RuntimeException(t('err_version_higher'));
  update_check_base($m,update_root());
@@ -141,6 +143,7 @@ function update_integrity_baseline(string $version): array
     @chmod(update_storage('CHECKSUMS.sha256'), 0640);
     return $problems;
 }
+/** @return array<mixed> */
 function update_make_plan(string $zipPath): array { $m=update_validate($zipPath);$create=[];$replace=[];foreach($m['files'] as $f){$p=update_root().'/'.$f['path'];if(is_file($p))$replace[]=$f['path'];else$create[]=$f['path'];}return ['manifest'=>$m,'create'=>$create,'replace'=>$replace,'delete'=>$m['delete']]; }
 /**
  * state of one update_apply() run, passed between its steps (Entrega 1A refactor).
@@ -195,7 +198,10 @@ function update_lock_release(mixed $lock): void
     fclose($lock);
 }
 
-/** Versions, timestamped backup/staging folders and the maintenance flag path of this run (VERSION is read twice, as before). */
+/**
+ * Versions, timestamped backup/staging folders and the maintenance flag path of this run (VERSION is read twice, as before).
+ * @param array<mixed> $m
+ */
 function update_apply_context(array $m): UpdateApplyContext
 {
     $root = update_root();
@@ -226,7 +232,10 @@ function update_maintenance_begin(UpdateApplyContext $ctx): void
     file_put_contents($ctx->maintenance, json_encode(['from' => $ctx->from, 'to' => $ctx->to, 'started' => date('c')]));
 }
 
-/** Database dump (migration_backup) plus the run's notes in the backup folder. */
+/**
+ * Database dump (migration_backup) plus the run's notes in the backup folder.
+ * @param array<mixed> $m
+ */
 function update_backup_database(UpdateApplyContext $ctx, array $m): void
 {
     $ctx->dbBackup = migration_backup();
@@ -267,6 +276,7 @@ function update_backup_copy_verified(string $src, string $dst, string $rel, stri
  * Backs up every existing file that will be replaced or deleted and builds the inventory (1C.1). An existing file is
  * only recorded as protected AFTER its verified copy; a path that exists but is not a regular file cannot be protected
  * and stops the update before anything is changed.
+ * @param array<mixed> $m
  */
 function update_backup_files(UpdateApplyContext $ctx, array $m): void
 {
@@ -298,7 +308,10 @@ function update_backup_files(UpdateApplyContext $ctx, array $m): void
     }
 }
 
-/** Extracts the package files to the staging folder, checking each hash again. */
+/**
+ * Extracts the package files to the staging folder, checking each hash again.
+ * @param array<mixed> $m
+ */
 function update_stage_files(UpdateApplyContext $ctx, string $zipPath, array $m): void
 {
     $z = new ZipArchive();
@@ -326,7 +339,10 @@ function update_stage_files(UpdateApplyContext $ctx, string $zipPath, array $m):
     }
 }
 
-/** Replaces each package file (except VERSION) through a temporary copy and rename. */
+/**
+ * Replaces each package file (except VERSION) through a temporary copy and rename.
+ * @param array<mixed> $m
+ */
 function update_swap_files(UpdateApplyContext $ctx, array $m): void
 {
     foreach ($m['files'] as $f) {
@@ -349,6 +365,7 @@ function update_swap_files(UpdateApplyContext $ctx, array $m): void
     }
 }
 
+/** @param array<mixed> $m */
 function update_delete_files(UpdateApplyContext $ctx, array $m): void
 {
     foreach ($m['delete'] as $rel) {
@@ -409,7 +426,10 @@ function update_run_migrations(UpdateApplyContext $ctx): array
     }
 }
 
-/** Every package file must exist with its manifest hash. */
+/**
+ * Every package file must exist with its manifest hash.
+ * @param array<mixed> $m
+ */
 function update_verify_deployed(UpdateApplyContext $ctx, array $m): void
 {
     foreach ($m['files'] as $f) {
@@ -508,7 +528,10 @@ function update_inventory_from_context(UpdateApplyContext $ctx): array
     ];
 }
 
-/** @return list<string> package/deletion paths the rollback leaves alone because they are in no inventory list */
+/**
+ * @return list<string> package/deletion paths the rollback leaves alone because they are in no inventory list
+ * @param array<mixed> $inv
+ */
 function update_inventory_untouched(array $inv): array
 {
     $all = array_unique(array_merge(array_keys($inv['deployed']), $inv['deleted']));
@@ -523,6 +546,7 @@ function update_inventory_untouched(array $inv): array
  *   content) — never deleted;
  * - VERSION (when it is not itself an inventory file): "intact", "version" (still the new version) or a problem.
  * @return array{actions:list<array<string,mixed>>, problems:list<array<string,mixed>>}
+ * @param array<mixed> $inv
  */
 function update_rollback_plan(string $root, string $backupDir, array $inv): array
 {
@@ -570,7 +594,10 @@ function update_rollback_plan(string $root, string $backupDir, array $inv): arra
     return ['actions' => $actions, 'problems' => $problems];
 }
 
-/** 1C.2: puts one verified backup copy back: copy to .rollback.tmp, check hash, rename, check hash again. */
+/**
+ * 1C.2: puts one verified backup copy back: copy to .rollback.tmp, check hash, rename, check hash again.
+ * @return array<mixed>
+ */
 function update_rollback_restore_one(string $dest, string $saved, string $sha): array
 {
     $dir = dirname($dest);
@@ -597,6 +624,8 @@ function update_rollback_restore_one(string $dest, string $saved, string $sha): 
  * 1C.2: executes ONLY the actions of a completed plan (paths with a problem are not touched), then checks every
  * inventory path again.
  * @return array{operations:list<array<string,mixed>>, final:list<array<string,mixed>>, ok:bool}
+ * @param array<mixed> $inv
+ * @param array<mixed> $plan
  */
 function update_rollback_execute(string $root, string $backupDir, array $inv, array $plan): array
 {
@@ -654,7 +683,10 @@ function update_rollback_execute(string $root, string $backupDir, array $inv, ar
     return ['operations' => $operations, 'final' => $final, 'ok' => $ok];
 }
 
-/** 1C.2: writes a rollback report (one file per attempt) to the backup folder, or to history/ when that fails. */
+/**
+ * 1C.2: writes a rollback report (one file per attempt) to the backup folder, or to history/ when that fails.
+ * @param array<mixed> $report
+ */
 function update_rollback_report(array $report, string $backupDir): ?string
 {
     $json = json_encode($report, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES);
@@ -677,6 +709,8 @@ function update_rollback_report(array $report, string $backupDir): ?string
  * 1C.2: one rollback attempt (plan unless given, execute, report). "verified" only when the plan had no problem, every
  * operation and the final check passed AND the report was written.
  * @return array{verified:bool, report_path:?string, summary:string, problems:list<array<string,mixed>>}
+ * @param array<mixed> $inv
+ * @param array<mixed> $plan
  */
 function update_rollback_run(string $kind, string $root, string $backupDir, string $stageDir, array $inv, ?Throwable $trigger, ?array $plan = null): array
 {
@@ -729,7 +763,10 @@ function update_rollback_keep_maintenance(string $flag, string $updateId): bool
     return file_put_contents($flag, $data, LOCK_EX) === strlen($data);
 }
 
-/** 1C.2: history entry and maintenance flag after a rollback attempt; returns whether it was verified. */
+/**
+ * 1C.2: history entry and maintenance flag after a rollback attempt; returns whether it was verified.
+ * @param array<mixed> $run
+ */
 function update_rollback_conclude(array $run, string $from, string $to, string $updateId, string $flag, string $detail): bool
 {
     if ($run['verified']) {
@@ -781,6 +818,7 @@ function update_rollback_files(UpdateApplyContext $ctx, Throwable $e): void
  * 2.0 (A-03): the installation must be the release the package was built from. "base" lists the SHA-256 of every
  * file of that release: each one must be present with exactly that hash, including files the package does not touch.
  * A new file of the package must not already exist. Any other state changes nothing.
+ * @param array<mixed> $m
  */
 function update_check_base(array $m, string $root): void {
     $base = $m['base'] ?? null;
@@ -801,6 +839,7 @@ function update_check_base(array $m, string $root): void {
         if (!array_key_exists((string)$p, $base)) throw new RuntimeException(t('err_base_missing', ['path' => (string)$p]));
     }
 }
+/** @param array<mixed> $m */
 function update_apply(string $zipPath, array $m): void
 {
     // Checked before the lock and before any file is touched, so a mismatch needs no rollback.

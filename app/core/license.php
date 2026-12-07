@@ -137,7 +137,10 @@ function license_compute_state(?array $lic, int $trialStart, int $now, string $t
         'max_users' => (int)$lic['users'], 'days_left' => $days, 'until' => $lic['until'], 'data' => $lic];
 }
 
-/** Current state of this installation (cached per request). */
+/**
+ * Current state of this installation (cached per request).
+ * @return array<mixed>
+ */
 function license_state(): array
 {
     if (isset($GLOBALS['_license_state'])) return $GLOBALS['_license_state'];
@@ -249,7 +252,10 @@ function license_install(string $text): string
     return '';
 }
 
-/** Banner for the top of every page (admins: trial/expiry details; everyone: read-only). */
+/**
+ * Banner for the top of every page (admins: trial/expiry details; everyone: read-only).
+ * @param array<mixed> $u
+ */
 function license_banner_html(?array $u): string
 {
     if ($u === null) return '';
