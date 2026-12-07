@@ -22,8 +22,14 @@ if (PHP_SAPI !== 'cli') { http_response_code(404); exit("Not found\n"); }
 $root = dirname(__DIR__);
 $opts = getopt('', ['check', 'yes', 'demo', 'lang:', 'db-host:', 'db-port:', 'db-name:', 'db-user:', 'db-pass:', 'base-url:',
     'timezone:', 'admin-login:', 'admin-name:', 'admin-email:', 'answers:', 'json', 'help']) ?: [];
+// getopt() gives an array when an option is repeated (the last one wins) and false for a flag without a value
+$option = static function (string $name, string $default = '') use ($opts): string {
+    $v = $opts[$name] ?? null;
+    if (is_array($v)) $v = end($v);
+    return is_string($v) ? $v : $default;
+};
 
-$lang = (string)($opts['lang'] ?? 'en');
+$lang = $option('lang', 'en');
 if (!in_array($lang, ['en', 'pt', 'nl'], true)) $lang = 'en';
 $T = require $root . '/lang/' . $lang . '.php';
 $_SESSION = [];
@@ -45,13 +51,13 @@ if (isset($opts['db-pass'])) $fail(t('install_err_pass_option'));
 // never as root: files created by root cannot be read by the website (no override option on purpose).
 // Without posix_geteuid() the user cannot be confirmed, so the installer refuses instead of guessing.
 if (!function_exists('posix_geteuid')) $fail(t('install_err_posix'));
-if (posix_geteuid() === 0) { if (isset($opts['answers']) && is_file((string)$opts['answers']) && !is_link((string)$opts['answers'])) @unlink((string)$opts['answers']); $fail(t('install_err_root')); }
+if (posix_geteuid() === 0) { if (isset($opts['answers']) && is_file($option('answers')) && !is_link($option('answers'))) @unlink($option('answers')); $fail(t('install_err_root')); }
 
 // answers file (read and deleted before anything else happens)
 $answers = null;
 if (isset($opts['answers'])) {
     try {
-        $answers = install_read_answers((string)$opts['answers']);
+        $answers = install_read_answers($option('answers'));
     } catch (Throwable $e) {
         $fail($e->getMessage());
     }
@@ -92,16 +98,16 @@ $askHidden = static function (string $key) use ($out): string {
 
 // 2) answers
 $in = $answers !== null ? $answers['in'] : [
-    'db_host' => $ask('install_q_db_host', (string)($opts['db-host'] ?? '127.0.0.1')),
-    'db_port' => $ask('install_q_db_port', (string)($opts['db-port'] ?? '3306')),
-    'db_name' => $ask('install_q_db_name', (string)($opts['db-name'] ?? '')),
-    'db_user' => $ask('install_q_db_user', (string)($opts['db-user'] ?? '')),
-    'base_url' => $ask('install_q_base_url', (string)($opts['base-url'] ?? '')),
-    'timezone' => $ask('install_q_timezone', (string)($opts['timezone'] ?? 'Europe/Amsterdam')),
+    'db_host' => $ask('install_q_db_host', $option('db-host', '127.0.0.1')),
+    'db_port' => $ask('install_q_db_port', $option('db-port', '3306')),
+    'db_name' => $ask('install_q_db_name', $option('db-name', '')),
+    'db_user' => $ask('install_q_db_user', $option('db-user', '')),
+    'base_url' => $ask('install_q_base_url', $option('base-url', '')),
+    'timezone' => $ask('install_q_timezone', $option('timezone', 'Europe/Amsterdam')),
     'lang' => $lang,
-    'admin_login' => strtolower($ask('install_q_admin_login', (string)($opts['admin-login'] ?? ''))),
-    'admin_name' => $ask('install_q_admin_name', (string)($opts['admin-name'] ?? '')),
-    'admin_email' => $ask('install_q_admin_email', (string)($opts['admin-email'] ?? '')),
+    'admin_login' => strtolower($ask('install_q_admin_login', $option('admin-login', ''))),
+    'admin_name' => $ask('install_q_admin_name', $option('admin-name', '')),
+    'admin_email' => $ask('install_q_admin_email', $option('admin-email', '')),
 ];
 $errors = install_validate($in);
 if ($errors) { foreach ($errors as $e) $err('✗ ' . t($e)); exit(1); }

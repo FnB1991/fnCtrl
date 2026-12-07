@@ -1,5 +1,6 @@
 <?php
 declare(strict_types=1);
+require_once __DIR__ . '/typed.php';
 require_once __DIR__ . '/license.php'; // v1.4.0-pl6
 
 /* postcodes that contain a space (SE/CZ/SK/GR "111 51", GB "SW1A 1AA", CA "K1A 0B1",
@@ -299,7 +300,7 @@ function customer_merge_records(int $sourceId,int $targetId): void {
         if((int)$target['active']!==1)throw new RuntimeException(t('err_merge_target_inactive'));
         // Only the foreign key is relinked. Historical shipment snapshots are intentionally untouched.
         $pdo->prepare('UPDATE shipments SET customer_id=? WHERE customer_id=?')->execute([$targetId,$sourceId]);
-        $relinked=(int)$pdo->query('SELECT ROW_COUNT()')->fetchColumn();
+        $relinked=(int)pdo_query($pdo, 'SELECT ROW_COUNT()')->fetchColumn();
         $pdo->prepare('UPDATE customers SET active=0 WHERE id=?')->execute([$sourceId]);
         $after=$source;$after['active']=0;
         add_history(null,'Customer merged',$source,$after,null,'customer #'.$sourceId.' merged into customer #'.$targetId.'; shipments relinked by customer_id only','web');
@@ -445,7 +446,7 @@ function customer_review_apply_item(int $reviewId):void {
         if(db_column_exists('customers','identity_key')){$sets[]='identity_key=?';$values[]=customer_identity_key(array_merge($before,array_intersect_key($suggested,array_flip($allowed))));}
         if(!$sets)throw new RuntimeException(t('err_review_no_fields'));
         $values[]=(int)$item['customer_id'];$pdo->prepare('UPDATE customers SET '.implode(',',$sets).' WHERE id=?')->execute($values);
-        $aq=$pdo->prepare('SELECT * FROM customers WHERE id=?');$aq->execute([(int)$item['customer_id']]);$after=$aq->fetch(PDO::FETCH_ASSOC);
+        $aq=$pdo->prepare('SELECT * FROM customers WHERE id=?');$aq->execute([(int)$item['customer_id']]);$after=$aq->fetch(PDO::FETCH_ASSOC)?:null;
         audit_party_change('customer',(int)$item['customer_id'],$before,$after,'Customer updated',null,'review item #'.$reviewId.' suggestion accepted');
         customer_review_resolve($reviewId,'accepted');$pdo->commit();
     }catch(Throwable $e){if($pdo->inTransaction())$pdo->rollBack();throw $e;}
@@ -530,7 +531,7 @@ function customer_verification_same_text(string $a,string $b): bool {
  */
 function customer_standardize_preview(int $limit=2000): array {
     $out=[];$cols=['company','street','postcode_city','country','country_iso'];if(db_column_exists('customers','vat_number'))$cols[]='vat_number';
-    $q=db()->query('SELECT id,'.implode(',',$cols).' FROM customers ORDER BY company,id');
+    $q=pdo_query(db(), 'SELECT id,'.implode(',',$cols).' FROM customers ORDER BY company,id');
     while($r=$q->fetch(PDO::FETCH_ASSOC)){
         $before=array_intersect_key($r,array_flip($cols));
         $after=customer_normalize($before)['data'];

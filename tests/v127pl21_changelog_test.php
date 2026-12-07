@@ -3,6 +3,7 @@ declare(strict_types=1);
 // v1.2.7-pl21: What's new is grouped by version (patch levels inside) and lists only what everyday users notice.
 $root=dirname(__DIR__);$fail=0;
 function check(string $name,bool $ok):void{global $fail;echo ($ok?'PASS':'FAIL')." $name\n";if(!$ok)$fail++;}
+require_once "$root/app/core/typed.php";
 $data=require "$root/app/data/changelog.php";
 $versions=array_column($data,'version');
 check('one entry per version, no separate patch levels',!array_filter($versions,fn($v)=>str_contains($v,'-pl')||str_contains($v,'-alpha'))&&count($versions)===count(array_unique($versions)));

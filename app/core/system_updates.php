@@ -23,7 +23,7 @@ function update_safe_path(string $path): bool {
  * which holds the SHA-256 of every file, so the signature covers the whole package), and config.php can no longer
  * name a key (otherwise anyone could sign their own packages). The config.php key is only used while the fixed list
  * is still empty (installations before the author's keys existed). No key at all = packages install as before.
- * @return list<string> raw public keys
+ * @return list<non-empty-string> raw public keys
  */
 function update_signing_public_keys(): array {
  $fixed=product_update_public_keys();
@@ -61,7 +61,7 @@ function update_manifest(string $zipPath): array {
   if(($m['format']??0)!==2||!is_array($m['base']??null))throw new RuntimeException(t('err_manifest_format'));
   foreach($m['base'] as $bpath=>$bsha){if(!is_string($bpath)||!update_safe_path($bpath)||!is_string($bsha)||!preg_match('/^[a-f0-9]{64}$/',$bsha))throw new RuntimeException(t('err_manifest_base'));}
   $listed=[];$all=['manifest.json'];
-  for($i=0;$i<$z->numFiles;$i++){$st=$z->statIndex($i);$name=(string)$st['name'];$all[]=$name;$checkedName=rtrim($name,'/');if($checkedName!==''&&!update_safe_path($checkedName))throw new RuntimeException(t('err_zip_path',['path'=>$name]));$opsys=0;$attr=0;if($z->getExternalAttributesIndex($i,$opsys,$attr) && $opsys===ZipArchive::OPSYS_UNIX && (($attr>>16)&0170000)===0120000)throw new RuntimeException(t('err_zip_symlink',['path'=>$name]));if(str_ends_with($name,'/'))continue;if($name!=='manifest.json'&&!update_safe_path($name))throw new RuntimeException(t('err_zip_path',['path'=>$name]));}
+  for($i=0;$i<$z->numFiles;$i++){$st=$z->statIndex($i);if($st===false)throw new RuntimeException(t('err_zip_path',['path'=>'#'.$i]));$name=$st['name'];$all[]=$name;$checkedName=rtrim($name,'/');if($checkedName!==''&&!update_safe_path($checkedName))throw new RuntimeException(t('err_zip_path',['path'=>$name]));$opsys=0;$attr=0;if($z->getExternalAttributesIndex($i,$opsys,$attr) && $opsys===ZipArchive::OPSYS_UNIX && (($attr>>16)&0170000)===0120000)throw new RuntimeException(t('err_zip_symlink',['path'=>$name]));if(str_ends_with($name,'/'))continue;if($name!=='manifest.json'&&!update_safe_path($name))throw new RuntimeException(t('err_zip_path',['path'=>$name]));}
   foreach($m['files'] as $f){if(!is_array($f)||!update_safe_path((string)($f['path']??''))||!preg_match('/^[a-f0-9]{64}$/',(string)($f['sha256']??'')))throw new RuntimeException(t('err_manifest_file'));$path=$f['path'];if(isset($listed[$path]))throw new RuntimeException(t('err_manifest_duplicate',['path'=>$path]));$listed[$path]=$f['sha256'];$data=$z->getFromName($path);if($data===false)throw new RuntimeException(t('err_manifest_missing_file',['path'=>$path]));if(!hash_equals($f['sha256'],hash('sha256',$data)))throw new RuntimeException(t('err_manifest_hash',['path'=>$path]));}
   foreach($m['delete'] as $path)if(!is_string($path)||!update_safe_path($path)||isset($listed[$path]))throw new RuntimeException(t('err_manifest_delete'));
   foreach($m['migrations'] as $migration)if(!is_string($migration)||!preg_match('/^\d{3}_[A-Za-z0-9_-]+\.sql$/',$migration)||!isset($listed['sql/migrations/'.$migration]))throw new RuntimeException(t('err_manifest_migration',['migration'=>(string)$migration]));
@@ -434,7 +434,8 @@ function update_verify_deployed(UpdateApplyContext $ctx, array $m): void
 {
     foreach ($m['files'] as $f) {
         $p = $ctx->root . '/' . $f['path'];
-        if (!is_file($p) || !hash_equals($f['sha256'], hash_file('sha256', $p))) {
+        $actual = is_file($p) ? hash_file('sha256', $p) : false;
+        if ($actual === false || !hash_equals($f['sha256'], $actual)) {
             throw new RuntimeException(t('err_post_integrity', ['path' => $f['path']]));
         }
     }

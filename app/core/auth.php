@@ -1,5 +1,6 @@
 <?php
 declare(strict_types=1);
+require_once __DIR__ . '/typed.php';
 require_once __DIR__ . '/settings_values.php';
 require_once __DIR__ . '/passwords.php';
 require_once __DIR__ . '/license.php'; // v1.4.0-pl6
@@ -19,16 +20,16 @@ function current_user(): ?array {
 function destroy_user_session(bool $expired=false): void {
     $u=current_user();
     if ($u) { try { add_history(null,$expired?'Session expired':'Logout',null,$expired?'Inactivity/absolute timeout':'User logged out'); } catch(Throwable $e) {} }
-    if(!empty($_SESSION['uid']) && session_status()===PHP_SESSION_ACTIVE){try{db()->prepare('DELETE FROM user_sessions WHERE session_hash=?')->execute([hash('sha256',session_id())]);}catch(Throwable $e){}}
+    if(!empty($_SESSION['uid']) && session_status()===PHP_SESSION_ACTIVE){try{db()->prepare('DELETE FROM user_sessions WHERE session_hash=?')->execute([session_id_hash()]);}catch(Throwable $e){}}
     $_SESSION=[];
-    if(ini_get('session.use_cookies')) { $p=session_get_cookie_params(); setcookie(session_name(),'',time()-42000,$p['path'],$p['domain'],$p['secure'],$p['httponly']); }
+    if(ini_get('session.use_cookies')) { $p=session_get_cookie_params(); $sn=session_name(); if($sn!==false) setcookie($sn,'',time()-42000,$p['path'],$p['domain'],$p['secure'],$p['httponly']); }
     if(session_status()===PHP_SESSION_ACTIVE) session_destroy();
 }
 /** the page to return to after signing in, as a relative "index.php?..." link (never another site). */
 function login_return_target(string $raw): string {
     if ($raw === '' || strlen($raw) > 500 || !preg_match('#^index\.php(\?[A-Za-z0-9_\-.%=&+]*)?$#D', $raw)) return 'index.php';
     parse_str((string)parse_url($raw, PHP_URL_QUERY), $q);
-    if (in_array((string)($q['p'] ?? ''), ['session-status', 'keepalive', 'csrf-token', 'loading-data', 'logout'], true) || isset($q['auto'])) return 'index.php';
+    if (in_array(is_string($q['p'] ?? null) ? $q['p'] : '', ['session-status', 'keepalive', 'csrf-token', 'loading-data', 'logout'], true) || isset($q['auto'])) return 'index.php';
     return $raw;
 }
 /** "next" parameter for a redirect to the login page, taken from the current GET request. */
@@ -59,14 +60,14 @@ function enforce_session_lifetime(): void {
 /** Registers (or refreshes) this browser session for the user; the single place that writes user_sessions rows. */
 function user_session_register(int $userId, int $version): void {
     db()->prepare('INSERT INTO user_sessions(session_hash,user_id,session_version,created_at,last_seen_at) VALUES(?,?,?,?,UTC_TIMESTAMP()) ON DUPLICATE KEY UPDATE user_id=VALUES(user_id),session_version=VALUES(session_version),last_seen_at=UTC_TIMESTAMP()')
-        ->execute([hash('sha256', session_id()), $userId, $version, gmdate('Y-m-d H:i:s')]);
+        ->execute([session_id_hash(), $userId, $version, gmdate('Y-m-d H:i:s')]);
 }
 function session_global_version(): int { return max(1,(int)setting('maintenance_session_version','1')); }
 function enforce_session_registration(): void {
     if (empty($_SESSION['uid']) || empty($_SESSION['login_at'])) return;
     $u=current_user(); if(!$u) return;
     try {
-    $hash=hash('sha256',session_id()); $version=session_global_version();
+    $hash=session_id_hash(); $version=session_global_version();
     if (empty($_SESSION['session_registered'])) {
         $legacyVersion=(int)($_SESSION['session_version']??0);
         user_session_register((int)$u['id'],$legacyVersion);
@@ -328,7 +329,7 @@ function permission_dependencies(string $perm): array {
 function roles_all(): array {
     // RX-07: role_label() asks for this on every page; read the roles once per request (reset with role_permission_matrix_reset()).
     if (isset($GLOBALS['FN_ROLES_ALL'])) return $GLOBALS['FN_ROLES_ALL'];
-    try { return $GLOBALS['FN_ROLES_ALL'] = db()->query('SELECT `key`,name_en,name_pt,name_nl,is_system FROM roles ORDER BY is_system DESC, name_en')->fetchAll(PDO::FETCH_ASSOC); }
+    try { return $GLOBALS['FN_ROLES_ALL'] = pdo_query(db(), 'SELECT `key`,name_en,name_pt,name_nl,is_system FROM roles ORDER BY is_system DESC, name_en')->fetchAll(PDO::FETCH_ASSOC); }
     catch(Throwable $e) { return [['key'=>'admin','name_en'=>'Admin','name_pt'=>'Administrador','name_nl'=>'Beheerder','is_system'=>1],['key'=>'operator','name_en'=>'Operator','name_pt'=>'Operador','name_nl'=>'Operator','is_system'=>1],['key'=>'viewer','name_en'=>'Viewer','name_pt'=>'Visualizador','name_nl'=>'Kijker','is_system'=>1]]; }
 }
 /** @param array<mixed> $role */

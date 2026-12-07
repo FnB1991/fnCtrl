@@ -33,7 +33,7 @@ if(!$group){
     $scope=implode(',',$shList);
     $pageTitle=t('scan_title_group',['n'=>(string)count($shList)]);
 }
-$activeCarriers=db()->query('SELECT name FROM carriers WHERE active=1 ORDER BY name')->fetchAll(PDO::FETCH_COLUMN);
+$activeCarriers=pdo_query(db(), 'SELECT name FROM carriers WHERE active=1 ORDER BY name')->fetchAll(PDO::FETCH_COLUMN);
 $loadedAtDefault=(new DateTimeImmutable('now',app_timezone()))->format('Y-m-d\TH:i');
 page_header($pageTitle);
 ?>

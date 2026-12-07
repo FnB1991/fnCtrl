@@ -9,7 +9,7 @@ $ago=static function(int $ts)use($now):string{if($ts<=0)return t('health_never')
 $add=static function(string $label,string $state,string $value,string $hint='')use(&$checks):void{$checks[]=compact('label','state','value','hint');};
 // PHP and database
 $add(t('health_php'),version_compare(PHP_VERSION,'8.2.0','>=')?'ok':'error',PHP_VERSION,version_compare(PHP_VERSION,'8.2.0','>=')?'':t('health_php_hint'));
-try{$applied=db()->query('SELECT version FROM schema_migrations')->fetchAll(PDO::FETCH_COLUMN);$pendingMig=array_values(array_filter(array_map('basename',migration_files()),static fn($f)=>!in_array($f,$applied,true)));
+try{$applied=pdo_query(db(), 'SELECT version FROM schema_migrations')->fetchAll(PDO::FETCH_COLUMN);$pendingMig=array_values(array_filter(array_map('basename',migration_files()),static fn($f)=>!in_array($f,$applied,true)));
  $add(t('health_database'),$pendingMig?'warn':'ok',$pendingMig?t('health_migrations_pending',['n'=>(string)count($pendingMig)]):t('health_migrations_none'),$pendingMig?t('health_migrations_hint'):'');
 }catch(Throwable $e){$add(t('health_database'),'error',t('status_unavailable'));}
 // background jobs (cron)

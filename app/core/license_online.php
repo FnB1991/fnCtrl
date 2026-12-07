@@ -1,5 +1,6 @@
 <?php
 declare(strict_types=1);
+require_once __DIR__ . '/typed.php';
 require_once __DIR__ . '/error_report.php';
 /*
  * online licence check against the author's fnAdmin.
@@ -110,7 +111,7 @@ function license_apply_online(array $state, array $online, int $now): array
 
 /**
  * Last verified answer as stored in settings (the "no contact yet" clock starts at the first call).
- * @return array<mixed>
+ * @return array{status:string,lic:string,ok_at:int}
  */
 function license_online_stored(): array
 {
@@ -163,7 +164,7 @@ function license_online_check(bool $force = false, ?string $url = null): string
         $now = time();
         // one check at a time, and not more often than the TTL (atomic claim on license_online_tried_at)
         db()->prepare('INSERT IGNORE INTO settings(setting_key,setting_value) VALUES(?,?)')->execute(['license_online_tried_at', '0']);
-        $lastOk = (int)setting('license_online_ok_at', '0'); $tried = (int)(db()->query("SELECT setting_value FROM settings WHERE setting_key='license_online_tried_at'")->fetchColumn() ?: 0);
+        $lastOk = (int)setting('license_online_ok_at', '0'); $tried = (int)(pdo_query(db(), "SELECT setting_value FROM settings WHERE setting_key='license_online_tried_at'")->fetchColumn() ?: 0);
         $wait = $force ? 10 : ($lastOk >= $tried ? FN_LICENSE_ONLINE_TTL : FN_LICENSE_ONLINE_RETRY);
         $claim = db()->prepare("UPDATE settings SET setting_value=? WHERE setting_key='license_online_tried_at' AND CAST(setting_value AS UNSIGNED) <= ?");
         $claim->execute([(string)$now, (string)($now - $wait)]);

@@ -40,7 +40,7 @@ register_shutdown_function(static function () use ($tmp): void {
     }
     @rmdir($tmp);
 });
-foreach (['sql_statements.php', 'migrations.php', 'locks.php'] as $f) {
+foreach (['sql_statements.php', 'migrations.php', 'locks.php', 'typed.php'] as $f) {
     copy($repo . '/app/core/' . $f, $tmp . '/app/core/' . $f);
     sp_check("copied {$f} is byte-identical to the project file", hash_file('sha256', $repo . '/app/core/' . $f) === hash_file('sha256', $tmp . '/app/core/' . $f));
 }

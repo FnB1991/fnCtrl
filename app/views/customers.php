@@ -13,13 +13,13 @@ if(isset($_GET['export'])){
     require_perm('customers.export');
     header('Content-Type:text/csv; charset=utf-8');
     header('Content-Disposition:attachment; filename="customers-export.csv"');
-    $o=fopen('php://output','w');
+    $o=output_stream();
     fputcsv($o,['ID','Company Name','Street','Postcode - City','Country','ISO','VAT','Status','Verified At','Verified Source']);
     $cols='id,company,street,postcode_city,country,country_iso,active';
     if(db_column_exists('customers','vat_number'))$cols.=',vat_number';
     if(db_column_exists('customers','verified_at'))$cols.=',verified_at';
     if(db_column_exists('customers','verified_source'))$cols.=',verified_source';
-    foreach(db()->query('SELECT '.$cols.' FROM customers ORDER BY company') as $r){
+    foreach(pdo_query(db(), 'SELECT '.$cols.' FROM customers ORDER BY company') as $r){
         $values=[$r['id'],$r['company'],$r['street'],$r['postcode_city'],$r['country'],$r['country_iso'],$r['vat_number']??'',((int)$r['active']===1?'active':'inactive'),$r['verified_at']??'',$r['verified_source']??''];
         fputcsv($o,array_map('csv_safe_cell',$values));
     }
@@ -40,7 +40,7 @@ if($_SERVER['REQUEST_METHOD']==='POST'){
         if($action==='standardize_apply'){
             $sp=$_SESSION['customer_standardize_preview']??null;unset($_SESSION['customer_standardize_preview']);
             if(!is_array($sp)||time()-(int)($sp['created']??0)>1800)throw new RuntimeException(t('cm_bulk_expired'));
-            $n=customer_standardize_apply((array)$sp['rows']);flash('ok',t('cm_bulk_done',['n'=>(string)$n]));redirect(app_url('customers'));
+            $n=customer_standardize_apply(array_values(array_filter(is_array($sp['rows']??null)?$sp['rows']:[],'is_array')));flash('ok',t('cm_bulk_done',['n'=>(string)$n]));redirect(app_url('customers'));
         }
         if($action==='review_cancel'){unset($_SESSION['customer_verification_review']);$verificationReview=null;redirect($returnUrl((int)($_POST['id']??0)));}
         if($action==='save' || $action==='verify'){
@@ -49,7 +49,7 @@ if($_SERVER['REQUEST_METHOD']==='POST'){
             $street=normalize_address_commas(clean_spaces((string)($_POST['street']??'')));
             $postcodeCity=normalize_address_commas(clean_spaces((string)($_POST['postcode_city']??'')));
             $country=clean_spaces((string)($_POST['country']??''));$iso=strtoupper(clean_spaces((string)($_POST['country_iso']??'')));
-            if($iso===''&&$country!=='')$iso=country_iso($country);$vat=strtoupper(preg_replace('/\s+/','',trim((string)($_POST['vat_number']??''))));
+            if($iso===''&&$country!=='')$iso=country_iso($country);$vat=strtoupper(preg_text('/\s+/','',trim((string)($_POST['vat_number']??''))));
             if($company==='')throw new RuntimeException(t('err_company_required'));if($iso!==''&&!preg_match('/^[A-Z]{2}$/',$iso))throw new RuntimeException(t('err_iso'));
             $active=($_POST['active']??'1')==='0'?0:1;$data=compact('company','street','postcodeCity','country','iso','vat','active');
             $inputBefore=['company'=>$company,'street'=>$street,'postcode_city'=>$postcodeCity,'country'=>$country,'country_iso'=>$iso,'vat_number'=>$vat,'active'=>$active];
@@ -109,7 +109,7 @@ if($_SERVER['REQUEST_METHOD']==='POST'){
 }elseif($action==='import_preview'&&isset($_FILES['csv'])&&is_uploaded_file($_FILES['csv']['tmp_name'])){
             if((int)($_FILES['csv']['size']??0)>5242880)throw new RuntimeException(t('err_csv_read'));
             $fh=fopen($_FILES['csv']['tmp_name'],'rb');if(!$fh)throw new RuntimeException(t('err_csv_read'));
-            $head=fgetcsv($fh);$head=array_map(static fn($x)=>strtolower(trim(preg_replace('/^\xEF\xBB\xBF/','',(string)$x))),$head?:[]);
+            $head=fgetcsv($fh);$head=array_map(static fn($x)=>strtolower(trim(preg_text('/^\xEF\xBB\xBF/','',(string)$x))),$head?:[]);
             $hasId=in_array('id',$head,true);$preview=[];$seen=[];$line=1;$counts=['updated'=>0,'created'=>0,'reused'=>0,'errors'=>0];
             while(($row=fgetcsv($fh))!==false){
                 $line++;if(count($row)!==count($head)){$preview[]=['line'=>$line,'errors'=>['Invalid CSV row'],'mode'=>'error'];$counts['errors']++;continue;}
@@ -123,7 +123,7 @@ if($_SERVER['REQUEST_METHOD']==='POST'){
                     'postcode_city'=>normalize_address_commas(clean_spaces((string)($x['postcode_city']??$x['postcode - city']??($before['postcode_city']??'')))),
                     'country'=>clean_spaces((string)($x['country']??($before['country']??''))),
                     'country_iso'=>strtoupper(clean_spaces((string)($x['iso']??$x['country_iso']??($before['country_iso']??'')))),
-                    'vat_number'=>strtoupper(preg_replace('/\s+/','',trim((string)($x['vat']??$x['vat_number']??($before['vat_number']??''))))),
+                    'vat_number'=>strtoupper(preg_text('/\s+/','',trim((string)($x['vat']??$x['vat_number']??($before['vat_number']??''))))),
                     'active'=>array_key_exists('status',$x)?(in_array(strtolower((string)$x['status']),['0','inactive','false','no'],true)?0:1):(int)($before['active']??1),
                     'verified_at'=>trim((string)($x['verified at']??$x['verified_at']??($before['verified_at']??''))),
                     'verified_source'=>trim((string)($x['verified source']??$x['verified_source']??($before['verified_source']??'')))
@@ -146,13 +146,13 @@ if($_SERVER['REQUEST_METHOD']==='POST'){
             try{
                 $counts=['updated'=>0,'created'=>0,'reused'=>0,'errors'=>0];foreach($preview['rows'] as $item){
                     if(!empty($item['errors'])){$counts['errors']++;continue;}
-                    $id=(int)($item['id']??0);$data=$item['after'];if(($item['mode']??'update')==='update'&&empty($item['diffs']))continue;if(($item['mode']??'')==='reuse'){$counts['reused']++;continue;}$beforeQ=$pdo->prepare('SELECT * FROM customers WHERE id=? FOR UPDATE');$beforeQ->execute([$id]);$before=$beforeQ->fetch(PDO::FETCH_ASSOC);
+                    $id=(int)($item['id']??0);$data=$item['after'];if(($item['mode']??'update')==='update'&&empty($item['diffs']))continue;if(($item['mode']??'')==='reuse'){$counts['reused']++;continue;}$beforeQ=$pdo->prepare('SELECT * FROM customers WHERE id=? FOR UPDATE');$beforeQ->execute([$id]);$before=$beforeQ->fetch(PDO::FETCH_ASSOC)?:null;
                     if(($item['mode']??'update')==='update'&&!$before){$counts['errors']++;continue;}
-                    if(($item['mode']??'')==='create'){$cols=['company','street','postcode_city','country','country_iso','active'];$vals=[$data['company'],$data['street'],$data['postcode_city'],$data['country'],$data['country_iso'],(int)($data['active']??1)];if(db_column_exists('customers','vat_number')&&isset($item['present']['vat_number'])){$cols[]='vat_number';$vals[]=$data['vat_number']??'';}if(db_column_exists('customers','verified_at')&&isset($item['present']['verified_at'])){$cols[]='verified_at';$vals[]=(($data['verified_at']??'')!=='')?$data['verified_at']:null;}if(db_column_exists('customers','verified_source')&&isset($item['present']['verified_source'])){$cols[]='verified_source';$vals[]=(($data['verified_source']??'')!=='')?$data['verified_source']:null;}if(db_column_exists('customers','identity_key')){$cols[]='identity_key';$vals[]=customer_identity_key($data);}$pdo->prepare('INSERT INTO customers('.implode(',',$cols).') VALUES('.implode(',',array_fill(0,count($cols),'?')).')')->execute($vals);$id=(int)$pdo->lastInsertId();$aq=$pdo->prepare('SELECT * FROM customers WHERE id=?');$aq->execute([$id]);$after=$aq->fetch(PDO::FETCH_ASSOC);audit_party_change('customer',$id,null,$after,'Customer created',null,'CSV import','import');customer_record_auto_normalization($id,$item['raw']??$data,$data,'import');foreach($item['warnings']??[] as $warning)customer_review_enqueue($id,$warning,$data,[]);if(setting('customer_auto_reuse','1')==='1')foreach(customer_quality_find_suspects($data,$id) as $suspect)customer_review_enqueue($id,'duplicate_suspect',$data,$suspect,(int)$suspect['id']);$counts['created']++;continue;}
+                    if(($item['mode']??'')==='create'){$cols=['company','street','postcode_city','country','country_iso','active'];$vals=[$data['company'],$data['street'],$data['postcode_city'],$data['country'],$data['country_iso'],(int)($data['active']??1)];if(db_column_exists('customers','vat_number')&&isset($item['present']['vat_number'])){$cols[]='vat_number';$vals[]=$data['vat_number']??'';}if(db_column_exists('customers','verified_at')&&isset($item['present']['verified_at'])){$cols[]='verified_at';$vals[]=(($data['verified_at']??'')!=='')?$data['verified_at']:null;}if(db_column_exists('customers','verified_source')&&isset($item['present']['verified_source'])){$cols[]='verified_source';$vals[]=(($data['verified_source']??'')!=='')?$data['verified_source']:null;}if(db_column_exists('customers','identity_key')){$cols[]='identity_key';$vals[]=customer_identity_key($data);}$pdo->prepare('INSERT INTO customers('.implode(',',$cols).') VALUES('.implode(',',array_fill(0,count($cols),'?')).')')->execute($vals);$id=(int)$pdo->lastInsertId();$aq=$pdo->prepare('SELECT * FROM customers WHERE id=?');$aq->execute([$id]);$after=$aq->fetch(PDO::FETCH_ASSOC)?:null;audit_party_change('customer',$id,null,$after,'Customer created',null,'CSV import','import');customer_record_auto_normalization($id,$item['raw']??$data,$data,'import');foreach($item['warnings']??[] as $warning)customer_review_enqueue($id,$warning,$data,[]);if(setting('customer_auto_reuse','1')==='1')foreach(customer_quality_find_suspects($data,$id) as $suspect)customer_review_enqueue($id,'duplicate_suspect',$data,$suspect,(int)$suspect['id']);$counts['created']++;continue;}
                     $cols=[];$vals=[];foreach(($item['diffs']??[]) as $field=>$diff){if(!db_column_exists('customers',$field))continue;$cols[]=$field.'=?';$vals[]=$diff['after'];}if(!$cols)continue;
-                    if(db_column_exists('customers','identity_key')&&array_intersect(array_keys($item['diffs']??[]),['company','street','postcode_city','country_iso'])){$cols[]='identity_key=?';$vals[]=customer_identity_key(array_merge($before,$data));}
+                    if(db_column_exists('customers','identity_key')&&array_intersect(array_keys($item['diffs']??[]),['company','street','postcode_city','country_iso'])){$cols[]='identity_key=?';$vals[]=customer_identity_key(array_merge($before??[],$data));}
                     $pdo->prepare('UPDATE customers SET '.implode(',',$cols).' WHERE id=?')->execute([...$vals,$id]);
-                    $afterQ=$pdo->prepare('SELECT * FROM customers WHERE id=?');$afterQ->execute([$id]);$after=$afterQ->fetch(PDO::FETCH_ASSOC);
+                    $afterQ=$pdo->prepare('SELECT * FROM customers WHERE id=?');$afterQ->execute([$id]);$after=$afterQ->fetch(PDO::FETCH_ASSOC)?:null;
                     audit_party_change('customer',$id,$before,$after,'Customer updated',null,'CSV import','import');customer_record_auto_normalization($id,$item['raw']??$data,$data,'import');$counts['updated']++;
                     foreach($item['warnings'] as $warning)customer_review_enqueue($id,$warning,$data,[]);
                 }
@@ -172,7 +172,7 @@ $editId=(int)($_GET['edit']??0);
 $editRow=null;
 if($editId){$qedit=db()->prepare('SELECT * FROM customers WHERE id=?');$qedit->execute([$editId]);$editRow=$qedit->fetch();}
 if($verificationReview){$editId=(int)($verificationReview['id']??0);$vd=$verificationReview['data'];$editRow=['company'=>$vd['company'],'street'=>$vd['street'],'postcode_city'=>$vd['postcodeCity'],'country'=>$vd['country'],'country_iso'=>$vd['iso'],'vat_number'=>$vd['vat'],'active'=>$vd['active']];}
-if(function_exists('db_column_exists')&&db_column_exists('customers','identity_key')){try{$pending=(int)db()->query('SELECT COUNT(*) FROM customers WHERE identity_key IS NULL OR identity_key=\'\'')->fetchColumn();if($pending>0){$batch=customer_quality_rebuild_keys(200);}}catch(Throwable $e){error_log('[fnControl][customer-key-rebuild] '.$e->getMessage());}}
+if(function_exists('db_column_exists')&&db_column_exists('customers','identity_key')){try{$pending=(int)pdo_query(db(), 'SELECT COUNT(*) FROM customers WHERE identity_key IS NULL OR identity_key=\'\'')->fetchColumn();if($pending>0){$batch=customer_quality_rebuild_keys(200);}}catch(Throwable $e){error_log('[fnControl][customer-key-rebuild] '.$e->getMessage());}}
 $term=trim((string)($_GET['q']??''));
 $activeFilter=(string)($_GET['active']??'1');
 $page=max(1,(int)($_GET['page']??1));$perPage=25;
@@ -180,12 +180,12 @@ $where=' WHERE (company LIKE ? OR street LIKE ? OR postcode_city LIKE ? OR count
 $like='%'.$term.'%';$params=[$like,$like,$like,$like,$like];if(function_exists('db_column_exists')&&db_column_exists('customers','vat_number'))$params[]=$like;
 if(in_array($activeFilter,['1','0'],true)){$where.=' AND active=?';$params[]=(int)$activeFilter;}
 $countQ=db()->prepare('SELECT COUNT(*) FROM customers'.$where);$countQ->execute($params);$total=(int)$countQ->fetchColumn();
-$qualityTotals=['active_count'=>0,'inactive_count'=>0];$reviewCount=0;try{$qualityTotals=db()->query("SELECT SUM(active=1) active_count,SUM(active=0) inactive_count FROM customers")->fetch(PDO::FETCH_ASSOC)?:$qualityTotals;$reviewCount=(int)db()->query("SELECT COUNT(*) FROM customer_review_items WHERE status='open'")->fetchColumn();}catch(Throwable $e){error_log('[fnControl][customer-quality-summary] '.$e->getMessage());}
+$qualityTotals=['active_count'=>0,'inactive_count'=>0];$reviewCount=0;try{$qualityTotals=pdo_query(db(), "SELECT SUM(active=1) active_count,SUM(active=0) inactive_count FROM customers")->fetch(PDO::FETCH_ASSOC)?:$qualityTotals;$reviewCount=(int)pdo_query(db(), "SELECT COUNT(*) FROM customer_review_items WHERE status='open'")->fetchColumn();}catch(Throwable $e){error_log('[fnControl][customer-quality-summary] '.$e->getMessage());}
 
 $pages=max(1,(int)ceil($total/$perPage));$page=min($page,$pages);$offset=($page-1)*$perPage;
 $st=db()->prepare('SELECT * FROM customers'.$where.' ORDER BY company,id LIMIT '.$perPage.' OFFSET '.$offset);$st->execute($params);$rows=$st->fetchAll();
 page_header(t('customers'));
-if(($u['role']??'')==='admin'&&is_admin_role_user($u)){$openReviews=0; /* admins only */try{$openReviews=(int)db()->query("SELECT COUNT(*) FROM customer_review_items WHERE status='open'")->fetchColumn();}catch(Throwable $e){$openReviews=0;}
+if(($u['role']??'')==='admin'&&is_admin_role_user($u)){$openReviews=0; /* admins only */try{$openReviews=(int)pdo_query(db(), "SELECT COUNT(*) FROM customer_review_items WHERE status='open'")->fetchColumn();}catch(Throwable $e){$openReviews=0;}
  echo '<p class="customers-review-link"><a class="btn btn-secondary" href="'.h(app_url('customers-review')).'">'.(function_exists('nav_icon')?'<span class="ico" aria-hidden="true">'.nav_icon('clipboard-check').'</span> ':'').h(t('customer_review_title')).($openReviews>0?' <span class="count-badge">'.h(t('customer_review_open_count',['count'=>(string)$openReviews])).'</span>':'').'</a></p>';}
 ?>
 <?php if($verificationReview):$vd=$verificationReview['data'];$vv=$verificationReview['verification'];$reviewFields=['company'=>['company','company'],'street'=>['street','street'],'postcode_city'=>['postcode_city','postcodeCity'],'country'=>['country','country'],'country_iso'=>['iso_code','iso']];?><section class="card verification-review" id="verification-review" tabindex="-1"><h2><?=h(t('customer_verify_review'))?></h2><p><?=h(t('customer_verify_choose'))?></p><?php if(!empty($vv['message'])):?><p class="alert warn"><?=h($vv['message'])?></p><?php endif;?><div class="verification-columns"><div><h3><?=h(t('customer_typed'))?></h3><?php foreach($reviewFields as $key=>[$label,$dataKey]):$isDiff=isset($vv['differences'][$key]);?><p class="verification-field <?= $isDiff?'verification-different':'verification-same' ?>"><small><?=h(t($label))?></small><br><?=h((string)($vd[$dataKey]??''))?></p><?php endforeach;?></div><div><h3><?=h(t('customer_found'))?></h3><?php foreach($reviewFields as $key=>[$label,$dataKey]):$isDiff=isset($vv['differences'][$key]);?><p class="verification-field <?= $isDiff?'verification-different':'verification-same' ?>"><small><?=h(t($label))?></small><br><?=h((string)($vv['suggestion'][$key]??''))?></p><?php endforeach;?></div></div><form method="post" action="index.php?p=customers" class="actions"><?=csrf_field()?><?=$returnHidden?><input type="hidden" name="action" value="save"><input type="hidden" name="id" value="<?=h((string)($verificationReview['id']??0))?>"><?php foreach(['company','street','country','active'] as $f):?><input type="hidden" name="<?=h($f)?>" value="<?=h((string)($vd[$f]??($f==='active'?1:'')))?>"><?php endforeach;?><input type="hidden" name="postcode_city" value="<?=h((string)$vd['postcodeCity'])?>"><input type="hidden" name="country_iso" value="<?=h((string)$vd['iso'])?>"><input type="hidden" name="vat_number" value="<?=h((string)$vd['vat'])?>"><button name="verify_choice" value="suggestion" class="primary" data-review-use-suggestion><?=h(t('customer_use_suggestion'))?></button><button name="verify_choice" value="manual" class="btn-secondary"><?=h(t('customer_keep_mine'))?></button><button type="submit" formnovalidate formaction="<?=h(app_url('customers'))?>" name="action" value="review_cancel" class="btn btn-secondary"><?=h(t('cancel'))?></button><a class="btn btn-secondary" href="<?=h(app_url('customers',['edit'=>(int)($verificationReview['id']??0)]))?>"><?=h(t('customer_edit'))?></a></form></section><?php endif;?>

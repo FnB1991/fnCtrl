@@ -1,5 +1,6 @@
 <?php
 declare(strict_types=1);
+require_once __DIR__ . '/typed.php';
 require_once __DIR__ . '/timezone.php';
 /*
  * configurable reference format and shipment numbering.
@@ -22,7 +23,7 @@ require_once __DIR__ . '/timezone.php';
 
 /**
  * The free configuration of a new installation until the admin gives examples.
- * @return array<mixed>
+ * @return array{mode:string,segments:list<array<mixed>>,extra:bool,examples:list<string>,legacy:bool}
  */
 function ref_config_free(): array
 {
@@ -49,14 +50,14 @@ function ref_segments_valid($segments): bool
     return true;
 }
 
-/** @return array{mode:string,segments:list<array<string,mixed>>,extra:bool,examples:list<string>,legacy:bool} */
+/** @return array{mode:string,segments:list<array<mixed>>,extra:bool,examples:list<string>,legacy:bool} */
 function ref_config(): array
 {
     $raw = setting('ref_config', '');
     if ($raw === '') return ref_config_learn_once();
     $c = json_decode($raw, true);
     if (!is_array($c) || !ref_segments_valid($c['segments'] ?? null)) return ref_config_free();
-    $segments = array_values($c['segments']);
+    $segments = array_values(array_filter((array)$c['segments'], 'is_array')); // validated above: every segment is an array
     $mode = ($c['mode'] ?? '') === 'reference' && ref_can_build_sh($segments) ? 'reference' : 'sequential';
     $examples = array_values(array_filter(array_map('strval', is_array($c['examples'] ?? null) ? $c['examples'] : []), static fn(string $e): bool => $e !== ''));
     return ['mode' => $mode, 'segments' => $segments, 'extra' => !empty($c['extra']), 'examples' => array_slice($examples, 0, 3), 'legacy' => false];
@@ -67,7 +68,7 @@ function ref_config(): array
  * data: the 3 most recent FIRST references the old code classified as main references (ref_type 'crn', position 1).
  * The counter keeps the old open length (1 or more digits), so the learned rules accept exactly what was accepted
  * before. No such references (or nothing learnable) = free references. The result is saved and recorded in the history.
- * @return array{mode:string,segments:list<array<string,mixed>>,extra:bool,examples:list<string>,legacy:bool}
+ * @return array{mode:string,segments:list<array<mixed>>,extra:bool,examples:list<string>,legacy:bool}
  */
 function ref_config_learn_once(): array
 {
@@ -76,7 +77,7 @@ function ref_config_learn_once(): array
     try {
         // first references of shipments numbered automatically: the old code built their SH from them, so they followed
         // the full rule (valid month included)
-        $rows = db()->query("SELECT r.ref_value FROM shipment_refs r JOIN shipments s ON s.sh=r.sh WHERE r.ref_type='crn' AND r.position=1 AND s.sh_mode='auto' ORDER BY r.id DESC LIMIT 60")->fetchAll(PDO::FETCH_COLUMN);
+        $rows = pdo_query(db(), "SELECT r.ref_value FROM shipment_refs r JOIN shipments s ON s.sh=r.sh WHERE r.ref_type='crn' AND r.position=1 AND s.sh_mode='auto' ORDER BY r.id DESC LIMIT 60")->fetchAll(PDO::FETCH_COLUMN);
     } catch (Throwable $e) {
         return $cfg; // no tables (yet): free for this request, learn again on the next one
     }
@@ -108,7 +109,7 @@ function ref_config_learn_once(): array
  * format an admin saved meanwhile, and two parallel requests cannot both write). The history event is written in the
  * same transaction, only by the request that actually inserted. Returns the stored format when another request or an
  * admin was first, or null when this request's format was stored (or nothing could be stored: use it for this request).
- * @return array{mode:string,segments:list<array<string,mixed>>,extra:bool,examples:list<string>,legacy:bool}|null
+ * @return array{mode:string,segments:list<array<mixed>>,extra:bool,examples:list<string>,legacy:bool}|null
  */
 function ref_config_first_save(string $json, string $details): ?array
 {
@@ -266,7 +267,7 @@ function sh_sequence_next(PDO $pdo, string $marker): string
 /**
  * Learns the pattern from 3 example references.
  * @param list<string> $examples
- * @return array{ok:bool,error?:string,segments?:list<array<string,mixed>>,can_reference?:bool,normalized?:list<string>}
+ * @return array{ok:false,error:string}|array{ok:true,segments:list<array<mixed>>,can_reference:bool,normalized:list<string>}
  */
 function ref_infer(array $examples, ?int $currentYear = null): array
 {

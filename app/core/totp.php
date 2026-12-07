@@ -1,10 +1,11 @@
 <?php
 declare(strict_types=1);
+require_once __DIR__ . '/typed.php';
 
 function totp_base32_encode(string $data): string {
     $alphabet='ABCDEFGHIJKLMNOPQRSTUVWXYZ234567'; $bits='';
     foreach(str_split($data) as $ch) $bits.=str_pad(decbin(ord($ch)),8,'0',STR_PAD_LEFT);
-    $out=''; foreach(str_split($bits,5) as $chunk) { if(strlen($chunk)<5)$chunk=str_pad($chunk,5,'0'); $out.=$alphabet[bindec($chunk)]; }
+    $out=''; foreach(str_split($bits,5) as $chunk) { if(strlen($chunk)<5)$chunk=str_pad($chunk,5,'0'); $out.=alphabet_char($alphabet,bits_to_int($chunk)); }
     return $out;
 }
 function totp_base32_decode(string $value): string {
@@ -12,7 +13,7 @@ function totp_base32_decode(string $value): string {
     $value=rtrim($value,'='); if($value==='' || !preg_match('/^[A-Z2-7]+$/',$value)) throw new InvalidArgumentException('Invalid Base32 secret.');
     $alphabet='ABCDEFGHIJKLMNOPQRSTUVWXYZ234567'; $bits='';
     foreach(str_split($value) as $ch) { $n=strpos($alphabet,$ch); if($n===false)throw new InvalidArgumentException('Invalid Base32 secret.'); $bits.=str_pad(decbin($n),5,'0',STR_PAD_LEFT); }
-    $out=''; foreach(str_split($bits,8) as $chunk) if(strlen($chunk)===8)$out.=chr(bindec($chunk));
+    $out=''; foreach(str_split($bits,8) as $chunk) if(strlen($chunk)===8)$out.=chr(bits_to_int($chunk));
     if($out==='')throw new InvalidArgumentException('Invalid Base32 secret.'); return $out;
 }
 function totp_generate_secret(): string { return totp_base32_encode(random_bytes(20)); }
@@ -35,7 +36,7 @@ function totp_secret_key_path(): string {
     return dirname(__DIR__,2).'/storage/secrets/totp.key';
 }
 /** True when some user still has a 2FA secret encrypted with the key (so a missing key must not be replaced). */
-function totp_secrets_exist(): bool { try { return (int)db()->query('SELECT COUNT(*) FROM users WHERE totp_secret_enc IS NOT NULL')->fetchColumn()>0; } catch(Throwable $e) { return false; } }
+function totp_secrets_exist(): bool { try { return (int)pdo_query(db(), 'SELECT COUNT(*) FROM users WHERE totp_secret_enc IS NOT NULL')->fetchColumn()>0; } catch(Throwable $e) { return false; } }
 function totp_key_missing_record(): void {
     try { if(setting('totp_key_missing_reported','')==='')add_history(null,'2FA key missing',null,'storage/secrets/totp.key',null,'Restore storage/secrets/totp.key from the backup, or run php bin/fncontrol-2fa-reset.php <login> for each user','system'); save_setting('totp_key_missing_reported',gmdate('c')); } catch(Throwable $e) {}
 }
@@ -169,6 +170,7 @@ function totp_qr_png_data_uri(string $payload): string {
         }
     }
     $chunk=static function(string $type,string $data):string{return pack('N',strlen($data)).$type.$data.pack('N',crc32($type.$data));};
-    $png="\x89PNG\r\n\x1a\n".$chunk('IHDR',pack('NNCCCCC',$pixels,$pixels,8,0,0,0,0)).$chunk('IDAT',gzcompress($raw,9)).$chunk('IEND','');
+    $idat=gzcompress($raw,9); if($idat===false) throw new RuntimeException('QR image compression failed');
+    $png="\x89PNG\r\n\x1a\n".$chunk('IHDR',pack('NNCCCCC',$pixels,$pixels,8,0,0,0,0)).$chunk('IDAT',$idat).$chunk('IEND','');
     return 'data:image/png;base64,'.base64_encode($png);
 }

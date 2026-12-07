@@ -1,5 +1,6 @@
 <?php
 declare(strict_types=1);
+require_once __DIR__ . '/typed.php';
 require_once __DIR__ . '/locks.php';
 require_once __DIR__ . '/errors.php';
 require_once __DIR__ . '/timezone.php';
@@ -41,7 +42,7 @@ function license_install_code(): string
     if (preg_match('/^FNC(-[0-9A-HJKMNP-TV-Z]{4}){4}$/', $code)) return $code;
     $alphabet = '0123456789ABCDEFGHJKMNPQRSTVWXYZ'; // Crockford base32: no I, L, O, U
     $bytes = random_bytes(10); $bits = ''; foreach (str_split($bytes) as $c) $bits .= str_pad(decbin(ord($c)), 8, '0', STR_PAD_LEFT);
-    $chars = ''; foreach (str_split($bits, 5) as $chunk) $chars .= $alphabet[bindec($chunk)];
+    $chars = ''; foreach (str_split($bits, 5) as $chunk) $chars .= alphabet_char($alphabet, bits_to_int($chunk));
     $new = 'FNC-' . implode('-', str_split($chars, 4));
     db()->prepare('INSERT IGNORE INTO settings(setting_key,setting_value) VALUES(?,?)')->execute(['install_id', $new]);
     $st = db()->prepare('SELECT setting_value FROM settings WHERE setting_key=?'); $st->execute(['install_id']);
@@ -209,7 +210,7 @@ function license_perm_allowed(string $perm): bool
 }
 
 /** Active users (admins included) against the licence limit. */
-function license_active_users(PDO $pdo): int { return (int)$pdo->query('SELECT COUNT(*) FROM users WHERE active=1 AND deleted_at IS NULL')->fetchColumn(); }
+function license_active_users(PDO $pdo): int { return (int)pdo_query($pdo, 'SELECT COUNT(*) FROM users WHERE active=1 AND deleted_at IS NULL')->fetchColumn(); }
 function license_assert_user_slot(PDO $pdo): void
 {
     $s = license_state();

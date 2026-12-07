@@ -1,5 +1,6 @@
 <?php
 declare(strict_types=1);
+require_once __DIR__ . '/typed.php';
 require_once __DIR__ . '/authz.php';
 require_once __DIR__ . '/settings_values.php';
 
@@ -155,7 +156,7 @@ function render_labels_pdf(array $s, array $palletCodes, bool $isSample = false)
             label_pdf_text($pdf, 43, 88, strtoupper(qty_label((int)($s['ctn'] ?? 0),'en')), 15, true, 'L', 36);
             $avg = (float)($s['gross_kg'] ?? 0) / $n;
             label_pdf_text($pdf, 82, 88, '~ ' . number_format($avg, 0, '.', '') . ' kg', 15, true, 'L', 39);
-            label_pdf_text($pdf, 126, 88, date('d-m-Y', strtotime((string)($s['cmr_date'] ?? 'now'))), 12, true, 'L', 22);
+            label_pdf_text($pdf, 126, 88, date_text('d-m-Y', (string)($s['cmr_date'] ?? 'now')), 12, true, 'L', 22);
             $pdf->Line(4, 93, 148, 93);
             $footer = $amazon ? 'AMAZON ORDER · apply the Amazon pallet label as well' : ((string)($s['goods'] ?? '') . ' · Keep dry!');
             label_pdf_text($pdf, 5, 100, $footer, 10, true, 'C', 142);

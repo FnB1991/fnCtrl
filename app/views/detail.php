@@ -17,7 +17,7 @@ foreach($detailFields as [$k,$labelKey]):
  // optional planned transport details are listed only when they were filled in
  if(in_array($k,['planned_pickup_date','planned_driver_name','planned_truck_plate','planned_trailer_plate'],true)&&empty($s[$k]))continue;
  $raw=$s[$k]??'';
- if($k==='ctn')$value=qty_label((int)$raw);elseif(in_array($k,['printed_at','loaded_at','loaded_recorded_at'],true))$value=fmt_local($raw?:null);elseif($k==='planned_pickup_date')$value=date('d-m-Y',strtotime((string)$raw));elseif($k==='cmr_date')$value=$raw?date('d-m-Y',strtotime((string)$raw)):'—';elseif($k==='planned_carrier'&&trim((string)$raw)==='')$value=t('to_define');elseif($k==='country')$value=country_display_name((string)$raw,(string)($s['country_iso']??''));else $value=(string)$raw;
+ if($k==='ctn')$value=qty_label((int)$raw);elseif(in_array($k,['printed_at','loaded_at','loaded_recorded_at'],true))$value=fmt_local($raw?:null);elseif($k==='planned_pickup_date')$value=date_text('d-m-Y',(string)$raw);elseif($k==='cmr_date')$value=$raw?date_text('d-m-Y',(string)$raw):'—';elseif($k==='planned_carrier'&&trim((string)$raw)==='')$value=t('to_define');elseif($k==='country')$value=country_display_name((string)$raw,(string)($s['country_iso']??''));else $value=(string)$raw;
  if($value==='')$value='—';
  $recordedKey=$k==='printed_by'?'printed_recorded_by':($k==='loaded_by'?'loaded_recorded_by':'');
  $recorded=$recordedKey!==''?($s[$recordedKey]??''):'';

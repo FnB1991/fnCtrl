@@ -65,16 +65,17 @@ $paginationParams=['q'=>$q,'status'=>$status,'period'=>$period,'date_field'=>$da
 $sql.=' GROUP BY s.sh ORDER BY s.printed_at DESC';
 if(!$exporting)$sql.=' LIMIT '.$perPage.' OFFSET '.(($pageNumber-1)*$perPage);
 if($exporting)require_perm('shipments.export');
-$st=db()->prepare($sql);$st->execute($args);$rows=$exporting?$st:$st->fetchAll();
+$st=db()->prepare($sql);$st->execute($args);
 if($exporting){
  header('Content-Type:text/csv; charset=utf-8');header('Content-Disposition:attachment; filename="shipments-export.csv"');
- $out=fopen('php://output','w');fputcsv($out,['SH',t('th_customer'),'CRN',t('th_cmr'),t('th_loading'),t('th_pallets'),t('qty'),t('loading_carrier'),t('th_date'),t('loaded_at')]);
- foreach($rows as $r){$carrier=$r['loading_status']==='Loaded'&&trim((string)($r['loaded_carrier']??''))!==''?$r['loaded_carrier']:($r['planned_carrier']?:t('to_define'));
+ $out=output_stream();fputcsv($out,['SH',t('th_customer'),'CRN',t('th_cmr'),t('th_loading'),t('th_pallets'),t('qty'),t('loading_carrier'),t('th_date'),t('loaded_at')]);
+ foreach($st as $r){$carrier=$r['loading_status']==='Loaded'&&trim((string)($r['loaded_carrier']??''))!==''?$r['loaded_carrier']:($r['planned_carrier']?:t('to_define'));
   $values=[$r['sh'],$r['company'],$r['crns'],t('status_'.strtolower($r['cmr_status'])),t('status_'.strtolower($r['loading_status'])),(string)$r['pallets'],qty_label((int)$r['ctn']),$carrier,(string)$r['cmr_date'],fmt_local($r['loaded_at']??null)];
   fputcsv($out,array_map('csv_safe_cell',$values));
  }
  exit;
 }
+$rows=$st->fetchAll();
 page_header(t('shipments'));
 ?><form class="searchbar" id="shipments-filterbar" method="get" action="index.php"><input type="hidden" name="p" value="shipments"><input type="hidden" name="page" value="1"><?php if($period!==''):?><input type="hidden" name="period" value="<?=h($period)?>"><?php endif;?>
 <label class="f-q"><?=h(t('search'))?><input id="shipment-search" name="q" value="<?=h($q)?>" placeholder="<?=h(t('shipment_search_placeholder'))?>"></label>

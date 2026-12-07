@@ -12,7 +12,7 @@ require_once $root . '/app/core/helpers.php';
 $GLOBALS['T'] = [];
 
 $checks = [];
-$checks['protected_user_logins is stored in settings as JSON and normalized'] = str_contains($helpers, "setting('protected_user_logins', '[]')") && str_contains($helpers, 'json_encode($clean, JSON_UNESCAPED_SLASHES)');
+$checks['protected_user_logins is stored in settings as JSON and normalized'] = str_contains($helpers, "setting('protected_user_logins', '[]')") && str_contains($helpers, 'json_text($clean, JSON_UNESCAPED_SLASHES)');
 $checks['protected_user_logins is not in Settings POST whitelist'] = !str_contains($settings, "'protected_user_logins'") && str_contains($settings, 'foreach($keys as $k)');
 $checks['CLI implements --list, add login and --remove login'] = str_contains($cli, "=== '--list'") && str_contains($cli, "=== '--remove'") && str_contains($cli, "Protected account added:");
 $checks['CLI changes are written to History with source cli'] = str_contains($cli, "'Protected user removed'") && str_contains($cli, "'Protected user added'") && str_contains($cli, "'cli'");

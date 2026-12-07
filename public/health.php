@@ -16,7 +16,8 @@ try {
     if (is_file($configFile)) {
         $GLOBALS['CONFIG'] = require $configFile;
         require_once dirname(__DIR__) . '/app/core/db.php';
-        $ok = (int)db()->query('SELECT 1')->fetchColumn() === 1;
+        require_once dirname(__DIR__) . '/app/core/typed.php';
+        $ok = (int)pdo_query(db(), 'SELECT 1')->fetchColumn() === 1;
     }
 } catch (Throwable $e) {
     error_log('[fnControl][health] ' . $e->getMessage());

@@ -146,7 +146,7 @@ check('a generated password must always be changed, even if the answers say othe
 $cli = (string)file_get_contents($root . '/bin/fncontrol-install.php');
 check('command accepts --answers and --json', str_contains($cli, "'answers:', 'json'"));
 check('answers file read before any question or database access', strpos($cli, 'install_read_answers(') < strpos($cli, '$in = $answers !== null'));
-check('answers file deleted even when the command refuses to run as root', str_contains($cli, "if (isset(\$opts['answers']) && is_file((string)\$opts['answers']) && !is_link((string)\$opts['answers'])) @unlink((string)\$opts['answers']);"));
+check('answers file deleted even when the command refuses to run as root', str_contains($cli, "if (isset(\$opts['answers']) && is_file(\$option('answers')) && !is_link(\$option('answers'))) @unlink(\$option('answers'));"));
 check('JSON result never carries a chosen password (only the generated one, empty otherwise)', str_contains($cli, "'admin_password' => \$result['admin_password']") && str_contains((string)file_get_contents($root . '/app/core/install.php'), "'admin_password' => \$chosen ? '' : \$password"));
 check('licence failure is reported, never fatal', str_contains($cli, "\$licenseResult['ok'] = \$licErr === '';") && !preg_match('/licErr[^;]*\$fail/', $cli));
 foreach (['en', 'pt', 'nl'] as $l) {

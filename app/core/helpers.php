@@ -1,5 +1,6 @@
 <?php
 declare(strict_types=1);
+require_once __DIR__ . '/typed.php';
 require_once __DIR__ . '/settings_values.php';
 require_once __DIR__ . '/timezone.php';
 require_once __DIR__ . '/product.php';
@@ -28,7 +29,7 @@ function db_column_exists(string $table, string $column): bool {
  * @return array<mixed>
  */
 function active_responsibility_users(): array {
-    return db()->query("SELECT login,display_name FROM users WHERE active=1 AND deleted_at IS NULL ORDER BY display_name,login")->fetchAll(PDO::FETCH_ASSOC);
+    return pdo_query(db(), "SELECT login,display_name FROM users WHERE active=1 AND deleted_at IS NULL ORDER BY display_name,login")->fetchAll(PDO::FETCH_ASSOC);
 }
 
 /**
@@ -147,7 +148,7 @@ function flash(string $type, string $message): void { $_SESSION['_flash'][] = [$
 function flashes(): array { $x = $_SESSION['_flash'] ?? []; unset($_SESSION['_flash']); return $x; }
 function setting(string $key, string $default = ''): string {
     // the cache is kept only once the whole table was read: a failed read is not remembered as "no settings"
-    if (!isset($GLOBALS['_settings_cache'])) { $all = []; foreach (db()->query('SELECT setting_key, setting_value FROM settings') as $r) $all[$r['setting_key']] = $r['setting_value']; $GLOBALS['_settings_cache'] = $all; }
+    if (!isset($GLOBALS['_settings_cache'])) { $all = []; foreach (pdo_query(db(), 'SELECT setting_key, setting_value FROM settings') as $r) $all[$r['setting_key']] = $r['setting_value']; $GLOBALS['_settings_cache'] = $all; }
     return (string)($GLOBALS['_settings_cache'][$key] ?? $default);
 }
 function save_setting(string $key, string $value): void {
@@ -192,7 +193,7 @@ function save_protected_user_logins(array $logins): void {
     }
     $clean = array_values($clean);
     sort($clean, SORT_STRING);
-    save_setting('protected_user_logins', json_encode($clean, JSON_UNESCAPED_SLASHES));
+    save_setting('protected_user_logins', json_text($clean, JSON_UNESCAPED_SLASHES));
 }
 function replace_protected_user_login(string $oldLogin, string $newLogin): void {
     if (!is_protected_user_login($oldLogin)) return;
@@ -265,7 +266,7 @@ function country_iso_map(): array {
 }
 function country_iso(string $country): string {
     $map=country_iso_map();
-    return $map[mb_strtolower(trim($country))] ?? strtoupper(substr(preg_replace('/[^A-Za-z]/','',$country),0,2));
+    return $map[mb_strtolower(trim($country))] ?? strtoupper(substr(preg_text('/[^A-Za-z]/','',$country),0,2));
 }
 function country_name_from_iso(string $iso): string {
     $iso=strtoupper(trim($iso));
@@ -488,7 +489,7 @@ function password_problem(string $pw): ?string {
 function parse_csv_rows(string $file): array {
     $rows=[]; $fh=fopen($file,'rb'); if (!$fh) return $rows;
     $headers=fgetcsv($fh); if (!$headers) { fclose($fh); return $rows; }
-    $headers=array_map(fn($x)=>trim(preg_replace('/^\xEF\xBB\xBF/','',(string)$x)), $headers);
+    $headers=array_map(fn($x)=>trim(preg_text('/^\xEF\xBB\xBF/','',(string)$x)), $headers);
     while (($r=fgetcsv($fh)) !== false) { if (count($r)===count($headers)) $rows[]=array_combine($headers,$r); }
     fclose($fh); return $rows;
 }
@@ -499,7 +500,7 @@ function pallet_token(string $code): string {
     $raw=hash_hmac('sha256',$code,$cfg,true);
     $alphabet='ABCDEFGHIJKLMNOPQRSTUVWXYZ234567'; $bits='';
     foreach(str_split($raw) as $byte){$bits.=str_pad(decbin(ord($byte)),8,'0',STR_PAD_LEFT);}
-    $out=''; foreach(str_split($bits,5) as $chunk){if(strlen($chunk)===5){$out.=$alphabet[bindec($chunk)]; if(strlen($out)===6)break;}}
+    $out=''; foreach(str_split($bits,5) as $chunk){if(strlen($chunk)===5){$out.=alphabet_char($alphabet,bits_to_int($chunk)); if(strlen($out)===6)break;}}
     return $out;
 }
 /**

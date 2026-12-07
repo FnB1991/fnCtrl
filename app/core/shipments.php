@@ -1,5 +1,6 @@
 <?php
 declare(strict_types=1);
+require_once __DIR__ . '/typed.php';
 require_once __DIR__ . '/locks.php';
 require_once __DIR__ . '/authz.php';
 require_once __DIR__ . '/settings_values.php';
@@ -121,7 +122,7 @@ function find_matching_customer(array $snapshot, ?PDO $pdo=null): ?int {
         $q=$pdo->prepare('SELECT id FROM customers WHERE active=1 AND identity_key=? ORDER BY id LIMIT 1');
         $q->execute([$key]);$id=$q->fetchColumn();if($id!==false&&$id!==null)return (int)$id;
         // During the 200-row backfill, compare calculated keys for rows not yet populated.
-        $q=$pdo->query("SELECT id,company,street,postcode_city,country_iso FROM customers WHERE active=1 AND (identity_key IS NULL OR identity_key='') ORDER BY id");
+        $q=pdo_query($pdo, "SELECT id,company,street,postcode_city,country_iso FROM customers WHERE active=1 AND (identity_key IS NULL OR identity_key='') ORDER BY id");
         while($r=$q->fetch(PDO::FETCH_ASSOC))if(hash_equals($key,customer_identity_key($r)))return (int)$r['id'];
     }
     $rawStreet=(string)($snapshot['street']??'');$rawPc=(string)($snapshot['postcode_city']??'');
@@ -642,8 +643,9 @@ function cancel_shipment(string $sh,string $reason): void {
     shipment_write_locked(static function (PDO $pdo) use ($sh,$reason): void {
         $q=$pdo->prepare('SELECT * FROM shipments WHERE sh=? FOR UPDATE');$q->execute([$sh]);$s=$q->fetch();
         if(!$s||$s['cmr_status']==='Cancelled')throw new RuntimeException(t('err_cancelled_missing'));
-        if($s['loading_status']==='Loaded'&&(current_user()['role']??'')!=='admin')throw new RuntimeException(t('err_admin_cancel_loaded'));
-        $pdo->prepare('UPDATE shipments SET cmr_status="Cancelled",cancelled_at=UTC_TIMESTAMP(),cancelled_by=?,cancel_reason=? WHERE sh=?')->execute([current_user()['login'],$reason,$sh]);
+        $user=current_user(); if($user===null)throw new RuntimeException(t('session_expired_login'));
+        if($s['loading_status']==='Loaded'&&($user['role']??'')!=='admin')throw new RuntimeException(t('err_admin_cancel_loaded'));
+        $pdo->prepare('UPDATE shipments SET cmr_status="Cancelled",cancelled_at=UTC_TIMESTAMP(),cancelled_by=?,cancel_reason=? WHERE sh=?')->execute([$user['login'],$reason,$sh]);
         add_history($sh,$s['loading_status']==='Loaded'?'Cancelled After Loading':'Cancelled',$s['cmr_status'],'Cancelled',(int)$s['rev'],$reason);
     });
 }

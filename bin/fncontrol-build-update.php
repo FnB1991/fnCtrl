@@ -40,7 +40,9 @@ function fn_build_tree(string $root): array
             if ($rel === rtrim($prefix, '/') || str_starts_with($rel, $prefix)) { $skipped = true; break; }
         }
         if ($skipped || str_starts_with(basename($rel), '.DS_Store')) { continue; }
-        $out[$rel] = hash_file('sha256', $file->getPathname());
+        $hash = hash_file('sha256', $file->getPathname());
+        if ($hash === false) { fwrite(STDERR, "Cannot read $rel\n"); exit(3); }
+        $out[$rel] = $hash;
     }
     ksort($out);
     return $out;

@@ -45,7 +45,7 @@ $sql='SELECT r.*,c.company,c.street,c.postcode_city,c.country_iso,o.company othe
 if($status!=='all'){$sql.=' AND r.status=?';$args[]=$status;}
 if($type!==''){$sql.=' AND r.item_type=?';$args[]=$type;}if($country!==''){$sql.=' AND c.country_iso=?';$args[]=$country;}
 $sql.=' ORDER BY r.created_at DESC,r.id DESC LIMIT 500';$q=db()->prepare($sql);$q->execute($args);$items=$q->fetchAll(PDO::FETCH_ASSOC);
-$open=(int)db()->query("SELECT COUNT(*) FROM customer_review_items WHERE status='open'")->fetchColumn();
+$open=(int)pdo_query(db(), "SELECT COUNT(*) FROM customer_review_items WHERE status='open'")->fetchColumn();
 $mergePreview=$_SESSION['customer_merge_preview']??null;$mergeRows=[];
 if(is_array($mergePreview)){$q=db()->prepare('SELECT id,company,street,postcode_city,country_iso,active FROM customers WHERE id IN (?,?) ORDER BY id');$q->execute([(int)$mergePreview['source'],(int)$mergePreview['target']]);$mergeRows=$q->fetchAll(PDO::FETCH_ASSOC);}
 page_header(t('customer_review_title'));

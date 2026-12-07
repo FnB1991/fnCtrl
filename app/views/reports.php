@@ -45,8 +45,8 @@ if(isset($_GET['export'])){
     report_csv_export($f,$compare);
 }
 
-$customers=db()->query("SELECT id,company FROM customers WHERE active=1 ORDER BY company LIMIT 500")->fetchAll(PDO::FETCH_ASSOC);
-$carriers=db()->query("SELECT name FROM carriers WHERE active=1 ORDER BY name LIMIT 500")->fetchAll(PDO::FETCH_ASSOC);
+$customers=pdo_query(db(), "SELECT id,company FROM customers WHERE active=1 ORDER BY company LIMIT 500")->fetchAll(PDO::FETCH_ASSOC);
+$carriers=pdo_query(db(), "SELECT name FROM carriers WHERE active=1 ORDER BY name LIMIT 500")->fetchAll(PDO::FETCH_ASSOC);
 $savedFilters=report_saved_filters((int)$u['id']);
 // Phase 3: report_pct_label()/report_pct_class() live in app/core/reports.php so this view and the
 // Dashboard's period-comparison panel share one formatting rule instead of two copies.

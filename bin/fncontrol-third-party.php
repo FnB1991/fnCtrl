@@ -40,7 +40,7 @@ $bad = 0;
 foreach ($inv['components'] as $i => $c) {
     $files = third_party_files($root, $c);
     $now = [];
-    foreach ($files as $f) $now[$f] = hash_file('sha256', "$root/$f");
+    foreach ($files as $f) { $h = hash_file('sha256', "$root/$f"); $now[$f] = $h === false ? 'unreadable' : $h; }
     echo sprintf("%-12s %-8s %-14s %s (%d files)", $c['name'], $c['version'], $c['license'], $c['path'], count($now)),
         isset($c['osv']) ? '  osv: ' . $c['osv']['ecosystem'] . '/' . $c['osv']['package'] : '', "\n";
     if ($write) { $inv['components'][$i]['sha256'] = $now; continue; }

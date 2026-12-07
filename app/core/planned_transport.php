@@ -1,5 +1,6 @@
 <?php
 declare(strict_types=1);
+require_once __DIR__ . '/typed.php';
 // optional planned transport details of a shipment (planned pickup date, driver name, truck and trailer
 // plates -- planning data only, never printed on the CMR), the automatic CMR date, and the Outbound list rows.
 // Kept apart from shipments.php so the view render tests can load the real code with their fake PDO.
@@ -51,7 +52,7 @@ function loading_pending_rows(string $q='', int $limit=FN_OUTBOUND_LIMIT): array
     $st=db()->prepare("SELECT s.sh,s.company,s.country_iso,s.pallets,s.ctn,s.planned_carrier,".$planned."GROUP_CONCAT(COALESCE(NULLIF(r.crn_display,''), r.ref_value) ORDER BY r.position SEPARATOR ', ') crns,(SELECT COUNT(*) FROM pallets p WHERE p.sh=s.sh AND p.status='active') pallet_total,(SELECT COUNT(*) FROM pallets p WHERE p.sh=s.sh AND p.status='active' AND p.scanned_at IS NOT NULL) pallet_scanned FROM shipments s LEFT JOIN shipment_refs r ON r.sh=s.sh WHERE s.cmr_status='Printed' AND s.loading_status='Pending'".$where." GROUP BY s.sh ORDER BY s.cmr_date,s.sh LIMIT ".$limit);$st->execute($args);$rows=$st->fetchAll(PDO::FETCH_ASSOC);
     foreach($rows as &$row){
         $pickup=(string)($row['planned_pickup_date']??'');
-        $row['planned_pickup_text']=$pickup!==''?date('d-m-Y',strtotime($pickup)):'';
+        $row['planned_pickup_text']=$pickup!==''?date_text('d-m-Y',$pickup):'';
         $vehicle=implode(' / ',array_filter([(string)($row['planned_truck_plate']??''),(string)($row['planned_trailer_plate']??'')],static fn($v)=>$v!==''));
         $row['planned_transport_lines']=array_values(array_filter([(string)($row['planned_driver_name']??''),$vehicle],static fn($v)=>$v!==''));
     }

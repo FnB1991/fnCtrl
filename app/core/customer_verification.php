@@ -1,5 +1,6 @@
 <?php
 declare(strict_types=1);
+require_once __DIR__ . '/typed.php';
 require_once __DIR__ . '/errors.php';
 require_once __DIR__ . '/license.php'; // online verification is a licensed module
 
@@ -29,10 +30,10 @@ function customer_nominatim_throttle(): void {
 }
 /** @return array<mixed> */
 function customer_postcode_city_parts(string $value, string $iso): array {
-    $value=trim(preg_replace('/\s+/u',' ',$value));
+    $value=trim(preg_text('/\s+/u',' ',$value));
     if(preg_match('/^(.+?)\s+-\s+(.+)$/u',$value,$m))return [trim($m[1]),trim($m[2])];
     if($iso==='GB'&&preg_match('/^(.+?)\s+([A-Z]{1,2}\d[A-Z\d]?\s*\d[A-Z]{2})$/i',$value,$m))return [strtoupper(trim($m[2])),trim($m[1])];
-    if($iso==='NL'&&preg_match('/^(\d{4}\s?[A-Z]{2})\s+(.+)$/i',$value,$m))return [strtoupper(preg_replace('/\s+/',' ',trim($m[1]))),trim($m[2])];
+    if($iso==='NL'&&preg_match('/^(\d{4}\s?[A-Z]{2})\s+(.+)$/i',$value,$m))return [strtoupper(preg_text('/\s+/',' ',trim($m[1]))),trim($m[2])];
     if(in_array($iso,['FR','DE','BE','LU','ES','IT','PT'],true)&&preg_match('/^(\d{4,5})\s+(.+)$/u',$value,$m))return [trim($m[1]),trim($m[2])];
     if(preg_match('/^(\S+)\s+(.+)$/u',$value,$m))return [trim($m[1]),trim($m[2])];
     return ['', $value];
@@ -49,7 +50,7 @@ function customer_verification_same(string $left,string $right): bool {
     return customer_verification_normalize($left)===customer_verification_normalize($right);
 }
 function customer_postcode_city_format(string $postcode,string $city,string $iso): string {
-    $postcode=trim(preg_replace('/\s+/u',' ',$postcode));$city=trim(preg_replace('/\s+/u',' ',$city));
+    $postcode=trim(preg_text('/\s+/u',' ',$postcode));$city=trim(preg_text('/\s+/u',' ',$city));
     if($iso==='GB')$postcode=strtoupper($postcode);
     if($iso==='NL')$postcode=strtoupper($postcode);
     if($postcode!==''&&$city!=='')return $postcode.' - '.$city;
@@ -58,7 +59,7 @@ function customer_postcode_city_format(string $postcode,string $city,string $iso
 
 /** @return array<mixed> */
 function customer_split_street_number(string $street): array {
-    $street=trim(preg_replace('/\s+/u',' ',$street));
+    $street=trim(preg_text('/\s+/u',' ',$street));
     if($street==='')return ['name'=>'','number'=>'','position'=>'suffix'];
     $number='(?:\d+[A-Za-z]?(?:\s*[-–\/]\s*\d+[A-Za-z]?)?(?:\s+(?:bis|ter|quater))?|Unit\s+\d+[A-Za-z]?)';
     if(preg_match('/^('.$number.')\s+(.+)$/iu',$street,$m))return ['name'=>trim($m[2]),'number'=>trim($m[1]),'position'=>'prefix'];
@@ -142,7 +143,7 @@ function customer_verify_online(array $input): array {
     $country=trim((string)($input['country']??''));
     $iso=strtoupper(trim((string)($input['country_iso']??'')));
     if($iso==='')$iso=country_iso($country);
-    $vat=strtoupper(preg_replace('/\s+/','',trim((string)($input['vat_number']??''))));
+    $vat=strtoupper(preg_text('/\s+/','',trim((string)($input['vat_number']??''))));
     $suggestion=['company'=>$company,'street'=>$street,'postcode_city'=>$postcodeCity,'country'=>$country,'country_iso'=>$iso];
     $sources=[];$messages=[];$serviceOk=false;$serviceAvailable=false;$osmAddress=[];$usedRetry=false;$notes=[];$osmAttempted=false;$osmAnswered=false;$viesRaw=null;
     if($iso!==''&&$street!==''&&$postcodeCity!==''&&$country!==''){
@@ -184,7 +185,7 @@ function customer_verify_online(array $input): array {
                     $house=trim((string)($a['house_number']??''));
                     $streetParts=customer_split_street_number($street);
                     if(preg_match('/[;,]/',$house)){ // pl18: OSM lists several numbers ("117;119"): use the typed one, else the first
-                        $list=array_values(array_filter(array_map('trim',preg_split('/[;,]/',$house))));
+                        $list=array_values(array_filter(array_map('trim',preg_split('/[;,]/',$house)?:[])));
                         $house=in_array((string)$streetParts['number'],$list,true)?(string)$streetParts['number']:(string)($list[0]??'');
                     }
                     if($house!==''&&preg_match('/(^|\s)'.preg_quote($house,'/').'($|\s)/u',$road))$house=''; // pl18: number already part of the road name ("Stafford Park 6")

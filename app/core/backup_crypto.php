@@ -81,7 +81,9 @@ function backup_decrypt_file(string $src, string $dst, string $keyPair): void
         while (!$final) {
             $len = fread($in, 4);
             if ($len === false || strlen($len) !== 4) throw new FnInternalError('backup is truncated');
-            $n = unpack('N', $len)[1];
+            $header = unpack('N', $len);
+            if ($header === false) throw new FnInternalError('backup is damaged');
+            $n = (int)$header[1];
             if ($n < 17 || $n > FN_BACKUP_CHUNK + 17) throw new FnInternalError('backup is damaged');
             $res = sodium_crypto_secretstream_xchacha20poly1305_pull($state, (string)fread($in, $n));
             if ($res === false) throw new FnInternalError('backup is damaged or was changed');

@@ -1,5 +1,6 @@
 <?php
 declare(strict_types=1);
+require_once __DIR__ . '/typed.php';
 require_once __DIR__ . '/timezone.php';
 // v1.9.0 Fase 2: FNCTRL Analytics aggregation layer. Every indicator here is built only from data that
 // already exists and is already trusted (shipments.pallets, cmr_status/loading_status, printed_at/
@@ -247,7 +248,7 @@ function report_saved_filter_delete(int $userId, int $id): void
 function report_csv_export(array $f, array $compare): void
 {
     header('Content-Type:text/csv; charset=utf-8'); header('Content-Disposition:attachment; filename="fnctrl-analytics-export.csv"');
-    $out = fopen('php://output', 'w');
+    $out = output_stream();
     $row = static function (array $cells) use ($out) { fputcsv($out, array_map('csv_safe_cell', $cells)); };
     $row([t('report_period'), $f['from'] . ' - ' . $f['to']]);
     $row([t('report_previous_period'), $compare['previous_period']['from'] . ' - ' . $compare['previous_period']['to']]);

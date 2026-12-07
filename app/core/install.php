@@ -1,5 +1,6 @@
 <?php
 declare(strict_types=1);
+require_once __DIR__ . '/typed.php';
 require_once __DIR__ . '/timezone.php';
 
 require_once __DIR__ . '/sql_statements.php';
@@ -217,7 +218,7 @@ function install_sql_statements(string $sql, string $sqlMode = ''): array
 /** @return list<string> */
 function install_existing_tables(PDO $pdo): array
 {
-    return array_map('strval', $pdo->query('SHOW TABLES')->fetchAll(PDO::FETCH_COLUMN));
+    return array_values(array_map('strval', pdo_query($pdo, 'SHOW TABLES')->fetchAll(PDO::FETCH_COLUMN)));
 }
 
 /**
@@ -373,15 +374,15 @@ function install_verify(string $root, int $adminId, bool $expectMustChange = tru
     $pdo = db();
     $out = [];
     $files = array_map('basename', migration_files());
-    $done = array_map('strval', $pdo->query('SELECT version FROM schema_migrations')->fetchAll(PDO::FETCH_COLUMN));
+    $done = array_map('strval', pdo_query($pdo, 'SELECT version FROM schema_migrations')->fetchAll(PDO::FETCH_COLUMN));
     $missing = array_values(array_diff($files, $done));
     $out[] = ['key' => 'verify_migrations', 'ok' => $missing === [], 'detail' => count($done) . '/' . count($files)];
     $st = $pdo->prepare('SELECT role,must_change_pw FROM users WHERE id=?');
     $st->execute([$adminId]);
     $a = $st->fetch(PDO::FETCH_ASSOC);
     $out[] = ['key' => $expectMustChange ? 'verify_admin' : 'verify_admin_ready', 'ok' => is_array($a) && $a['role'] === 'admin' && (int)$a['must_change_pw'] === ($expectMustChange ? 1 : 0), 'detail' => ''];
-    $out[] = ['key' => 'verify_cmr', 'ok' => (int)$pdo->query('SELECT COUNT(*) FROM cmr_fields')->fetchColumn() > 0, 'detail' => ''];
-    $out[] = ['key' => 'verify_roles', 'ok' => (int)$pdo->query("SELECT COUNT(*) FROM roles WHERE `key` IN ('admin','operator','viewer')")->fetchColumn() === 3, 'detail' => ''];
+    $out[] = ['key' => 'verify_cmr', 'ok' => (int)pdo_query($pdo, 'SELECT COUNT(*) FROM cmr_fields')->fetchColumn() > 0, 'detail' => ''];
+    $out[] = ['key' => 'verify_roles', 'ok' => (int)pdo_query($pdo, "SELECT COUNT(*) FROM roles WHERE `key` IN ('admin','operator','viewer')")->fetchColumn() === 3, 'detail' => ''];
     $key = $root . '/storage/secrets/totp.key';
     $out[] = ['key' => 'verify_2fa_key', 'ok' => is_file($key) && !is_link($key) && (fileperms($key) & 0777) === 0600, 'detail' => ''];
     $cfg = $root . '/config.php';

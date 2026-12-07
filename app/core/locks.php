@@ -1,5 +1,6 @@
 <?php
 declare(strict_types=1);
+require_once __DIR__ . '/typed.php';
 
 /*
  * DB-01: named locks (GET_LOCK) are server-wide in MariaDB/MySQL, so two installations sharing one database server
@@ -33,7 +34,7 @@ function db_schema_name(PDO $pdo): string
         try { if (db() === $pdo) $name = (string)$GLOBALS['CONFIG']['db']['name']; } catch (Throwable $e) { /* no configured connection */ }
     }
     if ($name === '') {
-        try { $name = (string)$pdo->query('SELECT DATABASE()')->fetchColumn(); } catch (Throwable $e) { $name = ''; }
+        try { $name = (string)pdo_query($pdo, 'SELECT DATABASE()')->fetchColumn(); } catch (Throwable $e) { $name = ''; }
     }
     return $map[$pdo] = $name;
 }
@@ -95,7 +96,7 @@ function db_named_lock(PDO $pdo, string $name, int $timeoutSeconds, ?string $leg
     $got = [];
     foreach ($names as $lockName) {
         $ok = false;
-        try { $ok = (int)$pdo->query("SELECT GET_LOCK('" . $lockName . "'," . max(0, $timeoutSeconds) . ')')->fetchColumn() === 1; }
+        try { $ok = (int)pdo_query($pdo, "SELECT GET_LOCK('" . $lockName . "'," . max(0, $timeoutSeconds) . ')')->fetchColumn() === 1; }
         catch (Throwable $e) { $ok = false; }
         if (!$ok) {
             foreach (array_reverse($got) as $taken) { try { $pdo->query("SELECT RELEASE_LOCK('" . $taken . "')"); } catch (Throwable $e) {} }
