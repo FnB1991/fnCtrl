@@ -203,6 +203,9 @@ $scenarios = ['success', 'lock_busy', 'mkdir_fail', 'dbbackup_fail', 'backup_cop
     'baseline_hash_fail'];
 $permissionScenarios[] = 'baseline_hash_fail';
 $bareZip = trim((string)shell_exec(escapeshellarg(PHP_BINARY) . ' -n -d extension=zip -r ' . escapeshellarg('echo class_exists("ZipArchive") ? 1 : 0;') . ' 2>/dev/null')) === '1';
+// PHP 8.5 made OPcache a mandatory part of PHP: even "php -n" has opcache_reset(), so it cannot be replaced by the
+// test double. The opcache_* scenarios then cannot run here; they still run on PHP 8.3 (CI matrix).
+$opcacheBuiltIn = trim((string)shell_exec(escapeshellarg(PHP_BINARY) . ' -n -r ' . escapeshellarg('echo function_exists("opcache_reset") ? 1 : 0;') . ' 2>/dev/null')) === '1';
 $permissionScenarios[] = 'finalize_baseline_throws';
 
 if ($tmp === false || str_starts_with($tmp . '/', $repo . '/')) {
@@ -214,6 +217,11 @@ foreach ($scenarios as $s) {
     if (str_starts_with($s, 'opcache_') && !$bareZip) {
         $skips++;
         echo "SKIP [{$s}] php -n -d extension=zip has no ZipArchive here: OPcache cannot be unloaded to replace opcache_reset()\n";
+        continue;
+    }
+    if (str_starts_with($s, 'opcache_') && $opcacheBuiltIn) {
+        $skips++;
+        echo "SKIP [{$s}] OPcache is built into this PHP (8.5+) and cannot be unloaded to replace opcache_reset()\n";
         continue;
     }
     if (in_array($s, $permissionScenarios, true) && $isRoot && !$dropToNobody) {

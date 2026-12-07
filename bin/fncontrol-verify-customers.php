@@ -4,7 +4,7 @@ if(PHP_SAPI!=='cli'){http_response_code(404);exit;}
 require dirname(__DIR__).'/app/core/bootstrap.php';
 if(setting('customer_bulk_verify','1')!=='1'){fwrite(STDERR,"Bulk verification is disabled in Settings.\n");exit(2);}
 $limit=200;$dry=false;$after=null;
-foreach(array_slice($argv,1) as $arg){
+foreach(array_slice((array)($_SERVER['argv']??[]),1) as $arg){ // PHP 8.5: $argv is not guaranteed in every scope
  if(preg_match('/^--limit=(\d+)$/',$arg,$m))$limit=max(1,min(1000,(int)$m[1]));
  elseif(preg_match('/^--after=(\d+)$/',$arg,$m))$after=(int)$m[1];
  elseif($arg==='--dry-run')$dry=true;
