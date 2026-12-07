@@ -30,7 +30,8 @@ function third_party_files(string $root, array $c): array
     return $out;
 }
 
-$write = in_array('--write', $argv, true);
+// PHP 8.5: read the arguments from $_SERVER (the $argv global is not guaranteed in every scope)
+$write = in_array('--write', (array)($_SERVER['argv'] ?? []), true);
 $bad = 0;
 foreach ($inv['components'] as $i => $c) {
     $files = third_party_files($root, $c);
