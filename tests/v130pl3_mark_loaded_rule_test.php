@@ -18,6 +18,7 @@ foreach(['S1','S2'] as $sh){$pdo->prepare("INSERT INTO shipments(sh,cmr_status,l
 function db():PDO{return $GLOBALS['pdo'];}
 function t(string $k,array $v=[]):string{return $k;}
 function require_perm(string $p):array{return ['login'=>'joao'];}
+function can(string $p):bool{return $GLOBALS['can_load']??true;} // ARC-01: domain_require() inside mark_loaded()
 function current_user():array{return ['login'=>'joao','role'=>'operator'];}
 function resolve_shipment_responsible(array $d,array $a):string{return 'joao';}
 function uuidv4():string{return bin2hex(random_bytes(16));}
@@ -35,4 +36,14 @@ check('with confirm_incomplete=1: loaded',$pdo->query("SELECT loading_status FRO
 check('"Loaded" and "Loaded with unscanned pallets" both recorded',$pdo->query("SELECT group_concat(event_type,'|') FROM history WHERE sh='S2'")->fetchColumn()==='Loaded|Loaded with unscanned pallets');
 $pdo->exec("UPDATE pallets SET scanned_at=datetime('now') WHERE sh='S1'");mark_loaded('S1',$base);
 check('all scanned: loads without the extra confirmation and without the extra history line',$pdo->query("SELECT group_concat(event_type,'|') FROM history WHERE sh='S1'")->fetchColumn()==='Loaded');
+// the extra history line is written in the same transaction as the loading itself: when it cannot be written,
+// the loading is rolled back too (replaces the source-order check of tests/v130pl3_loading_flow_test.php)
+$pdo->exec("INSERT INTO shipments(sh,cmr_status,loading_status,printed_at) VALUES('S3','Printed','Pending',datetime('now','-1 hour'))");
+$pdo->exec("INSERT INTO pallets(sh,pallet_no,code,status,scanned_at) VALUES('S3',1,'S3-P01','active',NULL)");
+$pdo->exec("CREATE TRIGGER fail_unscanned BEFORE INSERT ON history WHEN NEW.event_type='Loaded with unscanned pallets' BEGIN SELECT RAISE(ABORT,'forced'); END");
+$e='none';try{mark_loaded('S3',$base+['confirm_incomplete'=>'1']);}catch(Throwable $x){$e=$x->getMessage();}
+check('"Loaded with unscanned pallets" fails -> the whole loading is rolled back (same transaction)',str_contains($e,'forced')&&$pdo->query("SELECT loading_status FROM shipments WHERE sh='S3'")->fetchColumn()==='Pending'&&(int)$pdo->query("SELECT COUNT(*) FROM history WHERE sh='S3'")->fetchColumn()===0);
+$pdo->exec('DROP TRIGGER fail_unscanned');
+$GLOBALS['can_load']=false;$e='none';try{mark_loaded('S3',$base+['confirm_incomplete'=>'1']);}catch(RuntimeException $x){$e=$x->getMessage();}
+check('ARC-01: without loading.confirm the domain function refuses by exception (no redirect, nothing written)',$e==='permission_denied'&&$pdo->query("SELECT loading_status FROM shipments WHERE sh='S3'")->fetchColumn()==='Pending');
 exit($fail===0?0:1);

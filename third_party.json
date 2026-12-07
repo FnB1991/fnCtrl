@@ -76,10 +76,7 @@
             "source": "https://github.com/rsms/inter",
             "sha256": {
                 "public/assets/fonts/Inter-Black.woff2": "11d7104a0d652424a62efc46af8f4d89bc61678673b0721e8f43e670c256c569",
-                "public/assets/fonts/Inter-ExtraLight.woff2": "a5bca46e61ec90611124a9456a2608f1f723f266d08592041f41001382791f09",
-                "public/assets/fonts/Inter-Light.woff2": "988cf4f82c74d05c078bd1d1f46e714ed7f25ed3650b065d3a7b81fb6ece21e4",
                 "public/assets/fonts/Inter-Medium.woff2": "52ae4b55cb3c3eef9a789b0b3f8e9fed2913934ee918a34d6d7fc5d20cd060d3",
-                "public/assets/fonts/Inter-Thin.woff2": "7e9ae389f5ae66ffe5f5c35f5ca66836fcffcc28213e57829726fc620d491db2",
                 "public/assets/fonts/Inter-Variable.woff2": "429f1a4d712266c3006f1d4076f9a8f9a8eaa5d44bdcc58c364fce5f36204166",
                 "public/assets/fonts/OFL.txt": "7d84ff468d1a3f1b121693dbc2ffe392a46cbae1ae88ea54f72d211d0d0e111c"
             }

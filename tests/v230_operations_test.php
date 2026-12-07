@@ -13,7 +13,7 @@ check('dashboard overdue count is the real total and links to the Shipments filt
 check('Shipments has the overdue filter',str_contains($read('app/views/shipments.php'),"elseif(\$period==='overdue')"));
 check('threshold is editable in Settings (1-60)',str_contains($read('app/views/settings.php'),'name="stale_pending_days"')&&str_contains($read('app/views/settings.php'),"if(\$k==='stale_pending_days'&&(!ctype_digit(\$v)||(int)\$v<1||(int)\$v>60))continue;"));
 // M2
-check('System health page needs admin.integrity and is a General Settings tab',str_contains($idx,"'system-health'=>'admin.integrity'")&&str_contains($read('app/views/system-health.php'),"require_perm('admin.integrity');")&&str_contains($render,"'system-health'=>['label'=>'admin_system_health'"));
+require_once dirname(__DIR__).'/app/core/routes.php'; check('System health page needs admin.integrity and is a General Settings tab',fn_route_permission('system-health')==='admin.integrity'&&str_contains($read('app/views/system-health.php'),"require_perm('admin.integrity');")&&str_contains($render,"'system-health'=>['label'=>'admin_system_health'")); // refused by request: tests/front_controller_behaviour_test.php
 // M3
 $health=$read('public/health.php');
 check('health.php answers ok/unavailable with 200/503 and no session',str_contains($health,'http_response_code($ok ? 200 : 503);')&&!str_contains($health,'session_start')&&!str_contains($health,'bootstrap.php')&&!preg_match('/VERSION|PHP_VERSION/',$health));

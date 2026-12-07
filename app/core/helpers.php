@@ -1,5 +1,6 @@
 <?php
 declare(strict_types=1);
+require_once __DIR__ . '/settings_values.php';
 require_once __DIR__ . '/timezone.php';
 require_once __DIR__ . '/product.php';
 require_once __DIR__ . '/license.php'; // v1.4.0-pl6
@@ -61,24 +62,6 @@ function resolve_shipment_responsible(array $data, array $actor, string $perm = 
 }
 
 
-function history_display_details(string $details): string {
-    // the full translation catalogue lives in history_text.php; this stays for callers loaded without it
-    if (function_exists('history_detail_text')) return history_detail_text(['details' => $details]);
-    $annotation = '';
-    if (preg_match('/\[responsibility:([a-z0-9._-]+)\|recorded:([a-z0-9._-]+)\]/i', $details, $m)) {
-        $annotation = t('history_responsibility_detail', ['responsible'=>$m[1], 'recorded_by'=>$m[2]]);
-        $details = trim(str_replace($m[0], '', $details), '; ');
-    }
-    if ($details === 'Loading registered' || str_starts_with($details, 'Loading registered;')) {
-        $details = t('history_loading_registered');
-    }
-    // "Customer reused" is stored in English (2.2.2 and older wrote it in Portuguese); both show in the UI language
-    if (preg_match('/^(?:Existing customer reused|cliente existente reutilizado) \(#(\d+)\)$/i', $details, $m)) {
-        $details = t('customer_existing_reused', ['id'=>$m[1]]);
-    }
-    if ($annotation !== '') $details = $details !== '' ? $details.' · '.$annotation : $annotation;
-    return $details;
-}
 
 /** Render absolute paths inside the application as paths relative to its root. */
 function app_relative_path_text(string $value): string {
@@ -141,7 +124,8 @@ function flash(string $type, string $message): void { $_SESSION['_flash'][] = [$
 /** @return array<mixed> */
 function flashes(): array { $x = $_SESSION['_flash'] ?? []; unset($_SESSION['_flash']); return $x; }
 function setting(string $key, string $default = ''): string {
-    if (!isset($GLOBALS['_settings_cache'])) { $GLOBALS['_settings_cache'] = []; foreach (db()->query('SELECT setting_key, setting_value FROM settings') as $r) $GLOBALS['_settings_cache'][$r['setting_key']] = $r['setting_value']; }
+    // the cache is kept only once the whole table was read: a failed read is not remembered as "no settings"
+    if (!isset($GLOBALS['_settings_cache'])) { $all = []; foreach (db()->query('SELECT setting_key, setting_value FROM settings') as $r) $all[$r['setting_key']] = $r['setting_value']; $GLOBALS['_settings_cache'] = $all; }
     return (string)($GLOBALS['_settings_cache'][$key] ?? $default);
 }
 function save_setting(string $key, string $value): void {
@@ -218,6 +202,8 @@ function user_error_message(Throwable $e, string $context = 'app'): string {
     if (!($e instanceof PDOException) && !($e instanceof FnInternalError) && $e instanceof RuntimeException) return $e->getMessage();
     $ref = bin2hex(random_bytes(6));
     error_log('[fnControl][' . $context . '][' . $ref . '] ' . get_class($e) . ': ' . $e->getMessage() . ' @ ' . basename($e->getFile()) . ':' . $e->getLine());
+    // OBS-01: an internal error shown as "unexpected error (reference …)" is counted for the fnAdmin error notice too
+    if (function_exists('error_report_record')) { try { error_report_record($e, $context); } catch (Throwable $ignored) {} }
     return t('err_unexpected', ['ref' => $ref]);
 }
 /**
@@ -306,10 +292,6 @@ function normalize_address_commas(string $value): string {
 
 function normalize_crn(string $crn): string {
     return strtoupper((string)preg_replace('/[\s\-_\.\/]+/u', '', trim($crn)));
-}
-function sh_from_crn(string $crn, ?string $prefix = null): string {
-    // the installation's own format only (references.php); no reference format is written in the code
-    return sh_from_reference($crn, ref_config(), $prefix ?? setting('sh_prefix','NL'));
 }
 /**
  * the product name is fixed by the author. It is not a setting: no admin, no settings page and no database
@@ -402,6 +384,15 @@ function history_ip_for_storage(?string $ip): ?string {
 }
 /** All retention rules in one place: login attempts 30 days, expired trusted devices. History IPs are
  *  truncated at write time (history_ip_for_storage()) and need no later cleanup; see the note above. */
+/** Removes routine sign-in events older than the retention, in batches; returns the number of rows removed. */
+function history_retention_prune(int $batch=5000, int $maxBatches=20): int {
+    $days=history_retention_days(); if($days===0)return 0;
+    $cutoff=gmdate('Y-m-d H:i:s',time()-$days*86400);$types=history_retention_event_types();
+    $sql='DELETE FROM history WHERE ts<? AND event_type IN ('.implode(',',array_fill(0,count($types),'?')).') LIMIT '.max(1,$batch);
+    $removed=0;
+    for($i=0;$i<$maxBatches;$i++){$st=db()->prepare($sql);$st->execute([$cutoff,...$types]);$n=$st->rowCount();$removed+=$n;if($n<$batch)break;}
+    return $removed;
+}
 /** days after which a printed, not loaded shipment counts as overdue (Settings, 1-60, default 2). */
 function stale_pending_days(): int {
     $d=(int)setting('stale_pending_days','2');
@@ -412,6 +403,8 @@ function privacy_housekeeping(): void {
     try { db()->exec("DELETE FROM trusted_devices WHERE expires_at < UTC_TIMESTAMP()"); } catch (Throwable $e) { /* migration 015 may not have run yet */ }
     // sessions nobody used for 2 days are past every session limit (at most 24 hours) and are removed
     try { db()->exec("DELETE FROM user_sessions WHERE last_seen_at < UTC_TIMESTAMP() - INTERVAL 2 DAY"); } catch (Throwable $e) {}
+    // DB-02: routine sign-in events past the optional history retention (off by default)
+    try { history_retention_prune(); } catch (Throwable $e) {}
     // backups past their retention are removed even when no new backup is made
     try { require_once __DIR__ . '/backup_crypto.php'; backup_prune(dirname(__DIR__, 2) . '/storage/backups', backup_retention_days()); } catch (Throwable $e) {}
 }
@@ -544,13 +537,27 @@ function display_user_identity(string $login): array {
  * @param list<string> $head
  * @param iterable<array<int,string|null>> $rows
  */
+/**
+ * SEC-04: a LIKE pattern that matches $text literally anywhere, for use with ESCAPE '!'. The escape character is '!'
+ * rather than a backslash, so the SQL means the same whatever the server's sql_mode (NO_BACKSLASH_ESCAPES) is.
+ */
+function sql_like_contains(string $text): string
+{
+    return '%' . str_replace(['!', '%', '_'], ['!!', '!%', '!_'], $text) . '%';
+}
+
+/** DUP-05: the CSV formula-injection guard of every export: a cell starting with = + @ - (after spaces) gets a leading apostrophe. */
+function csv_safe_cell(mixed $value): string { $value=(string)$value; return preg_match('/^[\x00-\x20]*[=+@\-]/u',$value) ? "'".$value : $value; }
 /** undo the export's formula guard (a leading apostrophe before = + @ -) on import. */
 function csv_unescape_cell(?string $value): string { $value=(string)$value; return preg_replace("/^(\\s*)'(?=\\s*[=+@-])/u",'$1',$value,1) ?? $value; }
 /**
  * @param array<mixed> $head
  * @param iterable<mixed> $rows
  */
-function carrier_csv_import(PDO $pdo,array $head,iterable $rows,bool $hasAddrColumns,?callable $onRow=null):int{
+function carrier_csv_import(PDO $pdo,array $head,iterable $rows,bool $hasAddrColumns,?callable $onRow=null,?array &$skippedLines=null):int{
+    // BUG-03: a row with the wrong number of columns is skipped and reported (file line number), like the customers
+    // import; before, the import stopped silently at the first such row.
+    $skippedLines=[];$line=1;
     $head=array_map(fn($x)=>trim((string)preg_replace('/^\xEF\xBB\xBF/','',(string)$x)),$head);
     $addrLen=['street'=>150,'postcode_city'=>150,'country'=>80];
     $addrCols=$hasAddrColumns?array_values(array_filter(array_keys($addrLen),fn(string $c)=>in_array($c,$head,true))):[];
@@ -560,7 +567,8 @@ function carrier_csv_import(PDO $pdo,array $head,iterable $rows,bool $hasAddrCol
     $find=$pdo->prepare('SELECT * FROM carriers WHERE name=? LIMIT 1');$byId=$pdo->prepare('SELECT * FROM carriers WHERE id=?');
     $n=0;
     foreach($rows as $r){
-        if(count($r)!==count($head))break;
+        $line++;
+        if(count($r)!==count($head)){$skippedLines[]=$line;continue;}
         $x=array_combine($head,$r);
         $v=[trim((string)($x['name']??'')),trim((string)($x['contact']??'')),trim((string)($x['phone']??'')),trim((string)($x['email']??'')),trim((string)($x['notes']??''))];
         foreach($addrCols as $c)$v[]=mb_substr(trim((string)($x[$c]??'')),0,$addrLen[$c]);

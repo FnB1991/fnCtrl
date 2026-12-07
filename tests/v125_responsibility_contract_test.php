@@ -31,10 +31,7 @@ NEEDLE
 resolve_shipment_responsible($d,$actor,'shipments.assign_responsible')
 NEEDLE
  ,'CMR creation resolves the responsible user against shipments.assign_responsible (v2.2.2)'],
- ['public/index.php', <<<'NEEDLE'
-'responsible'=>(string)($_POST['responsible']??'')
-NEEDLE
- ,'loading endpoint passes responsible to validated core flow'],
+ // TST-01: the loading endpoint passing 'responsible' to mark_loaded() is checked by request in tests/front_controller_behaviour_test.php
  ['app/views/shipments.php', <<<'NEEDLE'
 $r['loading_status']!=='Loaded'
 NEEDLE

@@ -282,14 +282,14 @@ $migrationCount = count(glob("$root/sql/migrations/*.sql") ?: []);
 check("tests/v161_migration_sql_splitter_test.php file-count assertion matches sql/migrations/ ($migrationCount files, incl. 1.9.0's 024-026)", $migrationCount >= 27 && str_contains((string)file_get_contents("$root/tests/v161_migration_sql_splitter_test.php"), "'$migrationCount migration files found'"));
 
 $idx = (string)file_get_contents("$root/public/index.php");
-check('public/index.php: the reports route is gated by both license_feature(analytics) and require_login() before license_module_denied', preg_match("/p==='reports'&&!license_feature\('analytics'\)\)\{require_login\(\);license_module_denied\('analytics'\);\}/", $idx) === 1);
+// TST-01: checked by request in tests/front_controller_behaviour_test.php (Analytics refused without the licence module before the permission check)
 check('public/index.php: reports is in the route whitelist', str_contains($idx, "'reports'"));
-check('public/index.php: reports route requires reports.view permission', preg_match("/'reports'=>'reports\.view'/", $idx) === 1);
+require_once $root.'/app/core/routes.php'; check('routes.php: reports page requires reports.view (index.php and the sidebar both read it)', fn_route_permission('reports') === 'reports.view');
 
 $render = (string)file_get_contents("$root/app/core/render.php");
 check('render.php: reports appears in the admin nav with the admin_reports label', str_contains($render, "'reports'=>'admin_reports'"));
 check('render.php: reports has a nav icon mapped (bar-chart)', str_contains($render, "'reports'=>'bar-chart'"));
-check('render.php: reports nav entry is permission-gated by reports.view', str_contains($render, "'reports'=>'reports.view'"));
+check('render.php: the sidebar takes each entry\'s permission from routes.php', str_contains($render, 'fn_route_permission($p)'));
 check('render.php: reports is reachable from the mobile "more" menu too', str_contains($render, "'reports','admin_reports','reports.view','bar-chart'"));
 
 $usersView = (string)file_get_contents("$root/app/views/users.php");

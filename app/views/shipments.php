@@ -51,22 +51,27 @@ else {
  if($dateTo!==''){$sql.=' AND '.$dateColumn.($dateField==='cmr'?'<=?':'<?');$args[]=$dateField==='cmr'?$dateTo:(new DateTimeImmutable($dateTo.' 00:00:00',$tz))->modify('+1 day')->setTimezone($utc)->format('Y-m-d H:i:s');}
  if($dateFrom!==''||$dateTo!==''){$fieldLabel=$dateField==='loaded'?t('loaded_at'):($dateField==='created'?t('created_at'):t('cmr_date'));$activeFilterLabel=$fieldLabel.' · '.($dateFrom?:'…').' – '.($dateTo?:'…');}
 }
-$countBaseSql=preg_replace('/^SELECT .*? FROM /s','SELECT s.sh FROM ',$sql,1);
-$countSql='SELECT COUNT(*) FROM ('.$countBaseSql.' GROUP BY s.sh) AS filtered_shipments';
-$countSt=db()->prepare($countSql);$countSt->execute($args);$totalRows=(int)$countSt->fetchColumn();
-$perPage=50;$totalPages=max(1,(int)ceil($totalRows/$perPage));
+$exporting=isset($_GET['export']);
+$perPage=50;$totalRows=0;$totalPages=1;
+// RX-05: the export needs no page count; it streams the rows as they are read instead of loading them all first
+if(!$exporting){
+ $countBaseSql=preg_replace('/^SELECT .*? FROM /s','SELECT s.sh FROM ',$sql,1);
+ $countSql='SELECT COUNT(*) FROM ('.$countBaseSql.' GROUP BY s.sh) AS filtered_shipments';
+ $countSt=db()->prepare($countSql);$countSt->execute($args);$totalRows=(int)$countSt->fetchColumn();
+ $totalPages=max(1,(int)ceil($totalRows/$perPage));
+}
 $pageNumber=max(1,(int)($_GET['page']??1));$pageNumber=min($pageNumber,$totalPages);
 $paginationParams=['q'=>$q,'status'=>$status,'period'=>$period,'date_field'=>$dateField,'from'=>$dateFrom,'to'=>$dateTo];
 $sql.=' GROUP BY s.sh ORDER BY s.printed_at DESC';
-if(!isset($_GET['export']))$sql.=' LIMIT '.$perPage.' OFFSET '.(($pageNumber-1)*$perPage);
-$st=db()->prepare($sql);$st->execute($args);$rows=$st->fetchAll();
-if(isset($_GET['export'])){
-  require_perm('shipments.export');
+if(!$exporting)$sql.=' LIMIT '.$perPage.' OFFSET '.(($pageNumber-1)*$perPage);
+if($exporting)require_perm('shipments.export');
+$st=db()->prepare($sql);$st->execute($args);$rows=$exporting?$st:$st->fetchAll();
+if($exporting){
  header('Content-Type:text/csv; charset=utf-8');header('Content-Disposition:attachment; filename="shipments-export.csv"');
  $out=fopen('php://output','w');fputcsv($out,['SH',t('th_customer'),'CRN',t('th_cmr'),t('th_loading'),t('th_pallets'),t('qty'),t('loading_carrier'),t('th_date'),t('loaded_at')]);
  foreach($rows as $r){$carrier=$r['loading_status']==='Loaded'&&trim((string)($r['loaded_carrier']??''))!==''?$r['loaded_carrier']:($r['planned_carrier']?:t('to_define'));
   $values=[$r['sh'],$r['company'],$r['crns'],t('status_'.strtolower($r['cmr_status'])),t('status_'.strtolower($r['loading_status'])),(string)$r['pallets'],qty_label((int)$r['ctn']),$carrier,(string)$r['cmr_date'],fmt_local($r['loaded_at']??null)];
-  foreach($values as &$value){$value=(string)$value;if(preg_match('/^[\x00-\x20]*[=+@\-]/u',$value))$value="'".$value;}unset($value);fputcsv($out,$values);
+  fputcsv($out,array_map('csv_safe_cell',$values));
  }
  exit;
 }

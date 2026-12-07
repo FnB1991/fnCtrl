@@ -18,9 +18,9 @@ $checks=[
  'loading dialogs: the single-shipment one and the new batch-confirm one, each exactly once'=>substr_count($loading,'<dialog')===2&&substr_count($loading,'id="loading-dialog"')===1&&substr_count($loading,'id="loading-batch-dialog"')===1,
  'active carrier list and Other option'=>str_contains($loading,"SELECT name FROM carriers WHERE active=1")&&str_contains($loading,'value="__other__"'),
  'free text carrier and remaining mark-loaded fields'=>str_contains($loading,'name="other_carrier"')&&str_contains($loading,'name="truck_plate"')&&str_contains($loading,'name="load_notes"'),
- 'loading save endpoint is POST, permission and CSRF protected'=>str_contains($index,"\$p==='loading-save'")&&str_contains($index,"require_post(); require_perm('loading.confirm'); csrf_check();"),
- 'server validates active carrier or Other text'=>str_contains($index,"SELECT name FROM carriers WHERE active=1 AND name=?")&&str_contains($index,"\$choice==='__other__'"),
- 'success uses flash and client reload'=>str_contains($index,"flash('ok',t('shipment_marked_loaded'))")&&str_contains($js,'close();location.reload();'),
+ // TST-01: loading-save POST/permission/CSRF is checked by request in tests/front_controller_behaviour_test.php
+ // TST-01: active carrier or Other text is checked by request in tests/front_controller_behaviour_test.php
+ 'success uses client reload'=>str_contains($js,'close();location.reload();'), // the flash message itself: tests/front_controller_behaviour_test.php
  'validation remains visible in dialog'=>str_contains($js,'showError(err.message')&&str_contains($js,'loading-error'),
  'refresh pauses while dialog open before and after fetch'=>substr_count($js,"getElementById('loading-dialog')?.open")>=2,
  'role defaults moved into the edit modal'=>str_contains($userDialog,'data-restore-defaults')&&str_contains($userDialog,'restore_user_permissions')&&!str_contains($users,'<details>'),

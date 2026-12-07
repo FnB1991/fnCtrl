@@ -114,7 +114,8 @@ check('4. a fresh retry with the SAME token after the failure is free to claim a
 // fabricating a test for a failure mode the architecture change removed.
 // ---------------------------------------------------------------------------------------------------
 $shipCode = (string)file_get_contents($root . '/app/core/shipments.php');
-check('5. (architectural) the done-marker write happens inside the same transaction as the shipment, not as a separate outside call', str_contains($shipCode, 'shipment_record_attempt_done_in_transaction($pdo,$createToken,$sh);') && strpos($shipCode, 'shipment_record_attempt_done_in_transaction($pdo,$createToken,$sh);') < strpos($shipCode, '$pdo->commit();return $sh;'));
+$doneAt=strpos($shipCode,'if($hasToken)shipment_record_attempt_done_in_transaction($pdo,(string)$createToken,$result[\'sh\']);');$closureAt=strpos($shipCode,'return shipment_write_locked(function (PDO $pdo)');$closureEnd=strpos($shipCode,'        });',(int)$closureAt);
+check('5. (architectural) the done-marker write happens inside the same transaction as the shipment (inside the shipment_write_locked() closure that commits it), not as a separate outside call', $doneAt!==false&&$closureAt!==false&&$closureAt<$doneAt&&$doneAt<$closureEnd);
 
 // ---------------------------------------------------------------------------------------------------
 // Scenario 6 -- interrupted process: simulate a dropped connection mid-transaction by claiming a token

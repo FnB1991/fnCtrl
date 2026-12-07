@@ -9,7 +9,7 @@ $checks['CSP Report-Only script-src is self only and has no nonce']=str_contains
 $checks['CSP policy includes frame-ancestors self']=str_contains($bootstrap,"frame-ancestors 'self'");
 $checks['csp_nonce remains available']=str_contains($bootstrap,'function csp_nonce(): string');
 $checks['CSP enforcement branch sends the full policy']=str_contains($bootstrap,"header('Content-Security-Policy: ' . \$cspPolicy)")&&!str_contains($bootstrap,'CSP_ENFORCE');
-$checks['login attempt retention is 30 days']=str_contains($read('app/core/auth.php'),"INTERVAL 30 DAY")&&!str_contains($read('app/core/auth.php'),"INTERVAL 90 DAY");
+// TST-01: login-attempt retention (30 days) is checked by behaviour in tests/v127pl22_security_integration_test.php
 $checks['render.php has no csp-nonce meta']=!str_contains($read('app/core/render.php'),'csp-nonce');
 $checks['login.php has no csp-nonce meta']=!str_contains($read('public/login.php'),'csp-nonce');
 $checks['shipment partial has data-driven config']=str_contains($read('app/views/new.php'),'data-shipment-form')&&str_contains($read('app/views/new.php'),'data-partial=');

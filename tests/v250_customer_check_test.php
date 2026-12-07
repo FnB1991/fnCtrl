@@ -44,8 +44,8 @@ array_map('unlink', glob($tmp . '/*') ?: []); @rmdir($tmp);
 $index = (string)file_get_contents($root . '/public/index.php'); $new = (string)file_get_contents($root . '/app/views/new.php');
 $ship = (string)file_get_contents($root . '/app/core/shipments.php'); $js = (string)file_get_contents($root . '/public/assets/app.js');
 $cust = (string)file_get_contents($root . '/app/views/customers.php');
-check('match and verify endpoints are routed, POST + CSRF only', str_contains($index, "'api-customer-match','api-customer-verify'") && str_contains($index, "require_post();csrf_check();"));
-check('the verify endpoint releases the session before calling the online services', str_contains($index, 'session_write_close();') && strpos($index, 'session_write_close();') < strpos($index, 'customer_verify_with_cache($in)'));
+// TST-01: checked by request in tests/front_controller_behaviour_test.php (customer match/verify: GET refused, CSRF, permissions)
+// TST-01: checked by request in tests/front_controller_behaviour_test.php (verify releases the session before the online services)
 check('saving a New CMR never calls the online services', !str_contains($new, 'customer_verify_online(') && str_contains($new, 'customer_verify_cache_get('));
 check('the New CMR has the customer check panel', str_contains($new, 'id="customer-match"') && str_contains($new, "data-match-url=\"<?=h(app_url('api-customer-match'))?>\""));
 check('a reused customer prints the saved, standardized details', str_contains($ship, 'if($editSh===null&&$customerId!==null)$snapshot=shipment_use_saved_customer($pdo,$customerId,$snapshot,$sh);'));

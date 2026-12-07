@@ -1,5 +1,6 @@
 <?php
 declare(strict_types=1);
+require_once __DIR__ . '/locks.php';
 require_once __DIR__ . '/errors.php';
 require_once __DIR__ . '/timezone.php';
 /*
@@ -222,11 +223,10 @@ function license_assert_user_slot(PDO $pdo): void
  */
 function license_user_lock(PDO $pdo): void
 {
-    $got = false;
-    try { $got = (int)$pdo->query("SELECT GET_LOCK('fncontrol_user_slot',10)")->fetchColumn() === 1; } catch (Throwable $e) {}
-    if (!$got) throw new RuntimeException(t('license_busy'));
+    // DB-01: schema-scoped name (see db_named_lock()); the old unscoped name is also taken during the update grace period
+    if (!db_named_lock($pdo, 'fncontrol_user_slot', 10, 'fncontrol_user_slot')) throw new RuntimeException(t('license_busy'));
 }
-function license_user_unlock(PDO $pdo): void { try { $pdo->query("SELECT RELEASE_LOCK('fncontrol_user_slot')"); } catch (Throwable $e) {} }
+function license_user_unlock(PDO $pdo): void { db_named_unlock($pdo, 'fncontrol_user_slot'); }
 /** Run $create while holding the seat lock, only when a seat is free. */
 function license_with_user_slot(PDO $pdo, callable $create): void
 {

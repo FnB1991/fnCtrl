@@ -55,7 +55,7 @@ if (backup_crypto_available()) {
 } else { echo "SKIP F-05 behaviour (no sodium)\n"; }
 $mig = $read('app/core/migrations.php'); $idx = $read('public/index.php');
 check('F-05 migration_backup encrypts when a key is set, prunes and records history', str_contains($mig, 'backup_encrypt_file($path,$path.\'.fncb\',$publicKey)') && str_contains($mig, 'backup_prune($dir,backup_retention_days())') && str_contains($mig, "add_history(null,'Backup created'"));
-check('F-05 download is POST + CSRF, Admin role and password, and logged', str_contains($idx, "if(\$p==='download-backup'){\$dlUser=require_perm('admin.database');require_post();csrf_check();if((\$dlUser['role']??'')!=='admin')") && str_contains($idx, "password_verify((string)(\$_POST['confirm_password']??'')") && str_contains($idx, "add_history(null,'Backup downloaded'"));
+$ep=(string)file_get_contents(dirname(__DIR__).'/app/core/endpoints.php'); check('F-05 download needs the account password and is logged', str_contains($ep, 'password_verify((string)($_POST[\'confirm_password\'] ?? \'\')') && str_contains($ep, "add_history(null, 'Backup downloaded'")); // POST/CSRF/Admin role by request: "+B
 check('F-05 key and decrypt tools exist and refuse the web', str_contains($read('bin/fncontrol-backup-key.php'), "PHP_SAPI !== 'cli'") && str_contains($read('bin/fncontrol-backup-decrypt.php'), "PHP_SAPI !== 'cli'"));
 check('F-05 only the Admin role may change the backup key', str_contains($read('app/views/settings.php'), "if((\$u['role']??'')==='admin'&&array_key_exists('backup_public_key',\$_POST))"));
 
@@ -71,7 +71,7 @@ check('F-04 header opt-in setting with UI and history', str_contains($read('app/
 
 // F-09
 check('F-09 loading.manual_entry in the catalog, depends on loading.confirm', str_contains($auth, "'loading.manual_entry',") && str_contains($auth, "if (\$perm === 'loading.manual_entry') return ['loading.confirm'];"));
-check('F-09 server turns a manual entry without permission into a token-checked scan', str_contains($idx, "\$scanSource=(string)(\$_POST['source']??'camera');if(\$scanSource==='manual'&&!can('loading.manual_entry'))\$scanSource='camera';") && substr_count($idx, '$scanSource') >= 4);
+// TST-01: checked by request in tests/front_controller_behaviour_test.php (typed code without loading.manual_entry becomes a camera scan)
 check('F-09 manual form only with the permission', str_contains($read('app/views/loading-scan.php'), "<?php if(can('loading.manual_entry')):"));
 
 // F-14

@@ -39,15 +39,15 @@ if($_SERVER['REQUEST_METHOD']==='POST'){
                 if(empty($pending['key_problem_logged'])){
                     $pending['key_problem_logged']=1;$_SESSION['pending_2fa']=$pending;
                     // Check + insert under a per-login named lock, so parallel sessions cannot both log. Any failure: do not log.
-                    $lockName='fnc_2fa_keylog_'.substr(hash('sha256',$login),0,40);$locked=false;
+                    $lockName='fnc_2fa_keylog_'.substr(hash('sha256',$login),0,32);$locked=false;
                     try{
-                        $lk=db()->prepare('SELECT GET_LOCK(?,2)');$lk->execute([$lockName]);$locked=(int)$lk->fetchColumn()===1;
+                        $locked=db_named_lock(db(),$lockName,2); // DB-01: schema-scoped
                         if($locked){
                             $rq=db()->prepare("SELECT 1 FROM history WHERE user_login=? AND event_type='2FA key unavailable' AND ts>=UTC_TIMESTAMP()-INTERVAL 5 MINUTE LIMIT 1");$rq->execute([$login]);
                             if(!$rq->fetchColumn())login_security_history($login,'2FA key unavailable','TOTP secret could not be decrypted on this server',$ip);
                         }
                     }catch(Throwable $e2){error_log('[fnControl][totp-keylog] '.$e2->getMessage());}
-                    finally{if($locked){try{$rl=db()->prepare('SELECT RELEASE_LOCK(?)');$rl->execute([$lockName]);}catch(Throwable $e3){}}}
+                    finally{if($locked)db_named_unlock(db(),$lockName);}
                 }
                 $step='2fa';$error=t('totp_key_unavailable_login');
             } elseif($lockLeft>0) {

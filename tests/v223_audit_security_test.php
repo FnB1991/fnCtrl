@@ -5,7 +5,7 @@ declare(strict_types=1);
  * (F-01, F-02, F-03, F-06, F-11, F-13). Code only: no migration, no new permission.
  *
  * Part 1 runs the real helpers (user_error_message, format_weight_compact, shipment_plate_normalize,
- * history_display_details) and the real auth.php permission/2FA helpers against SQLite.
+ * history_detail_text) and the real auth.php permission/2FA helpers against SQLite.
  * Part 2 is static wiring for the view-level changes (requests, CSS, routes) that need a web server to execute.
  * SQLite only: nothing here is MariaDB or a real HTTP request.
  */
@@ -24,6 +24,7 @@ $GLOBALS['pdo'] = $pdo;
 function db(): PDO { return $GLOBALS['pdo']; }
 $T = require $root . '/lang/en.php';
 require $root . '/app/core/helpers.php';
+require $root . '/app/core/history_text.php';
 require $root . '/app/core/planned_transport.php';
 require $root . '/app/core/auth.php';
 $GLOBALS['CONFIG'] = ['app' => []];
@@ -44,8 +45,8 @@ check('bug 7: actual truck plate is trimmed, spaces collapsed, upper-cased', shi
 check('bug 7: planned plates use the same normalisation', shipment_planned_transport(['planned_truck_plate' => ' xy-12 ', 'planned_trailer_plate' => 'or-9'])['planned_truck_plate'] === 'XY-12');
 
 // bug 6
-check('bug 6: "Customer reused" is shown in the UI language (new English entry)', history_display_details('Existing customer reused (#5)') === 'Existing customer reused (#5)');
-check('bug 6: older Portuguese entries are translated as well', history_display_details('cliente existente reutilizado (#7)') === 'Existing customer reused (#7)');
+check('bug 6: "Customer reused" is shown in the UI language (new English entry)', history_detail_text(['details' => 'Existing customer reused (#5)']) === 'Existing customer reused (#5)');
+check('bug 6: older Portuguese entries are translated as well', history_detail_text(['details' => 'cliente existente reutilizado (#7)']) === 'Existing customer reused (#7)');
 
 // F-01
 $pdo->exec("INSERT INTO role_permissions VALUES ('custom-a','admin.updates',1),('custom-a','shipments.view',1),('custom-b','shipments.view',1),('custom-b','admin.users',0)");
@@ -76,7 +77,7 @@ check('bug 2 (2.3.0): the History view no longer defines its own value formatter
 check('bug 2: history_value_text() formats cmr_date / planned_pickup_date as dd-mm-yyyy', (bool)preg_match("/function history_value_text\(string \\\$key.*?'cmr_date', 'planned_pickup_date'.*?date\('d-m-Y'/s", $read('app/core/history_text.php')));
 $render = $read('app/core/render.php'); $index = $read('public/index.php');
 check('bug 3: sidebar entry and breadcrumb use admin_settings_entry_route()', substr_count($render, 'admin_settings_entry_route()') >= 2 && str_contains($render, "\$p==='settings'?admin_settings_entry_route():\$p"));
-check('bug 3: ?p=settings redirects users without admin.settings to their first tab', str_contains($index, "if(\$p==='settings'){require_login();if(!can('admin.settings')&&admin_settings_entry_route()!=='settings')redirect(app_url(admin_settings_entry_route()));}"));
+// TST-01: checked by request in tests/front_controller_behaviour_test.php (General Settings without admin.settings goes to the first allowed tab)
 $inline = [];
 foreach (array_merge(glob($root . '/app/views/*.php') ?: [], glob($root . '/app/views/partials/*.php') ?: [], [$root . '/app/core/render.php']) as $f) {
     $code = (string)preg_replace('#/\*.*?\*/|<!--.*?-->#s', '', (string)file_get_contents($f));
@@ -98,7 +99,7 @@ $users = $read('app/views/users.php');
 check('F-01: add and role change go through user_role_assign_guard()', substr_count($users, 'user_role_assign_guard($me,') === 2);
 check('F-01: user_target_guard() refuses other users holding admin.* to a non-admin', str_contains($users, "user_holds_admin_permission(\$target))throw new RuntimeException(t('admin_user_admin_perm_only'))"));
 $password = $read('app/views/password.php');
-check('F-02: own password change rotates the session and revokes the others', str_contains($password, 'session_rotate_after_password_change((int)$u[\'id\'])') && (bool)preg_match("/function session_rotate_after_password_change.*?DELETE FROM user_sessions WHERE user_id=\?.*?session_regenerate_id\(true\).*?INSERT INTO user_sessions/s", $auth));
+check('F-02: own password change rotates the session and revokes the others', str_contains($password, 'session_rotate_after_password_change((int)$u[\'id\'])') && (bool)preg_match("/function session_rotate_after_password_change.*?DELETE FROM user_sessions WHERE user_id=\?.*?session_regenerate_id\(true\).*?user_session_register\(/s", $auth));
 check('F-03: attempt_login() refuses an admin when 2FA keys are unavailable, before the success is recorded', (bool)preg_match("/admin_2fa_fail_closed_refusal\(\)\) \{.*?return t\('admin_2fa_unavailable_login'\);\s*\}\s*login_attempt_record\(\\\$ip,\\\$login,true\);/s", $auth));
 $settings = $read('app/views/settings.php');
 check('F-03: the 2FA policy change needs the Admin role and password, checked before anything is saved', (bool)preg_match("/csrf_check\(\);try\{.*?\\\$new2fa=\(\\\$u\['role'\]\?\?''\)==='admin'.*?password_verify\(\(string\)\(\\\$_POST\['admin_2fa_confirm_password'\].*?if\(isset\(\\\$_POST\['remove_system_logo'\]\)\)/s", $settings));

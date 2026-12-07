@@ -6,9 +6,12 @@ $u=require_perm('dashboard.view');$pdo=db();
 $tz=app_timezone();$utc=new DateTimeZone('UTC');$today=new DateTimeImmutable('today',$tz);$tomorrow=$today->modify('+1 day');$monthStart=$today->modify('first day of this month');
 $utcValue=static fn(DateTimeImmutable $d):string=>$d->setTimezone($utc)->format('Y-m-d H:i:s');
 $countRange=static function(string $sql,DateTimeImmutable $a,DateTimeImmutable $b)use($pdo,$utcValue):int{$q=$pdo->prepare($sql);$q->execute([$utcValue($a),$utcValue($b)]);return(int)$q->fetchColumn();};
-$createdSql='SELECT COUNT(*) FROM shipments WHERE printed_at>=? AND printed_at<?';$palletSql='SELECT COALESCE(SUM(pallets),0) FROM shipments WHERE printed_at>=? AND printed_at<?';
-$createdToday=$countRange($createdSql,$today,$tomorrow);$palletsToday=$countRange($palletSql,$today,$tomorrow);$createdMonth=$countRange($createdSql,$monthStart,$tomorrow);$palletsMonth=$countRange($palletSql,$monthStart,$tomorrow);
-$pending=(int)$pdo->query("SELECT COUNT(*) FROM shipments WHERE cmr_status='Printed' AND loading_status='Pending'")->fetchColumn();$partial=(int)$pdo->query("SELECT COUNT(*) FROM shipments WHERE cmr_status='Printed' AND loading_status='Partial'")->fetchColumn();
+// RX-06: one query for the month (count and pallets, with today's share), one for the open statuses
+$rangeQ=$pdo->prepare('SELECT COUNT(*) month_n,COALESCE(SUM(pallets),0) month_p,COALESCE(SUM(CASE WHEN printed_at>=? THEN 1 ELSE 0 END),0) today_n,COALESCE(SUM(CASE WHEN printed_at>=? THEN pallets ELSE 0 END),0) today_p FROM shipments WHERE printed_at>=? AND printed_at<?');
+$rangeQ->execute([$utcValue($today),$utcValue($today),$utcValue($monthStart),$utcValue($tomorrow)]);$range=$rangeQ->fetch(PDO::FETCH_ASSOC)?:[];
+$createdToday=(int)($range['today_n']??0);$palletsToday=(int)($range['today_p']??0);$createdMonth=(int)($range['month_n']??0);$palletsMonth=(int)($range['month_p']??0);
+$statusCounts=['Pending'=>0,'Partial'=>0];foreach($pdo->query("SELECT loading_status,COUNT(*) n FROM shipments WHERE cmr_status='Printed' AND loading_status IN ('Pending','Partial') GROUP BY loading_status")->fetchAll(PDO::FETCH_ASSOC) as $r)$statusCounts[(string)$r['loading_status']]=(int)$r['n'];
+$pending=$statusCounts['Pending'];$partial=$statusCounts['Partial'];
 $loadedToday=$countRange("SELECT COUNT(*) FROM shipments WHERE cmr_status='Printed' AND loading_status='Loaded' AND loaded_at>=? AND loaded_at<?",$today,$tomorrow);
 // "overdue" starts after stale_pending_days (Settings, default 2); the count is the real total, the list shows the oldest 30
 $staleDays=stale_pending_days();$overdueQ=$pdo->prepare("SELECT sh,company,TIMESTAMPDIFF(DAY,printed_at,UTC_TIMESTAMP()) days_pending FROM shipments WHERE cmr_status='Printed' AND loading_status='Pending' AND printed_at<UTC_TIMESTAMP()-INTERVAL ? DAY ORDER BY printed_at ASC LIMIT 30");$overdueQ->execute([$staleDays]);$overdue=$overdueQ->fetchAll(PDO::FETCH_ASSOC);

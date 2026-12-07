@@ -72,12 +72,13 @@ ini_set('session.use_strict_mode','1');
 session_name('__Host-fnc');
 // Keep PHP's garbage collector from deleting sessions before the app's own limits.
 require_once __DIR__.'/db.php';
-$idleMinutes = 60;
-try { require_once __DIR__.'/db.php'; $st = db()->prepare('SELECT setting_value FROM settings WHERE setting_key=?'); $st->execute(['session_idle_minutes']); $v=$st->fetchColumn(); if($v!==false) $idleMinutes=max(5,min(480,(int)$v)); } catch(Throwable $e) {}
-$absoluteHours = 12;
-try { $st = db()->prepare('SELECT setting_value FROM settings WHERE setting_key=?'); $st->execute(['session_max_hours']); $v=$st->fetchColumn(); if($v!==false) $absoluteHours=max(1,min(24,(int)$v)); } catch(Throwable $e) {}
-$absoluteSeconds = $absoluteHours * 3600;
-ini_set('session.gc_maxlifetime',(string)max($idleMinutes*60,$absoluteSeconds));
+require_once __DIR__.'/helpers.php';
+require_once __DIR__.'/locks.php';
+require_once __DIR__.'/auth.php';
+// RX-02 / DUP-08: the same limits as session_limits(); reading them loads the settings once for the whole request
+$idleSeconds = 3600; $absoluteSeconds = 43200;
+try { [$idleSeconds, $absoluteSeconds] = session_limits(); } catch (Throwable $e) {}
+ini_set('session.gc_maxlifetime',(string)max($idleSeconds,$absoluteSeconds));
 ini_set('session.cookie_httponly','1');
 ini_set('session.cookie_samesite','Lax');
 session_set_cookie_params(['lifetime'=>0,'path'=>'/','secure'=>true,'httponly'=>true,'samesite'=>'Lax']);

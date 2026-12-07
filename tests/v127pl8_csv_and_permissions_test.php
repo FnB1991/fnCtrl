@@ -9,10 +9,10 @@ $checks=[
  'normalized no-op rows skip UPDATE'=>str_contains($import,"empty(" )&&str_contains($import,"if(!"),
  'new CSV customers preserve supplied status and verification fields'=>str_contains($import,"(int)(\$data['active']??1)")&&str_contains($import,"isset(\$item['present']['verified_at'])"),
  // 2.4.0 (review L9): the unescape lives in helpers.php (csv_unescape_cell) and is shared by the customers and carriers imports
- 'CSV formula guard round-trip unescapes leading apostrophe'=>str_contains($customers,'customer_csv_unescape')&&str_contains($customers,'csv_unescape_cell(')&&str_contains($read('app/core/helpers.php'),'(?=\\\\s*[=+@-])')&&str_contains($read('app/views/carriers.php'),"array_map('csv_unescape_cell'"),
+ 'CSV formula guard round-trip unescapes leading apostrophe'=>str_contains($read('app/views/carriers.php'),"array_map('csv_unescape_cell'")&&str_contains($customers,"array_map('csv_unescape_cell',"), // round trip by behaviour: tests/engineering_remediation_test.php
  'missing Status preserves active state'=>str_contains($import,"array_key_exists('status',\$x)")&&str_contains($import,"'active'=>array_key_exists"),
  'CSV import normalization is source=import and not auto'=>str_contains($import,'customer_record_auto_normalization')&&str_contains($import,"'CSV import','import'")&&str_contains($read('app/core/helpers.php'),"source='web'"),
- 'bulk verification setting enforced in endpoint and helper'=>str_contains($index,"setting('customer_bulk_verify','1')!=='1'")&&str_contains($quality,"setting('customer_bulk_verify','1')!=='1'"),
+ 'bulk verification setting enforced in the helper'=>str_contains($quality,"setting('customer_bulk_verify','1')!=='1'"), // endpoint: tests/front_controller_behaviour_test.php
  'merge actions require the Admin role (2.3.0 F-14: explicit check instead of the uncatalogued customers.merge)'=>substr_count($review,"require_perm(FN_ADMIN_ROLE_ONLY)")>=3,
  // F-14: the <col> width was an inline style="..." attribute, which forced style-src to allow 'unsafe-inline'.
  // It's now the legacy, non-CSS <col width="..."> presentational attribute instead, which CSP's style-src

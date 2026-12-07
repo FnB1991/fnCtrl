@@ -9,10 +9,13 @@ $hideSession=!$partial&&(string)($_GET['hide_session']??'1')==='1';
 $sql='SELECT * FROM history WHERE 1=1';$args=[];
 if($sh!==''){$sql.=' AND sh=?';$args[]=$sh;}
 /* the user filter takes a login or (part of) a person's name */
-if($user!==''){$uq=db()->prepare("SELECT login FROM users WHERE login=? OR display_name LIKE ? ESCAPE '\\\\'");$uq->execute([$user,'%'.addcslashes($user,'%_\\').'%']);$userLogins=array_values(array_unique(array_merge([$user],array_map('strval',$uq->fetchAll(PDO::FETCH_COLUMN)))));$sql.=' AND user_login IN ('.implode(',',array_fill(0,count($userLogins),'?')).')';array_push($args,...$userLogins);}
+if($user!==''){$uq=db()->prepare("SELECT login FROM users WHERE login=? OR display_name LIKE ? ESCAPE '!'");$uq->execute([$user,sql_like_contains($user)]);$userLogins=array_values(array_unique(array_merge([$user],array_map('strval',$uq->fetchAll(PDO::FETCH_COLUMN)))));$sql.=' AND user_login IN ('.implode(',',array_fill(0,count($userLogins),'?')).')';array_push($args,...$userLogins);}
 if($type!==''){$sql.=' AND event_type=?';$args[]=$type;}
-if($from!==''){$sql.=' AND DATE(ts)>=?';$args[]=$from;}
-if($to!==''){$sql.=' AND DATE(ts)<=?';$args[]=$to;}
+// the dates are days in the installation's time zone; ts is stored in UTC (BUG-02). Invalid dates are ignored.
+if($from!==''&&local_date_or_null($from)===null)$from='';if($to!==''&&local_date_or_null($to)===null)$to='';
+[$fromUtc,$toUtc]=local_day_range_utc($from,$to);
+if($fromUtc!==null){$sql.=' AND ts>=?';$args[]=$fromUtc;}
+if($toUtc!==null){$sql.=' AND ts<?';$args[]=$toUtc;}
 if($hideSession){$sessionTypes=history_session_event_types();$sql.=' AND event_type NOT IN ('.implode(',',array_fill(0,count($sessionTypes),'?')).')';array_push($args,...$sessionTypes);}
 // real pagination instead of a silent LIMIT 1000 cutoff. The partial view (embedded in the
 // per-shipment history dialog, see shipments.php) stays scoped to one SH and keeps a simple cap --

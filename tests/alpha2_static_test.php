@@ -17,7 +17,7 @@ $checks=[
  'action min-width scoped'=>str_contains($css,'.grid .col-actions{min-width:280px}'),
  'CMR preview reads configured position CSV'=>str_contains($new,"setting('cmr_position_file','app/data/cmr_field_positions_mm.csv')")&&str_contains($new,'parse_csv_rows($cmrPositionPath)')&&!str_contains($new,'FROM cmr_fields'),
  'CMR background upload moved to Page setup'=>str_contains($pageSetup,'cmr_background'),
- 'Computer Parts default'=>str_contains($new,'Computer Parts'),
+ 'Computer Parts default'=>str_contains($new,'shipment_default_goods()')&&str_contains((string)file_get_contents(dirname(__DIR__).'/app/core/settings_values.php'),"const FN_DEFAULT_GOODS = 'Computer Parts';"), // value checked by behaviour in tests/engineering_remediation_test.php
  'Quantity label'=>str_contains($new,'Quantity'),
  'blank carrier no PDF line'=>!str_contains($docs,'$pdf->Line(5,89,36,89)'),
 ];

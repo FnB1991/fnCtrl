@@ -2,7 +2,7 @@
 declare(strict_types=1);$root=dirname(__DIR__);$fail=[];$assert=function($ok,$m)use(&$fail){if(!$ok)$fail[]=$m;};
 $ship=file_get_contents($root.'/app/core/shipments.php');$new=file_get_contents($root.'/app/views/new.php');$verify=file_get_contents($root.'/app/core/customer_verification.php');$render=file_get_contents($root.'/app/core/render.php');$login=file_get_contents($root.'/public/login.php');$css=file_get_contents($root.'/public/assets/app.css');$js=file_get_contents($root.'/public/assets/shipments.js');
 $assert(str_contains($ship,'customer_insert_from_shipment')&&str_contains($ship,"created automatically by SH "),'automatic customer creation/provenance missing');
-$assert(str_contains($ship,'Customer updated (correção do SH '),'correction provenance update missing');
+$assert(str_contains($ship,'Customer updated (correction of SH '),'correction provenance update missing');
 $assert(str_contains($ship,"SELECT COUNT(*) FROM shipments WHERE customer_id=? AND sh<>?"),'shared customer protection missing');
 $assert(!preg_match('/name=["\']save_customer["\']/', $new),'save_customer checkbox/field remains');
 $assert(str_contains($new,'name="customer_verify_check"')&&str_contains($new,'id="customer-match"'),'pre-CMR verification flow missing'); // 2.5.0: the check runs beside the fields, before saving

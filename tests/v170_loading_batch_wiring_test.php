@@ -12,9 +12,9 @@ $js=file_get_contents("$root/public/assets/app.js");
 $shipments=file_get_contents("$root/app/core/shipments.php");
 $render=file_get_contents("$root/app/core/render.php");
 
-check('route: loading-save-batch needs POST, loading.confirm and CSRF',str_contains($idx,"if (\$p==='loading-save-batch') {")&&preg_match("/p==='loading-save-batch'\) \{[^}]*require_post\(\); require_perm\('loading\.confirm'\); csrf_check\(\);/s",$idx)===1);
-check('route: loading-save-batch is in the route whitelist',str_contains($idx,"'loading-save','loading-save-batch','session-status'"));
-check('route: a per-shipment failure mid-batch (BatchLoadException) is reported, not swallowed as a generic 500',str_contains($idx,'catch(BatchLoadException $e)'));
+// TST-01: checked by request in tests/front_controller_behaviour_test.php (loading-save-batch POST/permission/CSRF)
+// TST-01: checked by request in tests/front_controller_behaviour_test.php (loading-save-batch answered)
+// TST-01: checked by request in tests/front_controller_behaviour_test.php (BatchLoadException reported as 422)
 
 check('shipments.php: mark_loaded() accepts an optional shared event id',str_contains($shipments,'function mark_loaded(string $sh,array $d,?string $eventId=null): void'));
 check('shipments.php: mark_loaded_batch() refuses an incomplete member before touching anything',str_contains($shipments,'if($incomplete) throw new RuntimeException(t(\'err_batch_incomplete\'')&&str_contains($shipments,'if($notPending) throw new RuntimeException(t(\'err_batch_not_pending\''));
@@ -29,7 +29,7 @@ check('view: the batch dialog posts every selected SH and reuses the real confir
 
 // 2.2.0: the Outbound query moved to loading_pending_rows() (app/core/planned_transport.php), shared by the page and loading-data
 $shipCore=(string)file_get_contents("$root/app/core/planned_transport.php");
-check('loading-data JSON now exposes pallet_total/pallet_scanned for the batch checkbox',str_contains($idx,'$rows=loading_pending_rows($loadingQ);')&&str_contains($shipCore,"pallet_total,(SELECT COUNT(*) FROM pallets p WHERE p.sh=s.sh AND p.status='active' AND p.scanned_at IS NOT NULL) pallet_scanned"));
+check('loading_pending_rows() counts total and scanned pallets for the batch checkbox',str_contains($shipCore,"pallet_total,(SELECT COUNT(*) FROM pallets p WHERE p.sh=s.sh AND p.status='active' AND p.scanned_at IS NOT NULL) pallet_scanned")); // JSON integers: tests/front_controller_behaviour_test.php
 
 check('JS: refreshLoadingTable() rebuilds the batch checkbox column on every poll, not just on first load',str_contains($js,'loadingBatchScannable(x)')&&str_contains($js,"cb.className='loading-batch-check'"));
 // 2026-11-24 (issue #3, "Camada 2"): a refresh now restores a checked row regardless of scannability -- the checkbox

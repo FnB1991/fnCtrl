@@ -18,7 +18,7 @@ check('customers: review button only for admins',str_contains($customers,"if((\$
 check('customers: open review counter only for admins',substr_count($customers,"(\$u['role']??'')==='admin'")>=2);
 check('review page: 403 for non-admins',str_contains($review,"if(!is_admin_role_user(\$u)||(\$u['role']??'')!=='admin'){http_response_code(403);"));
 check('history: undo customer change only for admins',str_contains($history,"\$canReviewCustomers=function_exists('can')&&is_admin_role_user()&&function_exists('current_user')&&((current_user()['role']??'')==='admin')"));
-check('bulk verify endpoint: admins only',(bool)preg_match("~p==='customers-verify-batch'.{0,200}current_user\(\)\['role'\]\?\?''\)!=='admin'\)\)\{http_response_code\(403\)~s",$index));
+// TST-01: checked by request in tests/front_controller_behaviour_test.php (bulk verify refused for non-admins)
 check('users: fixed action columns so Edit lines up',str_contains($css,'main table.grid.users-table tbody td .user-row-actions-inner{grid-template-columns:88px 88px!important;justify-content:end}'));
 $i=strpos($css,'/* 1.3.0-pl7');check('pl7 CSS block comes after pl5',$i!==false&&$i>(int)strpos($css,'/* 1.3.0-pl5'));
 exit($fail?1:0);

@@ -23,8 +23,8 @@ check('"Loaded at" wraps on its own line',str_contains($read('app/views/shipment
 check('New CMR has one print button (Create CMR)',substr_count($new,'name="submit_action"')===2&&str_contains($new,"t('create_cmr')")&&!str_contains($new,'t("generate_labels")'));
 check('after saving, the print page opens with auto print',str_contains($new,"redirect(app_url('print-docs',['sh'=>\$sh,'only'=>\$only,'first'=>1,'auto'=>1]))"));
 $idx=$read('public/index.php');
-check('print page route needs shipments.print; old pages redirect to it',str_contains($idx,"'print-docs'=>'shipments.print'")&&str_contains($idx,"if(in_array(\$p,['print-cmr','print-labels','both'],true)){require_perm('shipments.print');redirect(app_url('print-docs'"));
-check('print-event answers JSON for the print page (history kept)',str_contains($idx,"if((string)(\$_POST['ajax']??'')==='1'){header('Content-Type: application/json; charset=utf-8');echo json_encode(['ok'=>true]);exit;}"));
+// TST-01: checked by request in tests/front_controller_behaviour_test.php (print-docs needs shipments.print; old print pages redirect)
+// TST-01: checked by request in tests/front_controller_behaviour_test.php (print-event JSON answer)
 $pj=$read('public/assets/print-docs.js');
 check('PDF printed from a frame, not a new tab',str_contains($pj,'frame.contentWindow.print()')&&!str_contains($pj,'window.open'));
 check('reprint no longer opens a new tab',!str_contains($read('public/assets/shipments.js'),'window.open'));

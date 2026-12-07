@@ -6,7 +6,7 @@ $checks=[
  ['bulk OSM helper and reverification window',str_contains($quality,'function customer_bulk_verify_batch')&&str_contains($quality,'verified_at IS NULL OR verified_at < DATE_SUB')],
  ['bulk OSM queues suggestions without auto-applying them',str_contains($quality,'customer_review_enqueue((int)$row')&&str_contains($quality,'address_suggestion')],
  ['CLI is explicit and locked',str_contains($cli,"PHP_SAPI!=='cli'")&&str_contains($cli,'bulk.lock')],
- ['review queue route and batch endpoint exist',str_contains($index,'customers-verify-batch')&&str_contains($index,'customers-review')],
+ ['review queue page and batch endpoint exist',is_file(dirname(__DIR__).'/app/views/customers-review.php')&&str_contains((string)file_get_contents(dirname(__DIR__).'/app/core/endpoints.php'),"'customers-verify-batch' =>")], // routing itself: tests/front_controller_behaviour_test.php
  ['review queue supports individual and batch decisions',str_contains($review,'bulk_resolve')&&str_contains($review,'decision')&&str_contains($quality,'function customer_review_apply_item')],
  ['duplicate suspects must be merged, not overwritten',str_contains($quality,"t('err_review_use_merge')")],
  ['merge relinks shipment customer_id only',str_contains($quality,'UPDATE shipments SET customer_id=? WHERE customer_id=?')&&str_contains($quality,'Historical shipment snapshots are intentionally untouched')],

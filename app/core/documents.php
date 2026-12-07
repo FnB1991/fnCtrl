@@ -1,5 +1,7 @@
 <?php
 declare(strict_types=1);
+require_once __DIR__ . '/authz.php';
+require_once __DIR__ . '/settings_values.php';
 
 function cmr_pdf(string $sh): never {
     $s=get_shipment($sh);if(!$s){http_response_code(404);header('Content-Type: text/plain; charset=utf-8');exit(t('err_shipment_not_found'));}if(strtotime($s['printed_at'].' UTC')<time()-(int)setting('reprint_search_days','90')*86400)throw new RuntimeException(t('err_reprint_window'));
@@ -175,7 +177,7 @@ function labels_pdf(string $sh): never {
     render_labels_pdf($s, $codes);
 }
 function label_test_pdf(): never {
-    require_perm('admin.page_setup');
+    domain_require('admin.page_setup');
     $sample = [
         'sh' => 'NL2611M0001', 'pallets' => 12, 'refs' => [
             ['crn' => 'ORD-10010', 'crn_display' => 'ORD-10010', 'ref_value' => 'ORD-10010', 'po' => 'PO-TEST-001', 'type' => 'crn'],
@@ -193,7 +195,7 @@ function label_test_pdf(): never {
         'company' => 'Example Distribution Europe B.V.',
         'postcode_city' => '1234 AB Example City', 'country' => 'The Netherlands', 'country_iso' => 'NL',
         'planned_carrier' => ((string)($_GET['carrier']??'DSV')==='none'?'':(string)($_GET['carrier']??'DSV')), 'ctn' => 360, 'gross_kg' => 2064.00,
-        'cmr_date' => date('Y-m-d'), 'goods' => 'Computer parts'
+        'cmr_date' => date('Y-m-d'), 'goods' => shipment_default_goods()
     ];
     // The test PDF intentionally contains two pages, representing pallets 1 and 12 of a 12-pallet shipment.
     render_labels_pdf($sample, ['NL2611M0001-P01', 'NL2611M0001-P12'], true);
@@ -214,6 +216,29 @@ function cmr_carrier_address_fields(string $carrierName): array {
     return ['carrier_str'=>trim((string)$r['street']),'carrier_city'=>trim((string)$r['postcode_city']),'carrier_cty'=>trim((string)$r['country'])];
 }
 /** @return array<mixed> */
+/**
+ * SEC-03: the CMR print settings posted on Page setup, validated: copies 1-4, offsets -50..50 mm, scale 0.5..2,
+ * place of issue (box 21) at most 80 characters. A decimal comma is accepted. Throws with a translated message.
+ * @param array<mixed> $post
+ * @return array<string,string> setting key => value to save
+ */
+function page_setup_cmr_values(array $post): array {
+    $out=[];
+    $copies=trim((string)($post['cmr_copies']??''));
+    if(!ctype_digit($copies)||(int)$copies<1||(int)$copies>4)throw new RuntimeException(t('err_page_setup_invalid'));
+    $out['cmr_copies']=(string)(int)$copies;
+    foreach(['cmr_offset_x_mm'=>[-50.0,50.0],'cmr_offset_y_mm'=>[-50.0,50.0],'cmr_scale_x'=>[0.5,2.0],'cmr_scale_y'=>[0.5,2.0]] as $k=>[$min,$max]){
+        $v=str_replace(',','.',trim((string)($post[$k]??'')));
+        if($v===''||!is_numeric($v)||(float)$v<$min||(float)$v>$max)throw new RuntimeException(t('err_page_setup_invalid'));
+        $out[$k]=$v;
+    }
+    // CQ-05: the goods text used when the New CMR form leaves it empty (empty here = the built-in default)
+    if(array_key_exists('cmr_default_goods',$post)){$goods=trim((string)$post['cmr_default_goods']);if(mb_strlen($goods)>200)throw new RuntimeException(t('err_page_setup_invalid'));$out['cmr_default_goods']=$goods;}
+    $city=trim((string)($post['place_city']??''));
+    if(mb_strlen($city)>80)throw new RuntimeException(t('err_page_setup_invalid'));
+    $out['place_city']=$city;
+    return $out;
+}
 function cmr_print_transform(): array {
     return ['sx'=>(float)setting('cmr_scale_x','1.00'),'sy'=>(float)setting('cmr_scale_y','1.02'),'ox'=>(float)setting('cmr_offset_x_mm','0'),'oy'=>(float)setting('cmr_offset_y_mm','0')];
 }

@@ -8,12 +8,6 @@ $verifyResult=(string)($_GET['verify_result']??'');$verifyId=(int)($_GET['verify
 $verifyResultLabels=['verified'=>'✓ '.t('customer_verified'),'no_result'=>'⚠ '.t('customer_verify_no_result'),'unavailable'=>'⚠ '.t('customer_verify_unavailable'),'paused'=>'⚠ '.t('customer_verify_paused'),'review_applied'=>'✓ '.t('customer_data_saved'),'kept'=>'✓ '.t('customer_data_saved')];
 if(!isset($verifyResultLabels[$verifyResult])){$verifyResult='';$verifyId=0;}
 
-function customer_csv_safe(string $value): string {
-    return preg_match('/^[\x00-\x20]*[=+@\-]/u',$value) ? "'".$value : $value;
-}
-function customer_csv_unescape(string $value): string {
-    return csv_unescape_cell($value);
-}
 
 if(isset($_GET['export'])){
     require_perm('customers.export');
@@ -27,7 +21,7 @@ if(isset($_GET['export'])){
     if(db_column_exists('customers','verified_source'))$cols.=',verified_source';
     foreach(db()->query('SELECT '.$cols.' FROM customers ORDER BY company') as $r){
         $values=[$r['id'],$r['company'],$r['street'],$r['postcode_city'],$r['country'],$r['country_iso'],$r['vat_number']??'',((int)$r['active']===1?'active':'inactive'),$r['verified_at']??'',$r['verified_source']??''];
-        fputcsv($o,array_map(static fn($v)=>customer_csv_safe((string)$v),$values));
+        fputcsv($o,array_map('csv_safe_cell',$values));
     }
     exit;
 }
@@ -119,7 +113,7 @@ if($_SERVER['REQUEST_METHOD']==='POST'){
             $hasId=in_array('id',$head,true);$preview=[];$seen=[];$line=1;$counts=['updated'=>0,'created'=>0,'reused'=>0,'errors'=>0];
             while(($row=fgetcsv($fh))!==false){
                 $line++;if(count($row)!==count($head)){$preview[]=['line'=>$line,'errors'=>['Invalid CSV row'],'mode'=>'error'];$counts['errors']++;continue;}
-                $x=array_map('customer_csv_unescape',array_combine($head,$row));$id=trim((string)($x['id']??''));$before=null;
+                $x=array_map('csv_unescape_cell',array_combine($head,$row));$id=trim((string)($x['id']??''));$before=null;
                 if($hasId&&$id!==''){if(!ctype_digit($id)||(int)$id<1||isset($seen[(int)$id])){$preview[]=['line'=>$line,'errors'=>['Invalid or duplicate ID'],'mode'=>'error'];$counts['errors']++;continue;}
                     $seen[(int)$id]=true;$q=db()->prepare('SELECT * FROM customers WHERE id=?');$q->execute([(int)$id]);$before=$q->fetch(PDO::FETCH_ASSOC);if(!$before){$preview[]=['line'=>$line,'errors'=>['Customer ID '.$id.' does not exist'],'mode'=>'error'];$counts['errors']++;continue;}
                 }

@@ -211,6 +211,10 @@ function license_online_maybe_check(): void
     // when the cron job (bin/fncontrol-license-check.php) is running, pages never wait for the
     // licence server; they only read the stored state. Without cron, pages keep checking as before.
     if ((int)setting('license_online_cron_at', '0') > time() - 900) return;
+    // RX-08: the settings already read for this request say the last check is younger than the TTL: nothing to do,
+    // so the licence signature is not verified on every page. license_online_check() keeps its own atomic claim.
+    $tried = (int)setting('license_online_tried_at', '0'); $lastOk = (int)setting('license_online_ok_at', '0');
+    if ($tried > time() - ($lastOk >= $tried ? FN_LICENSE_ONLINE_TTL : FN_LICENSE_ONLINE_RETRY)) return;
     license_online_check(false);
 }
 

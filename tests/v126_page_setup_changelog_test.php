@@ -4,7 +4,7 @@ $root=dirname(__DIR__);$settings=(string)file_get_contents($root.'/app/views/set
 $checks=[
  'Settings keeps sender and system but not print fields'=>str_contains($settings,'sender_name')&&!str_contains($settings,'cmr_copies')&&!str_contains($settings,'label_company')&&!str_contains($settings,'cmr_background'),
  'Page setup has CMR calibration and label tests'=>str_contains($page,'cmr_copies')&&str_contains($page,'cmr_offset_x_mm')&&str_contains($page,'calibration')&&str_contains($page,'label_company')&&str_contains($page,'pdf-label-test'),
- 'Old label-test route redirects to label tab'=>str_contains($index,"if(\$p==='label-test')")&&str_contains($index,"app_url('page-setup',['tab'=>'label'])"),
+ // TST-01: old label-test route -> label tab is checked by request in tests/front_controller_behaviour_test.php
  'New page setup permission is catalogued'=>str_contains($auth,"'admin.page_setup'")&&str_contains($render,"'page-setup'=>'admin.page_setup'"),
  'Operator default denies admin.page_setup'=>str_contains($auth,"if (str_starts_with(\$perm, 'admin.')) return false;"),
  'Footer and login expose What’s new'=>str_contains($render,"app_url('changelog')")&&str_contains((string)file_get_contents($root.'/public/login.php'),"app_url('changelog')"),

@@ -9,7 +9,7 @@ check('admins of a new installation are sent to the wizard', str_contains($auth,
 check('existing installations never see it (default 0)', str_contains($auth, "setting('setup_wizard_pending','0')") && !str_contains($read('sql/schema.sql'), 'setup_wizard_pending'));
 check('password change and 2FA come before the wizard', strpos($auth, 'must_change_pw') < strpos($auth, 'setup_wizard_pending') && strpos($auth, 'admin_2fa_enrollment_required($u)') < strpos($auth, 'setup_wizard_pending'));
 check('wizard does not trap the password, session and page setup pages', str_contains($auth, "['setup','password','keepalive','session-status','update-database','page-setup']"));
-check('route registered', str_contains($index, "\$routes=['dashboard','setup',"));
+// TST-01: checked by request in tests/front_controller_behaviour_test.php (setup is a registered page route)
 check('wizard needs admin.settings', str_contains($view, "require_perm('admin.settings')"));
 check('steps: sender (box 1), place of issue (box 21), label printer', str_contains($view, "save_setting('sender_name', \$name)") && str_contains($view, "save_setting('place_city', \$city)") && str_contains($view, "app_url('page-setup', ['tab' => 'label'])"));
 check('finish and skip both close the wizard and are recorded', substr_count($view, '$finish(') >= 2 && str_contains($view, "save_setting('setup_wizard_pending', '0')") && str_contains($view, "add_history(null, 'Setup wizard '"));

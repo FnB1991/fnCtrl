@@ -1,5 +1,6 @@
 <?php
 declare(strict_types=1);
+require_once __DIR__ . '/settings_values.php';
 require_once __DIR__ . '/passwords.php';
 require_once __DIR__ . '/license.php'; // v1.4.0-pl6
 
@@ -14,12 +15,6 @@ function current_user(): ?array {
         if ($u && (int)$u['active']===1) $user=$u; else { $_SESSION=[]; }
     }
     return $user;
-}
-/** @return array<mixed> */
-function session_limits(): array {
-    $idle=max(5,min(480,(int)setting('session_idle_minutes','60')))*60;
-    $absolute=max(1,min(24,(int)setting('session_max_hours','12')))*3600;
-    return [$idle,$absolute];
 }
 function destroy_user_session(bool $expired=false): void {
     $u=current_user();
@@ -45,6 +40,10 @@ function login_return_param(): string {
 }
 function enforce_session_lifetime(): void {
     if (empty($_SESSION['uid'])) return;
+    // RX-01: bootstrap and every require_login()/require_perm() call land here; the lifetime and revocation checks
+    // (one SELECT + one UPDATE on user_sessions) run once per request and session, not once per call.
+    $checkKey = session_id() . '|' . (int)$_SESSION['uid'];
+    if (($GLOBALS['FN_SESSION_CHECKED'] ?? '') === $checkKey) return;
     [$idle,$absolute]=session_limits(); $now=time();
     $last=(int)($_SESSION['last_activity']??$now); $login=(int)($_SESSION['login_at']??$now);
     if (($now-$last)>=$idle || ($now-$login)>=$absolute) {
@@ -55,6 +54,12 @@ function enforce_session_lifetime(): void {
     $automatic = (($_GET['auto'] ?? '') === '1');
     if (!$automatic) $_SESSION['last_activity']=$now;
     enforce_session_registration();
+    if (!empty($_SESSION['uid'])) $GLOBALS['FN_SESSION_CHECKED'] = session_id() . '|' . (int)$_SESSION['uid'];
+}
+/** Registers (or refreshes) this browser session for the user; the single place that writes user_sessions rows. */
+function user_session_register(int $userId, int $version): void {
+    db()->prepare('INSERT INTO user_sessions(session_hash,user_id,session_version,created_at,last_seen_at) VALUES(?,?,?,?,UTC_TIMESTAMP()) ON DUPLICATE KEY UPDATE user_id=VALUES(user_id),session_version=VALUES(session_version),last_seen_at=UTC_TIMESTAMP()')
+        ->execute([hash('sha256', session_id()), $userId, $version, gmdate('Y-m-d H:i:s')]);
 }
 function session_global_version(): int { return max(1,(int)setting('maintenance_session_version','1')); }
 function enforce_session_registration(): void {
@@ -64,7 +69,7 @@ function enforce_session_registration(): void {
     $hash=hash('sha256',session_id()); $version=session_global_version();
     if (empty($_SESSION['session_registered'])) {
         $legacyVersion=(int)($_SESSION['session_version']??0);
-        db()->prepare('INSERT INTO user_sessions(session_hash,user_id,session_version,created_at,last_seen_at) VALUES(?,?,?,?,UTC_TIMESTAMP()) ON DUPLICATE KEY UPDATE user_id=VALUES(user_id),session_version=VALUES(session_version),last_seen_at=UTC_TIMESTAMP()')->execute([$hash,(int)$u['id'],$legacyVersion,gmdate('Y-m-d H:i:s')]);
+        user_session_register((int)$u['id'],$legacyVersion);
         $_SESSION['session_registered']=1; $_SESSION['session_version']=$legacyVersion;
         if($u['role']!=='admin' && $legacyVersion!==$version){$lang=(string)($_SESSION['lang']??'en');destroy_user_session(false);redirect('login.php?session_revoked=1&lang='.rawurlencode($lang));}
         return;
@@ -98,8 +103,7 @@ function session_rotate_after_password_change(int $userId): void {
     db()->prepare('DELETE FROM user_sessions WHERE user_id=?')->execute([$userId]);
     if (session_status() === PHP_SESSION_ACTIVE) session_regenerate_id(true);
     $version = (int)($_SESSION['session_version'] ?? session_global_version());
-    db()->prepare('INSERT INTO user_sessions(session_hash,user_id,session_version,created_at,last_seen_at) VALUES(?,?,?,?,UTC_TIMESTAMP()) ON DUPLICATE KEY UPDATE user_id=VALUES(user_id),session_version=VALUES(session_version),last_seen_at=UTC_TIMESTAMP()')
-        ->execute([hash('sha256', session_id()), $userId, $version, gmdate('Y-m-d H:i:s')]);
+    user_session_register($userId, $version);
     $_SESSION['session_version'] = $version; $_SESSION['session_registered'] = 1;
 }
 /** @return array<mixed> */
@@ -115,10 +119,13 @@ function require_login(): array {
     if (($u['role']??'')==='admin' && setting('admin_2fa_required','1')==='1' && empty($_SESSION['admin_2fa_unavailable_warned']) && !totp_storage_available()) { $_SESSION['admin_2fa_unavailable_warned']=1; flash('warn',t('admin_2fa_unavailable')); }
     // a new installation opens the first-access wizard for admins until it is completed or skipped
     if (($u['role']??'')==='admin' && setting('setup_wizard_pending','0')==='1' && !in_array((string)($_GET['p']??''),['setup','password','keepalive','session-status','update-database','page-setup'],true)) redirect(app_url('setup'));
+    // RX-01: the housekeeping, licence check and licence gate run once per request for the same user.
+    if (($GLOBALS['FN_LOGIN_GATES_DONE'] ?? null) === (int)$u['id']) return $u;
     if (function_exists('privacy_housekeeping_daily')) privacy_housekeeping_daily();
     // online licence check (every ~30 s while in use) and full block of a revoked/suspended/offline installation
     license_online_maybe_check();
     license_block_gate($u);
+    $GLOBALS['FN_LOGIN_GATES_DONE'] = (int)$u['id'];
     return $u;
 }
 
@@ -167,10 +174,14 @@ function admin_2fa_enrollment_required(array $u): bool {
     return empty($u['totp_enabled_at']);
 }
 
+/**
+ * RX-04/DUP-06: the same clean-up (old login attempts, expired trusted devices, abandoned sessions, history retention)
+ * lives in privacy_housekeeping(); it runs at most once a day from traffic and from the housekeeping cron, instead of
+ * two DELETE statements on every sign-in attempt. The throttle queries only count the last 15 minutes, so keeping
+ * older rows a little longer never changes a lockout decision.
+ */
 function login_attempt_cleanup(): void {
-    db()->exec("DELETE FROM login_attempts WHERE created_at < UTC_TIMESTAMP() - INTERVAL 30 DAY");
-    try { db()->exec("DELETE FROM trusted_devices WHERE expires_at < UTC_TIMESTAMP()"); } catch (Throwable $e) { /* migration 015 may not have run yet */ }
-    if (function_exists('privacy_housekeeping_daily')) privacy_housekeeping_daily(); // history clean-up at most once a day
+    if (function_exists('privacy_housekeeping_daily')) privacy_housekeeping_daily();
 }
 /** @param array<mixed> $args */
 function login_attempt_count(string $where, array $args): int {
@@ -186,9 +197,13 @@ function login_block_remaining(string $where, array $args): int {
 function login_attempt_record(string $ip, string $login, bool $success): void {
     db()->prepare('INSERT INTO login_attempts(ip,login,success,created_at) VALUES(?,?,?,UTC_TIMESTAMP())')->execute([$ip,$login,$success?1:0]);
 }
-function login_security_history(string $login, string $event, string $details, string $ip): void {
+/** A history row written before a user is signed in (sign-in, lockout, 2FA events): the login is given, not taken from the session. */
+function history_insert_raw(string $login, string $event, string $details, string $ip): void {
     db()->prepare("INSERT INTO history(event_id,ts,user_login,sh,event_type,source,details,ip_address) VALUES(?,UTC_TIMESTAMP(),?,NULL,?,'web',?,?)")
-        ->execute([uuidv4(),$login,$event,$details,history_ip_for_storage($ip)]);
+        ->execute([uuidv4(), $login, $event, $details, history_ip_for_storage($ip)]);
+}
+function login_security_history(string $login, string $event, string $details, string $ip): void {
+    history_insert_raw($login, $event, $details, $ip);
 }
 function login_account_delay_seconds(int $failures): int {
     return min(5, max(1, $failures - 29));
@@ -311,7 +326,9 @@ function permission_dependencies(string $perm): array {
 }
 /** @return array<mixed> */
 function roles_all(): array {
-    try { return db()->query('SELECT `key`,name_en,name_pt,name_nl,is_system FROM roles ORDER BY is_system DESC, name_en')->fetchAll(PDO::FETCH_ASSOC); }
+    // RX-07: role_label() asks for this on every page; read the roles once per request (reset with role_permission_matrix_reset()).
+    if (isset($GLOBALS['FN_ROLES_ALL'])) return $GLOBALS['FN_ROLES_ALL'];
+    try { return $GLOBALS['FN_ROLES_ALL'] = db()->query('SELECT `key`,name_en,name_pt,name_nl,is_system FROM roles ORDER BY is_system DESC, name_en')->fetchAll(PDO::FETCH_ASSOC); }
     catch(Throwable $e) { return [['key'=>'admin','name_en'=>'Admin','name_pt'=>'Administrador','name_nl'=>'Beheerder','is_system'=>1],['key'=>'operator','name_en'=>'Operator','name_pt'=>'Operador','name_nl'=>'Operator','is_system'=>1],['key'=>'viewer','name_en'=>'Viewer','name_pt'=>'Visualizador','name_nl'=>'Kijker','is_system'=>1]]; }
 }
 /** @param array<mixed> $role */
@@ -319,8 +336,20 @@ function role_name(array $role): string { $lang=current_lang();$key=['en'=>'name
 function role_label(string $key): string { foreach(roles_all() as $role)if((string)$role['key']===$key)return role_name($role);return $key; }
 function role_permission_default(string $role, string $perm): bool {
     if($role==='admin')return true;
-    try{$st=db()->prepare('SELECT allowed FROM role_permissions WHERE role_key=? AND perm=?');$st->execute([$role,$perm]);$v=$st->fetchColumn();if($v!==false)return (int)$v===1;}catch(Throwable $e){}
+    // RX-07: one query per role per request (the role matrix), instead of one query per permission checked.
+    $matrix = role_permission_matrix($role);
+    if (array_key_exists($perm, $matrix)) return $matrix[$perm];
     return permission_default($role,$perm);
+}
+/** @return array<string,bool> the saved role_permissions rows of one role, cached for the request (reset by role_permission_matrix_reset()). */
+function role_permission_matrix(string $role): array {
+    if (isset($GLOBALS['FN_ROLE_MATRIX'][$role])) return $GLOBALS['FN_ROLE_MATRIX'][$role];
+    $rows = [];
+    try { $st=db()->prepare('SELECT perm,allowed FROM role_permissions WHERE role_key=?'); $st->execute([$role]); foreach ($st->fetchAll(PDO::FETCH_ASSOC) as $r) $rows[(string)$r['perm']] = (int)$r['allowed'] === 1; }
+    catch (Throwable $e) { return []; }
+    return $GLOBALS['FN_ROLE_MATRIX'][$role] = $rows;
+}
+function role_permission_matrix_reset(): void { unset($GLOBALS['FN_ROLE_MATRIX'], $GLOBALS['FN_ROLES_ALL']);
 }
 /**
  * true when the role carries at least one admin.* permission (role matrix or default).

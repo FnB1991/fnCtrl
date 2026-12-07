@@ -16,3 +16,4 @@ function db(): PDO
     $pdo->exec("SET time_zone = '+00:00'");
     return $pdo;
 }
+

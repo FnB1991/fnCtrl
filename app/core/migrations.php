@@ -1,5 +1,6 @@
 <?php
 declare(strict_types=1);
+require_once __DIR__ . '/locks.php';
 
 require_once __DIR__ . '/sql_statements.php';
 
@@ -52,14 +53,15 @@ function run_pending_migrations(): array
     // without waiting, so a second run is refused with a clear message instead of queueing up.
     $pdo = db();
     $sqlMode = sql_session_mode($pdo);
-    $got = $pdo->query("SELECT GET_LOCK('fncontrol_migrations', 0)")->fetchColumn();
-    if ((int)$got !== 1) {
+    // DB-01: the lock name is scoped to this schema (two installations on one server no longer block each other);
+    // the previous version's unscoped name 'fncontrol_migrations' is taken too during the update grace period.
+    if (!db_named_lock($pdo, 'fncontrol_migrations', 0, 'fncontrol_migrations')) {
         throw new RuntimeException(t('err_db_update_running'));
     }
     try {
         return run_pending_migrations_locked($pdo, $sqlMode);
     } finally {
-        try { $pdo->query("SELECT RELEASE_LOCK('fncontrol_migrations')"); } catch (Throwable $e) { /* connection gone: the lock ends with it */ }
+        db_named_unlock($pdo, 'fncontrol_migrations'); // a lost connection ends the lock with it
     }
 }
 

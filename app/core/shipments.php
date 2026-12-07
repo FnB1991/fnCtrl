@@ -1,5 +1,8 @@
 <?php
 declare(strict_types=1);
+require_once __DIR__ . '/locks.php';
+require_once __DIR__ . '/authz.php';
+require_once __DIR__ . '/settings_values.php';
 require_once __DIR__ . '/timezone.php';
 require_once __DIR__.'/planned_transport.php'; // planned transport details, automatic CMR date, Outbound rows
 
@@ -165,7 +168,7 @@ function customer_insert_from_shipment(PDO $pdo,array $snapshot,array $d): int {
 function shipment_correction_diff(array $old, array $oldRefs, array $snapshot, array $d, array $refs, bool $amazon, bool $plannedReady, ?string $oldVat = null): array {
     $text = static fn(mixed $v): string => trim(str_replace(["\r\n", "\r"], "\n", (string)($v ?? '')));
     $kg = static fn(mixed $v): string => ($v === null || trim((string)$v) === '') ? '' : number_format((float)$v, 2, '.', '');
-    $goods = trim((string)($d['goods'] ?? '')); if ($goods === '') $goods = 'Computer Parts';
+    $goods = shipment_goods($d);
     $refList = static function (array $rows, string $typedKey): array {
         usort($rows, static fn(array $a, array $b): int => (int)$a['position'] <=> (int)$b['position']);
         $key = []; $shown = [];
@@ -219,137 +222,218 @@ function shipment_correction_diff_text(array $changes): string {
     foreach ($changes as $label => [$o, $n]) $parts[] = $label.': '.$show((string)$o).' → '.$show((string)$n);
     return implode('; ', $parts);
 }
-/** @param array<mixed> $d */
-function save_shipment(array $d, ?string $editSh=null, ?string $createToken=null): string {
-    $GLOBALS['FN_LAST_CUSTOMER_CREATED']=false;
-    // 'planned' after a planned-transport-only correction (no new revision, nothing to reprint), else ''
-    $GLOBALS['FN_LAST_CORRECTION_KIND']='';
+/*
+ * Shipment writes. Every write (create, correct, load, revert, cancel) runs in one transaction under the
+ * schema-scoped named lock "cmr_shipment_write" (DB-01), taken by shipment_write_locked().
+ */
+const FN_SHIPMENT_LOCK = 'cmr_shipment_write';
+
+/**
+ * Runs $work($pdo) in a transaction holding the shipment write lock; commits when it returns, rolls back on any
+ * exception. The lock is released only when it was obtained; a lock timeout refuses the write (err_shipment_lock).
+ * @template T
+ * @param callable(PDO):T $work
+ * @return T
+ */
+function shipment_write_locked(callable $work): mixed {
+    $pdo = db(); $pdo->beginTransaction(); $locked = false;
+    try {
+        $locked = db_named_lock($pdo, FN_SHIPMENT_LOCK, 10, 'cmr_shipment_write');
+        if (!$locked) throw new RuntimeException(t('err_shipment_lock'));
+        $result = $work($pdo);
+        db_named_unlock($pdo, FN_SHIPMENT_LOCK); $locked = false;
+        $pdo->commit();
+        return $result;
+    } catch (Throwable $e) {
+        if ($pdo->inTransaction()) $pdo->rollBack();
+        if ($locked) db_named_unlock($pdo, FN_SHIPMENT_LOCK);
+        throw $e;
+    }
+}
+
+/**
+ * ARC-03: the outcome of a save as a value. 'sh' = the shipment; 'customer_created' = a new customer was saved from
+ * this form; 'correction_kind' = 'planned' after a planned-transport-only correction (no new revision, nothing to
+ * reprint), else ''.
+ * @param array<mixed> $d
+ * @param array<mixed>|null $actor the signed-in user doing the save (ARC-01); null = current_user()
+ * @return array{sh:string,customer_created:bool,correction_kind:string}
+ */
+function shipment_save(array $d, ?string $editSh = null, ?string $createToken = null, ?array $actor = null): array {
     if($editSh!==null){$st=db()->prepare('SELECT sh_mode,manual_reason FROM shipments WHERE sh=?');$st->execute([$editSh]);$existing=$st->fetch();if($existing){$d['sh_mode']=$existing['sh_mode']==='manual'?'manual':'auto';if($existing['sh_mode']==='manual'){$d['manual_reason']=$d['manual_reason']??$existing['manual_reason']??'Existing manual shipment';$d['manual_sh_kind']='sequence';}}}
     [$errors,$refs,$sh,$amazon,$manual]=validate_shipment($d,$editSh!==null);
     if($errors)throw new RuntimeException(implode(' ',$errors));
-    $needsManualSequence=false;$needsAutoSequence=false;if($editSh!==null){$sh=$editSh;} elseif($manual&&($d['manual_sh_kind']??'sequence')==='sequence'){$needsManualSequence=true;$sh='';} elseif(!$manual&&ref_config()['mode']!=='reference'){$needsAutoSequence=true;$sh='';}
-    $actor=current_user()??[];
-    $recordedBy=(string)($actor['login']??'');
-    $pdo=db();$pdo->beginTransaction();
+    $needsManualSequence=false;$needsAutoSequence=false;
+    if($editSh!==null){$sh=$editSh;}
+    elseif($manual&&($d['manual_sh_kind']??'sequence')==='sequence'){$needsManualSequence=true;$sh='';}
+    elseif(!$manual&&ref_config()['mode']!=='reference'){$needsAutoSequence=true;$sh='';}
+    $actor ??= current_user() ?? [];
+    $hasToken = $editSh===null && $createToken!==null && $createToken!=='';
     try {
-      $lock=(int)$pdo->query('SELECT GET_LOCK("cmr_shipment_write",10)')->fetchColumn();if($lock!==1)throw new RuntimeException(t('err_shipment_lock'));
-      // 2026-11-25 (audit fix C-1): the idempotency claim/replay check runs INSIDE this same
-      // transaction and under this same named lock, not in a separate call before save_shipment()
-      // is even entered. This is what makes it atomic with the shipment write below: either both
-      // the shipment (+refs+pallets+history) and the attempt's "done" marker commit together, or
-      // -- on any failure, including a dropped connection or a killed PHP worker -- both are rolled
-      // back together (InnoDB rolls back an open transaction when the connection is lost, and
-      // GET_LOCK releases with it). There is therefore no window in which a shipment exists but its
-      // attempt row is not marked done, and no window in which an attempt row survives a failed
-      // creation for a later request to (mis)reclaim: a 'pending' row that was never flipped to
-      // 'done' before commit simply never becomes durable. See shipment_claim_attempt_in_transaction().
-      if($editSh===null&&$createToken!==null&&$createToken!==''){
-        $claim=shipment_claim_attempt_in_transaction($pdo,$createToken);
-        if($claim['state']==='replay'){$pdo->query('SELECT RELEASE_LOCK("cmr_shipment_write")');$pdo->commit();return (string)$claim['sh'];}
-      }
-      if($needsManualSequence)$sh=sh_manual_next($pdo);
-      if($needsAutoSequence)$sh=sh_sequence_next($pdo,'-');
-      $responsible=$editSh===null?resolve_shipment_responsible($d,$actor,'shipments.assign_responsible'):$recordedBy;
-      foreach($refs as $r){if($r['ref_type']!=='crn')continue;$q=$pdo->prepare('SELECT sh FROM shipment_refs WHERE ref_value=? AND ref_type="crn" LIMIT 1 FOR UPDATE');$q->execute([$r['ref_value']]);$owner=$q->fetchColumn();if($owner&&$owner!==$editSh)throw new RuntimeException(str_replace('{sh}',(string)$owner,t('err_crn_owner')));}
-      if($sh==='') throw new RuntimeException(t('err_sh_missing'));
-      $exists=$pdo->prepare('SELECT 1 FROM shipments WHERE sh=? LIMIT 1 FOR UPDATE');$exists->execute([$sh]);if($editSh===null&&$exists->fetchColumn())throw new RuntimeException(str_replace('{sh}',$sh,t('err_sh_exists')));
-      // a correction is compared with the stored shipment BEFORE anything is written. Nothing changed: refused,
-      // nothing written. Only the planned transport fields (never printed): updated in place, revision and CMR date
-      // kept, no reprint. Anything printed: the full correction below (new revision, CMR date = today).
-      $snapshot=customer_snapshot($d);$correctionDiff=null;
-      if($editSh!==null){
+        return shipment_write_locked(function (PDO $pdo) use ($d, $editSh, $createToken, $actor, $hasToken, $refs, $sh, $amazon, $manual, $needsManualSequence, $needsAutoSequence): array {
+            // 2026-11-25 (audit fix C-1): the idempotency claim/replay check runs INSIDE this same transaction and under
+            // this same named lock: either the shipment (+refs+pallets+history) and the attempt's "done" marker commit
+            // together, or -- on any failure, including a dropped connection or a killed PHP worker -- both are rolled
+            // back together. See shipment_claim_attempt_in_transaction().
+            if($hasToken){
+                $claim=shipment_claim_attempt_in_transaction($pdo,(string)$createToken);
+                if($claim['state']==='replay')return ['sh'=>(string)$claim['sh'],'customer_created'=>false,'correction_kind'=>''];
+            }
+            if($needsManualSequence)$sh=sh_manual_next($pdo);
+            if($needsAutoSequence)$sh=sh_sequence_next($pdo,'-');
+            $result = shipment_save_locked($pdo, $d, $editSh, $actor, $refs, (string)$sh, (bool)$amazon, (bool)$manual);
+            // Same transaction, same commit as the shipment itself -- see the comment at the claim above.
+            if($hasToken)shipment_record_attempt_done_in_transaction($pdo,(string)$createToken,$result['sh']);
+            return $result;
+        });
+    } catch (Throwable $e) {
+        // The transaction (shipment + its own 'pending'/reclaimed attempt row) has been rolled back in full, so no
+        // shipment was created for this token. Recording 'failed' is best-effort diagnostics and never overwrites a
+        // 'done' row (see shipment_record_attempt_failed()).
+        if($hasToken)shipment_record_attempt_failed((string)$createToken,$e->getMessage());
+        throw $e;
+    }
+}
+
+/**
+ * Compatibility wrapper: returns the SH and keeps the two request globals older callers read.
+ * @param array<mixed> $d
+ */
+function save_shipment(array $d, ?string $editSh=null, ?string $createToken=null): string {
+    $GLOBALS['FN_LAST_CUSTOMER_CREATED']=false; $GLOBALS['FN_LAST_CORRECTION_KIND']='';
+    $r = shipment_save($d, $editSh, $createToken);
+    $GLOBALS['FN_LAST_CUSTOMER_CREATED']=$r['customer_created']; $GLOBALS['FN_LAST_CORRECTION_KIND']=$r['correction_kind'];
+    return $r['sh'];
+}
+
+/**
+ * The body of a save, inside the transaction and the lock.
+ * @param array<mixed> $d
+ * @param array<mixed> $actor
+ * @param array<mixed> $refs
+ * @return array{sh:string,customer_created:bool,correction_kind:string}
+ */
+function shipment_save_locked(PDO $pdo, array $d, ?string $editSh, array $actor, array $refs, string $sh, bool $amazon, bool $manual): array {
+    $recordedBy=(string)($actor['login']??'');
+    $responsible=$editSh===null?resolve_shipment_responsible($d,$actor,'shipments.assign_responsible'):$recordedBy;
+    foreach($refs as $r){if($r['ref_type']!=='crn')continue;$q=$pdo->prepare('SELECT sh FROM shipment_refs WHERE ref_value=? AND ref_type="crn" LIMIT 1 FOR UPDATE');$q->execute([$r['ref_value']]);$owner=$q->fetchColumn();if($owner&&$owner!==$editSh)throw new RuntimeException(str_replace('{sh}',(string)$owner,t('err_crn_owner')));}
+    if($sh==='') throw new RuntimeException(t('err_sh_missing'));
+    $exists=$pdo->prepare('SELECT 1 FROM shipments WHERE sh=? LIMIT 1 FOR UPDATE');$exists->execute([$sh]);if($editSh===null&&$exists->fetchColumn())throw new RuntimeException(str_replace('{sh}',$sh,t('err_sh_exists')));
+    $snapshot=customer_snapshot($d);
+    // a correction is compared with the stored shipment BEFORE anything is written (the row and its references are
+    // read once, FOR UPDATE, and reused below -- CQ-02). Nothing changed: refused. Only the planned transport fields
+    // (never printed): updated in place. Anything printed: the full correction (new revision, CMR date = today).
+    $cur=null;$curRefs=[];$correctionDiff=null;
+    if($editSh!==null){
         $curQ=$pdo->prepare('SELECT * FROM shipments WHERE sh=? FOR UPDATE');$curQ->execute([$editSh]);$cur=$curQ->fetch(PDO::FETCH_ASSOC);
         if(!$cur||$cur['cmr_status']==='Cancelled')throw new RuntimeException(t('err_cancelled_correct'));if($cur['loading_status']==='Loaded')throw new RuntimeException(t('err_loaded_correct'));
-        // optimistic locking. The correction form posts the revision and last-change time it was opened with;
-        // when someone else saved the shipment in between, this save is refused instead of silently reverting their work.
+        // optimistic locking: the form posts the revision and last-change time it was opened with
         if(isset($d['expected_rev'])&&((string)$d['expected_rev']!==(string)$cur['rev']||(string)($d['expected_change']??'')!==(string)($cur['last_change_at']??'')))throw new RuntimeException(t('err_correction_conflict',['user'=>display_user_identity((string)($cur['last_change_by']??''))['name']?:'—','time'=>fmt_local($cur['last_change_at']??null)]));
-        $curRefsQ=$pdo->prepare('SELECT position,crn,crn_display,po,ref_type,ref_value FROM shipment_refs WHERE sh=? AND active=1 ORDER BY position');$curRefsQ->execute([$editSh]);$curRefs=$curRefsQ->fetchAll(PDO::FETCH_ASSOC);
+        $curRefsQ=$pdo->prepare('SELECT position,crn,crn_display,po,ref_type,ref_value FROM shipment_refs WHERE sh=? AND active=1 ORDER BY position FOR UPDATE');$curRefsQ->execute([$editSh]);$curRefs=$curRefsQ->fetchAll(PDO::FETCH_ASSOC);
         $curVat=null;if((int)($cur['customer_id']??0)>0&&db_column_exists('customers','vat_number')){$vq=$pdo->prepare('SELECT vat_number FROM customers WHERE id=?');$vq->execute([(int)$cur['customer_id']]);$vv=$vq->fetchColumn();$curVat=$vv===false?null:(string)($vv??'');}
-        $plannedReadyNow=shipment_planned_transport_ready();
-        $correctionDiff=shipment_correction_diff($cur,$curRefs,$snapshot,$d,$refs,(bool)$amazon,$plannedReadyNow,$curVat);
+        $correctionDiff=shipment_correction_diff($cur,$curRefs,$snapshot,$d,$refs,$amazon,shipment_planned_transport_ready(),$curVat);
         if(!$correctionDiff['printed']&&!$correctionDiff['planned'])throw new RuntimeException(t('err_correction_no_changes'));
         if(!$correctionDiff['printed']){
-          $plannedNew=shipment_planned_transport($d);$sets=[];$params=[];foreach($plannedNew as $col=>$val){$sets[]=$col.'=?';$params[]=$val;}
-          $params[]=$recordedBy;$params[]=$editSh;
-          $pdo->prepare('UPDATE shipments SET '.implode(',',$sets).',last_change_at=UTC_TIMESTAMP(),last_change_by=? WHERE sh=?')->execute($params);
-          $plannedOld=[];foreach(array_keys($plannedNew) as $col)$plannedOld[$col]=$cur[$col]??null;
-          add_history($editSh,'Planned transport updated',$plannedOld,$plannedNew,(int)$cur['rev'],'Planned transport updated (not printed; revision and CMR date kept): '.shipment_correction_diff_text($correctionDiff['planned']));
-          $pdo->query('SELECT RELEASE_LOCK("cmr_shipment_write")');$pdo->commit();$GLOBALS['FN_LAST_CORRECTION_KIND']='planned';return $editSh;
+            shipment_save_planned_only($pdo,$editSh,$cur,$d,$recordedBy,$correctionDiff['planned']);
+            return ['sh'=>$editSh,'customer_created'=>false,'correction_kind'=>'planned'];
         }
-      }
-      $customerId=find_matching_customer($snapshot,$pdo);$createdCustomer=false;$updatedCustomer=false;$reusedCustomer=$customerId!==null;
-      // 2.5.0: a typing error in a saved customer's name or street (same postcode and house number) reuses that customer,
-      // unless the operator chose "Keep as typed" / Undo on the New CMR
-      if($editSh===null&&$customerId===null&&empty($d['customer_keep_typed'])&&setting('customer_auto_reuse','1')==='1'){$customerId=customer_typo_match($snapshot);$reusedCustomer=$customerId!==null;}
-      if($editSh===null&&$customerId!==null)$snapshot=shipment_use_saved_customer($pdo,$customerId,$snapshot,$sh);
-      if($editSh!==null){
-        $oldCustomerQ=$pdo->prepare('SELECT customer_id FROM shipments WHERE sh=? FOR UPDATE');$oldCustomerQ->execute([$editSh]);$oldCustomerId=(int)($oldCustomerQ->fetchColumn()?:0);
-        if($customerId===null && $oldCustomerId>0){
-          $otherQ=$pdo->prepare('SELECT COUNT(*) FROM shipments WHERE customer_id=? AND sh<>?');$otherQ->execute([$oldCustomerId,$editSh]);$otherCount=(int)$otherQ->fetchColumn();
-          $originQ=$pdo->prepare("SELECT id FROM history WHERE sh=? AND event_type='Customer created' AND details LIKE ? LIMIT 1");$originQ->execute([$editSh,'%created automatically by SH '.$editSh.'%']);$origin=$originQ->fetchColumn();
-          if($otherCount===0 && $origin){
-            $sets=['company=?','street=?','postcode_city=?','country=?','country_iso=?'];$params=[$snapshot['company'],normalize_address_commas($snapshot['street']),normalize_address_commas($snapshot['postcode_city']),$snapshot['country'],$snapshot['country_iso']];
-            if(db_column_exists('customers','vat_number') && array_key_exists('customer_vat_number',$d)){$sets[]='vat_number=?';$params[]=trim((string)$d['customer_vat_number']);}
-            if(db_column_exists('customers','verified_at')){$sets[]='verified_at=?';$v=trim((string)($d['customer_verified_at']??''));$params[]=$v!==''?$v:null;}
-            if(db_column_exists('customers','verified_source')){$sets[]='verified_source=?';$v=trim((string)($d['customer_verified_source']??''));$params[]=$v!==''?$v:null;}
-            if(db_column_exists('customers','identity_key')){$sets[]='identity_key=?';$params[]=customer_identity_key($snapshot);}
-
-            $beforeCustomerQ=$pdo->prepare('SELECT * FROM customers WHERE id=? FOR UPDATE');$beforeCustomerQ->execute([$oldCustomerId]);$beforeCustomer=$beforeCustomerQ->fetch(PDO::FETCH_ASSOC)?:null;
-            $params[]=$oldCustomerId;$pdo->prepare('UPDATE customers SET '.implode(',',$sets).' WHERE id=?')->execute($params);$customerId=$oldCustomerId;$updatedCustomer=true;
-            $afterCustomerQ=$pdo->prepare('SELECT * FROM customers WHERE id=?');$afterCustomerQ->execute([$customerId]);audit_party_change('customer',$customerId,$beforeCustomer,$afterCustomerQ->fetch(PDO::FETCH_ASSOC)?:null,'Customer updated',$sh,'Customer updated (correção do SH '.$sh.')');
-          }
-        }
-      }
-      if($customerId===null){$customerId=customer_insert_from_shipment($pdo,$snapshot,$d);$createdCustomer=true;$quality=customer_normalize($snapshot);foreach($quality['warnings'] as $warning)customer_review_enqueue($customerId,$warning,$snapshot,[]);$afterCustomerQ=$pdo->prepare('SELECT * FROM customers WHERE id=?');$afterCustomerQ->execute([$customerId]);audit_party_change('customer',$customerId,null,$afterCustomerQ->fetch(PDO::FETCH_ASSOC)?:null,'Customer created',$sh,'created automatically by SH '.$sh);}
-      customer_quality_record_review((int)$customerId,$snapshot,'cmr');
-      if($editSh===null && $reusedCustomer){add_history($sh,'Customer reused',null,['customer_id'=>$customerId],null,'Existing customer reused (#'.$customerId.')','auto');}
-      $net=trim((string)($d['net_kg_manual']??''));$netValue=$net===''?null:number_format((float)$net,2,'.','');
-      // the CMR date is set here, never taken from the form: creation date, or the date of this valid correction
-      $cmrDate=shipment_cmr_date_today();
-      $plannedReady=shipment_planned_transport_ready();$planned=shipment_planned_transport($d);$plannedHistory=$plannedReady?$planned:[];
-      if($editSh!==null){
-        $q=$pdo->prepare('SELECT * FROM shipments WHERE sh=? FOR UPDATE');$q->execute([$editSh]);$old=$q->fetch();if(!$old||$old['cmr_status']==='Cancelled')throw new RuntimeException(t('err_cancelled_correct'));if($old['loading_status']==='Loaded')throw new RuntimeException(t('err_loaded_correct'));
-        $rev=(int)$old['rev']+1;
-        $oldRefsQ=$pdo->prepare('SELECT position,crn,crn_display,po,ref_type,ref_value FROM shipment_refs WHERE sh=? AND active=1 ORDER BY position FOR UPDATE');$oldRefsQ->execute([$editSh]);$oldRefs=$oldRefsQ->fetchAll(PDO::FETCH_ASSOC);
+    }
+    [$customerId,$createdCustomer,$snapshot]=shipment_resolve_customer($pdo,$d,$editSh,$cur,$snapshot,$sh);
+    $net=trim((string)($d['net_kg_manual']??''));$netValue=$net===''?null:number_format((float)$net,2,'.','');
+    $goods=shipment_goods($d);$gross=number_format((float)$d['gross_kg'],2,'.','');$pallets=(int)$d['pallets'];
+    // the CMR date is set here, never taken from the form: creation date, or the date of this valid correction
+    $cmrDate=shipment_cmr_date_today();
+    $plannedReady=shipment_planned_transport_ready();$planned=shipment_planned_transport($d);$plannedHistory=$plannedReady?$planned:[];
+    $rev=1;
+    if($editSh!==null&&$cur!==null){
+        $rev=(int)$cur['rev']+1;
         $sql='UPDATE shipments SET customer_id=?,rev=?,company=?,street=?,postcode_city=?,country=?,country_iso=?,is_amazon=?,pallets=?,ctn=?,gross_kg=?,net_kg=0,net_kg_manual=?,goods=?,instructions=?,planned_carrier=?,cmr_date=?'.($plannedReady?',planned_pickup_date=?,planned_driver_name=?,planned_truck_plate=?,planned_trailer_plate=?':'').',last_change_at=UTC_TIMESTAMP(),last_change_by=? WHERE sh=?';
-        $pdo->prepare($sql)->execute([$customerId,$rev,$snapshot['company'],$snapshot['street'],$snapshot['postcode_city'],$snapshot['country'],$snapshot['country_iso'],(int)$amazon,(int)$d['pallets'],(int)$d['ctn'],number_format((float)$d['gross_kg'],2,'.',''),$netValue,(trim((string)($d['goods']??''))!==''?trim((string)$d['goods']):'Computer Parts'),trim((string)($d['instructions']??'')),trim((string)($d['planned_carrier']??'')),$cmrDate,...($plannedReady?array_values($planned):[]),current_user()['login'],$editSh]);
+        $pdo->prepare($sql)->execute([$customerId,$rev,$snapshot['company'],$snapshot['street'],$snapshot['postcode_city'],$snapshot['country'],$snapshot['country_iso'],(int)$amazon,$pallets,(int)$d['ctn'],$gross,$netValue,$goods,trim((string)($d['instructions']??'')),trim((string)($d['planned_carrier']??'')),$cmrDate,...($plannedReady?array_values($planned):[]),$recordedBy,$editSh]);
         $pdo->prepare('DELETE FROM shipment_refs WHERE sh=?')->execute([$editSh]);
-      } else {
+    } else {
         $columns='sh,rev,cmr_status,loading_status,customer_id,company,street,postcode_city,country,country_iso,is_amazon,pallets,ctn,gross_kg,net_kg,net_kg_manual,sh_mode,manual_reason,goods,instructions,planned_carrier,cmr_date,printed_at,printed_by';
         $values='?,1,"Printed","Pending",?,?,?,?,?,?,?,?,?,?,0,?,?,?,?,?,?,?,UTC_TIMESTAMP(),?';
-        $params=[$sh,$customerId,$snapshot['company'],$snapshot['street'],$snapshot['postcode_city'],$snapshot['country'],$snapshot['country_iso'],(int)$amazon,(int)$d['pallets'],(int)$d['ctn'],number_format((float)$d['gross_kg'],2,'.',''),$netValue,$manual?'manual':'auto',$manual?trim((string)$d['manual_reason']):null,(trim((string)($d['goods']??''))!==''?trim((string)$d['goods']):'Computer Parts'),trim((string)($d['instructions']??'')),trim((string)($d['planned_carrier']??'')),$cmrDate,$responsible];
+        $params=[$sh,$customerId,$snapshot['company'],$snapshot['street'],$snapshot['postcode_city'],$snapshot['country'],$snapshot['country_iso'],(int)$amazon,$pallets,(int)$d['ctn'],$gross,$netValue,$manual?'manual':'auto',$manual?trim((string)$d['manual_reason']):null,$goods,trim((string)($d['instructions']??'')),trim((string)($d['planned_carrier']??'')),$cmrDate,$responsible];
         if(db_column_exists('shipments','printed_recorded_by')){$columns.=',printed_recorded_by';$values.=',?';$params[]=$recordedBy;}
         if($plannedReady){foreach($planned as $plannedColumn=>$plannedValue){$columns.=','.$plannedColumn;$values.=',?';$params[]=$plannedValue;}}
         $pdo->prepare('INSERT INTO shipments('.$columns.') VALUES('.$values.')')->execute($params);
-      }
-      foreach($refs as $r){
-        $legacy=$r['crn'];$pdo->prepare('INSERT INTO shipment_refs(sh,position,crn,crn_display,po,active,ref_type,ref_value) VALUES(?,?,?,?,?,1,?,?)')->execute([$sh,$r['position'],$legacy,$r['typed'],$r['po'],$r['ref_type'],$r['ref_value']]);
-      }
-      $digits=(int)$d['pallets']>99?3:2;
-      $ins=$pdo->prepare("INSERT INTO pallets(sh,pallet_no,code,status) VALUES(?,?,?,'active') ON DUPLICATE KEY UPDATE status='active'");
-      for($i=1;$i<=(int)$d['pallets'];$i++)$ins->execute([$sh,$i,$sh.'-P'.str_pad((string)$i,$digits,'0',STR_PAD_LEFT)]);
-      if($editSh!==null){$pdo->prepare("UPDATE pallets SET status='void' WHERE sh=? AND pallet_no>?")->execute([$sh,(int)$d['pallets']]);$newSnapshot=array_merge($snapshot,['pallets'=>(int)$d['pallets'],'ctn'=>(int)$d['ctn'],'gross_kg'=>number_format((float)$d['gross_kg'],2,'.',''),'goods'=>(trim((string)($d['goods']??''))!==''?trim((string)$d['goods']):'Computer Parts'),'planned_carrier'=>trim((string)($d['planned_carrier']??'')),'cmr_date'=>$cmrDate]+$plannedHistory);
-        add_history($sh,'Correction',['shipment'=>$old,'refs'=>$oldRefs],['shipment'=>$newSnapshot,'refs'=>$refs],(int)$rev,'Shipment corrected: '.shipment_correction_diff_text(array_merge($correctionDiff['printed'],$correctionDiff['planned']??[])).'; previous references preserved in history; pallet records reconciled.');
-        
-      }
-      else {add_history($sh,'CMR created',null,array_merge($snapshot,['pallets'=>(int)$d['pallets'],'ctn'=>(int)$d['ctn'],'gross_kg'=>number_format((float)$d['gross_kg'],2,'.',''),'goods'=>(trim((string)($d['goods']??''))!==''?trim((string)$d['goods']):'Computer Parts'),'planned_carrier'=>trim((string)($d['planned_carrier']??'')),'cmr_date'=>$cmrDate]+$plannedHistory),1,'CMR created; '.$pallets=(int)$d['pallets'].' pallet records created'.($manual?'; SH Manual Created: '.trim((string)$d['manual_reason']):'').($responsible!==$recordedBy?'; '.'[responsibility:'.$responsible.'|recorded:'.$recordedBy.']':''));if($manual)add_history($sh,'SH Manual Created',null,$sh,1,trim((string)$d['manual_reason']));}
-      $GLOBALS['FN_LAST_CUSTOMER_CREATED']=$createdCustomer;
-      // Same transaction, same commit as the shipment itself -- see the comment at the claim above.
-      if($editSh===null&&$createToken!==null&&$createToken!=='')shipment_record_attempt_done_in_transaction($pdo,$createToken,$sh);
-      $pdo->query('SELECT RELEASE_LOCK("cmr_shipment_write")');$pdo->commit();return $sh;
-    } catch(Throwable $e){
-      if($pdo->inTransaction())$pdo->rollBack();
-      try{$pdo->query('SELECT RELEASE_LOCK("cmr_shipment_write")');}catch(Throwable){}
-      // The transaction above (shipment + its own 'pending'/reclaimed attempt row) has just been rolled
-      // back in full, so at this point either no shipment was created for this token, or we would not be
-      // here at all. It is therefore always safe to record 'failed' now, in its own small statement, for
-      // diagnostics and so a genuinely fresh retry does not have to wait out a staleness window. This is
-      // best-effort only (wrapped so a failure here never masks the real error) and never overwrites a
-      // 'done' row (see shipment_record_attempt_failed()) -- it is not a second transaction standing in
-      // for the one above; the correctness guarantee comes entirely from the rollback itself.
-      if($editSh===null&&$createToken!==null&&$createToken!=='')shipment_record_attempt_failed($createToken,$e->getMessage());
-      throw $e;
     }
+    shipment_write_refs_and_pallets($pdo,$sh,$refs,$pallets,$editSh!==null);
+    $newSnapshot=array_merge($snapshot,['pallets'=>$pallets,'ctn'=>(int)$d['ctn'],'gross_kg'=>$gross,'goods'=>$goods,'planned_carrier'=>trim((string)($d['planned_carrier']??'')),'cmr_date'=>$cmrDate]+$plannedHistory);
+    if($editSh!==null&&$correctionDiff!==null){
+        add_history($sh,'Correction',['shipment'=>$cur,'refs'=>$curRefs],['shipment'=>$newSnapshot,'refs'=>$refs],$rev,'Shipment corrected: '.shipment_correction_diff_text(array_merge($correctionDiff['printed'],$correctionDiff['planned'])).'; previous references preserved in history; pallet records reconciled.');
+    } else {
+        // CQ-03: the pallet count is computed first, not assigned inside the string concatenation
+        $details='CMR created; '.$pallets.' pallet records created'.($manual?'; SH Manual Created: '.trim((string)$d['manual_reason']):'').($responsible!==$recordedBy?'; [responsibility:'.$responsible.'|recorded:'.$recordedBy.']':'');
+        add_history($sh,'CMR created',null,$newSnapshot,1,$details);
+        if($manual)add_history($sh,'SH Manual Created',null,$sh,1,trim((string)$d['manual_reason']));
+    }
+    return ['sh'=>$sh,'customer_created'=>$createdCustomer,'correction_kind'=>''];
+}
+
+/**
+ * Planned-transport-only correction: updated in place, revision and CMR date kept, no reprint.
+ * @param array<mixed> $cur
+ * @param array<mixed> $d
+ * @param array<mixed> $changes
+ */
+function shipment_save_planned_only(PDO $pdo, string $editSh, array $cur, array $d, string $recordedBy, array $changes): void {
+    $plannedNew=shipment_planned_transport($d);$sets=[];$params=[];foreach($plannedNew as $col=>$val){$sets[]=$col.'=?';$params[]=$val;}
+    $params[]=$recordedBy;$params[]=$editSh;
+    $pdo->prepare('UPDATE shipments SET '.implode(',',$sets).',last_change_at=UTC_TIMESTAMP(),last_change_by=? WHERE sh=?')->execute($params);
+    $plannedOld=[];foreach(array_keys($plannedNew) as $col)$plannedOld[$col]=$cur[$col]??null;
+    add_history($editSh,'Planned transport updated',$plannedOld,$plannedNew,(int)$cur['rev'],'Planned transport updated (not printed; revision and CMR date kept): '.shipment_correction_diff_text($changes));
+}
+
+/**
+ * Which customer the shipment belongs to: a saved match, a typing-error match (2.5.0), the customer this shipment
+ * created itself (updated by a correction), or a new customer.
+ * @param array<mixed> $d
+ * @param array<mixed>|null $cur
+ * @param array<mixed> $snapshot
+ * @return array{0:int,1:bool,2:array<mixed>} customer id, created?, the (possibly standardized) snapshot
+ */
+function shipment_resolve_customer(PDO $pdo, array $d, ?string $editSh, ?array $cur, array $snapshot, string $sh): array {
+    $customerId=find_matching_customer($snapshot,$pdo);$createdCustomer=false;$reusedCustomer=$customerId!==null;
+    // 2.5.0: a typing error in a saved customer's name or street (same postcode and house number) reuses that customer,
+    // unless the operator chose "Keep as typed" / Undo on the New CMR
+    if($editSh===null&&$customerId===null&&empty($d['customer_keep_typed'])&&setting('customer_auto_reuse','1')==='1'){$customerId=customer_typo_match($snapshot);$reusedCustomer=$customerId!==null;}
+    if($editSh===null&&$customerId!==null)$snapshot=shipment_use_saved_customer($pdo,$customerId,$snapshot,$sh);
+    if($editSh!==null&&$cur!==null){
+        $oldCustomerId=(int)($cur['customer_id']??0);
+        if($customerId===null && $oldCustomerId>0){
+            $otherQ=$pdo->prepare('SELECT COUNT(*) FROM shipments WHERE customer_id=? AND sh<>?');$otherQ->execute([$oldCustomerId,$editSh]);$otherCount=(int)$otherQ->fetchColumn();
+            $originQ=$pdo->prepare("SELECT id FROM history WHERE sh=? AND event_type='Customer created' AND details LIKE ? LIMIT 1");$originQ->execute([$editSh,'%created automatically by SH '.$editSh.'%']);$origin=$originQ->fetchColumn();
+            if($otherCount===0 && $origin){
+                $sets=['company=?','street=?','postcode_city=?','country=?','country_iso=?'];$params=[$snapshot['company'],normalize_address_commas($snapshot['street']),normalize_address_commas($snapshot['postcode_city']),$snapshot['country'],$snapshot['country_iso']];
+                if(db_column_exists('customers','vat_number') && array_key_exists('customer_vat_number',$d)){$sets[]='vat_number=?';$params[]=trim((string)$d['customer_vat_number']);}
+                if(db_column_exists('customers','verified_at')){$sets[]='verified_at=?';$v=trim((string)($d['customer_verified_at']??''));$params[]=$v!==''?$v:null;}
+                if(db_column_exists('customers','verified_source')){$sets[]='verified_source=?';$v=trim((string)($d['customer_verified_source']??''));$params[]=$v!==''?$v:null;}
+                if(db_column_exists('customers','identity_key')){$sets[]='identity_key=?';$params[]=customer_identity_key($snapshot);}
+                $beforeCustomerQ=$pdo->prepare('SELECT * FROM customers WHERE id=? FOR UPDATE');$beforeCustomerQ->execute([$oldCustomerId]);$beforeCustomer=$beforeCustomerQ->fetch(PDO::FETCH_ASSOC)?:null;
+                $params[]=$oldCustomerId;$pdo->prepare('UPDATE customers SET '.implode(',',$sets).' WHERE id=?')->execute($params);$customerId=$oldCustomerId;
+                // CQ-04: English provenance text (rows written by older versions in Portuguese are still displayed, see history_text.php)
+                $afterCustomerQ=$pdo->prepare('SELECT * FROM customers WHERE id=?');$afterCustomerQ->execute([$customerId]);audit_party_change('customer',$customerId,$beforeCustomer,$afterCustomerQ->fetch(PDO::FETCH_ASSOC)?:null,'Customer updated',$sh,'Customer updated (correction of SH '.$sh.')');
+            }
+        }
+    }
+    if($customerId===null){$customerId=customer_insert_from_shipment($pdo,$snapshot,$d);$createdCustomer=true;$quality=customer_normalize($snapshot);foreach($quality['warnings'] as $warning)customer_review_enqueue($customerId,$warning,$snapshot,[]);$afterCustomerQ=$pdo->prepare('SELECT * FROM customers WHERE id=?');$afterCustomerQ->execute([$customerId]);audit_party_change('customer',$customerId,null,$afterCustomerQ->fetch(PDO::FETCH_ASSOC)?:null,'Customer created',$sh,'created automatically by SH '.$sh);}
+    customer_quality_record_review((int)$customerId,$snapshot,'cmr');
+    if($editSh===null && $reusedCustomer){add_history($sh,'Customer reused',null,['customer_id'=>$customerId],null,'Existing customer reused (#'.$customerId.')','auto');}
+    return [(int)$customerId,$createdCustomer,$snapshot];
+}
+
+/**
+ * References and pallet records of a saved shipment; a correction voids pallets above the new count.
+ * @param array<mixed> $refs
+ */
+function shipment_write_refs_and_pallets(PDO $pdo, string $sh, array $refs, int $pallets, bool $correction): void {
+    $refIns=$pdo->prepare('INSERT INTO shipment_refs(sh,position,crn,crn_display,po,active,ref_type,ref_value) VALUES(?,?,?,?,?,1,?,?)');
+    foreach($refs as $r)$refIns->execute([$sh,$r['position'],$r['crn'],$r['typed'],$r['po'],$r['ref_type'],$r['ref_value']]);
+    $digits=$pallets>99?3:2;
+    $ins=$pdo->prepare("INSERT INTO pallets(sh,pallet_no,code,status) VALUES(?,?,?,'active') ON DUPLICATE KEY UPDATE status='active'");
+    for($i=1;$i<=$pallets;$i++)$ins->execute([$sh,$i,$sh.'-P'.str_pad((string)$i,$digits,'0',STR_PAD_LEFT)]);
+    if($correction)$pdo->prepare("UPDATE pallets SET status='void' WHERE sh=? AND pallet_no>?")->execute([$sh,$pallets]);
 }
 // 2026-11-25, revised after the post-implementation audit (finding C-1): idempotency for the
 // main (new-shipment) creation form. Not content-based: a client-generated token identifies one
@@ -466,7 +550,7 @@ function reason_length_guard(string $reason,string $label): void { if(mb_strlen(
 function mark_loaded(string $sh,array $d,?string $eventId=null): void {
     if(trim((string)($d['loaded_carrier']??''))==='') throw new RuntimeException(t('err_actual_carrier'));
     loading_input_length_guard($d);
-    require_perm('loading.confirm');
+    domain_require('loading.confirm');
     $localInput=trim((string)($d['loaded_at_local']??''));
     $localZone=app_timezone();$utcZone=new DateTimeZone('UTC');
     $local=DateTimeImmutable::createFromFormat('!Y-m-d\\TH:i',$localInput,$localZone);
@@ -476,7 +560,7 @@ function mark_loaded(string $sh,array $d,?string $eventId=null): void {
     $now=new DateTimeImmutable('now',$utcZone);
     if($loadedUtc>$now->modify('+5 minutes')) throw new RuntimeException(t('err_loaded_at_future'));
     if($loadedUtc<$now->modify('-7 days')) throw new RuntimeException(t('err_loaded_at_old'));
-    $pdo=db();$pdo->beginTransaction();try{$lock=(int)$pdo->query('SELECT GET_LOCK("cmr_shipment_write",10)')->fetchColumn(); if($lock!==1) throw new RuntimeException(t('err_shipment_lock'));
+    shipment_write_locked(static function (PDO $pdo) use ($sh,$d,$eventId,$local,$loadedUtc,$loadedSql,$utcZone): void {
         $q=$pdo->prepare('SELECT * FROM shipments WHERE sh=? FOR UPDATE');$q->execute([$sh]);$s=$q->fetch();
         if(!$s||$s['cmr_status']==='Cancelled'||$s['loading_status']!=='Pending')throw new RuntimeException(t('err_unavailable_loading'));
         // server-side rule, inside this transaction: with unscanned pallets the loading needs an explicit confirm_incomplete=1.
@@ -497,8 +581,7 @@ function mark_loaded(string $sh,array $d,?string $eventId=null): void {
         $historyDetails='Loading registered; actual time and recorded time stored'.($responsible!==$recordedBy?'; '.'[responsibility:'.$responsible.'|recorded:'.$recordedBy.']':'');
         add_history($sh,'Loaded',['planned_carrier'=>(string)($s['planned_carrier']??'')],$historyAfter,(int)$s['rev'],$historyDetails,'web',$id);
         if($scanTotal>0&&$scanDone<$scanTotal)add_history($sh,'Loaded with unscanned pallets',null,['scanned'=>$scanDone,'total'=>$scanTotal],(int)$s['rev'],'Confirmed with '.$scanDone.' of '.$scanTotal.' pallets scanned','web');
-        $pdo->query('SELECT RELEASE_LOCK("cmr_shipment_write")');$pdo->commit();
-    }catch(Throwable $e){if($pdo->inTransaction())$pdo->rollBack();try{$pdo->query('SELECT RELEASE_LOCK("cmr_shipment_write")');}catch(Throwable){}throw $e;}
+    });
 }
 // 2026-11-24 (issue #3, option "batch confirm"): a carrier often takes more than one pending shipment on the same
 // truck. mark_loaded_batch() applies the same carrier/plate/time/notes to several shipments in one call, sharing one
@@ -515,7 +598,7 @@ final class BatchLoadException extends RuntimeException {
  * @return array<mixed>
  */
 function mark_loaded_batch(array $shList,array $d): array {
-    require_perm('loading.confirm');
+    domain_require('loading.confirm');
     $shList=array_values(array_unique(array_filter(array_map(static fn($v)=>trim((string)$v),$shList),static fn($v)=>$v!=='')));
     if(!$shList) throw new RuntimeException(t('err_batch_empty'));
     loading_input_length_guard($d);
@@ -541,28 +624,26 @@ function mark_loaded_batch(array $shList,array $d): array {
     return ['event_id'=>$eventId,'loaded'=>$loaded];
 }
 function revert_loaded(string $sh,string $reason): void {
-    require_perm('loading.confirm');
+    domain_require('loading.confirm');
     if(trim($reason)==='')throw new RuntimeException(t('err_reason_required'));
     reason_length_guard($reason,'reason_label');
-    $pdo=db();$pdo->beginTransaction();try{$lock=(int)$pdo->query('SELECT GET_LOCK("cmr_shipment_write",10)')->fetchColumn(); if($lock!==1) throw new RuntimeException(t('err_shipment_lock'));
+    shipment_write_locked(static function (PDO $pdo) use ($sh,$reason): void {
         $q=$pdo->prepare('SELECT * FROM shipments WHERE sh=? FOR UPDATE');$q->execute([$sh]);$s=$q->fetch();
         if(!$s||$s['loading_status']!=='Loaded')throw new RuntimeException(t('err_not_loaded'));
         if(($s['cmr_status']??'')==='Cancelled')throw new RuntimeException(t('err_cancelled_pending'));
         $pdo->prepare('UPDATE shipments SET loading_status="Pending",loaded_at=NULL,loaded_recorded_at=NULL,loaded_by=NULL,loaded_carrier=NULL,truck_plate=NULL,load_notes=NULL,loaded_source=NULL,loading_event_id=NULL WHERE sh=?')->execute([$sh]);
         add_history($sh,'Loading reverted','Loaded','Pending',(int)$s['rev'],$reason);
-        $pdo->query('SELECT RELEASE_LOCK("cmr_shipment_write")');$pdo->commit();
-    }catch(Throwable $e){if($pdo->inTransaction())$pdo->rollBack();try{$pdo->query('SELECT RELEASE_LOCK("cmr_shipment_write")');}catch(Throwable){}throw $e;}
+    });
 }
 function cancel_shipment(string $sh,string $reason): void {
-    require_perm('shipments.cancel');
+    domain_require('shipments.cancel');
     if(trim($reason)==='')throw new RuntimeException(t('err_cancel_reason'));
     reason_length_guard($reason,'cancel_reason');
-    $pdo=db();$pdo->beginTransaction();try{$lock=(int)$pdo->query('SELECT GET_LOCK("cmr_shipment_write",10)')->fetchColumn(); if($lock!==1) throw new RuntimeException(t('err_shipment_lock'));
+    shipment_write_locked(static function (PDO $pdo) use ($sh,$reason): void {
         $q=$pdo->prepare('SELECT * FROM shipments WHERE sh=? FOR UPDATE');$q->execute([$sh]);$s=$q->fetch();
         if(!$s||$s['cmr_status']==='Cancelled')throw new RuntimeException(t('err_cancelled_missing'));
         if($s['loading_status']==='Loaded'&&(current_user()['role']??'')!=='admin')throw new RuntimeException(t('err_admin_cancel_loaded'));
         $pdo->prepare('UPDATE shipments SET cmr_status="Cancelled",cancelled_at=UTC_TIMESTAMP(),cancelled_by=?,cancel_reason=? WHERE sh=?')->execute([current_user()['login'],$reason,$sh]);
         add_history($sh,$s['loading_status']==='Loaded'?'Cancelled After Loading':'Cancelled',$s['cmr_status'],'Cancelled',(int)$s['rev'],$reason);
-        $pdo->query('SELECT RELEASE_LOCK("cmr_shipment_write")');$pdo->commit();
-    }catch(Throwable $e){if($pdo->inTransaction())$pdo->rollBack();try{$pdo->query('SELECT RELEASE_LOCK("cmr_shipment_write")');}catch(Throwable){}throw $e;}
+    });
 }

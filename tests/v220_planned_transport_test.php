@@ -108,7 +108,7 @@ check('print: boxes 4 and 21 still print the stored cmr_date', str_contains($doc
 $loading = (string)file_get_contents($root . '/app/views/loading.php');
 $idx = (string)file_get_contents($root . '/public/index.php');
 $js = (string)file_get_contents($root . '/public/assets/app.js');
-check('Outbound: page and auto-refresh share loading_pending_rows()', str_contains($loading, '$rows=loading_pending_rows($loadingQ);') && str_contains($idx, '$rows=loading_pending_rows($loadingQ);'));
+check('Outbound: page and auto-refresh share loading_pending_rows()', str_contains($loading, '$rows=loading_pending_rows($loadingQ);') && str_contains((string)file_get_contents($root.'/app/core/endpoints.php'), '$rows = loading_pending_rows($loadingQ);')); // JSON shape: tests/front_controller_behaviour_test.php
 check('Outbound: Planned pickup column in the page and in the auto-refresh rows, empty-row colspan widened', str_contains($loading, "t('loading_planned_pickup')") && str_contains($js, 'x.planned_pickup_text') && str_contains($loading, "can('loading.confirm')?8:7") && str_contains($js, 'td.colSpan=canConfirm?8:7;'));
 check('Outbound: batch confirmation pre-fills the truck plate only when every selected shipment has the same planned plate', str_contains($loading, 'data-batch-truck=') && str_contains($js, 'trucks.length===1&&trucks[0]!==\'\''));
 $scan = (string)file_get_contents($root . '/app/views/loading-scan.php');

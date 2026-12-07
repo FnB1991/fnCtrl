@@ -8,7 +8,7 @@ $checks=[
  'dashboard period preserved'=>str_contains($view,"'period'=>\$period"),
  'date field preserved'=>str_contains($view,"'date_field'=>\$dateField"),
  'date range preserved'=>str_contains($view,"'from'=>\$dateFrom,'to'=>\$dateTo"),
- 'CSV export unpaginated'=>str_contains($view,"if(!isset(\$_GET")&&str_contains($view,"\$sql.=' LIMIT '"),
+ 'CSV export unpaginated'=>str_contains($view,"if(!\$exporting)\$sql.=' LIMIT '")&&str_contains($view,"\$exporting=isset(\$_GET['export'])"),
  'reprint moved into action menu'=>preg_match('/<details class="shipment-more"[\s\S]*?data-shipment-dialog="reprint"/', $view)===1,
  'correct remains primary action'=>str_contains($view,'data-shipment-dialog="correct"'),
  'menu positioned in viewport'=>str_contains($js,"panel.style.position='fixed'"),

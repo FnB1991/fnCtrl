@@ -248,8 +248,7 @@ function report_csv_export(array $f, array $compare): void
 {
     header('Content-Type:text/csv; charset=utf-8'); header('Content-Disposition:attachment; filename="fnctrl-analytics-export.csv"');
     $out = fopen('php://output', 'w');
-    $guard = static function ($v) { $v = (string)$v; if (preg_match('/^[\x00-\x20]*[=+@\-]/u', $v)) $v = "'" . $v; return $v; };
-    $row = static function (array $cells) use ($out, $guard) { fputcsv($out, array_map($guard, $cells)); };
+    $row = static function (array $cells) use ($out) { fputcsv($out, array_map('csv_safe_cell', $cells)); };
     $row([t('report_period'), $f['from'] . ' - ' . $f['to']]);
     $row([t('report_previous_period'), $compare['previous_period']['from'] . ' - ' . $compare['previous_period']['to']]);
     $row([t('report_total_shipments'), $compare['shipments']['current'], $compare['shipments']['previous']]);

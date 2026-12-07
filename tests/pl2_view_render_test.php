@@ -47,6 +47,7 @@ class Pl2FakeStatement extends PDOStatement {
             return $fields;
         }
         if (str_contains($this->sql, 'TIMESTAMPDIFF(DAY,printed_at')) return [];
+        if (str_contains($this->sql, 'GROUP BY loading_status')) return [['loading_status' => 'Pending', 'n' => 3], ['loading_status' => 'Partial', 'n' => 1]]; // RX-06
         if (str_contains($this->sql, 'SELECT company,COUNT(*) shipments')) {
             return [['company'=>'Example Customer BV','shipments'=>4,'pallets'=>8]];
         }
@@ -66,7 +67,11 @@ class Pl2FakeStatement extends PDOStatement {
         if (str_contains($this->sql, 'FROM pallets')) return [];
         return [];
     }
-    public function fetch(int $mode = PDO::FETCH_DEFAULT, int $cursorOrientation = PDO::FETCH_ORI_NEXT, int $cursorOffset = 0): mixed { return false; }
+    public function fetch(int $mode = PDO::FETCH_DEFAULT, int $cursorOrientation = PDO::FETCH_ORI_NEXT, int $cursorOffset = 0): mixed {
+        // RX-06: the dashboard reads the month and today counts in one row
+        if (str_contains($this->sql, 'month_n')) return ['month_n' => 2, 'month_p' => 2, 'today_n' => 2, 'today_p' => 2];
+        return false;
+    }
     public function fetchColumn(int $column = 0): mixed {
         if (str_contains($this->sql, "loading_status='Pending'")) return 3;
         if (str_contains($this->sql, "loading_status='Partial'")) return 1;
@@ -101,6 +106,7 @@ function format_weight_compact(mixed $value): string { return number_format((flo
 function user_error_message(Throwable $e,string $context='app'): string { return $e->getMessage(); }
 function display_user_identity(string $login): array { return ['name'=>$login,'login'=>$login]; }
 function setting(string $key,string $default=''): string { return $default; }
+require_once dirname(__DIR__).'/app/core/settings_values.php'; // shipment_default_goods(), session_limits()
 // v1.4.0-pl4: new.php shows the installation's reference format (references.php is loaded by bootstrap in the app)
 if(!function_exists('normalize_crn')){function normalize_crn(string $c):string{return strtoupper((string)preg_replace('/[\s\-_\.\/]+/u','',trim($c)));}}
 require_once dirname(__DIR__).'/app/core/references.php';

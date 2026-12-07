@@ -16,9 +16,9 @@ $scanning=file_get_contents("$root/app/core/scanning.php");
 
 // --- routes: dispatch to the group functions only for 2+ shipments, single-SH path untouched ---
 check('scanning.php: the four group functions exist',str_contains($scanning,'function pallet_scan_state_group(')&&str_contains($scanning,'function pallet_scan_record_group(')&&str_contains($scanning,'function pallet_scan_group_response(')&&str_contains($scanning,'function pallet_scan_reset_group('));
-check('route loading-scan-api: splits sh on commas and only calls the group function for 2+ shipments',str_contains($idx,'$scanShList=array_values(array_filter(array_map(\'trim\',explode(\',\',trim((string)($_POST[\'sh\']??\'\')))),static fn($v)=>$v!==\'\'));')&&str_contains($idx,'count($scanShList)>1')&&str_contains($idx,'?pallet_scan_record_group(db(),$scanShList,'));
-check('route loading-scan-api: a single SH still calls the original, untouched pallet_scan_record()',str_contains($idx,':pallet_scan_record(db(),trim((string)($_POST[\'sh\']??\'\')),'));
-check('route loading-scan-reset: same single-vs-group dispatch as loading-scan-api',str_contains($idx,'$resetShList=array_values(array_filter(array_map(\'trim\',explode(\',\',trim((string)($_POST[\'sh\']??\'\')))),static fn($v)=>$v!==\'\'));')&&str_contains($idx,'count($resetShList)>1?pallet_scan_reset_group(db(),$resetShList,')&&str_contains($idx,':pallet_scan_reset(db(),trim((string)($_POST[\'sh\']??\'\')),'));
+// TST-01: checked by request in tests/front_controller_behaviour_test.php (2+ SH call the group function)
+// TST-01: checked by request in tests/front_controller_behaviour_test.php (one SH calls pallet_scan_record())
+// TST-01: checked by request in tests/front_controller_behaviour_test.php (scan reset single vs group)
 
 // --- view: single-SH mode is byte-for-byte the pre-existing behaviour, group mode is additive ---
 check('view: sh is parsed as a comma-separated list; a session is "group" only with 2+ valid shipments',str_contains($view,'$shList=array_values(array_unique(array_filter(array_map(\'trim\',explode(\',\',$shParam)),static fn($v)=>$v!==\'\')));')&&str_contains($view,'$group=count($shList)>1;'));

@@ -98,14 +98,12 @@ function totp_trusted_device_valid(int $userId): bool {
 /** @param array<mixed> $u */
 function totp_complete_login(array $u,string $ip): void {
     db()->prepare('UPDATE users SET failed_logins=0,locked_until=NULL,last_login_at=UTC_TIMESTAMP() WHERE id=?')->execute([$u['id']]);
-    session_regenerate_id(true); $_SESSION['uid']=(int)$u['id']; $selectedLang=(string)($_SESSION['lang']??$u['language']);
+    session_regenerate_id(true); unset($_SESSION['_csrf']); /* SEC-02: a fresh CSRF token for the signed-in session */ $_SESSION['uid']=(int)$u['id']; $selectedLang=(string)($_SESSION['lang']??$u['language']);
     if(!in_array($selectedLang,['en','pt','nl'],true))$selectedLang=(string)$u['language']; $_SESSION['lang']=$selectedLang;
     if($selectedLang!==$u['language'])db()->prepare('UPDATE users SET language=? WHERE id=?')->execute([$selectedLang,$u['id']]);
     $_SESSION['login_at']=time();$_SESSION['last_activity']=time();$_SESSION['session_version']=session_global_version();$_SESSION['session_registered']=1;
-    db()->prepare('INSERT INTO user_sessions(session_hash,user_id,session_version,created_at,last_seen_at) VALUES(?,?,?,?,UTC_TIMESTAMP()) ON DUPLICATE KEY UPDATE user_id=VALUES(user_id),session_version=VALUES(session_version),last_seen_at=UTC_TIMESTAMP()')
-        ->execute([hash('sha256',session_id()),(int)$u['id'],session_global_version(),gmdate('Y-m-d H:i:s')]);
-    db()->prepare("INSERT INTO history(event_id,ts,user_login,sh,event_type,source,details,ip_address) VALUES(?,UTC_TIMESTAMP(),?,NULL,'Login','web',?,?)")
-        ->execute([uuidv4(),$u['login'],'Successful login',history_ip_for_storage($ip)]);
+    user_session_register((int)$u['id'],session_global_version());
+    history_insert_raw((string)$u['login'],'Login','Successful login',$ip);
 }
 /*
  * a per-user limit on wrong two-step verification codes, stored in the database (migration 029),

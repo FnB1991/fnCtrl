@@ -2,7 +2,7 @@
 declare(strict_types=1);
 $partial=(string)($_GET['partial']??'')==='1';$partialError='';$edit=(string)($_GET['edit']??'');$u=require_perm($edit!==''?'shipments.correct':'shipments.create');$old=$edit!==''?get_shipment($edit):null;
 if($edit!==''&&(!$old||$old['cmr_status']==='Cancelled'||$old['loading_status']==='Loaded')){$blockedMessage=(!$old||$old['cmr_status']==='Cancelled')?t('err_cancelled_correct'):t('err_loaded_correct');if($partial){http_response_code(409);header('Content-Type: text/plain; charset=utf-8');exit($blockedMessage);}flash('error',$blockedMessage);redirect(app_url('shipments'));}
-$values=$old??['company'=>'','street'=>'','postcode_city'=>'','country'=>'','pallets'=>1,'ctn'=>'','gross_kg'=>'','net_kg_manual'=>'','goods'=>'Computer Parts','planned_carrier'=>'','planned_pickup_date'=>'','planned_driver_name'=>'','planned_truck_plate'=>'','planned_trailer_plate'=>'','cmr_date'=>date('Y-m-d'),'instructions'=>'Keep dry!','refs'=>[],'is_amazon'=>0];
+$values=$old??['company'=>'','street'=>'','postcode_city'=>'','country'=>'','pallets'=>1,'ctn'=>'','gross_kg'=>'','net_kg_manual'=>'','goods'=>shipment_default_goods(),'planned_carrier'=>'','planned_pickup_date'=>'','planned_driver_name'=>'','planned_truck_plate'=>'','planned_trailer_plate'=>'','cmr_date'=>date('Y-m-d'),'instructions'=>'Keep dry!','refs'=>[],'is_amazon'=>0];
 // the CMR date is never chosen in the form; it is the date of this save (creation or correction), shown read-only
 $values['cmr_date']=shipment_cmr_date_today();
 // 2026-11-25, revised after the post-implementation audit (fixes M-1): idempotency token for the
@@ -100,7 +100,7 @@ if($_SERVER['REQUEST_METHOD']==='POST'){
  catch(Throwable $e){if($partial){http_response_code(422);$partialError=user_error_message($e,'new-cmr');}else{flash('error',user_error_message($e,'new-cmr'));}$values=array_merge($values,$_POST);$values['refs']=[];for($i=1;$i<=10;$i++){ $cv=trim((string)($_POST['crn'][$i]??'')); $pv=trim((string)($_POST['po'][$i]??'')); if($cv!==''||$pv!=='')$values['refs'][]=['crn_display'=>$cv,'ref_value'=>$cv,'po'=>$pv]; }}
 }
 
-$values['goods']=trim((string)($values['goods']??''))!==''?(string)$values['goods']:'Computer Parts';$selectedResponsible=(string)($_POST['responsible']??$u['login']);
+$values['goods']=trim((string)($values['goods']??''))!==''?(string)$values['goods']:shipment_default_goods();$selectedResponsible=(string)($_POST['responsible']??$u['login']);
 $carriers=db()->query('SELECT name FROM carriers WHERE active=1 ORDER BY name')->fetchAll(PDO::FETCH_COLUMN);$carrierAddr=[];if((function_exists('db_column_exists')&&db_column_exists('carriers','street'))){foreach(db()->query('SELECT name,street,postcode_city,country FROM carriers WHERE active=1') as $ca)$carrierAddr[(string)$ca['name']]=$ca;}$refs=$values['refs']??[];$responsibilityUsers=($edit===''&&function_exists('actor_may_assign_responsible')&&actor_may_assign_responsible($u,'shipments.assign_responsible')&&function_exists('active_responsibility_users'))?active_responsibility_users():[];
 if(!$partial)page_header($edit!==''?t('correct_shipment_title',['sh'=>$edit]):t('new_cmr'));
 /* no built-in sender any more (sale version ships without company data): warn while the sender is empty */
@@ -123,7 +123,7 @@ if(!$partial&&trim(setting('place_city',''))===''){echo '<div class="alert error
 <label><?=h(t('pallets'))?><input type="number" name="pallets" min="1" max="99" value="<?=h((string)$values['pallets'])?>" required></label>
 <label><?=h(t('qty'))?><input type="number" name="ctn" min="0" placeholder="<?=h(t('enter_value'))?>" value="<?=h((string)$values['ctn'])?>" required></label>
 <label><?=h(t('gross_kg'))?><input type="number" step="0.01" min="0" name="gross_kg" placeholder="<?=h(t('enter_value'))?>" value="<?=h((string)$values['gross_kg'])?>" required></label>
-<label><?=h(t('goods'))?><input name="goods" placeholder="Computer Parts" value="<?=h((string)$values['goods'])?>"></label>
+<label><?=h(t('goods'))?><input name="goods" placeholder="<?=h(shipment_default_goods())?>" value="<?=h((string)$values['goods'])?>"></label>
 <label><?=h(t('carrier'))?><select name="planned_carrier"><option value="">—</option><?php foreach($carriers as $c):?><option value="<?=h($c)?>" data-street="<?=h((string)($carrierAddr[$c]['street']??''))?>" data-city="<?=h((string)($carrierAddr[$c]['postcode_city']??''))?>" data-country="<?=h((string)($carrierAddr[$c]['country']??''))?>" <?=($values['planned_carrier']??'')===$c?'selected':''?>><?=h($c)?></option><?php endforeach;?></select></label>
 <label class="cmr-date-auto"><?=h(t('cmr_date'))?><input type="text" value="<?=h(date('d-m-Y',strtotime((string)$values['cmr_date'])))?>" readonly aria-describedby="cmr-date-note"><input type="hidden" name="cmr_date" value="<?=h((string)$values['cmr_date'])?>"><small class="field-note" id="cmr-date-note"><?=h(t($edit!==''?'cmr_date_auto_note_correction':'cmr_date_auto_note'))?></small></label>
 <?php if(shipment_planned_transport_ready()): /* shown once migration 027 has run, so nothing typed here is silently dropped */ ?>

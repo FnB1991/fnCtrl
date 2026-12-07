@@ -52,21 +52,21 @@ check('every attempt is logged once (12 attempts, the network retry not doubled)
 $bad=false;try{$scan($qr('NL2611M0001-P01'),'camera','not-a-uuid');}catch(ScanRequestException $e){$bad=true;}check('invalid client id rejected',$bad);
 
 $idx=file_get_contents("$root/public/index.php");$boot=file_get_contents("$root/app/core/bootstrap.php");$view=file_get_contents("$root/app/views/loading-scan.php");$js=file_get_contents("$root/public/assets/loading-scan.js");
-check('scan API needs POST, loading.confirm and CSRF',preg_match("/p==='loading-scan-api'\) \{\s*\/\/[^\n]*\n\s*require_post\(\); \\\$scanUser=require_perm\('loading.confirm'\); csrf_check\(\);/",$idx)===1);
-check('API: 422 only for bad requests, 503 (retry) for any other failure',str_contains($idx,"catch(ScanRequestException \$e) {")&&str_contains($idx,"http_response_code(503); header('Retry-After: 3');"));
+// TST-01: checked by request in tests/front_controller_behaviour_test.php (scan API: GET refused / without loading.confirm 403 / wrong CSRF 419)
+// TST-01: checked by request in tests/front_controller_behaviour_test.php (scan API: 422 for a bad request, 503 + Retry-After otherwise)
 check('JS keeps the scan queued on 5xx and retries',str_contains($js,'const final=res.status>=400&&res.status<500;if(!final)setTimeout(pump,3000);return final;'));
 // a transient DB error must surface as an exception that is NOT a ScanRequestException
 $broken=new FnSqlitePdo('sqlite::memory:');$broken->setAttribute(PDO::ATTR_ERRMODE,PDO::ERRMODE_EXCEPTION);
 $kind='none';try{pallet_scan_record($broken,'NL2611M0001',$qr('NL2611M0001-P01'),'camera',$id(),'joao');}catch(ScanRequestException $e){$kind='request';}catch(Throwable $e){$kind='transient';}
 check('database failure is transient (retried), not a bad request',$kind==='transient');
-check('expired CSRF: token renewed and the same item resent (not dropped)',str_contains($js,"if(res.status===419){if(await renewToken()){setTimeout(pump,200);}")&&str_contains($idx,"if (\$p==='csrf-token') {")&&str_contains($idx,"echo json_encode(['ok'=>true,'token'=>csrf_token(),'login'=>"));
+check('expired CSRF: token renewed and the same item resent (not dropped)',str_contains($js,"if(res.status===419){if(await renewToken()){setTimeout(pump,200);}")); // csrf-token endpoint itself: tests/front_controller_behaviour_test.php
 check('ended session (sign-in page instead of JSON): queue kept and retried',str_contains($js,"if(!r){say(d.msgSession,'error');beep(false);setTimeout(async()=>{await renewToken();pump();},5000);return false;}"));
 check('queue survives a page reload (sessionStorage) and is resent',str_contains($js,"sessionStorage.setItem(qKey,JSON.stringify(foreign.concat(queue)))")&&str_contains($js,'if(queue.length)pump();'));
 check('queue is stored per user and every item carries its user',str_contains($js,"const qKey='fnc-scan-queue-'+encodeURIComponent(JSON.stringify([d.sh,d.user]));")&&str_contains($js,'foreign.concat(queue)')&&!str_contains($js,'item.user!==d.user)return true')&&str_contains($js,'queue.push({code,source,id:uuid(),user:d.user})')&&str_contains($js,'expected_user:d.user'));
-check('API refuses (409, nothing recorded) when the signed-in user is not the one who scanned',str_contains($idx,"if((string)(\$_POST['expected_user']??'')!==(string)(\$scanUser['login']??'')){http_response_code(409);"));
+// TST-01: checked by request in tests/front_controller_behaviour_test.php (scan API: a queued scan of another user gets 409, nothing recorded)
 check('409 keeps the item queued; token renewal checks the login',str_contains($js,"if(res.status===409){say(d.msgOtherUser,'error');")&&str_contains($js,"if(j.login!==d.user){say(d.msgOtherUser,'error');return false;}"));
-check('scan page route requires loading.confirm',str_contains($idx,"'loading-scan'=>'loading.confirm'"));
-check('camera blocked by default, allowed only on the scan page',str_contains($boot,'Permissions-Policy: camera=(), microphone=()')&&preg_match("/if \(\\\$p==='loading-scan'\) \{[^}]*header\('Permissions-Policy: camera=\(self\), microphone=\(\), geolocation=\(\), payment=\(\), usb=\(\)',true\);/s",$idx)===1);
+// TST-01: checked by request in tests/front_controller_behaviour_test.php (page loading-scan refused without loading.confirm)
+check('camera blocked by default (bootstrap header)',str_contains($boot,'Permissions-Policy: camera=(), microphone=()')); // camera=(self) on the scan page only: tests/front_controller_behaviour_test.php
 check('JS: queued sends (typed value never dropped while busy)',str_contains($js,'queue.push({code,source,id:uuid(),user:d.user})')&&!str_contains($js,'if(busy)return'));
 check('JS: camera stops when complete, whatever the last result',str_contains($js,'if(r.total>0&&r.scanned>=r.total&&!complete){complete=true;stop();'));
 check('JS: no double start; stream discarded if hidden/complete after the permission prompt',str_contains($js,'if(starting||stream||complete)return;')&&str_contains($js,'if(document.hidden||complete){s.getTracks().forEach(t=>t.stop());return;}'));

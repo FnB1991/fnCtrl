@@ -30,7 +30,7 @@ $cases=[
 ];
 foreach($cases as [$uri,$script,$want])check("front controller $uri => ".($want?'app':'404'),fn_request_path_is_front_controller($uri,$script)===$want);
 $index=$read('public/index.php');
-check('index.php checks the path before routing',strpos($index,'fn_request_path_is_front_controller')!==false&&strpos($index,'fn_request_path_is_front_controller')<strpos($index,'$p=(string)($_GET'));
+// TST-01: checked by request in tests/front_controller_behaviour_test.php (unknown paths answer 404 before routing)
 
 // --- logo upload ---
 $settings=$read('app/views/settings.php');

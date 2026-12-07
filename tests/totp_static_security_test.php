@@ -13,7 +13,7 @@ $expect(str_contains($password,'totp_start')&&str_contains($password,'totp_confi
 $expect(str_contains($users,'totp_enabled_at')&&str_contains($users,'totp_admin_column'),'Read-only admin 2FA status');
 $expect(str_contains($cli,"PHP_SAPI !== 'cli'")&&str_contains($cli,'--list')&&str_contains($cli,'2FA reset via CLI'),'CLI-only recovery command');
 $expect(str_contains($auth,"PHP_SAPI==='cli'")&&str_contains($auth,"'fncontrol-2fa-reset.php'"),'CLI recovery remains usable during web maintenance mode');
-$expect(str_contains($auth,'DELETE FROM trusted_devices WHERE expires_at < UTC_TIMESTAMP()'),'Expired trusted-device cleanup');
+// TST-01: expired trusted-device clean-up is checked by behaviour in tests/v127pl22_security_integration_test.php (privacy_housekeeping)
 $expect(str_contains($login, '$pending[\'attempts\']')&&str_contains($login,'>=5')&&str_contains($login, 'unset($_SESSION[\'pending_2fa\'])'),'Five failed 2FA attempts discard the pending login');
 $expect(str_contains($password,'DELETE FROM trusted_devices WHERE user_id=?')&&str_contains($users,'DELETE FROM trusted_devices WHERE user_id=?')&&str_contains($users,'totp_secret_enc=NULL'),'Password changes, user deactivation/deletion and anonymization revoke trusted devices');
 $maintenance=file_get_contents($root.'/app/views/system-update.php');$expect(str_contains($maintenance,"DELETE FROM trusted_devices"),'Maintenance session-version revocation clears trusted devices');

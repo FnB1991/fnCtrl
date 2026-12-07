@@ -40,7 +40,7 @@ register_shutdown_function(static function () use ($tmp): void {
     }
     @rmdir($tmp);
 });
-foreach (['sql_statements.php', 'migrations.php'] as $f) {
+foreach (['sql_statements.php', 'migrations.php', 'locks.php'] as $f) {
     copy($repo . '/app/core/' . $f, $tmp . '/app/core/' . $f);
     sp_check("copied {$f} is byte-identical to the project file", hash_file('sha256', $repo . '/app/core/' . $f) === hash_file('sha256', $tmp . '/app/core/' . $f));
 }
@@ -296,8 +296,8 @@ $run = static function (array $files, mixed $sqlMode = 'STRICT_TRANS_TABLES') us
 };
 $onlyInfra = static function (array $log): bool {
     foreach ($log as $entry) {
-        if (str_starts_with($entry, 'query:SELECT GET_LOCK(') || str_starts_with($entry, 'query:SELECT RELEASE_LOCK(')) {
-            continue; // v1.6.1: the named migration lock is infrastructure, not a migration statement
+        if (str_starts_with($entry, 'query:SELECT GET_LOCK(') || str_starts_with($entry, 'query:SELECT RELEASE_LOCK(') || $entry === 'query:SELECT DATABASE()') {
+            continue; // v1.6.1: the named migration lock (and DB-01: the schema name it is scoped to) is infrastructure, not a migration statement
         }
         if (str_starts_with($entry, 'exec:') && !str_contains($entry, 'CREATE TABLE IF NOT EXISTS schema_migrations')) {
             return false; // a migration statement

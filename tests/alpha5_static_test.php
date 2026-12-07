@@ -11,7 +11,7 @@ check5('loading dialogs: the single-shipment one and the new batch-confirm one, 
 check5('loading fields are in one full-width column',str_contains($css,'.loading-fields{display:grid;grid-template-columns:minmax(0,1fr)'));
 check5('loading dialog title includes SH and customer',str_contains($read5('app/core/render.php'),'data-loading-title')&&str_contains($js,'dataset.loadingTitle'));
 check5('loading Review and Confirm have correct visibility and styles',str_contains($loading,'id="loading-review-button"')&&str_contains($loading,'class="primary" id="loading-review-button"')&&str_contains($loading,'id="loading-confirm-button" hidden'));
-check5('loading auto refresh uses formatted qty text',str_contains($index,"qty_text']=qty_label")&&str_contains($js,'x.qty_text')&&!str_contains($js,'x.ctn'));
+check5('loading auto refresh uses formatted qty text',str_contains($js,'x.qty_text')&&!str_contains($js,'x.ctn')); // the JSON field itself: tests/front_controller_behaviour_test.php
 // 2026-11-24 (issue #3): refresh is now paused while EITHER the single-shipment dialog or the new batch-confirm
 // dialog is open -- the same guard, extended with an OR rather than replaced.
 check5('refresh is paused while a dialog (single-shipment or batch-confirm) is open',str_contains($js,'if(dialog?.open)return')&&str_contains($js,"document.getElementById('loading-dialog')?.open||document.getElementById('loading-batch-dialog')?.open)return"));
@@ -34,6 +34,6 @@ check5('customer form has six fields in required order',preg_match('/company_lab
 check5('customer CSV includes optional VAT field and status',str_contains($customers,"['ID','Company Name','Street','Postcode - City','Country','ISO','VAT','Status','Verified At','Verified Source']"));
 check5('customer status is editable and persisted',str_contains($customers,'name="active"')&&str_contains($customers,"'active'=>array_key_exists('status',\$x)"));
 check5('customer fields normalize duplicate spaces',str_contains($customers,'clean_spaces('));
-check5('country ISO auto-fill endpoint is permission protected',str_contains($index,'country-iso')&&str_contains($index,"require_perm('customers.view')"));
+// TST-01: checked by request in tests/front_controller_behaviour_test.php (country-iso needs customers.view)
 foreach(['en','pt','nl'] as $lang){$L=require $root.'/lang/'.$lang.'.php';check5("$lang quantity singular/plural",isset($L['qty_one'],$L['qty_other'],$L['qty'],$L['th_qty']));check5("$lang reprint summary translation",isset($L['confirm_reprint_details']));check5("$lang loading title and confirm translation",isset($L['load_dialog_title'],$L['confirm_loading']));}
 echo "\n$pass passed, $fail failed\n";exit($fail?1:0);

@@ -16,6 +16,7 @@ $pdo->exec("CREATE TABLE history(id INTEGER PRIMARY KEY AUTOINCREMENT,sh TEXT,ev
 function db():PDO{return $GLOBALS['pdo'];}
 function t(string $k,array $v=[]):string{return $k;}
 function require_perm(string $p):array{return ['login'=>'joao'];}
+function can(string $p):bool{return true;} // ARC-01: domain_require()
 function current_user():array{return ['login'=>'joao','role'=>'operator'];}
 function resolve_shipment_responsible(array $d,array $a):string{return 'joao';}
 function uuidv4():string{return bin2hex(random_bytes(16));}

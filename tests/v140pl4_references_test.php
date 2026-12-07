@@ -57,7 +57,7 @@ for ($i = 0; $i < 40000; $i++) {
     $oldIs = (bool)preg_match('/^\d{4}NNR\d+$/', $n);
     $oldFirst = (bool)preg_match('/^\d{2}(0[1-9]|1[0-2])NNR\d+$/', $n);
     $oldSh = preg_match('/^(\d{2})(0[1-9]|1[0-2])NNR(\d+)$/', $n, $mm) ? 'NL' . $mm[1] . $mm[2] . $mm[3] : null;
-    $newSh = null; try { $newSh = sh_from_crn($s, 'NL'); } catch (RuntimeException $e) {}
+    $newSh = null; try { $newSh = sh_from_reference($s, ref_config(), 'NL'); } catch (RuntimeException $e) {}
     if ($oldFirst) $valid++;
     if ($oldIs !== (ref_match($s, $cfg, false) !== null) || $oldFirst !== (ref_match($s, $cfg, true) !== null) || $oldSh !== $newSh) $diff++;
 }
@@ -192,7 +192,7 @@ check('form script uses the configured pattern, no fixed NNR rule left', str_con
 // 7) screens
 $setup = (string)file_get_contents($root . '/app/views/setup.php');
 check('wizard: 4 steps with References as step 2', str_contains($setup, "\$steps = [1 => t('setup_step1'), 2 => t('ref_step'), 3 => t('setup_step2'), 4 => t('setup_step3')];") && str_contains($setup, "require __DIR__ . '/partials/reference-form.php';"));
-check('reference page registered for admins', str_contains((string)file_get_contents($root . '/public/index.php'), "'setup','references',") && str_contains((string)file_get_contents($root . '/app/views/references.php'), "require_perm('admin.settings')"));
+check('reference page asks admin.settings', str_contains((string)file_get_contents($root . '/app/views/references.php'), "require_perm('admin.settings')")); // registered route: tests/front_controller_behaviour_test.php
 check('settings show the current format with a change button', str_contains((string)file_get_contents($root . '/app/views/settings.php'), 'id="references"'));
 check('New CMR shows the expected format next to the references', str_contains((string)file_get_contents($root . '/app/views/new.php'), 'ref-format-hint'));
 $missing = [];

@@ -12,8 +12,8 @@ function check(string $name, bool $ok): void { global $fail; echo ($ok ? 'PASS' 
 $render = (string)file_get_contents("$root/app/core/render.php");
 
 check('render.php: $main is Dashboard, Analytics(reports), New CMR, Shipments, Outbound(loading), Customers, Carriers, in that order', str_contains($render, "\$main=['dashboard'=>'dashboard','reports'=>'admin_reports','new'=>'new_cmr','shipments'=>'shipments','loading'=>'nav_outbound','customers'=>'customers','carriers'=>'carriers'];"));
-check('render.php: Outbound (route loading) still requires loading.view, not a new permission', str_contains($render, "'loading'=>'loading.view'"));
-check('render.php: Analytics (route reports) requires reports.view, same as before', str_contains($render, "'reports'=>'reports.view'"));
+require_once dirname(__DIR__).'/app/core/routes.php'; check('routes.php: Outbound (route loading) still requires loading.view, not a new permission', fn_route_permission('loading') === 'loading.view' && str_contains($render, 'fn_route_permission($p)'));
+check('routes.php: Analytics (route reports) requires reports.view, same as before', fn_route_permission('reports') === 'reports.view');
 check('render.php: ADMIN is now just settings/users/page-setup/history (4 entries)', str_contains($render, "\$admin=['settings'=>'admin_general_settings','users'=>'admin_users','page-setup'=>'admin_page_setup','history'=>'admin_history'];"));
 check('render.php: General Settings shows if the user can reach any of settings/database/updates/integrity', str_contains($render, "'settings'=>can('admin.settings')||can('admin.database')||can('admin.updates')||can('admin.integrity')"));
 check('render.php: General Settings stays highlighted active on all its fnCtrl sub-tab routes', str_contains($render, "\$fnctrlRoutes=['settings','license','update-database','system-update','integrity','system-health'];"));
