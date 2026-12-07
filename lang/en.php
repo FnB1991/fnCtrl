@@ -1045,7 +1045,7 @@ return [
 'customer_review_type_split_city' => 'City in street field',
 'customer_review_type_duplicate_suspect' => 'Possible duplicate',
 'customer_review_type_all' => 'All',
-'customer_review_select_all' => 'Select all',
+'customer_review_select_all' => 'Select all','customer_review_select_item' => 'Select review item {id}',
 'customer_review_postcode_found' => 'Postcode found ({source}): {postcode} — current postcode kept, check before changing',
 'customer_verify_postcode_mismatch' => 'The map service shows postcode {postcode}. The current postcode was kept; check it manually.',
 'customer_review_type_city_mismatch' => 'Different city',

@@ -1045,7 +1045,7 @@ return [
 'customer_review_type_split_city' => 'Plaats in straatveld',
 'customer_review_type_duplicate_suspect' => 'Mogelijk dubbel',
 'customer_review_type_all' => 'Alles',
-'customer_review_select_all' => 'Alles selecteren',
+'customer_review_select_all' => 'Alles selecteren','customer_review_select_item' => 'Controle-item {id} selecteren',
 'customer_review_postcode_found' => 'Gevonden postcode ({source}): {postcode} — huidige postcode behouden; controleer voor wijziging',
 'customer_verify_postcode_mismatch' => 'De kaartdienst toont postcode {postcode}. De huidige postcode is behouden; controleer handmatig.',
 'customer_review_type_city_mismatch' => 'Andere plaats',

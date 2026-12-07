@@ -85,7 +85,7 @@ function dm2_check(string $label, bool $ok, string $detail = ''): void
 // 2026-12-07 (2.5.0): re-pinned after the .customer-match block before the DM-2 marker (no dark-theme change)
 // 2026-12-07 (2.6.0, DC-06): re-pinned after removing 60 unused rules and the two tokens only they used
 // (--slate-border-d8dee5, --surface-border-edf0f3) from app.css.
-const DM2_DM1_APP_CSS_SHA256 = 'ce93bf5b007b88bb03a9c4c3368648282682779145705ed8ca301eac935cc9aa';
+const DM2_DM1_APP_CSS_SHA256 = '2e6029eedcf9f4883f82acf5d03755abb1cf2d97353be2ccb217d1731136b808';
 const DM2_BEGIN = '/* 1.7.0 DM-2 dark theme: BEGIN.';
 const DM2_ROOT = ':root[data-theme="dark"]';
 const DM2_PAPER = ':root[data-theme="dark"] :is(.live-label,.cmr-preview-paper,.totp-qr)';

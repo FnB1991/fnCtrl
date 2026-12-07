@@ -1045,7 +1045,7 @@ return [
 'customer_review_type_split_city' => 'Cidade no campo da rua',
 'customer_review_type_duplicate_suspect' => 'Possível duplicado',
 'customer_review_type_all' => 'Todos',
-'customer_review_select_all' => 'Selecionar todos',
+'customer_review_select_all' => 'Selecionar todos','customer_review_select_item' => 'Selecionar item de revisão {id}',
 'customer_review_postcode_found' => 'CEP encontrado ({source}): {postcode} — o CEP atual foi mantido; confira antes de alterar',
 'customer_verify_postcode_mismatch' => 'O serviço de mapas mostra o CEP {postcode}. O CEP atual foi mantido; confira manualmente.',
 'customer_review_type_city_mismatch' => 'Cidade diferente',

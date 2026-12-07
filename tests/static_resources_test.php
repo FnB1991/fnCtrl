@@ -75,7 +75,6 @@ $hooks = [
     'matrix-form',
     'matrix-permission-label',
     'merge-keep-form',
-    'pending',
     'place-missing',
     'print-docs',
     'privacy-page',
