@@ -4,6 +4,8 @@ declare(strict_types=1);
 // admin-only screens and technical fixes are intentionally left out. Dates come from the updater history.
 return [
  ['version'=>'2.4.1','date'=>null,'items'=>[
+  ['type'=>'fixed','en'=>'Customers and Carriers: Activate and Deactivate can no longer be undone by a double click or an older browser tab, and the message says what changed.','pt'=>'Clientes e Transportadoras: Ativar e Desativar não são mais desfeitos por um clique duplo ou por uma aba antiga do navegador, e a mensagem diz o que mudou.','nl'=>'Klanten en Vervoerders: Activeren en Deactiveren worden niet meer ongedaan gemaakt door een dubbele klik of een ouder browsertabblad, en de melding zegt wat er is gewijzigd.'],
+  ['type'=>'fixed','en'=>'Laptops and tablets: System health and the shipment details show all their columns without scrolling sideways.','pt'=>'Notebooks e tablets: a Saúde do sistema e os detalhes do envio mostram todas as colunas sem rolar para o lado.','nl'=>'Laptops en tablets: Systeemstatus en de zendingsdetails tonen alle kolommen zonder zijwaarts te scrollen.'],
   ['type'=>'fixed','en'=>'Customers and Carriers: the "⋯" menu of a row is shown in full again, also on the last rows and when a search finds a single entry.','pt'=>'Clientes e Transportadoras: o menu "⋯" de uma linha volta a aparecer inteiro, também nas últimas linhas e quando a busca encontra um único resultado.','nl'=>'Klanten en Vervoerders: het menu "⋯" van een rij wordt weer volledig getoond, ook bij de laatste rijen en wanneer een zoekopdracht één resultaat vindt.'],
  ]],
  ['version'=>'2.4.0','date'=>null,'items'=>[
