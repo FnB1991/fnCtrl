@@ -34,6 +34,85 @@ function customer_postcode_formats(): array {
         ];
 }
 /**
+ * 2.5.0: letter case. A field typed entirely in lower case ("acme gmbh", "keizersgracht 12") is put in title case;
+ * street, city and country typed entirely in capitals are too. A company name in capitals is kept ("IKEA", "DHL"),
+ * and anything typed in mixed case is respected, apart from legal forms, which always get their usual spelling
+ * ("Acme gmbh" -> "Acme GmbH", "b.v." -> "B.V.").
+ */
+function customer_case_needs_fix(string $value, bool $capitalsToo): bool {
+    if(!preg_match('/\p{L}/u',$value))return false;
+    $lower=mb_strtolower($value,'UTF-8');$upper=mb_strtoupper($value,'UTF-8');
+    if($value===$lower)return true;
+    // capitals: only with at least 4 letters, so "NY" or "ZA" stay as they are
+    return $capitalsToo&&$value===$upper&&preg_match_all('/\p{L}/u',$value)>=4;
+}
+/**
+ * words written in lower case inside a name (never as the first word)
+ *
+ * @return list<string>
+ */
+function customer_case_particles(): array {
+    return ['van','der','den','de','het','te','ten','ter','op','aan','bij','in','en','am','an','im','auf','bei','vor','zum','zur','und','la','le','les','du','des','di','da','del','della','dos','das','do','e','y','of','the','and','sur','sous','en','à','aux','upon','on'];
+}
+/**
+ * legal forms: lower-case key (dots and spaces kept) => usual spelling
+ *
+ * @return array<string,string>
+ */
+function customer_legal_forms(): array {
+    return ['gmbh'=>'GmbH','gmbh & co. kg'=>'GmbH & Co. KG','gmbh & co kg'=>'GmbH & Co. KG','ag'=>'AG','kg'=>'KG','ohg'=>'OHG','ug'=>'UG','e.k.'=>'e.K.','ek'=>'e.K.',
+        'bv'=>'BV','b.v.'=>'B.V.','nv'=>'NV','n.v.'=>'N.V.','vof'=>'VOF','v.o.f.'=>'V.O.F.','bvba'=>'BVBA','sprl'=>'SPRL','srl'=>'SRL','s.r.l.'=>'S.r.l.','sa'=>'SA','s.a.'=>'S.A.',
+        'sas'=>'SAS','sarl'=>'SARL','s.à r.l.'=>'S.à r.l.','spa'=>'SpA','s.p.a.'=>'S.p.A.','sl'=>'SL','s.l.'=>'S.L.','slu'=>'SLU','s.l.u.'=>'S.L.U.','lda'=>'Lda','lda.'=>'Lda.',
+        'ltd'=>'Ltd','ltd.'=>'Ltd.','limited'=>'Limited','plc'=>'PLC','llc'=>'LLC','inc'=>'Inc','inc.'=>'Inc.','llp'=>'LLP','ab'=>'AB','oy'=>'Oy','oyj'=>'Oyj','as'=>'AS','a/s'=>'A/S','aps'=>'ApS',
+        'asa'=>'ASA','kft'=>'Kft.','kft.'=>'Kft.','zrt'=>'Zrt.','zrt.'=>'Zrt.','sro'=>'s.r.o.','s.r.o.'=>'s.r.o.','a.s.'=>'a.s.','sp. z o.o.'=>'Sp. z o.o.','sp. z o. o.'=>'Sp. z o.o.','sp.z o.o.'=>'Sp. z o.o.','sp z oo'=>'Sp. z o.o.',
+        'd.o.o.'=>'d.o.o.','doo'=>'d.o.o.','se'=>'SE','co.'=>'Co.','& co.'=>'& Co.','corp'=>'Corp','corp.'=>'Corp.'];
+}
+function customer_title_word(string $word, bool $first): string {
+    if($word==='')return $word;
+    $lower=mb_strtolower($word,'UTF-8');
+    if(!$first&&in_array($lower,customer_case_particles(),true))return $lower;
+    if(preg_match("/^'s-/u",$lower))return "'s-".customer_title_word(mb_substr($lower,3),true); // 's-Hertogenbosch
+    // capitalise after hyphens and apostrophes inside a word: Saint-Denis, D'Arcy; keep "Str." and numbers as they are
+    $out=preg_replace_callback("/(^|[-'’\/(])(\p{L})/u",static fn(array $m):string=>$m[1].mb_strtoupper($m[2],'UTF-8'),$lower)??$lower;
+    // house numbers with a letter: 12a stays 12a; Roman numerals in street names (Ii -> II)
+    if(preg_match('/^(i|ii|iii|iv|vi|vii|viii|ix|xi|xii)$/u',$lower))return mb_strtoupper($lower,'UTF-8');
+    return $out;
+}
+function customer_title_case(string $value): string {
+    $parts=preg_split('/(\s+)/u',$value,-1,PREG_SPLIT_DELIM_CAPTURE)?:[$value];$out='';$first=true;
+    foreach($parts as $p){if($p===''||preg_match('/^\s+$/u',$p)){$out.=$p;continue;}$out.=preg_match('/\d/u',$p)?mb_strtolower($p,'UTF-8'):customer_title_word($p,$first);$first=false;}
+    return $out;
+}
+/** puts known legal forms at the end of a company name in their usual spelling ("acme gmbh & co. kg" -> "... GmbH & Co. KG") */
+function customer_fix_legal_forms(string $company): string {
+    $forms=customer_legal_forms();uksort($forms,static fn($a,$b)=>mb_strlen((string)$b)<=>mb_strlen((string)$a));
+    $rest=$company;$tail='';
+    for($i=0;$i<3;$i++){
+        $hit=false;
+        foreach($forms as $key=>$canonical){
+            if(preg_match('/^(.*?[^\s,])([\s,]+)'.preg_quote((string)$key,'/').'$/iu',$rest,$m)){$tail=$m[2].$canonical.$tail;$rest=$m[1];$hit=true;break;}
+        }
+        if(!$hit)break;
+    }
+    return $rest.$tail;
+}
+function customer_smart_case(string $field, string $value): string {
+    $value=trim($value);if($value==='')return $value;
+    switch($field){
+        case 'company':
+            if(customer_case_needs_fix($value,false))$value=customer_title_case($value);
+            // "& co." may sit inside "GmbH & Co. KG", already handled by the longer key first
+            return customer_fix_legal_forms($value);
+        case 'street': case 'city': case 'country':
+            return customer_case_needs_fix($value,true)?customer_title_case($value):$value;
+        case 'postcode': // only real postcodes (with a digit): "Wan Chai" in a Hong Kong address is a district, not a code
+            return (preg_match('/\d/',$value)&&preg_match('/^[\p{L}\d \-]{2,10}$/u',$value))?mb_strtoupper($value,'UTF-8'):$value;
+        case 'vat_number': case 'country_iso':
+            return mb_strtoupper($value,'UTF-8');
+    }
+    return $value;
+}
+/**
  * @param array<mixed> $c
  * @return array<mixed>
  */
@@ -45,9 +124,11 @@ function customer_normalize(array $c): array {
         $v=preg_replace('/\s+,/u',',',$v)??$v;$v=preg_replace('/,(?=\S)/u',', ',$v)??$v;
         $data[$f]=$v;
     }
+    foreach(['company'=>'company','street'=>'street','country'=>'country','vat_number'=>'vat_number','country_iso'=>'country_iso'] as $f=>$kind)if(isset($data[$f])&&is_string($data[$f]))$data[$f]=customer_smart_case($kind,$data[$f]);
+    if(isset($data['vat_number'])&&is_string($data['vat_number']))$data['vat_number']=preg_replace('/[\s.\-]+/u','',$data['vat_number'])??$data['vat_number'];
     $iso=strtoupper((string)($data['country_iso']??''));$pc=(string)($data['postcode_city']??'');
     if($pc!==''){
-        [$postal,$city]=customer_quality_split($pc,$iso);$postal=trim($postal);
+        [$postal,$city]=customer_quality_split($pc,$iso);$postal=customer_smart_case('postcode',trim($postal));$city=customer_smart_case('city',$city);
         $uppercasePostal=in_array($iso,['NL','GB','CA','IE','MT','LV'],true)
             || (in_array($iso,['PL','PT'],true) && preg_match('/^[0-9\s-]+$/',$postal));
         if($uppercasePostal)$postal=strtoupper($postal);
@@ -368,4 +449,118 @@ function customer_review_apply_item(int $reviewId):void {
         audit_party_change('customer',(int)$item['customer_id'],$before,$after,'Customer updated',null,'review item #'.$reviewId.' suggestion accepted');
         customer_review_resolve($reviewId,'accepted');$pdo->commit();
     }catch(Throwable $e){if($pdo->inTransaction())$pdo->rollBack();throw $e;}
+}
+/**
+ * 2.5.0: a saved customer that differs from the typed one only by spelling (typing error): same country, same
+ * postcode, the same numbers in the street (house number), and a name and street that are nearly the same. Such a
+ * match is applied automatically (the operator can undo it); anything else that is merely similar (another house
+ * number, another postcode, another branch of the same company) is always left to the operator.
+ *
+ * @param array<mixed> $std standardized customer (company, street, postcode_city, country_iso)
+ */
+function customer_typo_match(array $std): ?int {
+    $iso=strtoupper((string)($std['country_iso']??''));if($iso===''||trim((string)($std['company']??''))==='')return null;
+    $digits=static function(string $v):string{preg_match_all('/\d+[a-z]?/i',$v,$m);return strtolower(implode(' ',$m[0]));};
+    $postal=static fn(string $pc):string=>strtoupper(preg_replace('/[\s-]+/','',customer_quality_split($pc,$iso)[0])??'');
+    $typedPostal=$postal((string)($std['postcode_city']??''));$typedNumbers=$digits((string)($std['street']??''));
+    if($typedPostal===''||$typedNumbers==='')return null;
+    $q=db()->prepare('SELECT id,company,street,postcode_city FROM customers WHERE active=1 AND country_iso=? ORDER BY id LIMIT 2000');$q->execute([$iso]);
+    $best=null;$bestScore=0.0;
+    foreach($q->fetchAll(PDO::FETCH_ASSOC) as $r){
+        if($postal((string)$r['postcode_city'])!==$typedPostal||$digits((string)$r['street'])!==$typedNumbers)continue;
+        $name=customer_quality_similarity((string)$std['company'],(string)$r['company']);
+        $street=customer_quality_similarity((string)$std['street'],(string)$r['street']);
+        if($name>=.85&&$street>=.8&&$name+$street>$bestScore){$best=(int)$r['id'];$bestScore=$name+$street;}
+    }
+    return $best;
+}
+/**
+ * 2.5.0: field-by-field comparison of what was typed on the New CMR with the customers already saved.
+ * Returns the typed values in their standardized form, and the saved customer that matches them:
+ * 'exact' when it is the same customer (same identity key: name without legal form, street, postcode, country),
+ * 'similar' when only a likely duplicate exists (same name with another address, or the same address with a
+ * slightly different name). For each field: typed (standardized), saved, and whether they are equal.
+ *
+ * @param array<mixed> $typed company, street, postcode_city, country, country_iso, vat_number
+ * @return array<mixed>
+ */
+function customer_match_report(array $typed): array {
+    $fields=['company','street','postcode_city','country','vat_number'];
+    $input=[];foreach($fields as $f)$input[$f]=trim((string)($typed[$f]??''));
+    $input['country_iso']=strtoupper(trim((string)($typed['country_iso']??'')));
+    if($input['country_iso']===''&&$input['country']!=='')$input['country_iso']=country_iso($input['country']);
+    $normalized=setting('customer_auto_normalize','1')==='1'?customer_normalize($input):['data'=>$input,'warnings'=>[]];
+    $std=$normalized['data'];
+    $standardized=[];foreach($fields as $f)if((string)($std[$f]??'')!==$input[$f])$standardized[]=$f;
+    $report=['standardized'=>$std,'changed'=>$standardized,'warnings'=>$normalized['warnings']??[],'match'=>null];
+    if($std['company']===''||($std['street']===''&&$std['postcode_city']===''))return $report;
+    $row=null;$kind='';
+    $id=find_matching_customer($std);
+    if($id!==null){$q=db()->prepare('SELECT * FROM customers WHERE id=?');$q->execute([$id]);$row=$q->fetch(PDO::FETCH_ASSOC)?:null;$kind='exact';}
+    if($row===null&&setting('customer_auto_reuse','1')==='1'&&($tid=customer_typo_match($std))!==null){$q=db()->prepare('SELECT * FROM customers WHERE id=?');$q->execute([$tid]);$row=$q->fetch(PDO::FETCH_ASSOC)?:null;$kind='typo';}
+    if($row===null&&$std['country_iso']!==''&&setting('customer_auto_reuse','1')==='1'){
+        $best=null;$bestScore=0.0;
+        foreach(customer_quality_find_suspects($std) as $s){$score=(float)$s['name_score']+(float)$s['address_score'];if($score>$bestScore){$best=$s;$bestScore=$score;}}
+        if($best!==null){$q=db()->prepare('SELECT * FROM customers WHERE id=?');$q->execute([(int)$best['id']]);$row=$q->fetch(PDO::FETCH_ASSOC)?:null;$kind='similar';}
+    }
+    if($row===null)return $report;
+    $saved=$row;if(setting('customer_auto_normalize','1')==='1'){$n=customer_normalize(array_intersect_key($row,array_flip(array_merge($fields,['country_iso']))));$saved=array_merge($row,$n['data']);}
+    $cmp=[];
+    foreach($fields as $f){
+        if($f==='vat_number'&&!array_key_exists('vat_number',$row))continue;
+        $a=(string)($std[$f]??'');$b=(string)($saved[$f]??'');
+        // an empty typed VAT number is not a difference: the saved one is simply used
+        $same=$f==='vat_number'&&$a===''?true:customer_verification_same_text($a,$b);
+        $cmp[$f]=['typed'=>$a,'saved'=>$b,'same'=>$same,'exact'=>$a===$b];
+    }
+    $report['match']=['id'=>(int)$row['id'],'kind'=>$kind,'fields'=>$cmp,'saved'=>array_intersect_key($saved,array_flip(array_merge($fields,['country_iso']))),
+        'verified'=>!empty($row['verified_at']),'differs'=>array_keys(array_filter($cmp,static fn(array $c):bool=>!$c['same']))];
+    return $report;
+}
+/** equal apart from letter case, accents, spaces and punctuation */
+function customer_verification_same_text(string $a,string $b): bool {
+    $clean=static function(string $s):string{$s=mb_strtolower($s,'UTF-8');$t=@iconv('UTF-8','ASCII//TRANSLIT//IGNORE',$s);if(is_string($t)&&$t!=='')$s=$t;return preg_replace('/[^a-z0-9]/','',$s)??'';};
+    return $clean($a)===$clean($b);
+}
+/**
+ * 2.5.0: standardize the customers already saved (older records typed in lower case, legal forms, postcode format).
+ * The preview lists only customers that would change; nothing is written until the list is applied.
+ *
+ * @return list<array<mixed>>
+ */
+function customer_standardize_preview(int $limit=2000): array {
+    $out=[];$cols=['company','street','postcode_city','country','country_iso'];if(db_column_exists('customers','vat_number'))$cols[]='vat_number';
+    $q=db()->query('SELECT id,'.implode(',',$cols).' FROM customers ORDER BY company,id');
+    while($r=$q->fetch(PDO::FETCH_ASSOC)){
+        $before=array_intersect_key($r,array_flip($cols));
+        $after=customer_normalize($before)['data'];
+        $changed=[];foreach($cols as $f)if((string)($after[$f]??'')!==(string)($before[$f]??''))$changed[]=$f;
+        if($changed)$out[]=['id'=>(int)$r['id'],'before'=>$before,'after'=>array_intersect_key($after,array_flip($cols)),'fields'=>$changed];
+        if(count($out)>=$limit)break;
+    }
+    return $out;
+}
+/**
+ * Applies a preview. A customer changed by someone else since the preview was made is skipped.
+ *
+ * @param list<array<mixed>> $rows
+ */
+function customer_standardize_apply(array $rows): int {
+    $pdo=db();$done=0;
+    foreach($rows as $row){
+        $id=(int)($row['id']??0);$before=(array)($row['before']??[]);$after=(array)($row['after']??[]);if($id<=0||!$after)continue;
+        $pdo->beginTransaction();
+        try{
+            $q=$pdo->prepare('SELECT * FROM customers WHERE id=? FOR UPDATE');$q->execute([$id]);$cur=$q->fetch(PDO::FETCH_ASSOC);
+            $stale=!$cur;if($cur)foreach($before as $f=>$v)if((string)($cur[$f]??'')!==(string)$v){$stale=true;break;}
+            if($stale){$pdo->rollBack();continue;}
+            $sets=[];$params=[];foreach($after as $f=>$v){if(!in_array($f,['company','street','postcode_city','country','country_iso','vat_number'],true))continue;$sets[]=$f.'=?';$params[]=(string)$v;}
+            if(db_column_exists('customers','identity_key')){$sets[]='identity_key=?';$params[]=customer_identity_key($after);}
+            $params[]=$id;$pdo->prepare('UPDATE customers SET '.implode(',',$sets).' WHERE id=?')->execute($params);
+            $q=$pdo->prepare('SELECT * FROM customers WHERE id=?');$q->execute([$id]);
+            audit_party_change('customer',$id,$cur,$q->fetch(PDO::FETCH_ASSOC)?:null,'Customer updated',null,'Customer details standardized');
+            $pdo->commit();$done++;
+        }catch(Throwable $e){if($pdo->inTransaction())$pdo->rollBack();throw $e;}
+    }
+    return $done;
 }

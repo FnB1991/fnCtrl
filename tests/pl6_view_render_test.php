@@ -142,6 +142,8 @@ function parse_csv_rows(string $file): array {
 
 function app_url(string $page='dashboard',array $params=[]): string { return 'index.php?'.http_build_query(['p'=>$page]+$params); }
 function csrf_field(): string { return '<input type="hidden" name="_csrf" value="test">'; }
+function csrf_token(): string { return 'test'; }
+if(!function_exists('customer_online_verification_enabled')){function customer_online_verification_enabled(): bool { return false; }}
 function page_header(string $title): void { echo '<!doctype html><html><body><h1>'.h($title).'</h1>'; }
 function page_footer(): void { echo '</body></html>'; }
 function admin_fnctrl_tabs(string $active): void {} // v2.0.0: real impl is in app/core/render.php, not loaded by this harness

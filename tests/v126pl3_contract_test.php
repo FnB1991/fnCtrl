@@ -5,7 +5,7 @@ $assert(str_contains($ship,'customer_insert_from_shipment')&&str_contains($ship,
 $assert(str_contains($ship,'Customer updated (correção do SH '),'correction provenance update missing');
 $assert(str_contains($ship,"SELECT COUNT(*) FROM shipments WHERE customer_id=? AND sh<>?"),'shared customer protection missing');
 $assert(!preg_match('/name=["\']save_customer["\']/', $new),'save_customer checkbox/field remains');
-$assert(str_contains($new,'name="customer_verify_check"')&&str_contains($new,'customer_verify_choice'),'pre-CMR verification flow missing');
+$assert(str_contains($new,'name="customer_verify_check"')&&str_contains($new,'id="customer-match"'),'pre-CMR verification flow missing'); // 2.5.0: the check runs beside the fields, before saving
 $assert(str_contains($verify,"'source'=>\$verificationSource")&&str_contains($verify,"'osm-street'"),'street-level verification source missing');
 $assert(str_contains($verify,'customer_split_street_number')&&str_contains($verify,'customer_compose_street'),'house number parser missing');
 $assert(str_contains($render,'class="skip-link"')&&str_contains($render,'id="main"')&&str_contains($login,'class="skip-link"'),'skip link missing');

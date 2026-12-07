@@ -1,5 +1,37 @@
 # Changelog
 
+## 2.5.0
+
+MINOR release. Package: `2.4.1 → 2.5.0`. **No migration, no new permission.** A new customer check on the New CMR,
+asked for after an operator typed a customer entirely in lower case.
+- Letter case is standardized with the other customer data (`customer_normalize()`): a field typed entirely in lower
+  case is put in title case ("acme gmbh" → "Acme GmbH", "bergen op zoom" → "Bergen op Zoom", "'s-hertogenbosch" →
+  "'s-Hertogenbosch"); street, city and country typed entirely in capitals too. A company name in capitals ("IKEA")
+  and anything typed in mixed case are kept, apart from legal forms at the end of the name, which always get their
+  usual spelling (GmbH, B.V., S.r.l., Sp. z o.o., Lda, AB …). Postcodes with a digit and VAT numbers in capitals; the
+  VAT number without spaces, dots or dashes. Controlled by the existing "Normalize customer data automatically"
+  setting.
+- New CMR: when the operator leaves a customer field, the typed details are compared field by field with the saved
+  customers (`api-customer-match`, database only). The same customer (identity key) fills in the saved, standardized
+  details, with Undo. A typing error in a saved customer's name or street (same country, same postcode, same house
+  number, name ≥ 85 % and street ≥ 80 % alike: `customer_typo_match()`) is corrected automatically from the saved
+  customer, also with Undo, and the save reuses that customer unless Undo was used. Anything else that is only
+  similar (another house number or postcode, another branch of the same company) is shown side by side with
+  "Use saved customer" / "Keep as typed" and never applied on its own. A new customer is shown in its standardized
+  form.
+- On save, a reused customer prints its saved, standardized details instead of this time's spelling
+  (`shipment_use_saved_customer()`); a saved record that was never standardized is standardized then, with a History
+  entry.
+- The online address and VAT check no longer runs when the New CMR is saved. The page asks for it in the background
+  (`api-customer-verify`, session released first) once company, street, postcode/city and country are filled in,
+  and shows "The address check suggests…" with "Use suggestion". Results are kept for 30 days per address in
+  `storage/verification/cache/`, so the same address is not looked up twice; the save only reads that cache (a
+  suggestion that was taken marks the customer verified, one that was not is saved as typed). The review screen on
+  save ("typed / found") is gone, and saving no longer waits up to 10–15 seconds for the map and VAT services.
+- Customers: "Standardize saved customers" previews every change for the existing records (before / after per
+  field) and applies them in one go; a customer edited in between is skipped. Each change is a History entry.
+- `tests/v250_customer_check_test.php`; tests that pinned the old review screen updated.
+
 ## 2.4.1
 
 PATCH release. Package: `2.4.0 → 2.4.1` (and `2.3.0 → 2.4.1` for an installation that skipped 2.4.0). **No

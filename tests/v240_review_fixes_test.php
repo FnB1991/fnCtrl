@@ -54,11 +54,10 @@ check('L9 carriers import uses the shared unescape', str_contains($read('app/vie
 
 // ---- H1 / L2 / M4 / L7: New CMR ---------------------------------------------------------------------------------
 $new = $read('app/views/new.php');
-check('H1 the parked review is keyed by form (SH of the correction, or the New CMR token)', str_contains($new, "\$verifyFormKey=\$edit!==''?'edit:'.\$edit:'new:'.\$createToken;") && str_contains($new, "['form'=>\$verifyFormKey,'post'=>\$_POST"));
+check('H1 the parked review is gone: the save no longer calls the online services (2.5.0 background check), so it cannot be applied to another shipment', !str_contains($new, 'customer_verify_online(') && !str_contains($new, '$newCustomerReview'));
 check('H1 the parked review is no longer loaded from the session on every page', !str_contains($new, "if(isset(\$_SESSION['new_customer_verification']))\$newCustomerReview=\$_SESSION['new_customer_verification'];"));
-check('H1 loading any form (GET) drops a parked review', str_contains($new, "if(\$_SERVER['REQUEST_METHOD']!=='POST')unset(\$_SESSION['new_customer_verification']);"));
-check('H1 a choice is applied only when it comes from the same form', str_contains($new, "hash_equals((string)(\$pendingReview['form']??''),\$postedVerifyForm)") && str_contains($new, "\$postedVerifyForm==='edit:'.\$edit") && str_contains($new, 'name="customer_verify_form"'));
-check('H1 a choice from another form is refused without saving', str_contains($new, "if(isset(\$_POST['customer_verify_choice'])&&!\$pendingMatches){unset(\$_SESSION['new_customer_verification']);flash('error',t('customer_verify_review_expired'));redirect("));
+check('H1 (2.5.0) any parked review left from 2.4 is dropped on every load', str_contains($new, "unset(\$_SESSION['new_customer_verification']);") && !str_contains($new, "if(\$_SERVER['REQUEST_METHOD']!=='POST')unset(\$_SESSION['new_customer_verification']);"));
+check('H1 (2.5.0) no review choice is accepted on save any more', !str_contains($new, 'customer_verify_choice') && !str_contains($new, 'name="customer_verify_form"'));
 check('L2 the verified date and source are removed from the request', str_contains($new, "unset(\$_POST['customer_verified_at'],\$_POST['customer_verified_source']);"));
 check('M4 street and postcode/city are required on New CMR', str_contains($new, '<input name="street" value="<?=h((string)$values[\'street\'])?>" required>') && str_contains($new, '<input name="postcode_city" value="<?=h((string)$values[\'postcode_city\'])?>" required>'));
 check('L7 sequential mode asks for a reference instead of a manual SH', str_contains($read('public/assets/shipment-form.js'), 'waitingForRef') && str_contains($new, 'data-sh-enter-reference='));
