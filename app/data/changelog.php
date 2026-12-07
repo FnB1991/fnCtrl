@@ -3,6 +3,9 @@ declare(strict_types=1);
 // What's new — one entry per version (patch levels grouped inside). Only changes that everyday users notice;
 // admin-only screens and technical fixes are intentionally left out. Dates come from the updater history.
 return [
+ ['version'=>'2.4.1','date'=>null,'items'=>[
+  ['type'=>'fixed','en'=>'Customers and Carriers: the "⋯" menu of a row is shown in full again, also on the last rows and when a search finds a single entry.','pt'=>'Clientes e Transportadoras: o menu "⋯" de uma linha volta a aparecer inteiro, também nas últimas linhas e quando a busca encontra um único resultado.','nl'=>'Klanten en Vervoerders: het menu "⋯" van een rij wordt weer volledig getoond, ook bij de laatste rijen en wanneer een zoekopdracht één resultaat vindt.'],
+ ]],
  ['version'=>'2.4.0','date'=>null,'items'=>[
   ['type'=>'fixed','en'=>'New CMR: a customer address check left open on another shipment no longer appears on, or changes, the shipment you are working on.','pt'=>'Novo CMR: uma verificação de endereço de cliente deixada aberta em outro envio não aparece mais, nem altera, o envio em que você está trabalhando.','nl'=>'Nieuwe CMR: een adrescontrole van een klant die bij een andere zending openstond, verschijnt niet meer bij de zending waaraan u werkt en wijzigt die niet meer.'],
   ['type'=>'fixed','en'=>'Postcodes written with a space (Sweden, United Kingdom, Czechia, Slovakia, Greece, Canada, Ireland) stay whole on the CMR and are no longer reported as invalid.','pt'=>'Códigos postais escritos com espaço (Suécia, Reino Unido, Tchéquia, Eslováquia, Grécia, Canadá, Irlanda) ficam inteiros no CMR e não são mais apontados como inválidos.','nl'=>'Postcodes met een spatie (Zweden, Verenigd Koninkrijk, Tsjechië, Slowakije, Griekenland, Canada, Ierland) blijven heel op de CMR en worden niet meer als ongeldig gemeld.'],

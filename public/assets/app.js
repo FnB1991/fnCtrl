@@ -126,3 +126,20 @@ document.addEventListener('DOMContentLoaded',initThemeSwitch);
 document.addEventListener('click',e=>{const opener=e.target.closest?.('[data-open-dialog]');if(opener){const d=document.getElementById(opener.dataset.openDialog);if(d&&typeof d.showModal==='function'){e.preventDefault();d.showModal();d.querySelector('textarea,input:not([type=hidden])')?.focus();}return;}const closer=e.target.closest?.('dialog [data-dialog-close]');if(closer&&!closer.closest('#shipments-page')&&!closer.closest('.admin-dialog')){closer.closest('dialog')?.close();}});
 /* 2.3.0 (U5): filter panels marked data-collapse-mobile="1" start folded on phones */
 document.querySelectorAll('details.filter-disclosure[data-collapse-mobile="1"]').forEach(d=>{if(window.matchMedia('(max-width:899px)').matches)d.open=false;});
+
+/* Row action menus (Customers, Carriers): the list scrolls sideways inside .tablewrap, which also clips anything that
+ * sticks out below it, so a menu opened on the last rows was cut off. The open menu is placed in the viewport
+ * instead (position: fixed), opens upwards when there is no room below, and closes on scroll, resize, Escape, a
+ * click outside, or when another menu opens. */
+(function(){
+  const place=menu=>{const s=menu.querySelector('summary');const dd=menu.querySelector('.row-menu-dropdown');if(!s||!dd)return;
+    const r=s.getBoundingClientRect();dd.style.position='fixed';dd.style.left='auto';dd.style.right=Math.max(8,window.innerWidth-r.right)+'px';
+    const h=dd.offsetHeight;const below=window.innerHeight-r.bottom;
+    if(below<h+12&&r.top>below){dd.style.top='auto';dd.style.bottom=(window.innerHeight-r.top+6)+'px';}else{dd.style.bottom='auto';dd.style.top=(r.bottom+6)+'px';}};
+  const closeAll=except=>document.querySelectorAll('details.row-menu[open]').forEach(m=>{if(m!==except)m.open=false;});
+  document.addEventListener('toggle',e=>{const m=e.target;if(!(m instanceof HTMLDetailsElement)||!m.classList.contains('row-menu'))return;if(m.open){closeAll(m);place(m);}},true);
+  document.addEventListener('click',e=>{if(!e.target.closest?.('details.row-menu'))closeAll(null);});
+  document.addEventListener('keydown',e=>{if(e.key==='Escape')closeAll(null);});
+  window.addEventListener('resize',()=>closeAll(null));
+  document.addEventListener('scroll',e=>{if(!(e.target instanceof Element&&e.target.closest('.row-menu-dropdown')))closeAll(null);},true);
+})();

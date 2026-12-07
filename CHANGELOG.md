@@ -1,5 +1,15 @@
 # Changelog
 
+## 2.4.1
+
+PATCH release. Package: `2.4.0 → 2.4.1` (and `2.3.0 → 2.4.1` for an installation that skipped 2.4.0). **No
+migration, no new permission.**
+- Customers and Carriers: the "⋯" row menu was cut off by the table's scroll box on the last rows (with a single
+  search result only a thin strip showed). The open menu is now placed in the viewport (`public/assets/app.js`),
+  opens upwards when there is no room below, and closes on scroll, resize, Escape, a click outside, or when another
+  menu opens. JavaScript only; no CSS change.
+- `tests/v241_row_menu_test.php`.
+
 ## 2.4.0
 
 MINOR release. Package: `2.3.0 → 2.4.0`. **No migration, no new permission.** Contents: the fixes from the 2.3.0
