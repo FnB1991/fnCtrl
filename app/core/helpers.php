@@ -894,7 +894,7 @@ function carrier_csv_import(PDO $pdo, array $head, iterable $rows, bool $hasAddr
         $after = $byId->fetch(PDO::FETCH_ASSOC) ?: null;
         $byId->closeCursor();
         if ($onRow) {
-            $onRow($id,$before,$after);
+            $onRow($id, $before, $after);
         }
         $n++;
     }

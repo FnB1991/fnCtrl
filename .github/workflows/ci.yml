@@ -110,9 +110,6 @@ jobs:
           done < tests/browser-tests.txt
           exit $failed
 
-  # CQ-01: layout check (PSR-12 for PHP, Prettier for JS/CSS). REPORT ONLY for now: the existing code is not formatted
-  # yet, and 76 source-text tests still compare exact code layout (TST-01), so formatting the tree would fail them.
-  # Turn continue-on-error off once the tree has been formatted in its own commit (see docs/TESTING.md).
   # CQ-01: blocking layout check (PSR-12 for PHP, Prettier for own JS/JSON)
   format:
     runs-on: ubuntu-latest
@@ -134,14 +131,48 @@ jobs:
       - name: JS/CSS layout (Prettier, no changes written)
         run: npx --yes prettier@3.8.1 --check .
 
-  # Optional static security scan; findings are informational and never block a merge
+  # Static security scan (blocking). Registry rules that cannot see fnCtrl's h() escaping, bound-parameter SQL
+  # building or route allow-list are replaced by .semgrep/fnctrl.yml (the same checks taught those helpers, with
+  # their own fixtures); every excluded finding was reviewed, see docs/SECURITY.md "Static analysis".
   semgrep:
     runs-on: ubuntu-latest
-    continue-on-error: true
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
 
-      - name: Semgrep (PHP and JavaScript rules, report only)
+      - name: Install Semgrep
+        run: python3 -m pip install --no-cache-dir semgrep==1.188.0
+
+      - name: fnCtrl rules pass their fixtures
+        working-directory: .semgrep
+        run: semgrep --test --metrics=off .
+
+      - name: Semgrep (PHP and JavaScript registry rules + fnCtrl rules)
+        run: >-
+          semgrep scan --error --metrics=off
+          --config p/php --config p/javascript --config .semgrep/fnctrl.yml
+          --exclude app/Lib --exclude tests --exclude .semgrep
+          --exclude-rule php.lang.security.injection.echoed-request.echoed-request
+          --exclude-rule php.lang.security.injection.tainted-sql-string.tainted-sql-string
+          --exclude-rule php.lang.security.injection.tainted-callable.tainted-callable
+          --exclude-rule php.lang.security.injection.tainted-filename.tainted-filename
+          --exclude-rule typescript.react.security.audit.react-unsanitized-method.react-unsanitized-method
+
+  # Secret scanning (blocking): the working tree and the full history, with a checksum-pinned gitleaks release
+  secrets:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          fetch-depth: 0
+
+      - name: Install gitleaks 8.30.0 (SHA-256 pinned)
         run: |
-          python3 -m pip install --no-cache-dir semgrep==1.188.0
-          semgrep scan --config p/php --config p/javascript --metrics=off --exclude app/Lib --exclude tests
+          curl -sSfL -o /tmp/gitleaks.tgz https://github.com/gitleaks/gitleaks/releases/download/v8.30.0/gitleaks_8.30.0_linux_x64.tar.gz
+          echo "79a3ab579b53f71efd634f3aaf7e04a0fa0cf206b7ed434638d1547a2470a66e  /tmp/gitleaks.tgz" | sha256sum -c -
+          tar -xzf /tmp/gitleaks.tgz -C /tmp gitleaks
+
+      - name: Secret scan (working tree)
+        run: /tmp/gitleaks dir . --no-banner --redact --exit-code 1
+
+      - name: Secret scan (git history)
+        run: /tmp/gitleaks git . --no-banner --redact --exit-code 1

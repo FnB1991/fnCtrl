@@ -40,7 +40,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 throw new RuntimeException(t('err_carrier_name_required'));
             }
             $cols = ['name' => $name,'contact' => trim((string)($_POST['contact'] ?? '')),'phone' => trim((string)($_POST['phone'] ?? '')),'email' => trim((string)($_POST['email'] ?? '')),'notes' => trim((string)($_POST['notes'] ?? ''))];
+            // the SQL column list is a code constant; only the values come from the form (bound parameters)
+            $columns = ['name', 'contact', 'phone', 'email', 'notes'];
             if ((function_exists('db_column_exists') && db_column_exists('carriers', 'street'))) {
+                $columns = [...$columns, 'street', 'postcode_city', 'country'];
                 foreach (['street' => 150,'postcode_city' => 150,'country' => 80] as $c => $max) {
                     $cols[$c] = mb_substr(trim((string)($_POST[$c] ?? '')), 0, $max);
                 }
@@ -49,12 +52,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $q = db()->prepare('SELECT * FROM carriers WHERE id=?');
                 $q->execute([$id]);
                 $before = $q->fetch(PDO::FETCH_ASSOC) ?: null;
-                db()->prepare('UPDATE carriers SET '.implode(',', array_map(fn ($c) => $c.'=?', array_keys($cols))).' WHERE id=?')->execute([...array_values($cols),$id]);
+                db()->prepare('UPDATE carriers SET '.implode(',', array_map(fn ($c) => $c.'=?', $columns)).' WHERE id=?')->execute([...array_map(fn ($c) => $cols[$c] ?? '', $columns),$id]);
                 $q = db()->prepare('SELECT * FROM carriers WHERE id=?');
                 $q->execute([$id]);
                 audit_party_change('carrier', $id, $before, $q->fetch(PDO::FETCH_ASSOC) ?: null, 'Carrier updated');
             } else {
-                db()->prepare('INSERT INTO carriers('.implode(',', array_keys($cols)).') VALUES('.implode(',', array_fill(0, count($cols), '?')).')')->execute(array_values($cols));
+                db()->prepare('INSERT INTO carriers('.implode(',', $columns).') VALUES('.implode(',', array_fill(0, count($columns), '?')).')')->execute(array_map(fn ($c) => $cols[$c] ?? '', $columns));
                 $newId = (int)db()->lastInsertId();
                 $q = db()->prepare('SELECT * FROM carriers WHERE id=?');
                 $q->execute([$newId]);

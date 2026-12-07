@@ -5,7 +5,7 @@ if (!defined('FNCONTROL_TEST_BOOTSTRAP')) {
 }
 require_once dirname(__DIR__).'/app/core/lang_links.php';
 if (isset($_GET['expired']) && in_array(($_GET['lang'] ?? ''), ['en','pt','nl'], true)) {
-    $T = require dirname(__DIR__).'/lang/'.$_GET['lang'].'.php';
+    $T = require dirname(__DIR__).'/lang/'.lang_code($_GET['lang']).'.php';
 }
 try {
     $existingUser = current_user();
@@ -17,7 +17,7 @@ try {
 }
 $error = $error ?? '';
 $lang = current_lang();
-$T = require dirname(__DIR__).'/lang/'.$lang.'.php';
+$T = require dirname(__DIR__).'/lang/'.lang_code($lang).'.php';
 $maintenance = maintenance_active();
 $adminAccess = isset($_GET['admin']) && $_GET['admin'] === '1';
 $step = (string)($_GET['step'] ?? '');
