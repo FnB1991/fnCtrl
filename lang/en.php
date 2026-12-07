@@ -1989,4 +1989,5 @@ The database password is typed without echo or read from FNCONTROL_DB_PASS; it i
 'cm_before'=>'Before',
 'cm_after'=>'After',
 'cm_field'=>'Field',
+'cm_typo'=>'Spelling corrected from the saved customer: {fields}.',
 ];

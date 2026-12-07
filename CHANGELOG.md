@@ -13,9 +13,12 @@ asked for after an operator typed a customer entirely in lower case.
   setting.
 - New CMR: when the operator leaves a customer field, the typed details are compared field by field with the saved
   customers (`api-customer-match`, database only). The same customer (identity key) fills in the saved, standardized
-  details, with Undo; a similar customer (same name with another address, or the same address with a slightly
-  different name) is shown side by side with "Use saved customer" / "Keep as typed". A new customer is shown in its
-  standardized form.
+  details, with Undo. A typing error in a saved customer's name or street (same country, same postcode, same house
+  number, name ≥ 85 % and street ≥ 80 % alike: `customer_typo_match()`) is corrected automatically from the saved
+  customer, also with Undo, and the save reuses that customer unless Undo was used. Anything else that is only
+  similar (another house number or postcode, another branch of the same company) is shown side by side with
+  "Use saved customer" / "Keep as typed" and never applied on its own. A new customer is shown in its standardized
+  form.
 - On save, a reused customer prints its saved, standardized details instead of this time's spelling
   (`shipment_use_saved_customer()`); a saved record that was never standardized is standardized then, with a History
   entry.

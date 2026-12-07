@@ -1989,4 +1989,5 @@ A senha do banco é digitada sem aparecer ou lida de FNCONTROL_DB_PASS; ela nunc
 'cm_before'=>'Antes',
 'cm_after'=>'Depois',
 'cm_field'=>'Campo',
+'cm_typo'=>'Grafia corrigida pelo cliente salvo: {fields}.',
 ];

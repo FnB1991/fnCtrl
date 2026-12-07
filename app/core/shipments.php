@@ -278,6 +278,9 @@ function save_shipment(array $d, ?string $editSh=null, ?string $createToken=null
         }
       }
       $customerId=find_matching_customer($snapshot,$pdo);$createdCustomer=false;$updatedCustomer=false;$reusedCustomer=$customerId!==null;
+      // 2.5.0: a typing error in a saved customer's name or street (same postcode and house number) reuses that customer,
+      // unless the operator chose "Keep as typed" / Undo on the New CMR
+      if($editSh===null&&$customerId===null&&empty($d['customer_keep_typed'])&&setting('customer_auto_reuse','1')==='1'){$customerId=customer_typo_match($snapshot);$reusedCustomer=$customerId!==null;}
       if($editSh===null&&$customerId!==null)$snapshot=shipment_use_saved_customer($pdo,$customerId,$snapshot,$sh);
       if($editSh!==null){
         $oldCustomerQ=$pdo->prepare('SELECT customer_id FROM shipments WHERE sh=? FOR UPDATE');$oldCustomerQ->execute([$editSh]);$oldCustomerId=(int)($oldCustomerQ->fetchColumn()?:0);

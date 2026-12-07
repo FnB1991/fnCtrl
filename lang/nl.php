@@ -1989,4 +1989,5 @@ Het databasewachtwoord wordt onzichtbaar ingetypt of gelezen uit FNCONTROL_DB_PA
 'cm_before'=>'Voor',
 'cm_after'=>'Na',
 'cm_field'=>'Veld',
+'cm_typo'=>'Spelling gecorrigeerd volgens de opgeslagen klant: {fields}.',
 ];

@@ -186,19 +186,20 @@ document.querySelectorAll('details.filter-disclosure[data-collapse-mobile="1"]')
    const std={};(r.changed||[]).forEach(k=>{const e=el(k);if(e&&e!==active&&r.standardized&&r.standardized[k])std[k]=r.standardized[k];});
    if(Object.keys(std).length){setValues(std);lastKey=JSON.stringify(values());parts.push('<p class="customer-match-note">'+esc(d.tStandardized.replace('{fields}',Object.keys(std).map(label).join(', ')))+'</p>');}
    const m=r.match;
-   if(m&&m.kind==='exact'){
+   const keep=form.querySelector('[name=customer_keep_typed]');if(keep&&!(m&&dismissed.has(m.id)))keep.value='';
+   if(m&&(m.kind==='exact'||m.kind==='typo')&&!dismissed.has(m.id)){
     const before=values();const fill={};for(const k in m.fields){if(!m.fields[k].exact&&m.fields[k].saved)fill[k]=m.fields[k].saved;}
-    if(Object.keys(fill).length){undo=before;setValues(fill);parts.push('<p class="customer-match-ok">✓ '+esc(d.tFilled.replace('{fields}',Object.keys(fill).map(label).join(', ')))+' <button type="button" class="link-button" data-undo>'+esc(d.tUndo)+'</button></p>');}
+    if(Object.keys(fill).length){undo=before;setValues(fill);parts.push('<p class="customer-match-ok">✓ '+esc((m.kind==='typo'?d.tTypo:d.tFilled).replace('{fields}',Object.keys(fill).map(label).join(', ')))+' <button type="button" class="link-button" data-undo>'+esc(d.tUndo)+'</button></p>');}
     else parts.push('<p class="customer-match-ok">✓ '+esc(d.tSaved)+'</p>');
     lastKey=JSON.stringify(values());show(parts.join(''));
-    panel.querySelector('[data-undo]')?.addEventListener('click',()=>{if(undo){for(const k in undo){const e=el(k);if(e)e.value=undo[k];}}undo=null;dismissed.add(m.id);lastKey=JSON.stringify(values());show('');});
+    panel.querySelector('[data-undo]')?.addEventListener('click',()=>{if(undo){for(const k in undo){const e=el(k);if(e)e.value=undo[k];}}undo=null;dismissed.add(m.id);if(keep)keep.value='1';lastKey=JSON.stringify(values());show('');});
     return;
    }
    if(m&&m.kind==='similar'&&!dismissed.has(m.id)){
     parts.push('<div class="customer-match-similar"><p><b>'+esc(d.tSimilar)+'</b></p>'+table(m.fields,d.tTyped,d.tSavedHead,'typed','saved')+'<p class="actions"><button type="button" class="btn-secondary" data-use-saved>'+esc(d.tUseSaved)+'</button> <button type="button" class="link-button" data-keep>'+esc(d.tKeep)+'</button></p></div>');
     show(parts.join(''));
     panel.querySelector('[data-use-saved]')?.addEventListener('click',()=>{const fill={};for(const k in m.fields)if(m.fields[k].saved)fill[k]=m.fields[k].saved;setValues(fill);lastKey=JSON.stringify(values());show('<p class="customer-match-ok">✓ '+esc(d.tSaved)+'</p>');});
-    panel.querySelector('[data-keep]')?.addEventListener('click',()=>{dismissed.add(m.id);panel.querySelector('.customer-match-similar')?.remove();panel.hidden=panel.innerHTML.trim()==='';verify(values());});
+    panel.querySelector('[data-keep]')?.addEventListener('click',()=>{dismissed.add(m.id);if(keep)keep.value='1';panel.querySelector('.customer-match-similar')?.remove();panel.hidden=panel.innerHTML.trim()==='';verify(values());});
     return;
    }
    show(parts.join(''));

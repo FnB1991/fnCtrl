@@ -451,6 +451,30 @@ function customer_review_apply_item(int $reviewId):void {
     }catch(Throwable $e){if($pdo->inTransaction())$pdo->rollBack();throw $e;}
 }
 /**
+ * 2.5.0: a saved customer that differs from the typed one only by spelling (typing error): same country, same
+ * postcode, the same numbers in the street (house number), and a name and street that are nearly the same. Such a
+ * match is applied automatically (the operator can undo it); anything else that is merely similar (another house
+ * number, another postcode, another branch of the same company) is always left to the operator.
+ *
+ * @param array<mixed> $std standardized customer (company, street, postcode_city, country_iso)
+ */
+function customer_typo_match(array $std): ?int {
+    $iso=strtoupper((string)($std['country_iso']??''));if($iso===''||trim((string)($std['company']??''))==='')return null;
+    $digits=static function(string $v):string{preg_match_all('/\d+[a-z]?/i',$v,$m);return strtolower(implode(' ',$m[0]));};
+    $postal=static fn(string $pc):string=>strtoupper(preg_replace('/[\s-]+/','',customer_quality_split($pc,$iso)[0])??'');
+    $typedPostal=$postal((string)($std['postcode_city']??''));$typedNumbers=$digits((string)($std['street']??''));
+    if($typedPostal===''||$typedNumbers==='')return null;
+    $q=db()->prepare('SELECT id,company,street,postcode_city FROM customers WHERE active=1 AND country_iso=? ORDER BY id LIMIT 2000');$q->execute([$iso]);
+    $best=null;$bestScore=0.0;
+    foreach($q->fetchAll(PDO::FETCH_ASSOC) as $r){
+        if($postal((string)$r['postcode_city'])!==$typedPostal||$digits((string)$r['street'])!==$typedNumbers)continue;
+        $name=customer_quality_similarity((string)$std['company'],(string)$r['company']);
+        $street=customer_quality_similarity((string)$std['street'],(string)$r['street']);
+        if($name>=.85&&$street>=.8&&$name+$street>$bestScore){$best=(int)$r['id'];$bestScore=$name+$street;}
+    }
+    return $best;
+}
+/**
  * 2.5.0: field-by-field comparison of what was typed on the New CMR with the customers already saved.
  * Returns the typed values in their standardized form, and the saved customer that matches them:
  * 'exact' when it is the same customer (same identity key: name without legal form, street, postcode, country),
@@ -473,6 +497,7 @@ function customer_match_report(array $typed): array {
     $row=null;$kind='';
     $id=find_matching_customer($std);
     if($id!==null){$q=db()->prepare('SELECT * FROM customers WHERE id=?');$q->execute([$id]);$row=$q->fetch(PDO::FETCH_ASSOC)?:null;$kind='exact';}
+    if($row===null&&setting('customer_auto_reuse','1')==='1'&&($tid=customer_typo_match($std))!==null){$q=db()->prepare('SELECT * FROM customers WHERE id=?');$q->execute([$tid]);$row=$q->fetch(PDO::FETCH_ASSOC)?:null;$kind='typo';}
     if($row===null&&$std['country_iso']!==''&&setting('customer_auto_reuse','1')==='1'){
         $best=null;$bestScore=0.0;
         foreach(customer_quality_find_suspects($std) as $s){$score=(float)$s['name_score']+(float)$s['address_score'];if($score>$bestScore){$best=$s;$bestScore=$score;}}
