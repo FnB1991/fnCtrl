@@ -1956,4 +1956,8 @@ Het databasewachtwoord wordt onzichtbaar ingetypt of gelezen uit FNCONTROL_DB_PA
 'health_days_ago_one'=>'1 dag geleden',
 'health_migrations_pending_one'=>'1 update wacht',
 'report_lead_time_note_one'=>'Op basis van 1 geladen zending, van het printen van de CMR tot de geregistreerde laadtijd.',
+'health_errors'=>'Onverwachte fouten',
+'health_errors_none'=>'Geen geregistreerd',
+'health_errors_value'=>'{n} in totaal · laatste {ago}',
+'health_errors_hint'=>'Pagina\'s gaven de afgelopen 24 uur "tijdelijk niet beschikbaar". Het PHP-foutlogboek bevat de details; de leverancier wordt via de licentiecontrole op de hoogte gebracht.',
 ];

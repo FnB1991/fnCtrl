@@ -1,5 +1,6 @@
 <?php
 declare(strict_types=1);
+require_once __DIR__ . '/error_report.php';
 /*
  * online licence check against the author's fnAdmin.
  * - While someone works, a page request checks when the last answer is older than 30 s (2 s connect / 3 s total timeout);
@@ -9,6 +10,8 @@ declare(strict_types=1);
  *   is ignored (it counts as "no contact").
  * - revoked / suspended / unknown  -> the installation is blocked completely (only the licence page for admins).
  * - a newer licence replaced ours  -> the answer carries it and it is installed automatically.
+ * - the request also carries the error summary (error_report.php): total since installation, time and scrubbed
+ *   description of the last one, so fnAdmin can show a notice when an installation starts failing.
  * - no valid contact for 3 days -> warning for admins; for 7 days -> blocked until fnAdmin answers again.
  */
 
@@ -160,7 +163,7 @@ function license_online_check(bool $force = false, ?string $url = null): string
 
         $install = license_install_hash($code); $nonce = bin2hex(random_bytes(16));
         $users = null; try { $users = license_active_users(db()); } catch (Throwable $e) {}
-        $req = json_encode(['lic' => $lic, 'install' => $install, 'nonce' => $nonce, 'host' => (string)(license_current_host() ?? ''), 'version' => product_version(), 'users' => $users], JSON_UNESCAPED_SLASHES);
+        $req = json_encode(['lic' => $lic, 'install' => $install, 'nonce' => $nonce, 'host' => (string)(license_current_host() ?? ''), 'version' => product_version(), 'users' => $users, 'errors' => error_report_summary()], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
         [$http, $body] = license_online_post($url ?? license_online_url(), (string)$req);
         if ($http !== 200) { save_setting('license_online_error', $http === 0 ? 'no connection' : 'HTTP ' . $http); return 'error:' . ($http === 0 ? 'connection' : 'http-' . $http); }
         $v = license_online_verify($body, product_license_public_keys(), $lic, $install, $nonce, time());

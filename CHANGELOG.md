@@ -19,6 +19,16 @@ client on a CloudPanel server from the operator's computer. No migration, no new
 - Without `--answers` the installer behaves exactly as before.
 - `tests/v240_install_answers_test.php` (43 checks).
 
+### Error notice for the supplier
+- Every request that ends in the "temporarily unavailable" response (uncaught exception, fatal error, database
+  outage) is counted in `storage/logs/error-summary.json` (total since installation, time and a short description of
+  the last one). The file, not the database, so a database outage is counted too.
+- The online licence check sends this summary to fnAdmin, which shows a notice when an installation's total grows.
+  The description is scrubbed before it leaves the server: paths, quoted values, e-mail addresses and numbers of 5 or
+  more digits are replaced. Full detail stays in the PHP error log.
+- System health shows a new line "Unexpected errors" (amber when there was one in the last 24 hours).
+- `tests/v240_error_report_test.php`.
+
 ### Fixes from the 2.3.0 review
 No migration, no new permission.
 - **Customer review (H1).** A "Review customer suggestions" card left without a choice is tied to its own form (the

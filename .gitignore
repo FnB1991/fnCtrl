@@ -41,3 +41,5 @@ Thumbs.db
 .vscode/
 *.swp
 /storage/phpstan/
+/storage/logs/*
+!/storage/logs/.gitkeep

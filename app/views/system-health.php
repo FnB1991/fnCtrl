@@ -30,6 +30,9 @@ $add(t('health_disk'),$free===false?'warn':($free<512*1048576?'error':($free<2*1
 $writable=is_dir($root.'/storage')&&is_writable($root.'/storage');
 $add(t('health_storage_writable'),$writable?'ok':'error',$writable?t('yes'):t('no'),$writable?'':t('health_storage_hint'));
 $add(t('health_sodium'),backup_crypto_available()?'ok':'error',backup_crypto_available()?t('status_available'):t('status_unavailable'));
+// unexpected errors (counted by error_report.php, also sent to fnAdmin with the licence check)
+$err=error_report_summary();$errRecent=$err['last_at']>$now-86400;
+$add(t('health_errors'),$errRecent?'warn':'ok',$err['total']>0?t('health_errors_value',['n'=>(string)$err['total'],'ago'=>$ago($err['last_at'])]):t('health_errors_none'),$errRecent?t('health_errors_hint'):'');
 page_header(t('admin_system_health'));admin_fnctrl_tabs('system-health');
 $worst=in_array('error',array_column($checks,'state'),true)?'error':(in_array('warn',array_column($checks,'state'),true)?'warn':'success');
 ?>

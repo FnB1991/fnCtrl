@@ -1956,4 +1956,8 @@ The database password is typed without echo or read from FNCONTROL_DB_PASS; it i
 'health_days_ago_one'=>'1 day ago',
 'health_migrations_pending_one'=>'1 update waiting',
 'report_lead_time_note_one'=>'Based on 1 loaded shipment, from the CMR print to the recorded loading time.',
+'health_errors'=>'Unexpected errors',
+'health_errors_none'=>'None recorded',
+'health_errors_value'=>'{n} in total · last {ago}',
+'health_errors_hint'=>'Pages failed with "temporarily unavailable" in the last 24 hours. The PHP error log has the details; the supplier is notified with the licence check.',
 ];

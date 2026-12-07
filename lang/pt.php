@@ -1956,4 +1956,8 @@ A senha do banco é digitada sem aparecer ou lida de FNCONTROL_DB_PASS; ela nunc
 'health_days_ago_one'=>'há 1 dia',
 'health_migrations_pending_one'=>'1 atualização aguardando',
 'report_lead_time_note_one'=>'Com base em 1 envio carregado, da impressão do CMR até a hora registrada do carregamento.',
+'health_errors'=>'Erros inesperados',
+'health_errors_none'=>'Nenhum registrado',
+'health_errors_value'=>'{n} no total · último {ago}',
+'health_errors_hint'=>'Páginas falharam com "temporariamente indisponível" nas últimas 24 horas. O log de erros do PHP tem os detalhes; o fornecedor é avisado junto com a verificação da licença.',
 ];
