@@ -18,7 +18,7 @@
    rename them.
 3. Work only on the scope you were given. Do not change shared core files (`app/core/*`) beyond what the task needs.
 4. PHP 8.3 with `declare(strict_types=1)`, no errors or warnings (production runs PHP 8.5, so code must work on
-   both). PDO with prepared statements, CSRF check on every POST, escaped output (`h()` / `e()`), permission checks
+   both). PDO with prepared statements, CSRF check on every POST, escaped output (`h()`), permission checks
    on the server.
 5. No Composer runtime dependencies, Node or build step. Third-party libraries live inside `app/Lib/` (FPDF, PHP QR
    Code) or `public/assets/vendor/` (jsQR), each with its original licence file; `third_party.json` and
@@ -82,7 +82,8 @@ Each installation has its own reference format, stored as JSON in setting `ref_c
     reference's last six characters with the current YYMM (`sh_from_reference_tail()`).
   - `sequential`: SH = `sh_prefix` + YYMM + `-` + 4-digit monthly counter, e.g. `NL2611-0001`.
 - Installations from before 1.4.0-pl5 with no `ref_config` learn the format once from their stored shipments.
-- `sh_prefix` is a company setting (default `NL`).
+- `sh_prefix` is a company setting (default `NL`): 1 to 4 capital letters A–Z, checked in the setup wizard and in
+  General Settings.
 
 ### 2.2 Manual SH
 When the first reference does not follow the format, or there is no reference, the user can choose
@@ -190,6 +191,8 @@ Admin has every permission. Rules on top of the catalogue:
   user who holds one.
 - Without `*.assign_responsible`, the server records the signed-in user as the responsible person ("Recorded by" on
   a new CMR, "Loaded by" on loading).
+- A login is unique and is never reused: the login of a deleted user stays reserved, so the history never mixes two
+  people. Screens show the person's display name; the login is secondary information (shown on hover).
 
 ### 4.3 Authentication and sessions
 - Passwords: minimum 10 characters, letters and digits, maximum length enforced, common passwords refused. Hashed

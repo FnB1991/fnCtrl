@@ -1,11 +1,11 @@
 <?php
 declare(strict_types=1);
-// v1.3.0-pl2: one place to print a shipment's documents. Each PDF loads in a hidden frame and the browser's print
+// one place to print a shipment's documents. Each PDF loads in a hidden frame and the browser's print
 // dialog opens directly (no new tab). CMR first (A4 printer), then the pallet labels (Zebra).
 require_perm('shipments.print');
 $sh=trim((string)($_GET['sh']??''));$s=get_shipment($sh);
 if(!$s){flash('error',t('err_shipment_not_found'));redirect(app_url('shipments'));}
-$only=(string)($_GET['only']??'');if(!in_array($only,['cmr','labels'],true))$only='';if(!license_feature('labels'))$only='cmr'; // v1.4.0-pl6: plan without labels
+$only=(string)($_GET['only']??'');if(!in_array($only,['cmr','labels'],true))$only='';if(!license_feature('labels'))$only='cmr'; // plan without labels
 $auto=(string)($_GET['auto']??'')==='1';
 $docs=[];
 if($only!=='labels')$docs[]=['kind'=>'cmr','title'=>t('print_cmr'),'hint'=>t('print_instructions'),'src'=>app_url('pdf-cmr',['sh'=>$sh,'first'=>(string)($_GET['first']??'')])];
@@ -25,7 +25,7 @@ page_header(t('print_docs_title',['sh'=>$sh]));
   </li>
  <?php endforeach;?>
  </ol>
- <div class="actions"><a class="btn btn-secondary" href="<?=h(app_url('shipments'))?>"><?=h(t('shipments'))?></a><a class="btn btn-secondary" href="<?=h(app_url('new'))?>"><?=h(t('new_cmr'))?></a><?php /* 2.3.0: after printing, the next step is loading */ if($s['cmr_status']==='Printed'&&$s['loading_status']!=='Loaded'&&can('loading.confirm')):?><a class="btn btn-secondary" href="<?=h(app_url('loading-scan',['sh'=>$sh]))?>"><?=h(t('print_docs_next_scan'))?></a><?php endif;?></div>
+ <div class="actions"><a class="btn btn-secondary" href="<?=h(app_url('shipments'))?>"><?=h(t('shipments'))?></a><a class="btn btn-secondary" href="<?=h(app_url('new'))?>"><?=h(t('new_cmr'))?></a><?php /* after printing, the next step is loading */ if($s['cmr_status']==='Printed'&&$s['loading_status']!=='Loaded'&&can('loading.confirm')):?><a class="btn btn-secondary" href="<?=h(app_url('loading-scan',['sh'=>$sh]))?>"><?=h(t('print_docs_next_scan'))?></a><?php endif;?></div>
 </section>
 <script src="<?=h(asset_url('assets/print-docs.js'))?>"></script>
 <?php page_footer();

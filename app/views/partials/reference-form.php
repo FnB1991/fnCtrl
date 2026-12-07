@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 /*
- * v1.4.0-pl4: reference format form (used by the first-access wizard step and by p=references).
+ * reference format form (used by the first-access wizard step and by p=references).
  * Expects: $refState (ref_setup_handle_post()['state'] or ref_setup_state_from_config()), $refFormAction (URL),
  *          $refSaveLabel (text of the save button). Works without JavaScript: "Analyse" shows the pattern, "Save" stores it.
  */

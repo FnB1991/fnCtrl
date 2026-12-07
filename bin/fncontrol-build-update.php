@@ -58,6 +58,7 @@ function fn_build_version(string $root): string
  * Returns null when git is unavailable or <root> is not a git tree (e.g. a tree exported without .git/) — the
  * package still builds, it just ships without this metadata. Two commits can carry the same VERSION (a version was
  * bumped before the release commit was finalised); recording the exact commit removes that ambiguity.
+ * @return array<mixed>
  */
 function fn_build_git_info(string $root): ?array
 {

@@ -3,10 +3,10 @@ declare(strict_types=1);
 $u=require_perm('loading.view');
 // 2026-11-24 (issue #3): pallet_total/pallet_scanned drive the batch-confirm checkbox -- a shipment can only be
 // selected for the combined "confirm loading" step once every active pallet has been scanned (or it has none).
-$loadingQ=mb_substr(trim((string)($_GET['q']??'')),0,100);$rows=loading_pending_rows($loadingQ);$loadingTotal=loading_pending_count($loadingQ); // 2.3.0 (U2): capped list with search
+$loadingQ=mb_substr(trim((string)($_GET['q']??'')),0,100);$rows=loading_pending_rows($loadingQ);$loadingTotal=loading_pending_count($loadingQ); // capped list with search
 $activeCarriers=db()->query('SELECT name FROM carriers WHERE active=1 ORDER BY name')->fetchAll(PDO::FETCH_COLUMN);$responsibilityUsers=(function_exists('actor_may_assign_responsible')&&actor_may_assign_responsible($u,'loading.assign_responsible')&&function_exists('active_responsibility_users'))?active_responsibility_users():[];$loadedAtDefault=(new DateTimeImmutable('now',app_timezone()))->format('Y-m-d\\TH:i');
 page_header(t('nav_outbound'));
-// v2.0.0: quick link to what already shipped today, so operators don't have to leave this screen and
+// quick link to what already shipped today, so operators don't have to leave this screen and
 // filter Shipments manually to check (idea raised during the v2.0 UI review).
 $tz=app_timezone();$todayStart=(new DateTimeImmutable('today',$tz))->setTimezone(new DateTimeZone('UTC'))->format('Y-m-d H:i:s');
 $loadedTodayStmt=db()->prepare("SELECT COUNT(*) FROM shipments WHERE loading_status='Loaded' AND loaded_at>=?");$loadedTodayStmt->execute([$todayStart]);$loadedTodayCount=(int)$loadedTodayStmt->fetchColumn();
@@ -19,7 +19,7 @@ $loadedTodayStmt=db()->prepare("SELECT COUNT(*) FROM shipments WHERE loading_sta
      "Confirm selected loading" stays disabled unless every CHECKED row is fully scanned (or has no pallets). -->
 <div class="loading-batch-bar is-empty" id="loading-batch-bar" aria-hidden="true"><span data-batch-count></span><button type="button" class="btn-secondary btn-compact" id="loading-batch-scan-open"><?=h(t('loading_batch_scan_button'))?></button><button type="button" class="btn primary btn-compact" id="loading-batch-open" disabled><?=h(t('loading_batch_confirm_button'))?></button></div>
 <?php endif;?>
-<?php /* 2.3.0 (U2): search and cap note */ ?><form method="get" class="searchbar loading-search" role="search"><input type="hidden" name="p" value="loading"><label class="search-field"><?=h(t('search'))?><input name="q" value="<?=h($loadingQ)?>" placeholder="<?=h(t('loading_search_placeholder'))?>" maxlength="100"></label><button type="submit"><?=h(t('search'))?></button><?php if($loadingQ!==''):?><a class="btn btn-secondary" href="<?=h(app_url('loading'))?>"><?=h(t('clear_filters'))?></a><?php endif;?></form>
+<?php /* search and cap note */ ?><form method="get" class="searchbar loading-search" role="search"><input type="hidden" name="p" value="loading"><label class="search-field"><?=h(t('search'))?><input name="q" value="<?=h($loadingQ)?>" placeholder="<?=h(t('loading_search_placeholder'))?>" maxlength="100"></label><button type="submit"><?=h(t('search'))?></button><?php if($loadingQ!==''):?><a class="btn btn-secondary" href="<?=h(app_url('loading'))?>"><?=h(t('clear_filters'))?></a><?php endif;?></form>
 <?php if($loadingTotal>count($rows)):?><p class="alert info loading-cap-note" role="status"><?=h(t('loading_cap_note',['shown'=>count($rows),'total'=>$loadingTotal]))?></p><?php endif;?>
 <div class="tablewrap loading-table-wrap"><table class="grid<?=can('loading.confirm')?' loading-has-select':''?>" id="loading-table"><caption class="sr-only"><?=h(t('nav_outbound'))?></caption><thead><tr>
 <?php if(can('loading.confirm')):?><th class="loading-batch-col"><span class="sr-only"><?=h(t('loading_batch_select'))?></span></th><?php endif;?>

@@ -12,7 +12,7 @@ declare(strict_types=1);
  * list). It is typed without echo, or read from the environment variable FNCONTROL_DB_PASS (for scripts).
  * Refuses to run over an existing installation (config.php present) or over a database that has tables.
  *
- * 2.4.0 (installer panel): --answers=<file> reads every answer, including the database and admin passwords, from a JSON
+ * --answers=<file> reads every answer, including the database and admin passwords, from a JSON
  * file that only the site user can read (0600). The file is deleted as soon as it is read. --json prints one JSON
  * object per line (steps, checks, result) for the installer panel instead of text. A password chosen in the panel is
  * never printed; only a generated temporary password is shown, once.
@@ -47,7 +47,7 @@ if (isset($opts['db-pass'])) $fail(t('install_err_pass_option'));
 if (!function_exists('posix_geteuid')) $fail(t('install_err_posix'));
 if (posix_geteuid() === 0) { if (isset($opts['answers']) && is_file((string)$opts['answers']) && !is_link((string)$opts['answers'])) @unlink((string)$opts['answers']); $fail(t('install_err_root')); }
 
-// 2.4.0: answers file (read and deleted before anything else happens)
+// answers file (read and deleted before anything else happens)
 $answers = null;
 if (isset($opts['answers'])) {
     try {
@@ -145,7 +145,7 @@ try {
     exit(1);
 }
 
-// 4b) 2.4.0: licence from the answers file. A licence that does not fit is reported, never fatal: the installation
+// 4b) licence from the answers file. A licence that does not fit is reported, never fatal: the installation
 // is complete and starts in the trial, and the licence can be pasted on the Licence page afterwards.
 $licenseResult = ['given' => false, 'ok' => false, 'error' => ''];
 if ($answers !== null && $answers['license_text'] !== '') {

@@ -3,7 +3,7 @@ declare(strict_types=1);
 require_once __DIR__ . '/errors.php';
 require_once __DIR__ . '/timezone.php';
 /*
- * v1.4.0-pl6: licence (plans, modules, users, validity).
+ * licence (plans, modules, users, validity).
  *
  * A licence is a small JSON file signed with the author's Ed25519 key (fnAdmin). The public keys are fixed in
  * app/core/product.php; nobody without the private key can create or change a licence (one changed letter = invalid).
@@ -137,7 +137,10 @@ function license_compute_state(?array $lic, int $trialStart, int $now, string $t
         'max_users' => (int)$lic['users'], 'days_left' => $days, 'until' => $lic['until'], 'data' => $lic];
 }
 
-/** Current state of this installation (cached per request). */
+/**
+ * Current state of this installation (cached per request).
+ * @return array<mixed>
+ */
 function license_state(): array
 {
     if (isset($GLOBALS['_license_state'])) return $GLOBALS['_license_state'];
@@ -197,7 +200,7 @@ function license_perm_allowed(string $perm): bool
     $s = license_state();
     if (!$s['writable'] && in_array($perm, FN_LICENSE_WRITE_PERMS, true)) return false;
     if (str_starts_with($perm, 'loading.') && empty($s['features']['dock'])) return false;
-    // v1.9.0: FNCTRL Analytics is its own licensed module, same mechanism as 'dock' above -- this runs
+    // FNCTRL Analytics is its own licensed module, same mechanism as 'dock' above -- this runs
     // before any role/user permission is consulted (see can()), so no permission override, admin included,
     // can bypass the absence of the licence.
     if (str_starts_with($perm, 'reports.') && empty($s['features']['analytics'])) return false;
@@ -241,7 +244,7 @@ function license_install(string $text): string
     $r = license_verify_text($text, product_license_public_keys(), license_install_code(), license_current_host());
     if (!$r['ok']) return $r['error'];
     save_setting('license_text', $text);
-    // v1.5.0: a new licence starts with a fresh online answer (a revocation of the old one does not stick to it)
+    // a new licence starts with a fresh online answer (a revocation of the old one does not stick to it)
     save_setting('license_online_status', ''); save_setting('license_online_lic', '');
     license_reset_cache();
     if (function_exists('license_online_check') && PHP_SAPI !== 'cli') license_online_check(true);
@@ -249,7 +252,10 @@ function license_install(string $text): string
     return '';
 }
 
-/** Banner for the top of every page (admins: trial/expiry details; everyone: read-only). */
+/**
+ * Banner for the top of every page (admins: trial/expiry details; everyone: read-only).
+ * @param array<mixed> $u
+ */
 function license_banner_html(?array $u): string
 {
     if ($u === null) return '';

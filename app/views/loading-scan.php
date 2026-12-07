@@ -1,6 +1,6 @@
 <?php
 declare(strict_types=1);
-// v1.3.0-pl1: load a shipment by scanning its pallet labels (phone camera, jsQR) or typing the pallet number.
+// load a shipment by scanning its pallet labels (phone camera, jsQR) or typing the pallet number.
 // 2026-11-24 (issue #3, layer 2): sh can also be a comma-separated list of 2+ SH -- a combined scan session for
 // several shipments going on the same truck, opened from the Outbound list's "Scan selected" button. A
 // single SH keeps the exact same markup and behaviour as before (see the $group===false branches below).
@@ -9,7 +9,7 @@ $responsibilityUsers=(function_exists('actor_may_assign_responsible')&&actor_may
 $shParam=trim((string)($_GET['sh']??''));
 $shList=array_values(array_unique(array_filter(array_map('trim',explode(',',$shParam)),static fn($v)=>$v!=='')));
 $group=count($shList)>1;
-// v2.2.0: the planned truck plate (migration 027) pre-fills the truck plate of the confirmation form below
+// the planned truck plate (migration 027) pre-fills the truck plate of the confirmation form below
 $plannedTruckSql=shipment_planned_transport_ready()?'planned_truck_plate,':"'' planned_truck_plate,";
 if(!$group){
     $sh=$shList[0]??$shParam;
@@ -54,7 +54,7 @@ page_header($pageTitle);
   <button type="button" class="primary scan-start" id="scan-start"><?=h(t('scan_start_camera'))?></button>
   <button type="button" class="btn-secondary scan-stop" id="scan-stop" hidden><?=h(t('scan_stop_camera'))?></button>
  </div>
- <?php if(can('loading.manual_entry')): /* 2.3.0 (F-09): typed codes need their own permission */ ?><form id="scan-manual" class="scan-manual" method="post" autocomplete="off"><label><?=h(t('scan_manual_label'))?><input name="code" inputmode="text" autocapitalize="characters" spellcheck="false" placeholder="<?=h($group?$shList[0]:$sh)?>-P01"></label><button type="submit" class="btn-secondary"><?=h(t('scan_manual_add'))?></button></form><?php endif;?>
+ <?php if(can('loading.manual_entry')): /* typed codes need their own permission */ ?><form id="scan-manual" class="scan-manual" method="post" autocomplete="off"><label><?=h(t('scan_manual_label'))?><input name="code" inputmode="text" autocapitalize="characters" spellcheck="false" placeholder="<?=h($group?$shList[0]:$sh)?>-P01"></label><button type="submit" class="btn-secondary"><?=h(t('scan_manual_add'))?></button></form><?php endif;?>
  <?php if(!$group):?>
  <ol class="scan-pallets" id="scan-pallets"><?php foreach($state['pallets'] as $p):?><li data-pallet-no="<?=(int)$p['pallet_no']?>" data-scan-key="<?=h($sh)?>|<?=(int)$p['pallet_no']?>" class="<?=$p['scanned_at']!==null?'scanned':''?>"><span class="scan-pallet-no"><?=h(t('pallet_n',['n'=>(string)(int)$p['pallet_no']]))?></span><span class="scan-pallet-state"><?=h($p['scanned_at']!==null?t('scan_state_done'):t('scan_state_missing'))?></span></li><?php endforeach;?></ol>
  <?php else:?>
@@ -68,7 +68,7 @@ page_header($pageTitle);
    <label><?=h(t('actual_carrier'))?><select name="carrier_choice" required><option value=""><?=h(t('select_carrier'))?></option><?php foreach($activeCarriers as $carrier):?><option value="<?=h($carrier)?>" <?=(!$group&&$carrier===(string)$shipments[0]['planned_carrier'])?'selected':''?>><?=h($carrier)?></option><?php endforeach;?><option value="__other__"><?=h(t('other'))?></option></select></label>
    <label data-other-carrier hidden><?=h(t('other_carrier'))?><input name="other_carrier" maxlength="150" disabled></label>
    <?php $truckPrefill=array_values(array_unique(array_map(static fn($ship)=>(string)($ship['planned_truck_plate']??''),$shipments)));$truckPrefill=count($truckPrefill)===1?$truckPrefill[0]:'';?><label><?=h(t('truck_plate'))?><input name="truck_plate" maxlength="40" autocomplete="off" value="<?=h($truckPrefill)?>"></label>
-   <?php /* v2.2.2: "Loaded by" picker, only with loading.assign_responsible (Admin by default); without it the server records the signed-in user */ if($responsibilityUsers):?><label><?=h(t('loaded_by'))?><select name="responsible"><?php foreach($responsibilityUsers as $responsibleUser):?><option value="<?=h($responsibleUser['login'])?>" <?=$responsibleUser['login']===$u['login']?'selected':''?>><?=h($responsibleUser['login'].' · '.$responsibleUser['display_name'])?></option><?php endforeach;?></select></label><?php endif;?>
+   <?php /* "Loaded by" picker, only with loading.assign_responsible (Admin by default); without it the server records the signed-in user */ if($responsibilityUsers):?><label><?=h(t('loaded_by'))?><select name="responsible"><?php foreach($responsibilityUsers as $responsibleUser):?><option value="<?=h($responsibleUser['login'])?>" <?=$responsibleUser['login']===$u['login']?'selected':''?>><?=h($responsibleUser['login'].' · '.$responsibleUser['display_name'])?></option><?php endforeach;?></select></label><?php endif;?>
   </div>
   <?php if(!$group):?>
   <label class="dialog-check scan-incomplete" id="scan-incomplete" <?=$state['scanned']>=$state['total']?'hidden':''?>><input type="checkbox" name="confirm_incomplete" value="1" <?=$state['scanned']>=$state['total']?'disabled':'required'?>> <span data-incomplete-text><?=h(t('scan_confirm_incomplete',['missing'=>(string)max(0,$state['total']-$state['scanned'])]))?></span></label>

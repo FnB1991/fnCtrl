@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 /*
- * 2.3.0 (security F-05): encrypted, pruned database backups.
+ * encrypted, pruned database backups.
  *
  * A backup holds every table: password hashes, the QR signing secret, the licence and the audit history. When the
  * setting backup_public_key holds an X25519 public key, each new backup is encrypted to it, so a copy taken from the
@@ -18,7 +18,7 @@ declare(strict_types=1);
 const FN_BACKUP_MAGIC = 'FNCB1';
 const FN_BACKUP_CHUNK = 65536;
 const FN_BACKUP_KEEP_NEWEST = 3;
-// 2.3.0 (M4): "cmr-scheduled-" backups come from bin/fncontrol-backup.php (cron)
+// "cmr-scheduled-" backups come from bin/fncontrol-backup.php (cron)
 const FN_BACKUP_NAME_RE = '/^cmr-(before-migrations|scheduled)-[0-9A-Za-z-]+\.sql\.gz(\.fncb)?$/';
 
 function backup_crypto_available(): bool

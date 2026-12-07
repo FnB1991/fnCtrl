@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 /*
- * v1.6.1 (Entrega 1C.3b): the ONE SQL statement splitter of fnControl, used by the update/Database-page migration
+ * the ONE SQL statement splitter of fnControl, used by the update/Database-page migration
  * runner (run_pending_migrations) and by the installer (install_sql_statements). It has no dependencies, so the
  * installer can load it without the rest of the application.
  *

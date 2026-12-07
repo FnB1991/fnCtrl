@@ -1,9 +1,13 @@
 <?php
 declare(strict_types=1);
 require_once __DIR__ . '/errors.php';
-require_once __DIR__ . '/license.php'; // v1.4.0-pl6: online verification is a licensed module
+require_once __DIR__ . '/license.php'; // online verification is a licensed module
 
 function customer_verification_transport_available(): bool { return function_exists('curl_init') || (function_exists('file_get_contents') && filter_var(ini_get('allow_url_fopen'), FILTER_VALIDATE_BOOLEAN)); }
+/**
+ * @param array<mixed> $headers
+ * @return array<mixed>
+ */
 function customer_http_get(string $url, array $headers = [], int $timeout = 5): array {
     $headers[] = 'User-Agent: fnControl/1.2.6-pl4 (cmr.fnsolutions.online)';
     if (isset($GLOBALS['FN_CUSTOMER_HTTP_MOCK']) && is_callable($GLOBALS['FN_CUSTOMER_HTTP_MOCK'])) {
@@ -23,6 +27,7 @@ function customer_nominatim_throttle(): void {
     $file=(string)($GLOBALS['FN_CUSTOMER_RATE_PATH']??($dir.'/nominatim.rate'));if(!is_dir(dirname($file))&&!mkdir(dirname($file),0750,true)&&!is_dir(dirname($file)))throw new FnInternalError('verification storage unavailable');$fp=fopen($file,'c+');if(!$fp)throw new FnInternalError('verification lock unavailable');
     try{if(!flock($fp,LOCK_EX))throw new FnInternalError('verification lock unavailable');$raw=stream_get_contents($fp);$last=(float)$raw;$wait=1.0-(microtime(true)-$last);if($wait>0)usleep((int)ceil($wait*1000000));rewind($fp);ftruncate($fp,0);fwrite($fp,(string)microtime(true));fflush($fp);flock($fp,LOCK_UN);}finally{fclose($fp);}
 }
+/** @return array<mixed> */
 function customer_postcode_city_parts(string $value, string $iso): array {
     $value=trim(preg_replace('/\s+/u',' ',$value));
     if(preg_match('/^(.+?)\s+-\s+(.+)$/u',$value,$m))return [trim($m[1]),trim($m[2])];
@@ -51,6 +56,7 @@ function customer_postcode_city_format(string $postcode,string $city,string $iso
     return $postcode!==''?$postcode:$city;
 }
 
+/** @return array<mixed> */
 function customer_split_street_number(string $street): array {
     $street=trim(preg_replace('/\s+/u',' ',$street));
     if($street==='')return ['name'=>'','number'=>'','position'=>'suffix'];
@@ -59,6 +65,7 @@ function customer_split_street_number(string $street): array {
     if(preg_match('/^(.+?)\s+('.$number.')$/iu',$street,$m))return ['name'=>trim($m[1]),'number'=>trim($m[2]),'position'=>'suffix'];
     return ['name'=>$street,'number'=>'','position'=>'suffix'];
 }
+/** @param array<mixed> $parts */
 function customer_compose_street(string $road,array $parts): string {
     $road=trim($road);$number=trim((string)($parts['number']??''));
     if($number==='')return $road;
@@ -82,6 +89,7 @@ function customer_nominatim_pause(): void {
     $file=(string)($GLOBALS['FN_CUSTOMER_PAUSE_PATH']??($dir.'/nominatim.pause'));
     @file_put_contents($file,(string)(time()+600),LOCK_EX);
 }
+/** @param array<mixed> $res */
 function customer_verification_failure_reason(array $res): string {
     $status=(int)($res['status']??0);
     if($status>=400)return 'http_'.$status;
@@ -121,6 +129,10 @@ function customer_postcode_format_ok(string $postcode,string $iso): bool {
     if(!isset($formats[$iso]))return (bool)preg_match('/\d/u',$postcode);
     return (bool)preg_match($formats[$iso],strtoupper($postcode));
 }
+/**
+ * @param array<mixed> $input
+ * @return array<mixed>
+ */
 function customer_verify_online(array $input): array {
     if (!customer_online_verification_enabled()) return ['available'=>false,'verified'=>false,'message'=>t('customer_verify_disabled'),'suggestion'=>[],'differences'=>[],'sources'=>[],'verified_at'=>null];
     if(!customer_verification_transport_available()){customer_verification_log_failure('OSM','transport');return ['available'=>false,'verified'=>false,'message'=>t('customer_verify_unavailable'),'suggestion'=>[],'differences'=>[],'sources'=>[],'verified_at'=>null];}
@@ -336,8 +348,4 @@ function customer_verify_online(array $input): array {
     unset($suggestion['_street_level']);
     if($osmAttempted&&!$osmAnswered){$serviceAvailable=false;$serviceOk=false;} // pl13: OSM failure is never turned into "not found" (or "verified") by a VIES answer
     return ['available'=>$serviceAvailable,'verified'=>$serviceOk,'message'=>implode(' · ',array_unique($messages)),'suggestion'=>$suggestion,'differences'=>$differences,'sources'=>$sources,'source'=>$verificationSource,'notes'=>$notes,'verified_at'=>($serviceOk&&empty($notes['postcode_found'])&&empty($notes['city_found']))?gmdate('Y-m-d H:i:s'):null]; // pl15: an unresolved postcode/city difference is never stored as verified
-}
-function customer_save_verification_fields(array &$columns,array &$values,array $verification): void {
-    if(db_column_exists('customers','verified_at')){$columns[]='verified_at';$values[]=$verification['verified_at']??null;}
-    if(db_column_exists('customers','verified_source')){$columns[]='verified_source';$values[]=$verification['source']??null;}
 }

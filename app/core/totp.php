@@ -29,7 +29,7 @@ function totp_verify(string $secret,string $code,?int $time=null,?int $lastAccep
     for($step=$current-1;$step<=$current+1;$step++) { if($step<0 || ($lastAcceptedStep!==null && $step<=$lastAcceptedStep))continue; if(hash_equals(totp_code($secret,$step),$code))return $step; }
     return null;
 }
-/** v1.4.1: tests (CLI only) point the key to a temporary folder; the web always uses the installation's own key. */
+/** tests (CLI only) point the key to a temporary folder; the web always uses the installation's own key. */
 function totp_secret_key_path(): string {
     if(PHP_SAPI==='cli'&&defined('FN_TEST_TOTP_KEY_PATH'))return (string)constant('FN_TEST_TOTP_KEY_PATH');
     return dirname(__DIR__,2).'/storage/secrets/totp.key';
@@ -47,7 +47,7 @@ function totp_encryption_key(): string {
     @chmod($dir,0700);
     if(is_link($path))throw new RuntimeException(t('totp_storage_unavailable'));
     if(!is_file($path) && totp_secrets_exist()) {
-        // v1.4.0-pl6: the key is gone but 2FA secrets encrypted with it still exist. A new key could never open them,
+        // the key is gone but 2FA secrets encrypted with it still exist. A new key could never open them,
         // so do NOT create one silently: record it once and tell the admin to restore the backup or reset 2FA.
         totp_key_missing_record();
         throw new RuntimeException(t('totp_key_missing'));
@@ -56,7 +56,7 @@ function totp_encryption_key(): string {
         $oldMask=umask(0077);$fp=@fopen($path,'x+b');umask($oldMask);
         if($fp!==false){@chmod($path,0600);$key=random_bytes(SODIUM_CRYPTO_SECRETBOX_KEYBYTES);$written=fwrite($fp,$key);fflush($fp);if(function_exists('fsync'))@fsync($fp);fclose($fp);@chmod($path,0600);if($written!==strlen($key)){@unlink($path);throw new RuntimeException(t('totp_storage_unavailable'));}}
     }
-    // v1.3.0-pl10: re-check after the file may have been created: drop PHP's stat cache so the disk is asked again,
+    // re-check after the file may have been created: drop PHP's stat cache so the disk is asked again,
     // and keep the symlink check (the path could have been swapped for a link since line 39; PHPStan cannot see that).
     clearstatcache(true,$path);
     // @phpstan-ignore booleanOr.leftAlwaysFalse
@@ -95,6 +95,7 @@ function totp_trusted_device_valid(int $userId): bool {
     $st=db()->prepare('SELECT id FROM trusted_devices WHERE user_id=? AND token_hash=? AND expires_at>UTC_TIMESTAMP() LIMIT 1');$st->execute([$userId,hash('sha256',$token)]);$id=$st->fetchColumn();
     if(!$id)return false; db()->prepare('UPDATE trusted_devices SET last_used_at=UTC_TIMESTAMP() WHERE id=?')->execute([(int)$id]); return true;
 }
+/** @param array<mixed> $u */
 function totp_complete_login(array $u,string $ip): void {
     db()->prepare('UPDATE users SET failed_logins=0,locked_until=NULL,last_login_at=UTC_TIMESTAMP() WHERE id=?')->execute([$u['id']]);
     session_regenerate_id(true); $_SESSION['uid']=(int)$u['id']; $selectedLang=(string)($_SESSION['lang']??$u['language']);
@@ -107,7 +108,7 @@ function totp_complete_login(array $u,string $ip): void {
         ->execute([uuidv4(),$u['login'],'Successful login',history_ip_for_storage($ip)]);
 }
 /*
- * 2.3.0 (security F-07): a per-user limit on wrong two-step verification codes, stored in the database (migration 029),
+ * a per-user limit on wrong two-step verification codes, stored in the database (migration 029),
  * so starting a new sign-in no longer resets the count. 10 wrong codes lock two-step verification for that user for
  * 15 minutes; a correct code clears the count. Before migration 029 runs, the old per-session limit is the only one.
  */

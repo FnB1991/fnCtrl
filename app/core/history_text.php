@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 /**
- * v2.3.0: one place that turns stored History rows into text in the signed-in user's language.
+ * one place that turns stored History rows into text in the signed-in user's language.
  *
  * History rows are append-only (database triggers) and keep their original English event type and details text, which
  * stay the canonical audit record and are what exports and support see. Nothing in the database is rewritten. Every
@@ -81,10 +81,6 @@ function history_session_event_types(): array {
     return array_keys(array_filter(history_event_registry(), static fn(array $e): bool => $e[1] === 'session'));
 }
 
-/** @return list<string> */
-function history_system_event_types(): array {
-    return array_keys(array_filter(history_event_registry(), static fn(array $e): bool => $e[1] === 'system'));
-}
 
 /**
  * Field name (database column or the English label a v2.2.2+ correction writes) => translation key.
@@ -131,7 +127,7 @@ function history_field_label(string $field): string {
 /** One stored value in the user's language. */
 function history_value_text(string $key, mixed $value): string {
     if ($key === 'active') return ($value === null || $value === '') ? '—' : ((int)$value === 1 ? t('status_active') : t('status_inactive'));
-    if ($key === 'ctn') return qty_label((int)($value ?? 0));
+    if ($key === 'ctn') return ($value === null || $value === '') ? '—' : qty_label((int)$value); // 2.4.0 (review L8)
     if (in_array($key, ['loaded_carrier', 'planned_carrier', 'Planned carrier'], true) && trim((string)$value) === '') return t('to_define');
     if ($value === null || $value === '' || $value === '—') return '—';
     if (is_bool($value)) return $value ? t('hv_yes') : t('hv_no');
@@ -247,6 +243,7 @@ function history_field_list_text(string $list): string {
 /**
  * The details text of one History row in the user's language. Free text typed by a user (a cancellation reason,
  * a reprint reason, a manual SH reason) is kept as typed, with a translated caption.
+ * @param array<mixed> $row
  */
 function history_detail_text(array $row): string {
     $details = trim((string)($row['details'] ?? ''));
@@ -262,7 +259,10 @@ function history_detail_text(array $row): string {
     return app_relative_path_text($text);
 }
 
-/** @internal the template catalogue behind history_detail_text(); returns the input when nothing matches. */
+/**
+ * @internal the template catalogue behind history_detail_text(); returns the input when nothing matches.
+ * @param array<mixed> $row
+ */
 function history_detail_template_text(string $d, string $event, array $row = []): string {
     if ($d === '') return '';
     // Shipments
@@ -319,7 +319,7 @@ function history_detail_template_text(string $d, string $event, array $row = [])
     if (preg_match('/^Permissions changed for role (.+)$/', $d, $m)) return t('hd_role_permissions_for', ['role' => $m[1]]);
     if (preg_match('/^2FA reset via CLI for (.+)$/', $d, $m)) return t('hd_2fa_reset_cli', ['login' => $m[1]]);
     if (preg_match('/^(.*) · (.*) · (.*) · (\d+) users · until (.*)$/u', $d, $m)) return $m[1] . ' · ' . $m[2] . ' · ' . $m[3] . ' · ' . t('hd_license_users_until', ['users' => $m[4], 'until' => $m[5]]);
-    if ($event === 'Customer quality setting changed' || $event === 'Security setting changed') return history_setting_label($d);
+    if ($event === 'Customer quality setting changed' || $event === 'Security setting changed' || ($event === 'Settings changed' && history_setting_label($d) !== $d)) return history_setting_label($d);
     if ($event === 'Reference format changed' || $event === 'Reference format learned') {
         $after = json_decode((string)($row['new_value'] ?? ''), true);
         if (is_array($after) && function_exists('ref_describe')) return isset($after['segments']) && is_array($after['segments']) ? ref_describe($after['segments']) : t('ref_free');
@@ -345,7 +345,11 @@ function history_context_text(string $context): string {
 /** Setting key written as details of a setting event => its label on the Settings page. */
 function history_setting_label(string $key): string {
     $map = ['admin_2fa_required'=>'admin_2fa_required_label','verify_customers_online'=>'verify_customers_online','customer_auto_normalize'=>'customer_auto_normalize',
-        'customer_auto_reuse'=>'customer_auto_reuse','customer_bulk_verify'=>'customer_bulk_verify','customer_reverify_days'=>'customer_reverify_days'];
+        'customer_auto_reuse'=>'customer_auto_reuse','customer_bulk_verify'=>'customer_bulk_verify','customer_reverify_days'=>'customer_reverify_days',
+        // General Settings keys, logged as "Settings changed"
+        'sender_name'=>'sender_company','sender_street'=>'sender_street','sender_postcode_city'=>'sender_postcode_city','sender_country'=>'sender_country',
+        'sh_prefix'=>'sh_prefix','session_idle_minutes'=>'session_idle_minutes','session_max_hours'=>'session_max_hours','trusted_proxies'=>'trusted_proxies_label',
+        'privacy_authority'=>'privacy_authority_label','reprint_search_days'=>'search_days','stale_pending_days'=>'stale_pending_days_label'];
     return isset($map[$key]) ? t($map[$key]) : $key;
 }
 
@@ -353,9 +357,10 @@ function history_setting_label(string $key): string {
  * The timeline lines of one row: field-by-field changes from the before/after snapshots, then the details sentence
  * when the snapshots say nothing (or when it carries something the snapshots do not, such as a reason).
  * @return list<string>
+ * @param array<mixed> $r
  */
 function history_timeline_changes(array $r): array {
-    // v1.3.0-pl9: add_history() stores scalar values as plain text ("Printed"), which json_decode() turns into null;
+    // add_history() stores scalar values as plain text ("Printed"), which json_decode() turns into null;
     // keep the plain text so status changes (cancel, loading reverted) show up in the timeline.
     $rawBefore = (string)($r['previous_value'] ?? ''); $rawAfter = (string)($r['new_value'] ?? '');
     $before = json_decode($rawBefore, true); if ($before === null && $rawBefore !== '' && $rawBefore !== 'null') $before = $rawBefore;
@@ -369,12 +374,14 @@ function history_timeline_changes(array $r): array {
         foreach ($fieldKeys as $key) {
             if (!array_key_exists($key, $b) && !array_key_exists($key, $a) && !($key === 'loaded_carrier' && array_key_exists('planned_carrier', $b))) continue;
             if ($key === 'planned_carrier' && array_key_exists('loaded_carrier', $a) && !array_key_exists('planned_carrier', $a)) continue;
-            // v2.2.0: a correction's "before" is the whole shipment row, so these keys are compared only when the "after"
+            // a correction's "before" is the whole shipment row, so these keys are compared only when the "after"
             // snapshot carries them too (entries written before 2.2.0 do not, and must not show a change to "—")
             if (in_array($key, ['cmr_date','planned_pickup_date','planned_driver_name','planned_truck_plate','planned_trailer_plate'], true) && !array_key_exists($key, $a)) continue;
             $bv = $b[$key] ?? (($key === 'loaded_carrier') ? ($b['planned_carrier'] ?? null) : null); $av = $a[$key] ?? null;
             if ($bv === $av || ($bv === null && $av === null) || ($bv === null && $av === '')) continue;
             if (is_numeric($bv) && is_numeric($av) && (float)$bv === (float)$av) continue;
+            // a creation has no "before", so it lists the values only
+            if ($b === []) { if ($av === null || $av === '') continue; $changes[] = history_field_label($key) . ': ' . history_value_text($key, $av); continue; }
             $changes[] = history_field_label($key) . ': ' . history_value_text($key, $bv) . ' → ' . history_value_text($key, $av);
         }
     } elseif ($before !== null || $after !== null) {

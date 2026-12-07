@@ -1,7 +1,8 @@
 <?php
 declare(strict_types=1);
+require_once __DIR__ . '/error_report.php';
 /*
- * v1.5.0: online licence check against the author's fnAdmin.
+ * online licence check against the author's fnAdmin.
  * - While someone works, a page request checks when the last answer is older than 30 s (2 s connect / 3 s total timeout);
  *   cron (bin/fncontrol-license-check.php, every minute) covers idle time.
  * - The answer is signed with the licence key (L1) over "fncontrol-status-v1\n" + payload and echoes our nonce, the
@@ -9,6 +10,8 @@ declare(strict_types=1);
  *   is ignored (it counts as "no contact").
  * - revoked / suspended / unknown  -> the installation is blocked completely (only the licence page for admins).
  * - a newer licence replaced ours  -> the answer carries it and it is installed automatically.
+ * - the request also carries the error summary (error_report.php): total since installation, time and scrubbed
+ *   description of the last one, so fnAdmin can show a notice when an installation starts failing.
  * - no valid contact for 3 days -> warning for admins; for 7 days -> blocked until fnAdmin answers again.
  */
 
@@ -55,7 +58,7 @@ function license_online_verify(string $body, array $keys, string $lic, string $i
 }
 
 /**
- * v1.6.0: display information sent by fnAdmin (customer record, product names, supplier contact). Only known keys, only
+ * display information sent by fnAdmin (customer record, product names, supplier contact). Only known keys, only
  * short strings/ints/lists, so a stored answer can never inject markup or grow without limit. Pure function.
  * @param array<mixed> $in
  * @return array<string,mixed>
@@ -75,7 +78,10 @@ function license_online_clean_info(array $in): array
     ];
 }
 
-/** v1.6.0: last display information from fnAdmin (empty array until the first answer with it). */
+/**
+ * last display information from fnAdmin (empty array until the first answer with it).
+ * @return array<mixed>
+ */
 function license_online_info(): array
 {
     $j = json_decode(setting('license_online_info', ''), true);
@@ -102,7 +108,10 @@ function license_apply_online(array $state, array $online, int $now): array
     return $state;
 }
 
-/** Last verified answer as stored in settings (the "no contact yet" clock starts at the first call). */
+/**
+ * Last verified answer as stored in settings (the "no contact yet" clock starts at the first call).
+ * @return array<mixed>
+ */
 function license_online_stored(): array
 {
     $okAt = (int)setting('license_online_ok_at', '0');
@@ -114,7 +123,10 @@ function license_online_stored(): array
     return ['status' => setting('license_online_status', ''), 'lic' => setting('license_online_lic', ''), 'ok_at' => $okAt];
 }
 
-/** POST JSON with short timeouts; returns [http code, body] or [0, error]. */
+/**
+ * POST JSON with short timeouts; returns [http code, body] or [0, error].
+ * @return array<mixed>
+ */
 function license_online_post(string $url, string $json): array
 {
     if (function_exists('curl_init')) {
@@ -160,7 +172,7 @@ function license_online_check(bool $force = false, ?string $url = null): string
 
         $install = license_install_hash($code); $nonce = bin2hex(random_bytes(16));
         $users = null; try { $users = license_active_users(db()); } catch (Throwable $e) {}
-        $req = json_encode(['lic' => $lic, 'install' => $install, 'nonce' => $nonce, 'host' => (string)(license_current_host() ?? ''), 'version' => product_version(), 'users' => $users], JSON_UNESCAPED_SLASHES);
+        $req = json_encode(['lic' => $lic, 'install' => $install, 'nonce' => $nonce, 'host' => (string)(license_current_host() ?? ''), 'version' => product_version(), 'users' => $users, 'errors' => error_report_summary()], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
         [$http, $body] = license_online_post($url ?? license_online_url(), (string)$req);
         if ($http !== 200) { save_setting('license_online_error', $http === 0 ? 'no connection' : 'HTTP ' . $http); return 'error:' . ($http === 0 ? 'connection' : 'http-' . $http); }
         $v = license_online_verify($body, product_license_public_keys(), $lic, $install, $nonce, time());
@@ -196,13 +208,16 @@ function license_online_maybe_check(): void
 {
     if (PHP_SAPI === 'cli') return;
     if (setting('license_text', '') === '') return;
-    // 2.3.0 (security F-10): when the cron job (bin/fncontrol-license-check.php) is running, pages never wait for the
+    // when the cron job (bin/fncontrol-license-check.php) is running, pages never wait for the
     // licence server; they only read the stored state. Without cron, pages keep checking as before.
     if ((int)setting('license_online_cron_at', '0') > time() - 900) return;
     license_online_check(false);
 }
 
-/** Full-page block (or JSON) for a blocked installation; admins may still open the licence page. */
+/**
+ * Full-page block (or JSON) for a blocked installation; admins may still open the licence page.
+ * @param array<mixed> $u
+ */
 function license_block_gate(?array $u): void
 {
     $s = license_state();

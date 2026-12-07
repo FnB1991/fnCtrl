@@ -1,8 +1,8 @@
 <?php
 declare(strict_types=1);
 /*
- * Licence page (admins). v1.4.0-pl6: installation code, current licence, install a licence file.
- * v1.5.0: online check. v1.6.0: aligned layout, coloured states, customer/supplier details sent by fnAdmin.
+ * Licence page (admins). installation code, current licence, install a licence file.
+ * online check. aligned layout, coloured states, customer/supplier details sent by fnAdmin.
  */
 $u = require_perm('admin.settings');
 if (($u['role'] ?? '') !== 'admin') { http_response_code(403); page_header(t('forbidden')); echo '<div class="alert error">' . h(t('permission_denied')) . '</div>'; page_footer(); exit; }
@@ -98,7 +98,7 @@ page_header(t('admin_license'));admin_fnctrl_tabs('license');
     <?= $row(t('phone'), h($sup['phone'] ?? '')) ?>
     <?= ($sup['website'] ?? '') !== '' && preg_match('#^https?://#i', (string)$sup['website']) ? $row(t('license_website'), '<a href="' . h($sup['website']) . '" target="_blank" rel="noopener">' . h(preg_replace('#^https?://#i', '', (string)$sup['website'])) . '</a>') : $row(t('license_website'), h($sup['website'] ?? '')) ?>
     <?= $row(t('license_install_code'), '<code class="license-code" data-copy-text>' . h((string)$s['install_code']) . '</code>') ?>
-    <?php /* v2.3.0: the internal "host mismatch" marker is explained instead of shown raw */ $licenseHost = (string)(license_current_host() ?? ''); ?>
+    <?php /* the internal "host mismatch" marker is explained instead of shown raw */ $licenseHost = (string)(license_current_host() ?? ''); ?>
     <?= $row(t('license_domain'), $licenseHost === FN_LICENSE_HOST_MISMATCH ? h(t('license_host_mismatch')) : '<code>' . h($licenseHost) . '</code>') ?>
     <?= $row(t('license_version'), h(product_version())) ?>
   </dl>

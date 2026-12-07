@@ -71,6 +71,7 @@ function report_filters_normalize(array $raw): array
  * printed_at/loaded_at are UTC DATETIME columns (the app-timezone local day boundary is converted to
  * UTC before binding, same approach as shipments.php).
  * @return array{0:string,1:list<mixed>}
+ * @param array<mixed> $f
  */
 function report_where(array $f, string $from, string $to): array
 {
@@ -95,6 +96,8 @@ function report_where(array $f, string $from, string $to): array
  * Pallet volume always comes from shipments.pallets (the declared/planned count) -- never from COUNT(*) on
  * the `pallets` table, which reflects scan-completion state, not the declared total. Requirement from the
  * approved plan, enforced here in the one place every indicator goes through.
+ * @param array<mixed> $f
+ * @return array<mixed>
  */
 function report_period_summary(array $f, string $from, string $to): array
 {
@@ -127,9 +130,11 @@ function report_period_summary(array $f, string $from, string $to): array
 }
 
 /**
- * 2.3.0 (M5): print-to-load lead time for the filtered shipments that were loaded: average, median and the share loaded
+ * print-to-load lead time for the filtered shipments that were loaded: average, median and the share loaded
  * within 24 hours, from printed_at to loaded_at (the moment the loading was recorded as happening). Minutes, or null
  * when no shipment in the range was loaded.
+ * @param array<mixed> $f
+ * @return array<mixed>
  */
 function report_lead_time(array $f): array
 {
@@ -159,6 +164,8 @@ function report_duration_label(?int $minutes): string
  * Current period vs. the immediately-preceding period of the same length (days inclusive on both ends).
  * A zero-valued previous period never causes a division: the percentage is null ("n/a / new") whenever
  * there is no prior baseline to compare against, and 0.0 when both periods are genuinely zero.
+ * @param array<mixed> $f
+ * @return array<mixed>
  */
 function report_compare(array $f): array
 {
@@ -199,17 +206,22 @@ function report_pct_class(?float $pct): string
     return $pct > 0 ? 'ok' : 'warn';
 }
 
-/** Saved filters are strictly per-user: every query here is scoped by user_id, never just by filter id. */
+/**
+ * Saved filters are strictly per-user: every query here is scoped by user_id, never just by filter id.
+ * @return array<mixed>
+ */
 function report_saved_filters(int $userId): array
 {
     $st = db()->prepare('SELECT id,name,filters,created_at FROM saved_filters WHERE user_id=? ORDER BY name');
     $st->execute([$userId]); return $st->fetchAll(PDO::FETCH_ASSOC);
 }
+/** @return array<mixed> */
 function report_saved_filter_get(int $userId, int $id): ?array
 {
     $st = db()->prepare('SELECT id,name,filters FROM saved_filters WHERE user_id=? AND id=?');
     $st->execute([$userId, $id]); $r = $st->fetch(PDO::FETCH_ASSOC); return $r ?: null;
 }
+/** @param array<mixed> $filters */
 function report_saved_filter_save(int $userId, string $name, array $filters): void
 {
     $name = trim($name);
@@ -227,7 +239,11 @@ function report_saved_filter_delete(int $userId, int $id): void
     db()->prepare('DELETE FROM saved_filters WHERE user_id=? AND id=?')->execute([$userId, $id]);
 }
 
-/** Streams the aggregate (never the raw shipment rows) as CSV, exactly mirroring what the screen shows. */
+/**
+ * Streams the aggregate (never the raw shipment rows) as CSV, exactly mirroring what the screen shows.
+ * @param array<mixed> $f
+ * @param array<mixed> $compare
+ */
 function report_csv_export(array $f, array $compare): void
 {
     header('Content-Type:text/csv; charset=utf-8'); header('Content-Disposition:attachment; filename="fnctrl-analytics-export.csv"');

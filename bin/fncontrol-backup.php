@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 /*
- * 2.3.0 (M4): optional scheduled database backup. Writes storage/backups/cmr-scheduled-<date>.sql.gz, encrypted to
+ * optional scheduled database backup. Writes storage/backups/cmr-scheduled-<date>.sql.gz, encrypted to
  * the backup public key when one is set in General Settings (.fncb), and removes backups past their retention
  * (the newest three are always kept). The hosting panel's own backups stay the main copy; this one is for a quick
  * restore of fnCtrl alone. Suggested cron (as the site user), once a day:

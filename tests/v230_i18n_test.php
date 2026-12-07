@@ -104,7 +104,7 @@ foreach (['pt', 'nl'] as $lang) {
 // ---- Part 2: static guard -----------------------------------------------------------------------------
 $offences = [];
 // internal or CLI-only messages that never reach a screen (logged, or printed by a server command)
-$allowed = ['/app/core/install.php', '/app/core/migration_journal.php', '/app/core/sql_statements.php', '/app/core/scanning.php', '/app/core/totp.php', '/bin/'];
+$allowed = ['/app/core/install.php', '/app/core/sql_statements.php', '/app/core/scanning.php', '/app/core/totp.php', '/bin/'];
 foreach (['app', 'public'] as $dir) {
     foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator($root . '/' . $dir, FilesystemIterator::SKIP_DOTS)) as $f) {
         $p = $f->getPathname();

@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 /*
- * 2.3.0 (M3): health check for uptime monitors and load balancers. Answers {"status":"ok"} (HTTP 200) when the
+ * health check for uptime monitors and load balancers. Answers {"status":"ok"} (HTTP 200) when the
  * configuration is present and the database answers, otherwise {"status":"unavailable"} (HTTP 503).
  * It starts no session, sets no cookie and tells nothing about the version, the server or the data.
  */

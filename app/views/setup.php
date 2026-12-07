@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 /*
- * v1.4.0-pl1: first-access wizard. Shown to admins while setting setup_wizard_pending=1 (set by the installer).
+ * first-access wizard. Shown to admins while setting setup_wizard_pending=1 (set by the installer).
  * Four steps: 1 sender (box 1 and label header), 2 reference format (v1.4.0-pl4), 3 place of issue (box 21) + CMR
  * printer, 4 label printer.
  * Skipping is allowed: the New CMR warnings stay until sender and place of issue are filled in.
@@ -37,7 +37,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             redirect(app_url('setup', ['step' => 2]));
         }
         if ($step === 2) {
-            // v1.4.0-pl4: reference format from 3 examples (analyze shows the pattern; save/free continue)
+            // reference format from 3 examples (analyze shows the pattern; save/free continue)
             $res = ref_setup_handle_post($_POST);
             if ($res['saved']) redirect(app_url('setup', ['step' => 3]));
             $refState = $res['state']; // only analysed: show the pattern on the same step

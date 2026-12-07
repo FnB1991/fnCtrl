@@ -11,9 +11,13 @@ declare(strict_types=1);
  * the PHP error log (bootstrap.php turns log_errors on); it never reaches the response unless
  * app.debug is explicitly on in config.php, matching the existing display_errors toggle there. */
 
+require_once __DIR__ . '/error_report.php';
+
 if (!function_exists('fn_unavailable_response')) {
     function fn_unavailable_response(Throwable $e, string $context): void {
         error_log('[fnControl][' . $context . '] ' . get_class($e) . ': ' . $e->getMessage());
+        // counted for the error notice in the author's fnAdmin panel (sent with the licence check)
+        if (function_exists('error_report_record')) error_report_record($e, $context);
         if (!headers_sent()) {
             while (ob_get_level() > 0) { ob_end_clean(); }
             http_response_code(503);

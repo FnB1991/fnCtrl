@@ -19,6 +19,67 @@ client on a CloudPanel server from the operator's computer. No migration, no new
 - Without `--answers` the installer behaves exactly as before.
 - `tests/v240_install_answers_test.php` (43 checks).
 
+### Error notice for the supplier
+- Every request that ends in the "temporarily unavailable" response (uncaught exception, fatal error, database
+  outage) is counted in `storage/logs/error-summary.json` (total since installation, time and a short description of
+  the last one). The file, not the database, so a database outage is counted too.
+- The online licence check sends this summary to fnAdmin, which shows a notice when an installation's total grows.
+  The description is scrubbed before it leaves the server: paths, quoted values, e-mail addresses and numbers of 5 or
+  more digits are replaced. Full detail stays in the PHP error log.
+- System health shows a new line "Unexpected errors" (amber when there was one in the last 24 hours).
+- `tests/v240_error_report_test.php`.
+
+### Fixes from the 2.3.0 review
+No migration, no new permission.
+- **Customer review (H1).** A "Review customer suggestions" card left without a choice is tied to its own form (the
+  correction of one SH, or one New CMR). It is dropped when another form loads and is never shown on, or applied to,
+  another shipment. A choice posted from another form is refused and nothing is saved. Normal saves are no longer
+  skipped while an old card is parked.
+- **Spaced postcodes (H2).** Postcodes that contain a space (SE, CZ, SK, GR "111 51", GB "SW1A 1AA", CA "K1A 0B1",
+  IE "D02 X285", NL "1011 AB") are recognised by the country's pattern and no longer cut in two, so the CMR address
+  (box 2) is right and no false "postcode invalid" review items are created. Addresses saved wrongly before stay as
+  they are until they are corrected.
+- **SH prefix (M1).** General Settings applies the first-access wizard's rule (1 to 4 letters, stored in upper case).
+- **Logins (M2, M3).** A login that another user has, or that the audit trail still records (a deleted user, or a
+  login renamed away), cannot be given to a user; the admin sees "This login is already in use" or "This login stays
+  reserved" instead of a generic error.
+- **Names instead of logins.** History and the shipment history show the person's name (the login on hover). The
+  History user filter also matches (part of) a name.
+- **Required address (M4).** Street and postcode/city are marked required on New CMR, as the server already demands.
+- **Length checks (L1).** Loading notes (500), truck plate (40), actual carrier (150), cancel and revert reasons
+  (500) and user display name (120) get a field message instead of a generic error.
+- **Verification status (L2).** A customer's verified date and source are set by the server only, never from the
+  request.
+- **Settings history (L3).** Each General Settings change is logged under its own kind with the setting's name; the
+  online-verification box is not saved as off while it is disabled.
+- **Layout (L4, L5).** Status pills no longer break inside the word; the Outbound refresh buttons wrap on phones.
+- **Singular counts (L6).** "1 item open", "1 day ago" and 15 similar texts in EN, PT and NL.
+- **New CMR preview (L7).** In sequential mode the SH preview says "Enter a reference" until one is typed.
+- **CMR created history (L8).** A creation lists the values only; an empty quantity shows "—".
+- **Carriers CSV (L9).** Import removes the export's formula guard (apostrophe before "+31…"), like customers.
+- **Query parameters (L10).** An array query parameter (`?q[]=x`) is dropped once in bootstrap instead of raising
+  warnings in the views.
+- `tests/v240_review_fixes_test.php`.
+
+### Code clean-up
+No change in behaviour.
+- Removed code that nothing calls: `app/core/migration_journal.php` (696 lines, written in 1.6.1 for steps that were
+  never built; only its own test loaded it) and nine unused functions (`local_now`, `local_day_utc_bounds`,
+  `norm_crn`, `e`, `history_system_event_types`, `customer_quality_known_city_suggestion`,
+  `customer_save_verification_fields`, `update_signing_public_key`, `FnPdf::imageJpeg`). The update package deletes
+  the file on existing installations.
+- Release markers ("v2.3.0 (S2): ") removed from 237 PHP comments; the explanations stay. The history of each change
+  is in git and this changelog.
+- PHPStan raised from level 4 to level 6: level 5 had no findings; for level 6 the value types of the 190 array
+  parameters, return values and properties are documented (`array<mixed>` where the shape varies). No code change.
+
+### Repository clean-up
+- Removed the eight retired Chromium tests in `tests/browser-legacy/` (and their README). They never ran in CI and
+  tested markup that 2.3.0 no longer has; they remain available in the git history (2.3.0, `57856b6`).
+- Removed `public/assets/img/apple-touch-icon.png`, an older icon that nothing references (pages use
+  `public/assets/img/brand/apple-touch-icon.png`). The next update package must list both removals as deletions.
+- README: product name updated to fnCtrl; the Tests section now describes what CI actually runs.
+
 ## 2.3.0
 
 MINOR release. Package: `2.2.3 → 2.3.0`. **One migration (`029_security_hardening.sql`), one new permission

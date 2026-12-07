@@ -30,7 +30,7 @@ echo 'lint: ' . (count($lintFiles) - $lintBad) . '/' . count($lintFiles) . " ok\
 if ($lintBad > 0) $failed[] = 'lint';
 
 // 2. test suite
-// v1.4.1: the tests must never change the installation's secrets (2FA key). Snapshot them, and after the suite put back
+// the tests must never change the installation's secrets (2FA key). Snapshot them, and after the suite put back
 // anything a test removed or changed, and report it as a failure (running the tests on a live server lost the 2FA key).
 $secretsDir = $root . '/storage/secrets'; $secretsBefore = [];
 foreach (glob($secretsDir . '/*') ?: [] as $sf) if (is_file($sf) && !is_link($sf)) $secretsBefore[$sf] = ['data' => (string)file_get_contents($sf), 'perms' => fileperms($sf) & 0777];
@@ -60,7 +60,7 @@ if ($bad) $failed[] = 'tests (' . implode(', ', $bad) . ')';
 
 // 3. optional static analysis / Pest
 foreach (['phpstan' => 'vendor/bin/phpstan analyse --no-progress --memory-limit=1G', 'pest' => 'vendor/bin/pest'] as $tool => $cmd) {
-    // 2.3.0 (C1): CI sets FN_REQUIRE_TOOLS=phpstan, so a missing analyser fails the run instead of being skipped quietly
+    // CI sets FN_REQUIRE_TOOLS=phpstan, so a missing analyser fails the run instead of being skipped quietly
     $required = in_array($tool, array_filter(array_map('trim', explode(',', (string)getenv('FN_REQUIRE_TOOLS')))), true);
     if (!is_file($root . '/vendor/bin/' . $tool)) { echo "{$tool}: not installed (" . ($required ? 'REQUIRED' : 'skipped') . ")\n"; if ($required) $failed[] = $tool . ' missing'; continue; }
     $rc = fn_run($cmd, $o); echo $o . "\n{$tool}: " . ($rc === 0 ? 'ok' : 'FAILED') . "\n";

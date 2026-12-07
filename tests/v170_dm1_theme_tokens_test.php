@@ -33,6 +33,9 @@ function dm1_check(string $label, bool $ok, string $detail = ''): void
     }
 }
 
+// 2026-12-07 (2.4.0 review L4/L5): re-pinned after adding three colourless rules before the DM-2 marker
+// (.status-pill{white-space:nowrap}, .loading-refresh-actions{flex-wrap:wrap} and its children max-width) plus the
+// identical lines in the reference fixture -- not a DM-1/DM-2 change; no variable, token or colour literal.
 // 2026-12-01 (2.2.0 planned transport fields): re-pinned after adding three colourless rules before the DM-2 marker
 // (.cmr-date-auto input[readonly], .field-note, .loading-transport-line) and replacing the Outbound list's six
 // #loading-table column widths (max-width:900px group) with 7- and 8-column variants for the new Planned pickup
@@ -93,7 +96,7 @@ function dm1_check(string $label, bool $ok, string $detail = ''): void
 // reference as everywhere else -- no DM-1/DM-2 token added or changed.
 // 2026-12-04 (2.3.0 layout D3/U1, D4, D5, D9, D10, D11, U2, U5): re-pinned after adding layout rules that reuse existing tokens
 // (--line, --ink, --slate-text-dce5ed, --mobilebar-border-ffffff24) and regenerating the reference fixture; no token added or changed.
-const DM1_REFERENCE_SHA256 = '662b1f0ae721391530d6557619057158794d2cd4dd66229f146bb9758ab99762';
+const DM1_REFERENCE_SHA256 = '0a119ab2d0c9bec9388af5a434908ba2878424c905a3deba493cda2963f66a43';
 const DM1_BEGIN = '/* 1.7.0 DM-1 colour tokens: BEGIN.';
 const DM1_END = "/* 1.7.0 DM-1 colour tokens: END */\n";
 const DM1_FIRST_RULE = "[hidden]{display:none!important}\n";
