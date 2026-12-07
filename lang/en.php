@@ -1960,4 +1960,8 @@ The database password is typed without echo or read from FNCONTROL_DB_PASS; it i
 'health_errors_none'=>'None recorded',
 'health_errors_value'=>'{n} in total · last {ago}',
 'health_errors_hint'=>'Pages failed with "temporarily unavailable" in the last 24 hours. The PHP error log has the details; the supplier is notified with the licence check.',
+'customer_activated'=>'Customer {name} activated.',
+'customer_deactivated'=>'Customer {name} deactivated.',
+'carrier_activated'=>'Carrier {name} activated.',
+'carrier_deactivated'=>'Carrier {name} deactivated.',
 ];

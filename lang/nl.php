@@ -1960,4 +1960,8 @@ Het databasewachtwoord wordt onzichtbaar ingetypt of gelezen uit FNCONTROL_DB_PA
 'health_errors_none'=>'Geen geregistreerd',
 'health_errors_value'=>'{n} in totaal · laatste {ago}',
 'health_errors_hint'=>'Pagina\'s gaven de afgelopen 24 uur "tijdelijk niet beschikbaar". Het PHP-foutlogboek bevat de details; de leverancier wordt via de licentiecontrole op de hoogte gebracht.',
+'customer_activated'=>'Klant {name} geactiveerd.',
+'customer_deactivated'=>'Klant {name} gedeactiveerd.',
+'carrier_activated'=>'Vervoerder {name} geactiveerd.',
+'carrier_deactivated'=>'Vervoerder {name} gedeactiveerd.',
 ];
