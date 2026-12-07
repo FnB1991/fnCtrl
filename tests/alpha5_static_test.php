@@ -16,7 +16,7 @@ function check5(string $name, bool $ok): void
         $fail++;
     }
 }
-$read5 = static fn ($p) => file_get_contents($root.'/'.$p);
+$read5 = static fn ($p) => src_file($root.'/'.$p);
 $css = $read5('public/assets/app.css');
 $loading = $read5('app/views/loading.php');
 $js = $read5('public/assets/app.js');
@@ -51,7 +51,7 @@ $legacyDisplay = false;
 foreach (['app','public','lang'] as $folder) {
     $it = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($root.'/'.$folder));
     foreach ($it as $f) {
-        if ($f->isFile() && src_has((string)file_get_contents($f->getPathname()), 'CTN')) {
+        if ($f->isFile() && src_has((string)src_file($f->getPathname()), 'CTN')) {
             $legacyDisplay = true;
             break 2;
         }
@@ -73,8 +73,8 @@ check5('customer fields normalize duplicate spaces', src_has($customers, 'clean_
 foreach (['en','pt','nl'] as $lang) {
     $L = require $root.'/lang/'.$lang.'.php';
     check5("$lang quantity singular/plural", isset($L['qty_one'],$L['qty_other'],$L['qty'],$L['th_qty']));
-    check5("$lang reprint summary translation",isset($L['confirm_reprint_details']));
-    check5("$lang loading title and confirm translation",isset($L['load_dialog_title'],$L['confirm_loading']));
+    check5("$lang reprint summary translation", isset($L['confirm_reprint_details']));
+    check5("$lang loading title and confirm translation", isset($L['load_dialog_title'],$L['confirm_loading']));
 }
 echo "\n$pass passed, $fail failed\n";
 exit($fail ? 1 : 0);

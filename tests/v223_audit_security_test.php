@@ -21,7 +21,7 @@ function check(string $name, bool $ok): void
         $fail++;
     }
 }
-$read = static fn (string $p): string => (string)file_get_contents($root . '/' . $p);
+$read = static fn (string $p): string => (string)src_file($root . '/' . $p);
 if (!extension_loaded('pdo_sqlite')) {
     echo "SKIP v223_audit_security (pdo_sqlite not available)\n";
     exit(0);
@@ -97,7 +97,7 @@ check('bug 3: sidebar entry and breadcrumb use admin_settings_entry_route()', sr
 // TST-01: checked by request in tests/front_controller_behaviour_test.php (General Settings without admin.settings goes to the first allowed tab)
 $inline = [];
 foreach (array_merge(glob($root . '/app/views/*.php') ?: [], glob($root . '/app/views/partials/*.php') ?: [], [$root . '/app/core/render.php']) as $f) {
-    $code = (string)preg_replace('#/\*.*?\*/|<!--.*?-->#s', '', (string)file_get_contents($f));
+    $code = (string)preg_replace('#/\*.*?\*/|<!--.*?-->#s', '', (string)src_file($f));
     if (preg_match('/\sstyle="/', $code)) {
         $inline[] = basename($f);
     }

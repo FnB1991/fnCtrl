@@ -3,10 +3,10 @@
 declare(strict_types=1);
 require_once __DIR__ . '/_source_match.php';
 $root = dirname(__DIR__);
-$view = (string)file_get_contents($root.'/app/views/shipments.php');
-$core = (string)file_get_contents($root.'/app/core/shipments.php');
-$css = (string)file_get_contents($root.'/public/assets/app.css');
-$js = (string)file_get_contents($root.'/public/assets/shipments.js');
+$view = (string)src_file($root.'/app/views/shipments.php');
+$core = (string)src_file($root.'/app/core/shipments.php');
+$css = (string)src_file($root.'/public/assets/app.css');
+$js = (string)src_file($root.'/public/assets/shipments.js');
 $checks = [
  'page size 50' => src_has($view, '$perPage=50'),
  'query parameter preserved' => src_has($view, "'q'=>\$q"),
@@ -33,7 +33,7 @@ $checks['user permission table widths total 100'] = src_has($css, '.user-permiss
 
 $anchorMisses = [];
 foreach (glob($root.'/app/views/*.php') ?: [] as $file) {
-    $source = (string)file_get_contents($file);
+    $source = (string)src_file($file);
     if (preg_match_all('/<a\b[^>]*\bclass="([^"]*)"/', $source, $links, PREG_SET_ORDER)) {
         foreach ($links as $link) {
             $classes = $link[1];

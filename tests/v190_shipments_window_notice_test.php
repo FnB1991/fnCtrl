@@ -16,7 +16,7 @@ function check(string $name, bool $ok): void
     }
 }
 
-$view = file_get_contents("$root/app/views/shipments.php");
+$view = src_file("$root/app/views/shipments.php");
 
 check(
     'the day count is read dynamically from the reprint_search_days setting, not hardcoded',

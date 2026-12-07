@@ -14,7 +14,7 @@ function check(string $name, bool $ok): void
         $fail++;
     }
 }
-$read = fn (string $p) => (string)file_get_contents("$root/$p");
+$read = fn (string $p) => (string)src_file("$root/$p");
 $idx = $read('public/index.php');
 $render = $read('app/core/render.php');
 // M1
@@ -63,6 +63,6 @@ foreach (['en','pt','nl'] as $l) {
 $ci = $read('.github/workflows/ci.yml');
 check('CI installs PHPStan and requires it', src_has($ci, 'FN_REQUIRE_TOOLS: phpstan') && src_has($read('bin/run-tests.php'), "getenv('FN_REQUIRE_TOOLS')") && src_has($read('composer.json'), '"phpstan/phpstan": "2.3.7"'));
 $list = array_values(array_filter(array_map('trim', file("$root/tests/browser-tests.txt")), fn ($l) => $l !== '' && $l[0] !== '#'));
-check('every listed browser test exists and CI runs the list', $list !== [] && !array_filter($list, fn ($t) => !is_file("$root/tests/$t")) && src_has($ci,'done < tests/browser-tests.txt'));
-check('browser tests take CHROMIUM_PATH instead of a fixed /usr/bin/chromium',!array_filter($list,fn ($t) => src_has($read("tests/$t"),"executable_path='/usr/bin/chromium'")));
+check('every listed browser test exists and CI runs the list', $list !== [] && !array_filter($list, fn ($t) => !is_file("$root/tests/$t")) && src_has($ci, 'done < tests/browser-tests.txt'));
+check('browser tests take CHROMIUM_PATH instead of a fixed /usr/bin/chromium', !array_filter($list, fn ($t) => src_has($read("tests/$t"), "executable_path='/usr/bin/chromium'")));
 exit($fail ? 1 : 0);

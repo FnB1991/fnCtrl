@@ -17,7 +17,7 @@ function check(string $name, bool $ok): void
     }
 }
 
-$view = file_get_contents("$root/app/views/history.php");
+$view = src_file("$root/app/views/history.php");
 
 check(
     'partial mode (per-shipment dialog) keeps the simple LIMIT 1000, no pagination query',
@@ -62,10 +62,12 @@ check(
 
 // detail.php (shipment detail page) must be untouched by this change -- it is a separate, already-scoped
 // per-SH history read and was explicitly out of scope.
-$detail = @file_get_contents("$root/app/views/detail.php");
+$detail = @src_file("$root/app/views/detail.php");
 if ($detail !== false) {
-    check('detail.php was not modified to reference the new pagination variables',
-        !str_contains($detail,'historyPaginationParams'));
+    check(
+        'detail.php was not modified to reference the new pagination variables',
+        !str_contains($detail, 'historyPaginationParams')
+    );
 }
 
 exit($fail === 0 ? 0 : 1);

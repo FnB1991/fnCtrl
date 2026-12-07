@@ -24,7 +24,7 @@ foreach ($cases as $input => $expected) {
         $failed++;
     }
 }
-$customers = file_get_contents(dirname(__DIR__).'/app/views/customers.php');
+$customers = src_file(dirname(__DIR__).'/app/views/customers.php');
 $ok = src_has($customers, "normalize_address_commas(clean_spaces((string)(\$_POST['street']??'')))")
     && src_has($customers, "normalize_address_commas(clean_spaces((string)(\$x['street']??(\$before['street']??''))))")
     && src_has($customers, "normalize_address_commas(clean_spaces((string)(\$_POST['postcode_city']??'')))")

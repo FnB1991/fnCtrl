@@ -3,11 +3,11 @@
 declare(strict_types=1);
 require_once __DIR__ . '/_source_match.php';
 $root = dirname(__DIR__);
-$helpers = (string)file_get_contents($root . '/app/core/helpers.php');
-$users = (string)file_get_contents($root . '/app/views/users.php');
-$dialog = (string)file_get_contents($root . '/app/views/user-dialog.php');
-$settings = (string)file_get_contents($root . '/app/views/settings.php');
-$cli = (string)file_get_contents($root . '/bin/fncontrol-protect-user.php');
+$helpers = (string)src_file($root . '/app/core/helpers.php');
+$users = (string)src_file($root . '/app/views/users.php');
+$dialog = (string)src_file($root . '/app/views/user-dialog.php');
+$settings = (string)src_file($root . '/app/views/settings.php');
+$cli = (string)src_file($root . '/bin/fncontrol-protect-user.php');
 
 if (!function_exists('mb_strtolower')) {
     function mb_strtolower(string $value, ?string $encoding = null): string

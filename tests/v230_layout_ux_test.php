@@ -16,7 +16,7 @@ function check(string $name, bool $ok): void
         $fail++;
     }
 }
-$read = static fn (string $p): string => (string)file_get_contents($root . '/' . $p);
+$read = static fn (string $p): string => (string)src_file($root . '/' . $p);
 $css = $read('public/assets/app.css');
 $light = substr($css, 0, (int)src_pos($css, '/* 1.7.0 DM-2 dark theme: BEGIN.'));
 $js = $read('public/assets/app.js');

@@ -71,7 +71,7 @@ foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator($root . '/
     if ($f->getExtension() !== 'php' || str_ends_with($f->getPathname(), 'core/bootstrap.php')) {
         continue;
     }
-    if (src_has((string)file_get_contents($f->getPathname()), "DateTimeZone('Europe/Amsterdam')")) {
+    if (src_has((string)src_file($f->getPathname()), "DateTimeZone('Europe/Amsterdam')")) {
         $left[] = $f->getFilename();
     }
 }
@@ -81,14 +81,14 @@ check('V2 app_timezone follows the configured timezone', app_timezone()->getName
 date_default_timezone_set('Europe/Amsterdam');
 
 // V3: the lock is in save_shipment and the correction form posts both values
-$core = (string)file_get_contents($root . '/app/core/shipments.php');
+$core = (string)src_file($root . '/app/core/shipments.php');
 check('V3 save_shipment compares expected_rev and expected_change', src_has($core, "\$d['expected_rev']") && src_has($core, "\$d['expected_change']") && src_has($core, "err_correction_conflict"));
-$form = (string)file_get_contents($root . '/app/views/new.php');
+$form = (string)src_file($root . '/app/views/new.php');
 check('V3 correction form posts expected_rev and expected_change', src_has($form, 'name="expected_rev"') && src_has($form, 'name="expected_change"'));
 $msg = t('err_correction_conflict', ['user' => 'Ana', 'time' => '04-12-2026 10:00']);
 check('V3 conflict message names user and time', src_has($msg, 'Ana') && src_has($msg, '04-12-2026 10:00'));
 
 // V5: the Shipments filter only accepts real calendar dates
-$view = (string)file_get_contents($root . '/app/views/shipments.php');
+$view = (string)src_file($root . '/app/views/shipments.php');
 check('V5 shipments view validates dates with checkdate', src_has($view, 'checkdate(') && src_has($view, '$dateFrom=$validYmd($dateFrom)'));
 exit($fail ? 1 : 0);

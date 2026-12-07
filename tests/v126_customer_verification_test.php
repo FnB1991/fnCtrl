@@ -115,8 +115,8 @@ $GLOBALS['verify_setting'] = '0';
 $calls = [];
 $r = customer_verify_online(['company' => 'Example BV','street' => 'Road','postcode_city' => '5652 AC Eindhoven','country' => 'Netherlands','country_iso' => 'NL']);
 $checks['verification can be disabled without calling services'] = empty($r['available']) && count($calls) === 0;
-$view = (string)file_get_contents(dirname(__DIR__).'/app/views/customers.php');
-$ship = (string)file_get_contents(dirname(__DIR__).'/app/core/shipments.php');
+$view = (string)src_file(dirname(__DIR__).'/app/views/customers.php');
+$ship = (string)src_file(dirname(__DIR__).'/app/core/shipments.php');
 $checks['customer save remains non-blocking when service is unavailable'] = src_has($view, "if(customer_online_verification_enabled()&&empty(\$verification['available']))") /* v1.4.0-pl6: setting + licence module */ && src_has($ship, "db_column_exists('customers','verified_at')");
 $checks['recorded customer columns are guarded independently'] = src_has($view, "db_column_exists('customers','verified_at')") && src_has($view, "db_column_exists('customers','verified_source')");
 foreach ($checks as $label => $ok) {
@@ -125,4 +125,4 @@ foreach ($checks as $label => $ok) {
 @unlink($GLOBALS['FN_CUSTOMER_RATE_PATH']);
 @rmdir(dirname($GLOBALS['FN_CUSTOMER_RATE_PATH']));
 @rmdir($root);
-exit(in_array(false,$checks,true) ? 1 : 0);
+exit(in_array(false, $checks, true) ? 1 : 0);

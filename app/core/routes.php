@@ -59,3 +59,27 @@ function fn_route_aliases(): array
 {
     return ['view' => 'shipments'];
 }
+
+/**
+ * ARC-02: the files that serve a page route, in execution order. A POST runs the route's request setup
+ * (app/pages/<route>.php, when there is one) and its action (app/actions/<route>.php); every request then renders
+ * app/views/<route>.php (which loads its setup itself with require_once, so it is never run twice). An action that
+ * neither redirects nor exits falls through to the view in the same scope, as when the POST block sat in the view.
+ * @return list<string>
+ */
+function fn_page_files(string $route, string $method): array
+{
+    $app = dirname(__DIR__);
+    if (!preg_match('/^[a-z0-9-]+$/', $route) || !is_file($app . '/views/' . $route . '.php')) {
+        return [$app . '/views/not-found.php'];
+    }
+    $files = [];
+    if ($method === 'POST' && is_file($app . '/actions/' . $route . '.php')) {
+        if (is_file($app . '/pages/' . $route . '.php')) {
+            $files[] = $app . '/pages/' . $route . '.php';
+        }
+        $files[] = $app . '/actions/' . $route . '.php';
+    }
+    $files[] = $app . '/views/' . $route . '.php';
+    return $files;
+}

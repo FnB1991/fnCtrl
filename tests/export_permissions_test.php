@@ -30,7 +30,7 @@ foreach ($expected as $perm) {
 }
 $views = ['customers' => 'app/views/customers.php','carriers' => 'app/views/carriers.php','shipments' => 'app/views/shipments.php'];
 foreach ($views as $key => $file) {
-    $s = file_get_contents(dirname(__DIR__).'/'.$file);
+    $s = src_file(dirname(__DIR__).'/'.$file);
     $ok = src_has($s, "require_perm('".$key.".export')")
         && src_has($s, "can('".$key.".export')");
     echo ($ok ? 'PASS ' : 'FAIL ').$key." export route and button are permission-guarded\n";
@@ -38,7 +38,7 @@ foreach ($views as $key => $file) {
         $failed++;
     }
 }
-$m = file_get_contents(dirname(__DIR__).'/sql/migrations/017_export_permissions.sql');
+$m = src_file(dirname(__DIR__).'/sql/migrations/017_export_permissions.sql');
 $ok = src_count($m, 'SELECT `key`') === 3 && src_count($m, "WHERE `key` <> 'admin'") === 3;
 echo ($ok ? 'PASS ' : 'FAIL ')."migration 017 inserts deny rows for every non-admin role idempotently\n";
 if (!$ok) {

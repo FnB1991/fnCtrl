@@ -9,13 +9,13 @@ $assert = function ($ok, $m) use (&$fail) {
         $fail[] = $m;
     }
 };
-$ship = file_get_contents($root.'/app/core/shipments.php');
-$new = file_get_contents($root.'/app/views/new.php');
-$verify = file_get_contents($root.'/app/core/customer_verification.php');
-$render = file_get_contents($root.'/app/core/render.php');
-$login = file_get_contents($root.'/public/login.php');
-$css = file_get_contents($root.'/public/assets/app.css');
-$js = file_get_contents($root.'/public/assets/shipments.js');
+$ship = src_file($root.'/app/core/shipments.php');
+$new = src_file($root.'/app/views/new.php');
+$verify = src_file($root.'/app/core/customer_verification.php');
+$render = src_file($root.'/app/core/render.php');
+$login = src_file($root.'/public/login.php');
+$css = src_file($root.'/public/assets/app.css');
+$js = src_file($root.'/public/assets/shipments.js');
 $assert(src_has($ship, 'customer_insert_from_shipment') && src_has($ship, "created automatically by SH "), 'automatic customer creation/provenance missing');
 $assert(src_has($ship, 'Customer updated (correction of SH '), 'correction provenance update missing');
 $assert(src_has($ship, "SELECT COUNT(*) FROM shipments WHERE customer_id=? AND sh<>?"), 'shared customer protection missing');
@@ -31,13 +31,13 @@ foreach (['pointerleave','400','ArrowDown','ArrowUp','requestAnimationFrame(()=>
     $assert(src_has($js, $needle), 'shipment menu interaction missing '.$needle);
 }
 foreach (['en','pt','nl'] as $lang) {
-    $s = file_get_contents($root.'/lang/'.$lang.'.php');
+    $s = src_file($root.'/lang/'.$lang.'.php');
     $assert(src_has($s, 'skip_to_content'), 'skip link translation missing '.$lang);
     $assert(src_has($s, 'customer_auto_saved'), 'automatic customer confirmation missing '.$lang);
 }
-$manifest = json_decode(file_get_contents($root.'/public/site.webmanifest'), true);
+$manifest = json_decode(src_file($root.'/public/site.webmanifest'), true);
 $assert(($manifest['name'] ?? '') === 'fnCtrl', 'PWA name changed'); // 2.2.0: brand renamed from fnControl to fnCtrl
 if ($fail) {
-    fwrite(STDERR,"FAIL\n - ".implode("\n - ",$fail)."\n");
+    fwrite(STDERR, "FAIL\n - ".implode("\n - ", $fail)."\n");
     exit(1);
 }echo "PASS fnControl 1.2.6-pl3 contract\n";

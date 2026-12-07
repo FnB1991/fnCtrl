@@ -112,8 +112,8 @@ const DM1_PINNED = [
 ];
 
 $referencePath = $root . '/tests/fixtures/theme_gallery_reference.css';
-$reference = (string)file_get_contents($referencePath);
-$css = (string)file_get_contents($root . '/public/assets/app.css');
+$reference = (string)src_file($referencePath);
+$css = (string)src_file($root . '/public/assets/app.css');
 
 // 1.7.0 DM-2 (approved adjustment, Decision 3): the DM-2 dark-theme block is appended at the very end of app.css and
 // verified by v170_dm2_dark_theme_test.php. It runs from its BEGIN marker to the end of the file (no END marker:

@@ -14,7 +14,7 @@ function check(string $name, bool $ok): void
         $fail++;
     }
 }
-$read = fn (string $p) => (string)file_get_contents("$root/$p");
+$read = fn (string $p) => (string)src_file("$root/$p");
 
 // --- privacy page + translations ---
 $keys = ['privacy','privacy_title','privacy_intro','privacy_data_h','privacy_data_account','privacy_data_history','privacy_data_logins','privacy_data_business','privacy_purpose_h','privacy_purpose','privacy_cookies_h','privacy_cookies','privacy_services_h','privacy_services','privacy_rights_h','privacy_rights','privacy_back','totp_remember_hint','admin_2fa_required_label','admin_2fa_required_message','admin_2fa_cannot_disable','err_update_unsigned','err_update_signature_invalid','err_update_signature_key','err_update_signature_unavailable','update_signing_on','update_signing_off','admin_2fa_unavailable','totp_key_unavailable_login'];
@@ -77,5 +77,5 @@ check('logo upload no longer accepts SVG', !str_contains($settings, "'image/svg+
 check('logo upload checks the image really decodes', src_has($settings, 'getimagesize($f[\'tmp_name\'])'));
 
 // --- signed updates: moved to tests/v140pl6_update_signing_test.php (needs its own process: product.php keys) ---
-check('config.sample.php documents the optional update key',src_has($read('config.sample.php'),"'updates'"));
+check('config.sample.php documents the optional update key', src_has($read('config.sample.php'), "'updates'"));
 exit($fail === 0 ? 0 : 1);

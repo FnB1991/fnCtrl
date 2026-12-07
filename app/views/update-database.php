@@ -1,68 +1,15 @@
 <?php
+
 declare(strict_types=1);
-$u = require_perm('admin.database');
-/** @return array<mixed> */
-function migration_diagnosis_snapshot(): array
-{
-    $pdo = db();
-    $tables = pdo_query($pdo, 'SHOW TABLES')->fetchAll(PDO::FETCH_COLUMN);
-    $details = [];
-    foreach ($tables as $table) {
-        $safe = str_replace('`', '``', (string)$table);
-        $details[(string)$table] = pdo_query($pdo, 'SHOW COLUMNS FROM `'.$safe.'`')->fetchAll(PDO::FETCH_COLUMN);
-    } $applied = [];
-    if (in_array('schema_migrations', $tables, true)) {
-        $applied = pdo_query($pdo, 'SELECT version FROM schema_migrations ORDER BY version')->fetchAll(PDO::FETCH_COLUMN);
-    }return ['tables' => $details,'applied' => $applied,'captured_at' => date('Y-m-d H:i:s')];
-}
-$error = '';
-$backup = (string)($_GET['backup'] ?? '');
-$migrationErrorFile = dirname(__DIR__, 2).'/storage/migrations/last-error.json';
-try {
-    $current = migration_diagnosis_snapshot();
-    $done = $current['applied'];
-    $pending = [];
-    foreach (migration_files() as $f) {
-        if (!in_array(basename($f), $done, true)) {
-            $pending[] = basename($f);
-        }
-    }if ($pending && is_file($migrationErrorFile)) {
-        $lastError = json_decode((string)file_get_contents($migrationErrorFile), true);
-        $error = (string)($lastError['message'] ?? '');
-    } elseif (!$pending && is_file($migrationErrorFile)) {
-        @unlink($migrationErrorFile);
-    }
-} catch (Throwable $e) {
-    $error = $e->getMessage();
-    $current = ['tables' => [],'applied' => [],'captured_at' => date('Y-m-d H:i:s')];
-    $pending = [];
-}
-if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    csrf_check();
-    try {
-        $action = (string)($_POST['action'] ?? '');
-        if ($action === 'backup') {
-            $backup = migration_backup();
-            flash('ok', t('database_backup_created', ['file' => $backup]));
-        } elseif ($action === 'migrate') {
-            if (($_POST['confirm'] ?? '') !== 'yes' || ($_POST['understand'] ?? '') !== '1') {
-                throw new RuntimeException(t('err_confirm_migration'));
-            }$backup = migration_backup();
-            $ran = run_pending_migrations();
-            if (is_file($migrationErrorFile)) {
-                @unlink($migrationErrorFile);
-            }flash('ok', t('database_migrations_done', ['backup' => $backup,'migrations' => $ran ? implode(', ', $ran) : t('none_pending')]));
-        }redirect(app_url('update-database', $backup !== '' ? ['backup' => $backup] : []));
-    } catch (Throwable $e) {
-        $error = $e->getMessage();
-        if (($_POST['action'] ?? '') === 'migrate') {
-            $dir = dirname($migrationErrorFile);
-            if (!is_dir($dir)) {
-                @mkdir($dir, 0750, true);
-            }@file_put_contents($migrationErrorFile, json_encode(['at' => date('c'),'message' => $error], JSON_UNESCAPED_SLASHES), LOCK_EX);
-        }
-    }
-}
+
+require_once dirname(__DIR__) . '/pages/update-database.php';
+/**
+ * Set up by app/pages/update-database.php (shared request setup, same scope):
+ * @var string $backup
+ * @var array<mixed> $current
+ * @var string $error
+ * @var list<string> $pending
+ */
 page_header(t('admin_database'));
 admin_fnctrl_tabs('update-database');
 $dbName = (string)($GLOBALS['CONFIG']['db']['name'] ?? '');

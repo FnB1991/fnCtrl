@@ -20,7 +20,7 @@ function check(string $name, bool $ok): void
     }
 }
 
-$dash = (string)file_get_contents("$root/app/views/dashboard.php");
+$dash = (string)src_file("$root/app/views/dashboard.php");
 
 // --- The Fase 3 panel and its gating are gone -------------------------------------------------------
 check('dashboard.php: $showAnalytics gate is gone', !str_contains($dash, '$showAnalytics'));
@@ -38,7 +38,7 @@ check('dashboard.php: Top customers/carriers rankings (pre-existing, not a Fase 
 check('dashboard.php: Recent shipments (pre-existing, not a Fase 3 addition) is still shown', src_has($dash, 'class="card dashboard-recent"'));
 
 // --- The Analytics page itself is untouched by this change -------------------------------------------
-$reportsView = (string)file_get_contents("$root/app/views/reports.php");
+$reportsView = (string)src_file("$root/app/views/reports.php");
 check('app/views/reports.php: still exists and still renders the full Analytics page', src_has($reportsView, 'report_filters_normalize') && src_has($reportsView, 'report_compare'));
 
 echo $fail === 0 ? "\nRESULT: ALL OK\n" : "\nRESULT: FAILED ($fail)\n";

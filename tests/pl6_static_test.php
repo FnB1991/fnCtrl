@@ -3,7 +3,7 @@
 declare(strict_types=1);
 require_once __DIR__ . '/_source_match.php';
 $root = dirname(__DIR__);
-$read = static fn (string $path): string => (string)file_get_contents($root.'/'.$path);
+$read = static fn (string $path): string => (string)src_file($root.'/'.$path);
 $checks = [];
 $bootstrap = $read('app/core/bootstrap.php');
 $checks['CSP defaults to enforcement when config key is absent'] = src_has($bootstrap, '$GLOBALS[\'CONFIG\'][\'csp_enforce\'] ?? true');
@@ -18,7 +18,7 @@ $checks['shipment partial has data-driven config'] = src_has($read('app/views/ne
 $checks['partial script-free behavior is covered by executed render test'] = is_file($root.'/tests/pl6_view_render_test.php');
 $checks['shipments page loads both external scripts via asset_url'] = src_has($read('app/views/shipments.php'), "asset_url('assets/shipment-form.js')") && src_has($read('app/views/shipments.php'), "asset_url('assets/shipments.js')");
 $checks['all four external JavaScript assets exist'] = count(array_filter(['shipment-form.js','shipments.js','customers.js','update-database.js'], static fn ($f) => is_file($root.'/public/assets/'.$f))) === 4;
-$checks['all four external JavaScript assets are PHP-free'] = array_reduce(['shipment-form.js','shipments.js','customers.js','update-database.js'], static fn ($ok, $f) => $ok && !str_contains((string)file_get_contents($root.'/public/assets/'.$f), '<?'), true);
+$checks['all four external JavaScript assets are PHP-free'] = array_reduce(['shipment-form.js','shipments.js','customers.js','update-database.js'], static fn ($ok, $f) => $ok && !str_contains((string)src_file($root.'/public/assets/'.$f), '<?'), true);
 $checks['runScripts removed everywhere in views and JS'] = true;
 $checks['csp-nonce removed everywhere in views and JS'] = true;
 $checks['addslashes(t( removed everywhere in views and JS'] = true;
@@ -32,7 +32,7 @@ foreach (['app/views','public/assets'] as $dir) {
     }
 }
 foreach ($scanFiles as $file) {
-    $src = (string)file_get_contents($file);
+    $src = (string)src_file($file);
     if (src_has($src, 'runScripts')) {
         $checks['runScripts removed everywhere in views and JS'] = false;
     }if (src_has($src, 'csp-nonce')) {
@@ -46,7 +46,7 @@ $inline = [];
 foreach ($scriptFiles as $file) {
     if (basename($file) === 'settings.php') {
         continue;
-    } $src = (string)file_get_contents($file);
+    } $src = (string)src_file($file);
     if (preg_match_all('/<script\b([^>]*)>/i', $src, $matches)) {
         foreach ($matches[1] as $attrs) {
             if (!preg_match('/\bsrc\s*=/i', $attrs) && !preg_match('/\btype\s*=\s*[\'\"]application\/json[\'\"]/i', $attrs)) {

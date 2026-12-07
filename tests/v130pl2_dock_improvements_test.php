@@ -14,7 +14,7 @@ function check(string $name, bool $ok): void
         $fail++;
     }
 }
-$read = fn (string $p) => (string)file_get_contents("$root/$p");
+$read = fn (string $p) => (string)src_file("$root/$p");
 $form = $read('public/assets/shipment-form.js');
 $new = $read('app/views/new.php');
 // 1. references
@@ -59,6 +59,6 @@ check('online verification shows a coloured status (available / paused / unavail
 foreach (['en','pt','nl'] as $l) {
     $L = require "$root/lang/$l.php";
     $miss = array_filter(['reference_n','create_cmr','save_and_print','print_docs_title','print_docs_loading','print_docs_done','print_docs_error','print_docs_open_pdf','verification_online_label','status_available','status_unavailable','status_paused','customer_merge_keep','customer_merge_keep_hint'], fn ($k) => empty($L[$k]));
-    check("$l has all pl2 texts",!$miss);
+    check("$l has all pl2 texts", !$miss);
 }
 exit($fail === 0 ? 0 : 1);

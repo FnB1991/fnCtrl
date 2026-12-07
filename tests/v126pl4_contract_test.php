@@ -9,14 +9,14 @@ $assert = static function (bool $ok, string $message) use (&$fail): void {
         $fail[] = $message;
     }
 };
-$css = file_get_contents($root.'/public/assets/app.css');
-$js = file_get_contents($root.'/public/assets/shipments.js');
-$render = file_get_contents($root.'/app/core/render.php');
-$customers = file_get_contents($root.'/app/views/customers.php');
-$new = file_get_contents($root.'/app/views/new.php');
-$ship = file_get_contents($root.'/app/core/shipments.php');
-$helpers = file_get_contents($root.'/app/core/helpers.php');
-$verify = file_get_contents($root.'/app/core/customer_verification.php');
+$css = src_file($root.'/public/assets/app.css');
+$js = src_file($root.'/public/assets/shipments.js');
+$render = src_file($root.'/app/core/render.php');
+$customers = src_file($root.'/app/views/customers.php');
+$new = src_file($root.'/app/views/new.php');
+$ship = src_file($root.'/app/core/shipments.php');
+$helpers = src_file($root.'/app/core/helpers.php');
+$verify = src_file($root.'/app/core/customer_verification.php');
 $assert(src_has($css, '.shipment-more-menu{visibility:hidden}') && src_has($css, '.shipment-more-menu.is-positioned{visibility:visible}'), 'portal menu visibility gate missing');
 $assert(src_has($js, "panel.classList.remove('is-positioned')") && src_has($js, "panel.classList.add('is-positioned')"), 'portal menu is not hidden until positioned');
 $assert(src_has($js, "event.preventDefault();if(details.open)closeShipmentMenu(details);else openShipmentMenu(details)"), 'summary click does not position before opening');
@@ -29,11 +29,11 @@ $assert(src_has($css, 'grid-template-columns:repeat(3,44px)') && src_has($css, '
 $assert(src_has($helpers, '$expiredLogin') && src_has($helpers, '!$expiredLogin'), 'expired login URL can override persisted language');
 $assert(!str_contains($verify, "customer_verify_no_result'); customer_verification_log_failure('OSM')"), 'valid no-result OSM response is logged as technical failure');
 foreach (['en','pt','nl'] as $lang) {
-    $s = file_get_contents($root.'/lang/'.$lang.'.php');
+    $s = src_file($root.'/lang/'.$lang.'.php');
     $assert(src_has($s, "'customer_vat_optional'"), 'VAT translation missing '.$lang);
     $assert(src_has($s, "'responsible_user'"), 'responsible user translation missing '.$lang);
 }
 if ($fail) {
-    fwrite(STDERR,"FAIL\n - ".implode("\n - ",$fail)."\n");
+    fwrite(STDERR, "FAIL\n - ".implode("\n - ", $fail)."\n");
     exit(1);
 }echo "PASS fnControl 1.2.6-pl4 contract\n";

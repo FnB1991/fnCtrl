@@ -1,6 +1,7 @@
 <?php
 
 declare(strict_types=1);
+require_once __DIR__ . '/_source_match.php';
 $root = dirname(__DIR__);
 $targets = [];
 foreach (glob($root.'/app/views/*.php') ?: [] as $f) {
@@ -15,7 +16,7 @@ $allowlist = [];
 foreach ($targets as $f) {
     if (isset($allowlist[$f])) {
         continue;
-    }$s = (string)file_get_contents($f);
+    }$s = (string)src_file($f);
     if (preg_match('/(?:^|\s)on[a-z]+\s*=|javascript\s*:/i', $s)) {
         $bad[] = str_replace($root.'/', '', $f);
     }

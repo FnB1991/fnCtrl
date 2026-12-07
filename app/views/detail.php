@@ -1,24 +1,13 @@
 <?php
+
 declare(strict_types=1);
-$u = require_perm('shipments.view');
-if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    csrf_check();
-    $postSh = (string)($_POST['sh'] ?? '');
-    try {
-        if (($_POST['action'] ?? '') === 'loaded') {
-            require_perm('loading.confirm');
-            mark_loaded($postSh, $_POST);
-        } elseif (($_POST['action'] ?? '') === 'cancel') {
-            require_perm('shipments.cancel');
-            cancel_shipment($postSh, (string)($_POST['reason'] ?? ''));
-        } elseif (($_POST['action'] ?? '') === 'revert') {
-            require_perm('loading.confirm');
-            revert_loaded($postSh, (string)($_POST['reason'] ?? ''));
-        }flash('ok', t('action_completed'));
-    } catch (Throwable $e) {
-        flash('error', user_error_message($e, 'detail'));
-    }redirect(app_url('detail', ['sh' => $postSh]));
-}$sh = (string)($_GET['sh'] ?? '');
+
+require_once dirname(__DIR__) . '/pages/detail.php';
+/**
+ * Set up by app/pages/detail.php (shared request setup, same scope):
+ * @var array<mixed> $u
+ */
+$sh = (string)($_GET['sh'] ?? '');
 $s = get_shipment($sh);
 if (!$s) {
     flash('error', t('shipment_not_found'));

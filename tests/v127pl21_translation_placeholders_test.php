@@ -27,7 +27,7 @@ foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator($root.'/ap
 }
 $problems = [];
 foreach ($files as $file) {
-    $tok = token_get_all((string)file_get_contents($file));
+    $tok = token_get_all((string)src_file($file));
     $n = count($tok);
     for ($i = 0;$i < $n;$i++) {
         if (!is_array($tok[$i]) || $tok[$i][0] !== T_STRING || $tok[$i][1] !== 't') {
@@ -96,7 +96,7 @@ foreach ($files as $file) {
 }
 check("scanned $checked t() calls with arguments", $checked > 20);
 check('no translation placeholder is left unfilled'.($problems ? ': '.implode(' | ', array_slice($problems, 0, 6)) : ''), !$problems);
-$detail = (string)file_get_contents("$root/app/views/detail.php");
+$detail = (string)src_file("$root/app/views/detail.php");
 // v1.3.0-pl3: the "Mark loaded" form on the shipment page became the Start link; only the cancel confirmation remains.
 check('shipment page confirmation passes sh/customer/pallets by name', src_count($detail, "['sh'=>\$sh,'customer'=>(string)\$s['company'],'pallets'=>(string)\$s['pallets']]") === 1);
 exit($fail ? 1 : 0);

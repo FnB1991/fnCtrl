@@ -4,7 +4,7 @@ declare(strict_types=1);
 require_once __DIR__ . '/_source_match.php';
 // PL6 regression coverage for security controls introduced in PL5 and refined in PL6.
 $root = dirname(__DIR__);
-$read = static fn (string $p): string => (string)file_get_contents($root.'/'.$p);
+$read = static fn (string $p): string => (string)src_file($root.'/'.$p);
 $checks = [];
 $bootstrap = $read('app/core/bootstrap.php');
 $checks['CSP nonce helper remains compatible'] = src_has($bootstrap, "base64_encode(random_bytes(16))") && src_has($bootstrap, 'function csp_nonce()');
@@ -19,7 +19,7 @@ $checks['session cookie Secure, HttpOnly, SameSite=Lax, path=/'] = src_has($boot
 foreach (['app/views/customers.php' => 'customers.js','app/views/new.php' => 'shipment-form.js','app/views/shipments.php' => 'shipments.js','app/views/update-database.php' => 'update-database.js'] as $view => $asset) {
     $checks['external script loaded by '.$view] = src_has($read($view), "assets/{$asset}");
 }
-$checks['no runScripts or nonce meta in views'] = !str_contains(implode('', array_map(static fn ($f) => (string)file_get_contents($f), glob($root.'/app/views/*.php') ?: [])), 'runScripts') && !str_contains($read('app/core/render.php'), 'csp-nonce') && !str_contains($read('public/login.php'), 'csp-nonce');
+$checks['no runScripts or nonce meta in views'] = !str_contains(implode('', array_map(static fn ($f) => (string)src_file($f), glob($root.'/app/views/*.php') ?: [])), 'runScripts') && !str_contains($read('app/core/render.php'), 'csp-nonce') && !str_contains($read('public/login.php'), 'csp-nonce');
 // TST-01: login-attempt retention (30 days) is checked by behaviour in tests/v127pl22_security_integration_test.php (privacy_housekeeping deletes 30-day-old attempts)
 $css = $read('public/assets/app.css');// v1.4.0-pl3: three self-hosted Inter faces (variable up to 400, static Medium 500-700, Black 800-900); fonts never come from an external host
 preg_match_all('/@font-face\{[^}]*\}/', $css, $ff);

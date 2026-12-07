@@ -274,3 +274,27 @@ function src_code_regex(string $code, string $delimiter = '/'): string
     }
     return $out;
 }
+
+/**
+ * ARC-02: a page's code is split into app/pages/<route>.php (setup), app/actions/<route>.php (POST handling) and
+ * app/views/<route>.php (rendering). Reading a view through src_file() returns those three in execution order, so a
+ * check about "the page" still sees all of its code. Any other path is read as is (false when missing).
+ */
+function src_file(string $path): string|false
+{
+    if (!preg_match('#^(.*)/app/views/([A-Za-z0-9_-]+)\.php$#', str_replace('\\', '/', $path), $m)) {
+        return @file_get_contents($path);
+    }
+    $view = @file_get_contents($path);
+    if ($view === false) {
+        return false;
+    }
+    $out = '';
+    foreach (['pages', 'actions'] as $part) {
+        $f = $m[1] . '/app/' . $part . '/' . $m[2] . '.php';
+        if (is_file($f)) {
+            $out .= (string)file_get_contents($f) . "\n";
+        }
+    }
+    return $out . $view;
+}

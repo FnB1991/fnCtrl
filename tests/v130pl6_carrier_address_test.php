@@ -39,7 +39,7 @@ check('carrier without address: empty lines (only the name prints)', cmr_carrier
 check('unknown or not yet defined carrier: empty, no error', cmr_carrier_address_fields('Other') === ['carrier_str' => '','carrier_city' => '','carrier_cty' => ''] && cmr_carrier_address_fields('') === ['carrier_str' => '','carrier_city' => '','carrier_cty' => '']);
 $GLOBALS['hasCols'] = false;
 check('before the migration runs: empty, no SQL error', cmr_carrier_address_fields('DSV') === ['carrier_str' => '','carrier_city' => '','carrier_cty' => '']);
-$read = fn (string $p) => (string)file_get_contents("$root/$p");
+$read = fn (string $p) => (string)src_file("$root/$p");
 $mig = $read('sql/migrations/022_carrier_address.sql');
 check('migration is idempotent and the columns are NOT required (default empty)', src_count($mig, 'ADD COLUMN IF NOT EXISTS') === 3 && src_count($mig, "NOT NULL DEFAULT ''") === 3);
 check('fresh installs get the columns too', src_has($read('sql/schema.sql'), "street VARCHAR(150) NOT NULL DEFAULT '', postcode_city VARCHAR(150) NOT NULL DEFAULT '', country VARCHAR(80) NOT NULL DEFAULT ''"));
@@ -58,6 +58,6 @@ check('CMR PDF and New CMR preview use the address', src_has($read('app/core/doc
 foreach (['en','pt','nl'] as $l) {
     $L = require "$root/lang/$l.php";
     $miss = array_filter(['carrier_street','carrier_postcode_city','carrier_country','optional','carrier_address_hint','err_carrier_name_required'], fn ($k) => empty($L[$k]));
-    check("$l has the carrier address texts",!$miss);
+    check("$l has the carrier address texts", !$miss);
 }
 exit($fail === 0 ? 0 : 1);

@@ -3,15 +3,15 @@
 declare(strict_types=1);
 require_once __DIR__ . '/_source_match.php';
 $root = dirname(__DIR__);
-$loading = file_get_contents($root.'/app/views/loading.php');
-$index = file_get_contents($root.'/public/index.php');
-$users = file_get_contents($root.'/app/views/users.php');
-$userDialog = file_get_contents($root.'/app/views/user-dialog.php');
-$adminUsersJs = file_get_contents($root.'/public/assets/admin-users.js');
-$dashboard = file_get_contents($root.'/app/views/dashboard.php');
-$css = file_get_contents($root.'/public/assets/app.css');
-$js = file_get_contents($root.'/public/assets/app.js');
-$render = file_get_contents($root.'/app/core/render.php');
+$loading = src_file($root.'/app/views/loading.php');
+$index = src_file($root.'/public/index.php');
+$users = src_file($root.'/app/views/users.php');
+$userDialog = src_file($root.'/app/views/user-dialog.php');
+$adminUsersJs = src_file($root.'/public/assets/admin-users.js');
+$dashboard = src_file($root.'/app/views/dashboard.php');
+$css = src_file($root.'/public/assets/app.css');
+$js = src_file($root.'/public/assets/app.js');
+$render = src_file($root.'/app/core/render.php');
 $checks = [
  'loading table has six requested headers' => src_has($loading, "<th>SH</th>") && src_has($loading, "t('th_customer')") && src_has($loading, "<th>CRN</th>") && src_has($loading, "t('th_pallets')") && src_has($loading, "t('qty')") && src_has($loading, "t('loading_carrier')"),
  'loading list has no row forms' => !str_contains(substr($loading, src_pos($loading, 'foreach($rows as $r)'), src_pos($loading, '<?php endforeach;?>') - src_pos($loading, 'foreach($rows as $r)')), '<form'),
@@ -30,7 +30,7 @@ $checks = [
  'dashboard integer Y ticks' => src_has($dashboard, '$step=(int)ceil(max(1,$max)/4);$top=$step*4') && src_has($dashboard, '$v<=$top;$v+=$step'),
  'mobile form font size is 16px' => src_has($css, '@media(max-width:899px){input,select,textarea{font-size:16px}}') && src_has($css, '.global-search input,.searchbar .search-field input{font-size:16px}'),
  'live refresh labels use translated Qty and Carrier' => src_has($render, "t('qty')") && src_has($render, "t('loading_carrier')"),
- 'dashboard carrier ranking uses actual loaded carrier' => src_has(file_get_contents($root.'/app/views/dashboard.php'), "WHEN loading_status='Loaded' THEN NULLIF(TRIM(loaded_carrier),'') ELSE NULLIF(TRIM(planned_carrier),'')"),
+ 'dashboard carrier ranking uses actual loaded carrier' => src_has(src_file($root.'/app/views/dashboard.php'), "WHEN loading_status='Loaded' THEN NULLIF(TRIM(loaded_carrier),'') ELSE NULLIF(TRIM(planned_carrier),'')"),
 ];
 $failed = [];
 foreach ($checks as $name => $ok) {

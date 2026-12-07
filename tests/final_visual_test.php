@@ -3,16 +3,16 @@
 declare(strict_types=1);
 require_once __DIR__ . '/_source_match.php';
 $root = dirname(__DIR__);
-$css = file_get_contents($root.'/public/assets/app.css');
-$render = file_get_contents($root.'/app/core/render.php');
-$ship = file_get_contents($root.'/app/views/shipments.php');
-$dashboard = file_get_contents($root.'/app/views/dashboard.php');
-$new = file_get_contents($root.'/app/views/new.php');
-$formJs = file_get_contents($root.'/public/assets/shipment-form.js');
-$customers = file_get_contents($root.'/app/views/customers.php');
-$carriers = file_get_contents($root.'/app/views/carriers.php');
-$login = file_get_contents($root.'/public/login.php');
-$js = file_get_contents($root.'/public/assets/app.js');
+$css = src_file($root.'/public/assets/app.css');
+$render = src_file($root.'/app/core/render.php');
+$ship = src_file($root.'/app/views/shipments.php');
+$dashboard = src_file($root.'/app/views/dashboard.php');
+$new = src_file($root.'/app/views/new.php');
+$formJs = src_file($root.'/public/assets/shipment-form.js');
+$customers = src_file($root.'/app/views/customers.php');
+$carriers = src_file($root.'/app/views/carriers.php');
+$login = src_file($root.'/public/login.php');
+$js = src_file($root.'/public/assets/app.js');
 $checks = [];
 $check = static function (string $name, bool $ok) use (&$checks): void {
     $checks[$name] = $ok;
@@ -37,7 +37,7 @@ $check('mobile More sheet includes language, password and final logout', src_has
 $check('mobile touch targets and equal five-column grid exist', src_has($css, 'grid-template-columns:repeat(5,minmax(0,1fr))') && src_has($css, 'a.btn,button,summary,.table-link{min-height:44px}'));
 $check('login centered with full-width primary and password visibility control', src_has($login, 'body class="login"') && src_has($login, 'toggle-password') && src_has($js, 'password.type=visible?\'text\':\'password\'') && src_has($css, 'body.login .loginbox form>button{width:100%'));
 $check('login language links use a vertical separator and 44px targets', src_has($css, "body.login .login-langs a+a:before{content:'|'") && src_has($css, 'body.login .login-langs a{display:inline-flex'));
-$check('no new database migrations or business endpoints',!is_dir($root.'/sql/migrations/013_visual_finish') && !str_contains($ship,'ALTER TABLE') && !str_contains($dashboard,'UPDATE shipments'));
-$failed = array_keys($checks,false);
+$check('no new database migrations or business endpoints', !is_dir($root.'/sql/migrations/013_visual_finish') && !str_contains($ship, 'ALTER TABLE') && !str_contains($dashboard, 'UPDATE shipments'));
+$failed = array_keys($checks, false);
 echo "\n".count($checks)." visual static checks, ".count($failed)." failures.\n";
 exit($failed ? 1 : 0);

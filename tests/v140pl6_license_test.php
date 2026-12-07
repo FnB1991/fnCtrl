@@ -151,30 +151,30 @@ check('web request WITHOUT a Host header is never taken for the canonical domain
 check('the mismatch marker can never be a licence domain (a licence listing it is invalid)', !preg_match(FN_LICENSE_DOMAIN_RE, FN_LICENSE_HOST_MISMATCH) && license_verify_text($make(['domains' => [FN_LICENSE_HOST_MISMATCH]] + $base), $keys, $code, FN_LICENSE_HOST_MISMATCH)['error'] === 'license_err_format' && license_verify_text($make(['domains' => ['host-mismatch.invalid', 'bad domain']] + $base), $keys, $code, null)['error'] === 'license_err_format');
 check('a malformed Host header is a mismatch too; port and case are ignored', license_resolve_host('', 'evil host/../') === FN_LICENSE_HOST_MISMATCH && license_resolve_host('https://cmr.example.test', 'CMR.example.test:8443') === 'cmr.example.test');
 check('without a base URL a web request is never a licensed domain, even with the right Host (no trust in the header)', license_resolve_host('', 'cmr.example.test') === FN_LICENSE_HOST_MISMATCH && license_verify_text($make($base), $keys, $code, license_resolve_host('', 'cmr.example.test'))['error'] === 'license_err_domain');
-$licSrc = (string)file_get_contents("$root/app/core/license.php");
+$licSrc = (string)src_file("$root/app/core/license.php");
 check('a licence cannot be installed before the base URL is set (clear message)', src_has($licSrc, "if (!license_base_url_configured()) return 'license_err_base_url';") && src_pos($licSrc, "license_err_base_url") < src_pos($licSrc, 'save_setting(\'license_text\''));
 check('CLI uses the base URL; without one the domain cannot be told', license_resolve_host('https://cmr.example.test/sub', null) === 'cmr.example.test' && license_resolve_host('', null) === null);
 
 // wiring
-$auth = (string)file_get_contents("$root/app/core/auth.php");
+$auth = (string)src_file("$root/app/core/auth.php");
 check('can(): the licence is checked before the admin shortcut (admins are limited too)', src_pos($auth, 'license_perm_allowed($perm)') !== false && src_pos($auth, 'license_perm_allowed($perm)') < src_pos($auth, "if(\$u['role']==='admin')return true;", src_pos($auth, 'function can(')));
-$licCode = (string)file_get_contents("$root/app/core/license.php");
-$prod = (string)file_get_contents("$root/app/core/product.php");
+$licCode = (string)src_file("$root/app/core/license.php");
+$prod = (string)src_file("$root/app/core/product.php");
 check('licence keys come only from product.php (no config.php or setting can add one)', !str_contains($licCode, "CONFIG']['license") && src_has($licCode, 'product_license_public_keys()') && !str_contains($prod, "function_exists('product_license_public_keys')") && !str_contains($prod, "function_exists('product_update_public_keys')"));
 require_once "$root/app/core/product.php";
 $validKeys = static fn (array $ks): bool => $ks !== [] && array_filter($ks, static fn ($k): bool => strlen((string)base64_decode((string)$k, true)) !== SODIUM_CRYPTO_SIGN_PUBLICKEYBYTES) === [];
 check('the author public keys are set and are valid Ed25519 keys (licences + signed updates active)', $validKeys(product_license_public_keys()) && $validKeys(product_update_public_keys()) && array_keys(product_license_public_keys()) === ['L1'] && array_keys(product_update_public_keys()) === ['U1']);
-$users = (string)file_get_contents("$root/app/views/users.php");
+$users = (string)src_file("$root/app/views/users.php");
 check('users: creation and reactivation take a licence seat', src_has($users, 'license_with_user_slot($pdo,') && src_has($users, 'if($active===0&&$newActive===1)license_assert_user_slot($pdo);'));
-$ep = (string)file_get_contents(dirname(__DIR__).'/app/core/endpoints.php');
+$ep = (string)src_file(dirname(__DIR__).'/app/core/endpoints.php');
 check('label print events and bulk verification are blocked without their module (endpoints.php)', src_has($ep, '($kind === \'labels\' && !license_feature(\'labels\'))') && src_has($ep, "if (!license_feature('verification')) { require_login(); license_module_denied('verification'); }")); // refused by request: tests/front_controller_behaviour_test.php
 check('users: reactivation is counted and saved under the same seat lock', src_has($users, "\$seatLock=\$id!==(int)\$me['id']&&isset(\$_POST['active']);if(\$seatLock)license_user_lock(\$pdo);") && src_has($users, '}finally{if($seatLock)license_user_unlock($pdo);}'));
-$cq = (string)file_get_contents("$root/app/core/customer_quality.php");
-$cli = (string)file_get_contents("$root/bin/fncontrol-verify-customers.php");
+$cq = (string)src_file("$root/app/core/customer_quality.php");
+$cli = (string)src_file("$root/bin/fncontrol-verify-customers.php");
 check('read-only: bulk verification writes nothing (batch function and CLI)', src_has($cq, "if(!\$dryRun&&(!license_writable()||!license_feature('verification')))return") && src_has($cli, "if(!\$dry&&(!license_feature('verification')||!license_writable()))")); // web route by request: tests/front_controller_behaviour_test.php
-$upd = (string)file_get_contents("$root/app/core/system_updates.php");
+$upd = (string)src_file("$root/app/core/system_updates.php");
 check('updates: fixed author keys win over config.php; any fixed key = signature required', src_has($upd, "\$list=\$fixed!==[]?array_values(\$fixed):[];") && src_has($upd, "if(\$list===[]){\$b64=trim((string)(\$GLOBALS['CONFIG']['updates']['public_key']??''));"));
-$totp = (string)file_get_contents("$root/app/core/totp.php");
+$totp = (string)src_file("$root/app/core/totp.php");
 check('2FA: a missing key is never replaced silently while 2FA secrets exist', src_has($totp, "if(!is_file(\$path) && totp_secrets_exist()) {") && src_pos($totp, 'totp_secrets_exist()) {') < src_pos($totp, "\$fp=@fopen(\$path,'x+b')"));
 $missing = [];
 foreach (['en', 'pt', 'nl'] as $l) {

@@ -47,7 +47,7 @@ try {
     $r = 'refused';
 }
 check('cancel refused for a shipment already loaded (nothing changed)', $r === 'refused' && $pdo->query("SELECT scanned_at FROM pallets WHERE sh='B'")->fetchColumn() !== null);
-$read = fn (string $p) => (string)file_get_contents("$root/$p");
+$read = fn (string $p) => (string)src_file("$root/$p");
 $loading = $read('app/views/loading.php');
 $app = $read('public/assets/app.js');
 $view = $read('app/views/loading-scan.php');
@@ -80,7 +80,7 @@ check('PHPStan config keeps library classes discoverable and loads the QR consta
 foreach (['en','pt','nl'] as $l) {
     $L = require "$root/lang/$l.php";
     check("$l: logo help no longer mentions SVG", !str_contains($L['upload_logo_help'], 'SVG') && !str_contains($L['system_upload_help'], 'SVG'));
-    $miss = array_filter(['loading_start','scan_looking','scan_confirm_incomplete','scan_cancel','scan_cancel_title','scan_cancel_text','scan_cancel_keep','scan_cancel_confirm','scan_confirm_required'],fn ($k) => empty($L[$k]));
-    check("$l has the pl3 texts",!$miss);
+    $miss = array_filter(['loading_start','scan_looking','scan_confirm_incomplete','scan_cancel','scan_cancel_title','scan_cancel_text','scan_cancel_keep','scan_cancel_confirm','scan_confirm_required'], fn ($k) => empty($L[$k]));
+    check("$l has the pl3 texts", !$miss);
 }
 exit($fail === 0 ? 0 : 1);

@@ -13,7 +13,7 @@ function check(string $name, bool $ok): void
         $fail++;
     }
 }
-$read = fn (string $p) => (string)file_get_contents("$root/$p");
+$read = fn (string $p) => (string)src_file("$root/$p");
 $new = $read('app/views/new.php');
 $index = $read('public/index.php');
 $form = $read('public/assets/shipment-form.js');
@@ -42,5 +42,5 @@ check('PT texts are not the old upper-case or duplicated forms', $pt['label_prev
 check('customer review has no own menu entry', !str_contains($render, "customers-review"));
 check('Customers page links to the review with the open count', src_has($read('app/views/customers.php'), "app_url('customers-review')") && src_has($read('app/views/customers.php'), "t('customer_review_open_count'"));
 check('spacing tokens and button heights 36/44', src_has($css, '--space-4:16px') && src_has($css, '--btn-h:36px') && src_has($css, '--btn-h-touch:44px'));
-check('tablet shows 2 columns on the dashboard',src_has($css,'@media(min-width:600px) and (max-width:899px){.dashboard-rankings{grid-template-columns:repeat(2,minmax(0,1fr))}'));
+check('tablet shows 2 columns on the dashboard', src_has($css, '@media(min-width:600px) and (max-width:899px){.dashboard-rankings{grid-template-columns:repeat(2,minmax(0,1fr))}'));
 exit($fail === 0 ? 0 : 1);

@@ -521,6 +521,7 @@ function setting(string $k, string $d = ''): string
 {
     return (string)($GLOBALS['admin_settings'][$k] ?? $d);
 }
+require_once dirname(__DIR__).'/app/core/routes.php'; // ARC-02: fn_page_files() dispatches like public/index.php
 require_once dirname(__DIR__).'/app/core/license.php'; // v1.4.0-pl6: licence seat lock used by users.php
 require_once dirname(__DIR__).'/app/core/history_text.php'; // v2.3.0: shared History renderer used by history.php
 require_once dirname(__DIR__).'/app/core/passwords.php'; // v2.3.0 (F-08): fn_password_hash() used by users.php
@@ -610,40 +611,60 @@ function run_case(string $case): void
     try {
         switch ($case) {
             case 'users_view_attempts':$GLOBALS['with_attempts'] = true;
-                require dirname(__DIR__).'/app/views/users.php';
+                foreach (fn_page_files('users', (string)$_SERVER['REQUEST_METHOD']) as $pageFile) {
+                    require $pageFile;
+                }
                 break;
-            case 'users_view':require dirname(__DIR__).'/app/views/users.php';
+            case 'users_view':foreach (fn_page_files('users', (string)$_SERVER['REQUEST_METHOD']) as $pageFile) {
+                require $pageFile;
+            }
                 break;
             case 'protected_user_list_ui':$GLOBALS['admin_settings']['protected_user_logins'] = '["operator"]';
-                require dirname(__DIR__).'/app/views/users.php';
+                foreach (fn_page_files('users', (string)$_SERVER['REQUEST_METHOD']) as $pageFile) {
+                    require $pageFile;
+                }
                 break;
             case 'matrix_view':$_GET = ['tab' => 'matrix'];
-                require dirname(__DIR__).'/app/views/users.php';
+                foreach (fn_page_files('users', (string)$_SERVER['REQUEST_METHOD']) as $pageFile) {
+                    require $pageFile;
+                }
                 break;
             case 'user_dialog_create':$_GET = ['mode' => 'create'];
-                require dirname(__DIR__).'/app/views/user-dialog.php';
+                foreach (fn_page_files('user-dialog', (string)$_SERVER['REQUEST_METHOD']) as $pageFile) {
+                    require $pageFile;
+                }
                 break;
             case 'user_dialog_edit':$_GET = ['id' => 2,'mode' => 'edit'];
-                require dirname(__DIR__).'/app/views/user-dialog.php';
+                foreach (fn_page_files('user-dialog', (string)$_SERVER['REQUEST_METHOD']) as $pageFile) {
+                    require $pageFile;
+                }
                 break;
             case 'user_dialog_delete':$_GET = ['id' => 2,'mode' => 'delete'];
-                require dirname(__DIR__).'/app/views/user-dialog.php';
+                foreach (fn_page_files('user-dialog', (string)$_SERVER['REQUEST_METHOD']) as $pageFile) {
+                    require $pageFile;
+                }
                 break;
             case 'user_dialog_admin_denied':$GLOBALS['admin_actor'] = ['id' => 2,'login' => 'operator','display_name' => 'Operator','role' => 'operator'];
                 $_GET = ['id' => 4,'mode' => 'edit'];
-                require dirname(__DIR__).'/app/views/user-dialog.php';
+                foreach (fn_page_files('user-dialog', (string)$_SERVER['REQUEST_METHOD']) as $pageFile) {
+                    require $pageFile;
+                }
                 break;
             case 'edit_self_role_denied':$_SERVER['REQUEST_METHOD'] = 'POST';
                 $_POST = ['action' => 'edit_user','id' => '1','login' => 'admin','display_name' => 'Admin','language' => 'en','role' => 'viewer','active' => '1'];
                 try {
-                    require dirname(__DIR__).'/app/views/users.php';
+                    foreach (fn_page_files('users', (string)$_SERVER['REQUEST_METHOD']) as $pageFile) {
+                        require $pageFile;
+                    }
                 } catch (AdminTestRedirect $e) {
                 }break;
             case 'edit_admin_as_operator_denied':$GLOBALS['admin_actor'] = ['id' => 2,'login' => 'operator','display_name' => 'Warehouse Operator','role' => 'operator'];
                 $_SERVER['REQUEST_METHOD'] = 'POST';
                 $_POST = ['action' => 'edit_user','id' => '4','login' => 'admin2','display_name' => 'Second Admin','language' => 'en','role' => 'operator','active' => '1'];
                 try {
-                    require dirname(__DIR__).'/app/views/users.php';
+                    foreach (fn_page_files('users', (string)$_SERVER['REQUEST_METHOD']) as $pageFile) {
+                        require $pageFile;
+                    }
                 } catch (AdminTestRedirect $e) {
                 }break;
             case 'custom_role_assignment':$db->roles['custom']['name_en'] = 'Restricted Ops';
@@ -652,57 +673,75 @@ function run_case(string $case): void
                 $_SERVER['REQUEST_METHOD'] = 'POST';
                 $_POST = ['action' => 'edit_user','id' => '2','login' => 'operator','display_name' => 'Warehouse Operator','language' => 'en','role' => 'custom','active' => '1'];
                 try {
-                    require dirname(__DIR__).'/app/views/users.php';
+                    foreach (fn_page_files('users', (string)$_SERVER['REQUEST_METHOD']) as $pageFile) {
+                        require $pageFile;
+                    }
                 } catch (AdminTestRedirect $e) {
                 }break;
             case 'edit_user':$_SERVER['REQUEST_METHOD'] = 'POST';
                 $_POST = ['action' => 'edit_user','id' => '2','login' => 'ops-new','display_name' => 'Ops New','language' => 'pt','role' => 'viewer','active' => '1'];
                 try {
-                    require dirname(__DIR__).'/app/views/users.php';
+                    foreach (fn_page_files('users', (string)$_SERVER['REQUEST_METHOD']) as $pageFile) {
+                        require $pageFile;
+                    }
                 } catch (AdminTestRedirect $e) {
                 }break;
             case 'protected_user_edit_post':$GLOBALS['admin_settings']['protected_user_logins'] = '["operator"]';
                 $_SERVER['REQUEST_METHOD'] = 'POST';
                 $_POST = ['action' => 'edit_user','id' => '2','login' => 'hijacked','display_name' => 'Changed','language' => 'pt','role' => 'admin','active' => '0'];
                 try {
-                    require dirname(__DIR__).'/app/views/users.php';
+                    foreach (fn_page_files('users', (string)$_SERVER['REQUEST_METHOD']) as $pageFile) {
+                        require $pageFile;
+                    }
                 } catch (AdminTestRedirect $e) {
                 }break;
             case 'protected_user_permissions_post':$GLOBALS['admin_settings']['protected_user_logins'] = '["operator"]';
                 $_SERVER['REQUEST_METHOD'] = 'POST';
                 $_POST = ['action' => 'save_user_permissions','id' => '2','perms' => ['admin.users']];
                 try {
-                    require dirname(__DIR__).'/app/views/users.php';
+                    foreach (fn_page_files('users', (string)$_SERVER['REQUEST_METHOD']) as $pageFile) {
+                        require $pageFile;
+                    }
                 } catch (AdminTestRedirect $e) {
                 }break;
             case 'protected_user_restore_permissions_post':$GLOBALS['admin_settings']['protected_user_logins'] = '["operator"]';
                 $_SERVER['REQUEST_METHOD'] = 'POST';
                 $_POST = ['action' => 'restore_user_permissions','id' => '2'];
                 try {
-                    require dirname(__DIR__).'/app/views/users.php';
+                    foreach (fn_page_files('users', (string)$_SERVER['REQUEST_METHOD']) as $pageFile) {
+                        require $pageFile;
+                    }
                 } catch (AdminTestRedirect $e) {
                 }break;
             case 'protected_user_temp_password_post':$GLOBALS['admin_settings']['protected_user_logins'] = '["operator"]';
                 $GLOBALS['protected_original_hash'] = $db->users[2]['password_hash'];
                 $_SERVER['REQUEST_METHOD'] = 'POST';
                 $_POST = ['action' => 'temporary_password','id' => '2'];
-                require dirname(__DIR__).'/app/views/users.php';
+                foreach (fn_page_files('users', (string)$_SERVER['REQUEST_METHOD']) as $pageFile) {
+                    require $pageFile;
+                }
                 break;
             case 'protected_user_delete_post':$GLOBALS['admin_settings']['protected_user_logins'] = '["operator"]';
                 $_SERVER['REQUEST_METHOD'] = 'POST';
                 $_POST = ['action' => 'delete_user','id' => '2','confirm_login' => 'operator'];
                 try {
-                    require dirname(__DIR__).'/app/views/users.php';
+                    foreach (fn_page_files('users', (string)$_SERVER['REQUEST_METHOD']) as $pageFile) {
+                        require $pageFile;
+                    }
                 } catch (AdminTestRedirect $e) {
                 }break;
             case 'protected_user_dialog_direct':$GLOBALS['admin_settings']['protected_user_logins'] = '["operator"]';
                 $_GET = ['id' => 2,'mode' => 'edit'];
-                require dirname(__DIR__).'/app/views/user-dialog.php';
+                foreach (fn_page_files('user-dialog', (string)$_SERVER['REQUEST_METHOD']) as $pageFile) {
+                    require $pageFile;
+                }
                 break;
             case 'self_permissions_denied':$_SERVER['REQUEST_METHOD'] = 'POST';
                 $_POST = ['action' => 'save_user_permissions','id' => '1','perms' => ['admin.users']];
                 try {
-                    require dirname(__DIR__).'/app/views/users.php';
+                    foreach (fn_page_files('users', (string)$_SERVER['REQUEST_METHOD']) as $pageFile) {
+                        require $pageFile;
+                    }
                 } catch (AdminTestRedirect $e) {
                 }break;
             case 'nonadmin_admin_permission_exception':$GLOBALS['admin_actor'] = ['id' => 2,'login' => 'operator','display_name' => 'Warehouse Operator','role' => 'operator'];
@@ -710,36 +749,48 @@ function run_case(string $case): void
                 $_SERVER['REQUEST_METHOD'] = 'POST';
                 $_POST = ['action' => 'save_user_permissions','id' => '3','perms' => ['admin.users','dashboard.view']];
                 try {
-                    require dirname(__DIR__).'/app/views/users.php';
+                    foreach (fn_page_files('users', (string)$_SERVER['REQUEST_METHOD']) as $pageFile) {
+                        require $pageFile;
+                    }
                 } catch (AdminTestRedirect $e) {
                 }break;
             case 'save_user_permissions':$db->users[2]['role'] = 'viewer';
                 $_SERVER['REQUEST_METHOD'] = 'POST';
                 $_POST = ['action' => 'save_user_permissions','id' => '2','perms' => ['shipments.print','customers.view']];
                 try {
-                    require dirname(__DIR__).'/app/views/users.php';
+                    foreach (fn_page_files('users', (string)$_SERVER['REQUEST_METHOD']) as $pageFile) {
+                        require $pageFile;
+                    }
                 } catch (AdminTestRedirect $e) {
                 }break;
             case 'restore_user_permissions':$_SERVER['REQUEST_METHOD'] = 'POST';
                 $_POST = ['action' => 'restore_user_permissions','id' => '2'];
                 try {
-                    require dirname(__DIR__).'/app/views/users.php';
+                    foreach (fn_page_files('users', (string)$_SERVER['REQUEST_METHOD']) as $pageFile) {
+                        require $pageFile;
+                    }
                 } catch (AdminTestRedirect $e) {
                 }break;
             case 'temporary_password':$_SERVER['REQUEST_METHOD'] = 'POST';
                 $_POST = ['action' => 'temporary_password','id' => '2'];
-                require dirname(__DIR__).'/app/views/users.php';
+                foreach (fn_page_files('users', (string)$_SERVER['REQUEST_METHOD']) as $pageFile) {
+                    require $pageFile;
+                }
                 break;
             case 'delete_user':$_SERVER['REQUEST_METHOD'] = 'POST';
                 $_POST = ['action' => 'delete_user','id' => '2','confirm_login' => 'operator'];
                 try {
-                    require dirname(__DIR__).'/app/views/users.php';
+                    foreach (fn_page_files('users', (string)$_SERVER['REQUEST_METHOD']) as $pageFile) {
+                        require $pageFile;
+                    }
                 } catch (AdminTestRedirect $e) {
                 }break;
             case 'delete_self':$_SERVER['REQUEST_METHOD'] = 'POST';
                 $_POST = ['action' => 'delete_user','id' => '1','confirm_login' => 'admin'];
                 try {
-                    require dirname(__DIR__).'/app/views/users.php';
+                    foreach (fn_page_files('users', (string)$_SERVER['REQUEST_METHOD']) as $pageFile) {
+                        require $pageFile;
+                    }
                 } catch (AdminTestRedirect $e) {
                 }break;
             case 'last_admin':$GLOBALS['admin_actor'] = ['id' => 99,'login' => 'admin','display_name' => 'Admin','role' => 'admin'];
@@ -747,14 +798,18 @@ function run_case(string $case): void
                 $_SERVER['REQUEST_METHOD'] = 'POST';
                 $_POST = ['action' => 'delete_user','id' => '4','confirm_login' => 'last-admin'];
                 try {
-                    require dirname(__DIR__).'/app/views/users.php';
+                    foreach (fn_page_files('users', (string)$_SERVER['REQUEST_METHOD']) as $pageFile) {
+                        require $pageFile;
+                    }
                 } catch (AdminTestRedirect $e) {
                 }break;
             case 'save_matrix_admin_perm_denied':$GLOBALS['admin_actor'] = ['id' => 2,'login' => 'operator','display_name' => 'Operator','role' => 'operator'];
                 $_SERVER['REQUEST_METHOD'] = 'POST';
                 $_POST = ['action' => 'save_matrix','matrix' => ['operator' => ['admin.users'],'viewer' => [],'custom' => []]];
                 try {
-                    require dirname(__DIR__).'/app/views/users.php';
+                    foreach (fn_page_files('users', (string)$_SERVER['REQUEST_METHOD']) as $pageFile) {
+                        require $pageFile;
+                    }
                 } catch (AdminTestRedirect $e) {
                 }break;
 
@@ -762,84 +817,114 @@ function run_case(string $case): void
                 $_SERVER['REQUEST_METHOD'] = 'POST';
                 $_POST = ['action' => 'create_role','name_en' => 'Nope','name_pt' => 'Não','name_nl' => 'Nee','copy_from' => 'none'];
                 try {
-                    require dirname(__DIR__).'/app/views/users.php';
+                    foreach (fn_page_files('users', (string)$_SERVER['REQUEST_METHOD']) as $pageFile) {
+                        require $pageFile;
+                    }
                 } catch (AdminTestRedirect $e) {
                 }break;
             case 'operator_rename_role_denied':$GLOBALS['admin_actor'] = ['id' => 2,'login' => 'operator','display_name' => 'Operator','role' => 'operator'];
                 $_SERVER['REQUEST_METHOD'] = 'POST';
                 $_POST = ['action' => 'rename_role','role_key' => 'custom','name_en' => 'Nope','name_pt' => 'Não','name_nl' => 'Nee'];
                 try {
-                    require dirname(__DIR__).'/app/views/users.php';
+                    foreach (fn_page_files('users', (string)$_SERVER['REQUEST_METHOD']) as $pageFile) {
+                        require $pageFile;
+                    }
                 } catch (AdminTestRedirect $e) {
                 }break;
             case 'operator_delete_role_denied':$GLOBALS['admin_actor'] = ['id' => 2,'login' => 'operator','display_name' => 'Operator','role' => 'operator'];
                 $_SERVER['REQUEST_METHOD'] = 'POST';
                 $_POST = ['action' => 'delete_role','role_key' => 'custom'];
                 try {
-                    require dirname(__DIR__).'/app/views/users.php';
+                    foreach (fn_page_files('users', (string)$_SERVER['REQUEST_METHOD']) as $pageFile) {
+                        require $pageFile;
+                    }
                 } catch (AdminTestRedirect $e) {
                 }break;
             case 'save_matrix':$_SERVER['REQUEST_METHOD'] = 'POST';
                 $_POST = ['action' => 'save_matrix','matrix' => ['operator' => ['shipments.print','customers.edit'],'viewer' => ['dashboard.view'],'custom' => []]];
                 try {
-                    require dirname(__DIR__).'/app/views/users.php';
+                    foreach (fn_page_files('users', (string)$_SERVER['REQUEST_METHOD']) as $pageFile) {
+                        require $pageFile;
+                    }
                 } catch (AdminTestRedirect $e) {
                 }break;
             case 'create_role':$_SERVER['REQUEST_METHOD'] = 'POST';
                 $_POST = ['action' => 'create_role','name_en' => 'Night Shift','name_pt' => 'Turno Noturno','name_nl' => 'Nachtdienst','copy_from' => 'viewer'];
                 try {
-                    require dirname(__DIR__).'/app/views/users.php';
+                    foreach (fn_page_files('users', (string)$_SERVER['REQUEST_METHOD']) as $pageFile) {
+                        require $pageFile;
+                    }
                 } catch (AdminTestRedirect $e) {
                 }break;
             case 'create_role_long_name':$_SERVER['REQUEST_METHOD'] = 'POST';
                 $_POST = ['action' => 'create_role','name_en' => str_repeat('Long Role Name ', 8),'name_pt' => 'Função longa','name_nl' => 'Lange rol','copy_from' => 'none'];
                 try {
-                    require dirname(__DIR__).'/app/views/users.php';
+                    foreach (fn_page_files('users', (string)$_SERVER['REQUEST_METHOD']) as $pageFile) {
+                        require $pageFile;
+                    }
                 } catch (AdminTestRedirect $e) {
                 }break;
             case 'rename_role':$_SERVER['REQUEST_METHOD'] = 'POST';
                 $_POST = ['action' => 'rename_role','role_key' => 'custom','name_en' => 'Custom Renamed','name_pt' => 'Personalizada','name_nl' => 'Aangepast'];
                 try {
-                    require dirname(__DIR__).'/app/views/users.php';
+                    foreach (fn_page_files('users', (string)$_SERVER['REQUEST_METHOD']) as $pageFile) {
+                        require $pageFile;
+                    }
                 } catch (AdminTestRedirect $e) {
                 }break;
             case 'delete_role_used':$_SERVER['REQUEST_METHOD'] = 'POST';
                 $_POST = ['action' => 'delete_role','role_key' => 'custom'];
                 try {
-                    require dirname(__DIR__).'/app/views/users.php';
+                    foreach (fn_page_files('users', (string)$_SERVER['REQUEST_METHOD']) as $pageFile) {
+                        require $pageFile;
+                    }
                 } catch (AdminTestRedirect $e) {
                 }break;
             case 'delete_role_unused':unset($db->users[5]);
                 $_SERVER['REQUEST_METHOD'] = 'POST';
                 $_POST = ['action' => 'delete_role','role_key' => 'custom'];
                 try {
-                    require dirname(__DIR__).'/app/views/users.php';
+                    foreach (fn_page_files('users', (string)$_SERVER['REQUEST_METHOD']) as $pageFile) {
+                        require $pageFile;
+                    }
                 } catch (AdminTestRedirect $e) {
                 }break;
             case 'database_view':$_GET = [];
-                require dirname(__DIR__).'/app/views/update-database.php';
+                foreach (fn_page_files('update-database', (string)$_SERVER['REQUEST_METHOD']) as $pageFile) {
+                    require $pageFile;
+                }
                 break;
             case 'database_view_pending':$db->applied = [];
-                require dirname(__DIR__).'/app/views/update-database.php';
+                foreach (fn_page_files('update-database', (string)$_SERVER['REQUEST_METHOD']) as $pageFile) {
+                    require $pageFile;
+                }
                 break;
             case 'database_backup':$_SERVER['REQUEST_METHOD'] = 'POST';
                 $_POST = ['action' => 'backup'];
                 try {
-                    require dirname(__DIR__).'/app/views/update-database.php';
+                    foreach (fn_page_files('update-database', (string)$_SERVER['REQUEST_METHOD']) as $pageFile) {
+                        require $pageFile;
+                    }
                 } catch (AdminTestRedirect $e) {
                 }break;
             case 'database_migrate':$_SERVER['REQUEST_METHOD'] = 'POST';
                 $_POST = ['action' => 'migrate','confirm' => 'yes'];
                 try {
-                    require dirname(__DIR__).'/app/views/update-database.php';
+                    foreach (fn_page_files('update-database', (string)$_SERVER['REQUEST_METHOD']) as $pageFile) {
+                        require $pageFile;
+                    }
                 } catch (AdminTestRedirect $e) {
                 }break;
-            case 'system_update_view':require dirname(__DIR__).'/app/views/system-update.php';
+            case 'system_update_view':foreach (fn_page_files('system-update', (string)$_SERVER['REQUEST_METHOD']) as $pageFile) {
+                require $pageFile;
+            }
                 break;
             case 'maintenance_enable':$_SERVER['REQUEST_METHOD'] = 'POST';
                 $_POST = ['action' => 'manual_maintenance_toggle','password' => 'Admin12345','maintenance_message' => 'Warehouse maintenance'];
                 try {
-                    require dirname(__DIR__).'/app/views/system-update.php';
+                    foreach (fn_page_files('system-update', (string)$_SERVER['REQUEST_METHOD']) as $pageFile) {
+                        require $pageFile;
+                    }
                 } catch (AdminTestRedirect $e) {
                 }break;
             case 'maintenance_disable':$GLOBALS['admin_settings']['maintenance_mode'] = '1';
@@ -847,7 +932,9 @@ function run_case(string $case): void
                 $_SERVER['REQUEST_METHOD'] = 'POST';
                 $_POST = ['action' => 'manual_maintenance_toggle','password' => 'Admin12345'];
                 try {
-                    require dirname(__DIR__).'/app/views/system-update.php';
+                    foreach (fn_page_files('system-update', (string)$_SERVER['REQUEST_METHOD']) as $pageFile) {
+                        require $pageFile;
+                    }
                 } catch (AdminTestRedirect $e) {
                 }break;
             case 'index_user_dialog_route':if (!defined('FNCONTROL_TEST_BOOTSTRAP')) {
@@ -858,7 +945,9 @@ function run_case(string $case): void
                 break;
             case 'history_view_user_deleted':$GLOBALS['test_lang'] = 'pt';
                 $db->history = [['id' => 1,'event_id' => 'evt-1','ts' => '2026-11-17 10:00:00','user_login' => 'admin','event_type' => 'User deleted','sh' => null,'previous_value' => null,'new_value' => 'operator','revision' => null,'source' => 'web','details' => 'Original login operator','ip_address' => '127.0.0.1']];
-                require dirname(__DIR__).'/app/views/history.php';
+                foreach (fn_page_files('history', (string)$_SERVER['REQUEST_METHOD']) as $pageFile) {
+                    require $pageFile;
+                }
                 break;
             case 'login_maintenance':if (!defined('FNCONTROL_TEST_BOOTSTRAP')) {
                 define('FNCONTROL_TEST_BOOTSTRAP', true);
@@ -1026,8 +1115,8 @@ if ($case === 'all') {
     $fails = [];
     foreach ($cases as $c) {
         $cmd = escapeshellarg(PHP_BINARY).' '.escapeshellarg(__FILE__).' '.escapeshellarg($c);
-        exec($cmd.' 2>&1',$lines,$code);
-        $line = implode("\n",$lines);
+        exec($cmd.' 2>&1', $lines, $code);
+        $line = implode("\n", $lines);
         $lines = [];
         echo $line."\n";
         if ($code !== 0) {

@@ -118,7 +118,7 @@ check('correction: history keeps the previous CMR date and planned details in "b
 check('correction: history "after" carries the new CMR date and planned details', ($after['shipment']['cmr_date'] ?? null) === $today && ($after['shipment']['planned_driver_name'] ?? null) === 'M. Dubois' && array_key_exists('planned_trailer_plate', $after['shipment']));
 
 // ---- Part 2: static wiring --------------------------------------------------------------------------
-$mig = (string)file_get_contents($root . '/sql/migrations/027_shipment_planned_transport.sql');
+$mig = (string)src_file($root . '/sql/migrations/027_shipment_planned_transport.sql');
 foreach (['planned_pickup_date DATE NULL', 'planned_driver_name VARCHAR(100) NULL', 'planned_truck_plate VARCHAR(40) NULL', 'planned_trailer_plate VARCHAR(40) NULL'] as $def) {
     check("migration 027: ADD COLUMN IF NOT EXISTS $def", src_has($mig, 'ADD COLUMN IF NOT EXISTS ' . $def));
 }
@@ -130,24 +130,24 @@ check('migration 027: the runner\'s splitter yields exactly 4 statements, one AD
     && src_has($stmts[0], 'planned_pickup_date DATE NULL AFTER planned_carrier') && src_has($stmts[1], 'planned_driver_name VARCHAR(100) NULL AFTER planned_pickup_date')
     && src_has($stmts[2], 'planned_truck_plate VARCHAR(40) NULL AFTER planned_driver_name') && src_has($stmts[3], 'planned_trailer_plate VARCHAR(40) NULL AFTER planned_truck_plate'));
 
-$new = (string)file_get_contents($root . '/app/views/new.php');
+$new = (string)src_file($root . '/app/views/new.php');
 check('form: the CMR date is no longer a selectable date input', !str_contains($new, 'type="date" name="cmr_date"') && src_has($new, 'class="cmr-date-auto"') && src_has($new, ' readonly '));
 check('form: the four optional planned inputs are present and not required', (bool)preg_match('/name="planned_pickup_date"(?![^>]*required)/', $new) && src_has($new, 'name="planned_driver_name" maxlength="100"') && src_has($new, 'name="planned_truck_plate" maxlength="40"') && src_has($new, 'name="planned_trailer_plate" maxlength="40"'));
 
-$docs = (string)file_get_contents($root . '/app/core/documents.php');
+$docs = (string)src_file($root . '/app/core/documents.php');
 check('print: the CMR print layer does not use any planned transport field (print unchanged)', !preg_match('/planned_(pickup_date|driver_name|truck_plate|trailer_plate)/', $docs));
 check('print: boxes 4 and 21 still print the stored cmr_date', src_has($docs, "'t_date'=>date('d-m-Y',strtotime(\$s['cmr_date']))") && src_has($docs, "'e_date'=>date('d-m-Y',strtotime(\$s['cmr_date']))"));
 
-$loading = (string)file_get_contents($root . '/app/views/loading.php');
-$idx = (string)file_get_contents($root . '/public/index.php');
-$js = (string)file_get_contents($root . '/public/assets/app.js');
-check('Outbound: page and auto-refresh share loading_pending_rows()', src_has($loading, '$rows=loading_pending_rows($loadingQ);') && src_has((string)file_get_contents($root.'/app/core/endpoints.php'), '$rows = loading_pending_rows($loadingQ);')); // JSON shape: tests/front_controller_behaviour_test.php
+$loading = (string)src_file($root . '/app/views/loading.php');
+$idx = (string)src_file($root . '/public/index.php');
+$js = (string)src_file($root . '/public/assets/app.js');
+check('Outbound: page and auto-refresh share loading_pending_rows()', src_has($loading, '$rows=loading_pending_rows($loadingQ);') && src_has((string)src_file($root.'/app/core/endpoints.php'), '$rows = loading_pending_rows($loadingQ);')); // JSON shape: tests/front_controller_behaviour_test.php
 check('Outbound: Planned pickup column in the page and in the auto-refresh rows, empty-row colspan widened', src_has($loading, "t('loading_planned_pickup')") && src_has($js, 'x.planned_pickup_text') && src_has($loading, "can('loading.confirm')?8:7") && src_has($js, 'td.colSpan=canConfirm?8:7;'));
 check('Outbound: batch confirmation pre-fills the truck plate only when every selected shipment has the same planned plate', src_has($loading, 'data-batch-truck=') && src_has($js, 'trucks.length===1&&trucks[0]!==\'\''));
-$scan = (string)file_get_contents($root . '/app/views/loading-scan.php');
+$scan = (string)src_file($root . '/app/views/loading-scan.php');
 check('scan confirmation: truck plate pre-filled from the planned truck plate', src_has($scan, 'value="<?=h($truckPrefill)?>"'));
 
-$hist = (string)file_get_contents($root . '/app/core/history_text.php'); // v2.3.0: shared History renderer
+$hist = (string)src_file($root . '/app/core/history_text.php'); // v2.3.0: shared History renderer
 check('history: corrections written before 2.2.0 (no cmr_date in "after") do not show a change to "-"', src_has($hist, "'planned_trailer_plate'], true) && !array_key_exists(\$key, \$a)) continue;"));
 
 foreach (['en', 'pt', 'nl'] as $lang) {

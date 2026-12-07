@@ -101,10 +101,10 @@ try {
     $bad = true;
 }check('invalid client id rejected', $bad);
 
-$idx = file_get_contents("$root/public/index.php");
-$boot = file_get_contents("$root/app/core/bootstrap.php");
-$view = file_get_contents("$root/app/views/loading-scan.php");
-$js = file_get_contents("$root/public/assets/loading-scan.js");
+$idx = src_file("$root/public/index.php");
+$boot = src_file("$root/app/core/bootstrap.php");
+$view = src_file("$root/app/views/loading-scan.php");
+$js = src_file("$root/public/assets/loading-scan.js");
 // TST-01: checked by request in tests/front_controller_behaviour_test.php (scan API: GET refused / without loading.confirm 403 / wrong CSRF 419)
 // TST-01: checked by request in tests/front_controller_behaviour_test.php (scan API: 422 for a bad request, 503 + Retry-After otherwise)
 check('JS keeps the scan queued on 5xx and retries', src_has($js, 'const final=res.status>=400&&res.status<500;if(!final)setTimeout(pump,3000);return final;'));
@@ -139,7 +139,7 @@ check('camera stops when the page is hidden', src_has($js, "visibilitychange") &
 check('confirmation reuses loading-save for a single shipment (same rules as the dialog), loading-save-batch for a group', src_has($view, "app_url(\$group?'loading-save-batch':'loading-save')"));
 foreach (['en','pt','nl'] as $l) {
     $L = require "$root/lang/$l.php";
-    $miss = array_filter(['scan_pallets','scan_title','scan_start_camera','scan_stop_camera','scan_ready','scan_manual_label','scan_manual_add','scan_ok','scan_duplicate','scan_wrong_shipment','scan_invalid','scan_invalid_token','scan_unknown','scan_void','scan_not_pending','scan_network_error','scan_camera_denied','scan_camera_unavailable','scan_complete','scan_state_done','scan_state_missing','scan_back_to_list','pallet_n'],fn ($k) => empty($L[$k]));
-    check("$l has the scan texts",!$miss);
+    $miss = array_filter(['scan_pallets','scan_title','scan_start_camera','scan_stop_camera','scan_ready','scan_manual_label','scan_manual_add','scan_ok','scan_duplicate','scan_wrong_shipment','scan_invalid','scan_invalid_token','scan_unknown','scan_void','scan_not_pending','scan_network_error','scan_camera_denied','scan_camera_unavailable','scan_complete','scan_state_done','scan_state_missing','scan_back_to_list','pallet_n'], fn ($k) => empty($L[$k]));
+    check("$l has the scan texts", !$miss);
 }
 exit($fail === 0 ? 0 : 1);

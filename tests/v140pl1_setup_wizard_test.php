@@ -13,7 +13,7 @@ function check(string $name, bool $ok): void
         $fail++;
     }
 }
-$read = fn (string $p) => (string)file_get_contents("$root/$p");
+$read = fn (string $p) => (string)src_file("$root/$p");
 $auth = $read('app/core/auth.php');
 $view = $read('app/views/setup.php');
 $index = $read('public/index.php');

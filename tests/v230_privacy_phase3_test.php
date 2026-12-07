@@ -14,7 +14,7 @@ function check(string $name, bool $ok): void
         $fail++;
     }
 }
-$read = fn (string $p) => (string)file_get_contents("$root/$p");
+$read = fn (string $p) => (string)src_file("$root/$p");
 // S1/F-12
 $priv = $read('public/privacy.php');
 foreach (['privacy_licence_h','privacy_legal_h','privacy_retention_h','privacy_services_cloudflare'] as $k) {
@@ -50,5 +50,5 @@ exec(escapeshellarg(PHP_BINARY).' '.escapeshellarg("$root/bin/fncontrol-third-pa
 check('bundled third-party files match third_party.json', $code === 0);
 $inv = json_decode($read('third_party.json'), true);
 check('inventory lists FPDF, PHP QR Code, jsQR and Inter', array_column($inv['components'] ?? [], 'name') === ['FPDF','PHP QR Code','jsQR','Inter']);
-check('CI runs the inventory check',src_has($ci,'php bin/fncontrol-third-party.php'));
+check('CI runs the inventory check', src_has($ci, 'php bin/fncontrol-third-party.php'));
 exit($fail ? 1 : 0);

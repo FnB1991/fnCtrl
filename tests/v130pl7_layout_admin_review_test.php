@@ -13,7 +13,7 @@ function check(string $name, bool $ok): void
         $fail++;
     }
 }
-$read = fn (string $p) => (string)file_get_contents("$root/$p");
+$read = fn (string $p) => (string)src_file("$root/$p");
 $detail = $read('app/views/detail.php');
 $render = $read('app/core/render.php');
 $customers = $read('app/views/customers.php');
@@ -38,5 +38,5 @@ check('history: undo customer change only for admins', src_has($history, "\$canR
 // TST-01: checked by request in tests/front_controller_behaviour_test.php (bulk verify refused for non-admins)
 check('users: fixed action columns so Edit lines up', src_has($css, 'main table.grid.users-table tbody td .user-row-actions-inner{grid-template-columns:88px 88px!important;justify-content:end}'));
 $i = src_pos($css, '/* 1.3.0-pl7');
-check('pl7 CSS block comes after pl5', $i !== false && $i > (int)src_pos($css,'/* 1.3.0-pl5'));
+check('pl7 CSS block comes after pl5', $i !== false && $i > (int)src_pos($css, '/* 1.3.0-pl5'));
 exit($fail ? 1 : 0);

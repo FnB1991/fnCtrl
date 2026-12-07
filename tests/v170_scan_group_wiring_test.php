@@ -17,12 +17,12 @@ function check(string $name, bool $ok): void
     }
 }
 
-$idx = file_get_contents("$root/public/index.php");
-$view = file_get_contents("$root/app/views/loading-scan.php");
-$loading = file_get_contents("$root/app/views/loading.php");
-$js = file_get_contents("$root/public/assets/loading-scan.js");
-$appjs = file_get_contents("$root/public/assets/app.js");
-$scanning = file_get_contents("$root/app/core/scanning.php");
+$idx = src_file("$root/public/index.php");
+$view = src_file("$root/app/views/loading-scan.php");
+$loading = src_file("$root/app/views/loading.php");
+$js = src_file("$root/public/assets/loading-scan.js");
+$appjs = src_file("$root/public/assets/app.js");
+$scanning = src_file("$root/app/core/scanning.php");
 
 // --- routes: dispatch to the group functions only for 2+ shipments, single-SH path untouched ---
 check('scanning.php: the four group functions exist', src_has($scanning, 'function pallet_scan_state_group(') && src_has($scanning, 'function pallet_scan_record_group(') && src_has($scanning, 'function pallet_scan_group_response(') && src_has($scanning, 'function pallet_scan_reset_group('));
@@ -54,7 +54,7 @@ check('app.js: the live-refreshed rows build the same always-enabled, scannabili
 foreach (['en','pt','nl'] as $l) {
     $L = require "$root/lang/$l.php";
     $miss = array_filter(['scan_title_group','scan_group_some_dropped','loading_batch_scan_button'], fn ($k) => empty($L[$k]));
-    check("$l has the combined-scan-session texts",!$miss);
+    check("$l has the combined-scan-session texts", !$miss);
 }
 
 exit($fail === 0 ? 0 : 1);

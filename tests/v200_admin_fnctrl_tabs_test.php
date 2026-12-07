@@ -19,7 +19,7 @@ function check(string $name, bool $ok): void
     }
 }
 
-$render = (string)file_get_contents("$root/app/core/render.php");
+$render = (string)src_file("$root/app/core/render.php");
 check('render.php: admin_fnctrl_tabs() is defined', src_has($render, 'function admin_fnctrl_tabs(string $active): void'));
 check('render.php: all 7 fnCtrl sub-tabs are present (company, reference, system, license, system-update, update-database, integrity)', src_has($render, "'company'=>") && src_has($render, "'reference'=>") && src_has($render, "'system'=>") && src_has($render, "'license'=>") && src_has($render, "'system-update'=>") && src_has($render, "'update-database'=>") && src_has($render, "'integrity'=>"));
 check('render.php: each tab is gated by its OWN pre-existing permission (no permission widened)', src_has($render, "'perm'=>'admin.settings'") && src_has($render, "'perm'=>'admin.updates'") && src_has($render, "'perm'=>'admin.database'") && src_has($render, "'perm'=>'admin.integrity'"));
@@ -32,18 +32,18 @@ foreach ([
     ['app/views/update-database.php', "admin_fnctrl_tabs('update-database')"],
     ['app/views/integrity.php', "admin_fnctrl_tabs('integrity')"],
 ] as [$file, $needle]) {
-    $src = (string)file_get_contents("$root/$file");
+    $src = (string)src_file("$root/$file");
     check("$file: calls $needle right after page_header()", src_has($src, $needle));
 }
 
 check('settings.php: Company and System sections have stable anchors (id="company"/id="system") for the tab links', (function () use ($root) {
-    $s = (string)file_get_contents("$root/app/views/settings.php");
+    $s = (string)src_file("$root/app/views/settings.php");
     return src_has($s, 'id="company"') && src_has($s, 'id="system"') && src_has($s, 'id="references"');
 })());
-check('settings.php: still gated by admin.settings, unchanged', src_has((string)file_get_contents("$root/app/views/settings.php"), "require_perm('admin.settings')"));
-check('update-database.php: still gated by admin.database, unchanged', src_has((string)file_get_contents("$root/app/views/update-database.php"), "require_perm('admin.database')"));
-check('system-update.php: still gated by admin.updates, unchanged', src_has((string)file_get_contents("$root/app/views/system-update.php"), "require_perm('admin.updates')"));
-check('integrity.php: still gated by admin.integrity, unchanged', src_has((string)file_get_contents("$root/app/views/integrity.php"), "require_perm('admin.integrity')"));
+check('settings.php: still gated by admin.settings, unchanged', src_has((string)src_file("$root/app/views/settings.php"), "require_perm('admin.settings')"));
+check('update-database.php: still gated by admin.database, unchanged', src_has((string)src_file("$root/app/views/update-database.php"), "require_perm('admin.database')"));
+check('system-update.php: still gated by admin.updates, unchanged', src_has((string)src_file("$root/app/views/system-update.php"), "require_perm('admin.updates')"));
+check('integrity.php: still gated by admin.integrity, unchanged', src_has((string)src_file("$root/app/views/integrity.php"), "require_perm('admin.integrity')"));
 
 echo $fail === 0 ? "\nRESULT: ALL OK\n" : "\nRESULT: FAILED ($fail)\n";
 exit($fail === 0 ? 0 : 1);

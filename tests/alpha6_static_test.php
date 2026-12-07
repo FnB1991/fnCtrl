@@ -26,9 +26,9 @@ foreach ([
         check6("{$language}: {$key} restored", ($catalogue[$key] ?? null) === $value);
     }
 }
-$customers = file_get_contents($root . '/app/views/customers.php');
-$new = file_get_contents($root . '/app/views/new.php');
-$formJs = file_get_contents($root . '/public/assets/shipment-form.js');
+$customers = src_file($root . '/app/views/customers.php');
+$new = src_file($root . '/app/views/new.php');
+$formJs = src_file($root . '/public/assets/shipment-form.js');
 check6('Customers table heading uses Status translation', src_has($customers, "t('th_active')"));
 // v1.2.7-pl24: the fallback is now translated (t('preview_customer_placeholder') + data-customer-placeholder); English stays only as the JS last resort.
 check6('Label preview fallback is translated in initial markup and live update', src_has($new, "t('preview_customer_placeholder')") && src_has($formJs, "cfg.customerPlaceholder||window.fnI18n('js_customer_name')") && !str_contains($formJs, "company.value||'<?=addslashes(t('customer_name'))?>"));

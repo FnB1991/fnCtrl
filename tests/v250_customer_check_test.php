@@ -56,18 +56,18 @@ array_map('unlink', glob($tmp . '/*') ?: []);
 @rmdir($tmp);
 
 // wiring
-$index = (string)file_get_contents($root . '/public/index.php');
-$new = (string)file_get_contents($root . '/app/views/new.php');
-$ship = (string)file_get_contents($root . '/app/core/shipments.php');
-$js = (string)file_get_contents($root . '/public/assets/app.js');
-$cust = (string)file_get_contents($root . '/app/views/customers.php');
+$index = (string)src_file($root . '/public/index.php');
+$new = (string)src_file($root . '/app/views/new.php');
+$ship = (string)src_file($root . '/app/core/shipments.php');
+$js = (string)src_file($root . '/public/assets/app.js');
+$cust = (string)src_file($root . '/app/views/customers.php');
 // TST-01: checked by request in tests/front_controller_behaviour_test.php (customer match/verify: GET refused, CSRF, permissions)
 // TST-01: checked by request in tests/front_controller_behaviour_test.php (verify releases the session before the online services)
 check('saving a New CMR never calls the online services', !str_contains($new, 'customer_verify_online(') && src_has($new, 'customer_verify_cache_get('));
 check('the New CMR has the customer check panel', src_has($new, 'id="customer-match"') && src_has($new, "data-match-url=\"<?=h(app_url('api-customer-match'))?>\""));
 check('a reused customer prints the saved, standardized details', src_has($ship, 'if($editSh===null&&$customerId!==null)$snapshot=shipment_use_saved_customer($pdo,$customerId,$snapshot,$sh);'));
 check('app.js runs the check when a customer field is left', src_has($js, "getElementById('customer-match')") && src_has($js, "addEventListener('change',()=>{clearTimeout(timer);timer=setTimeout(run,250);})"));
-check('typing errors are matched automatically only with the same postcode and house number', src_has((string)file_get_contents($root . '/app/core/customer_quality.php'), 'if($postal((string)$r[\'postcode_city\'])!==$typedPostal||$digits((string)$r[\'street\'])!==$typedNumbers)continue;'));
+check('typing errors are matched automatically only with the same postcode and house number', src_has((string)src_file($root . '/app/core/customer_quality.php'), 'if($postal((string)$r[\'postcode_city\'])!==$typedPostal||$digits((string)$r[\'street\'])!==$typedNumbers)continue;'));
 check('the save reuses a typing-error match unless the operator kept the typed customer', src_has($ship, 'if($editSh===null&&$customerId===null&&empty($d[\'customer_keep_typed\'])&&setting(\'customer_auto_reuse\',\'1\')===\'1\'){$customerId=customer_typo_match($snapshot);'));
 check('Undo and Keep as typed tell the server to keep the typed customer', src_count($js, "if(keep)keep.value='1';") === 2 && src_has($new, 'name="customer_keep_typed"'));
 check('Customers page: standardize preview and apply', src_has($cust, "action==='standardize_preview'") && src_has($cust, "action==='standardize_apply'") && src_has($cust, 'customer_standardize_apply('));

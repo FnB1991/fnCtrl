@@ -25,7 +25,7 @@ function check(string $name, bool $ok): void
         $fail++;
     }
 }
-$read = static fn (string $f): string => (string)file_get_contents($root . '/' . $f);
+$read = static fn (string $f): string => (string)src_file($root . '/' . $f);
 
 // ---- H2: real normalisation ------------------------------------------------------------------------------------
 require_once $root . '/app/core/customer_quality.php';

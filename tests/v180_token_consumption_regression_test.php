@@ -74,7 +74,7 @@ require $root . '/app/core/shipments.php';
 // currently does to $_SESSION, including any session mutation after save_shipment() -- rather than
 // drifting into a hand-written reimplementation that could silently stop matching production.
 // ---------------------------------------------------------------------------------------------------
-$viewCode = (string)file_get_contents($root . '/app/views/new.php');
+$viewCode = (string)src_file($root . '/app/views/new.php');
 check('0. (static) session-ownership (provenance) check is still present in new.php', src_has($viewCode, "isset(\$_SESSION['_shipment_create_tokens'][\$postedToken])"));
 if (!preg_match(
     '/' . src_code_regex('$postedToken=(string)($_POST[\'create_token\']??\'\');')

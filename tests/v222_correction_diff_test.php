@@ -171,14 +171,14 @@ check('responsible: Admin may always choose', resolve_shipment_responsible(['res
 check('responsible: default permission argument is the new-CMR one (old 2-argument call sites)', (new ReflectionFunction('resolve_shipment_responsible'))->getParameters()[2]->getDefaultValue() === 'shipments.assign_responsible');
 
 // ---- Part 3: static wiring ---------------------------------------------------------------------------
-$auth = (string)file_get_contents("$root/app/core/auth.php");
-$license = (string)file_get_contents("$root/app/core/license.php");
-$mig = (string)file_get_contents("$root/sql/migrations/028_assign_responsible_permissions.sql");
-$users = (string)file_get_contents("$root/app/views/users.php");
-$dialog = (string)file_get_contents("$root/app/views/user-dialog.php");
-$newView = (string)file_get_contents("$root/app/views/new.php");
-$scanView = (string)file_get_contents("$root/app/views/loading-scan.php");
-$shipments = (string)file_get_contents("$root/app/core/shipments.php");
+$auth = (string)src_file("$root/app/core/auth.php");
+$license = (string)src_file("$root/app/core/license.php");
+$mig = (string)src_file("$root/sql/migrations/028_assign_responsible_permissions.sql");
+$users = (string)src_file("$root/app/views/users.php");
+$dialog = (string)src_file("$root/app/views/user-dialog.php");
+$newView = (string)src_file("$root/app/views/new.php");
+$scanView = (string)src_file("$root/app/views/loading-scan.php");
+$shipments = (string)src_file("$root/app/core/shipments.php");
 check('catalog: both permissions listed after their parent', src_has($auth, "'shipments.create','shipments.assign_responsible'") && src_has($auth, "'loading.confirm','loading.assign_responsible'"));
 check('defaults: *.assign_responsible denied for non-admin roles', src_has($auth, "if (str_ends_with(\$perm, '.assign_responsible')) return false;"));
 check('dependencies: shipments.create and loading.confirm', src_has($auth, "if (\$perm === 'shipments.assign_responsible') return ['shipments.create'];") && src_has($auth, "if (\$perm === 'loading.assign_responsible') return ['loading.confirm'];"));
@@ -193,7 +193,7 @@ check('correction form: no reason field any more', !str_contains($newView, 'corr
 check('correction form: planned-only save goes to the shipment page with its own message instead of printing', src_has($newView, "\$plannedOnly=(\$GLOBALS['FN_LAST_CORRECTION_KIND']??'')==='planned'") && src_has($newView, "if(\$plannedOnly){flash('ok',\$savedMessage);redirect(app_url('detail',['sh'=>\$sh]));}"));
 check('server: no reason validation any more', !str_contains($shipments, 'correction_reason') && !str_contains($shipments, 'err_correction_reason'));
 check('scan confirmation: Loaded by picker behind loading.assign_responsible', src_has($scanView, "actor_may_assign_responsible(\$u,'loading.assign_responsible')") && src_has($scanView, '<select name="responsible">'));
-check('history views label the new event', src_has((string)file_get_contents("$root/app/core/history_text.php"), "'Planned transport updated'=>'event_planned_transport_updated'") && src_has((string)file_get_contents("$root/app/views/detail.php"), "history_event_label("));
+check('history views label the new event', src_has((string)src_file("$root/app/core/history_text.php"), "'Planned transport updated'=>'event_planned_transport_updated'") && src_has((string)src_file("$root/app/views/detail.php"), "history_event_label("));
 
 echo $fail ? "v222_correction_diff: $fail failed checks\n" : "v222_correction_diff: all checks passed\n";
 exit($fail ? 1 : 0);

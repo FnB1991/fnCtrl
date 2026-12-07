@@ -13,7 +13,7 @@ function check(string $name, bool $ok): void
         $fail++;
     }
 }
-$read = fn (string $p) => (string)file_get_contents("$root/$p");
+$read = fn (string $p) => (string)src_file("$root/$p");
 $css = $read('public/assets/app.css');
 $js = $read('public/assets/app.js');
 $render = $read('app/core/render.php');
@@ -85,7 +85,7 @@ check('prefers-reduced-motion respected', src_has($css, '@media (prefers-reduced
 // JS parses
 $node = trim((string)shell_exec('command -v node'));
 if ($node !== '') {
-    exec(escapeshellarg($node).' -e '.escapeshellarg("new Function(require('fs').readFileSync(process.argv[1],'utf8'))").' '.escapeshellarg("$root/public/assets/app.js").' 2>&1',$o,$rc);
-    check('app.js parses',$rc === 0);
+    exec(escapeshellarg($node).' -e '.escapeshellarg("new Function(require('fs').readFileSync(process.argv[1],'utf8'))").' '.escapeshellarg("$root/public/assets/app.js").' 2>&1', $o, $rc);
+    check('app.js parses', $rc === 0);
 }
 exit($fail === 0 ? 0 : 1);

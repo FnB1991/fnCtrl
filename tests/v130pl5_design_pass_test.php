@@ -13,7 +13,7 @@ function check(string $name, bool $ok): void
         $fail++;
     }
 }
-$read = fn (string $p) => (string)file_get_contents("$root/$p");
+$read = fn (string $p) => (string)src_file("$root/$p");
 $css = $read('public/assets/app.css');
 $i = src_pos($css, '/* 1.3.0-pl5');
 $pl5 = $i === false ? '' : substr($css, $i);
@@ -28,5 +28,5 @@ check('tablet shows the logo in the top bar, navy on the light bar (not white)',
 check("What's new: badges same width so the text lines up", src_has($pl5, '.changelog-version li>.pill{flex:none;min-width:84px'));
 check('no "*" on tick boxes (it appeared before the checkbox)', src_has($read('public/assets/app.js'), ':not([type="checkbox"]):not([type="radio"]),select[required],textarea[required]'));
 $ch = $read('app/data/changelog.php');
-check("What's new describes the Start button, not the old Scan pallets link", src_has($ch,'Iniciar abre a câmera') && !str_contains($ch,'Ler paletes abre a câmera'));
+check("What's new describes the Start button, not the old Scan pallets link", src_has($ch, 'Iniciar abre a câmera') && !str_contains($ch, 'Ler paletes abre a câmera'));
 exit($fail === 0 ? 0 : 1);

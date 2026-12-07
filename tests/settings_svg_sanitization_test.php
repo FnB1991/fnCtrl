@@ -5,8 +5,8 @@ require_once __DIR__ . '/_source_match.php';
 // v1.2.7-pl22: SVG logos are no longer accepted at all (the regex sanitizer was replaced by a PNG/JPEG allowlist).
 // Already stored SVG logos are still served by image.php inside a sandboxed CSP.
 $root = dirname(__DIR__);
-$source = (string)file_get_contents($root.'/app/views/settings.php');
-$image = (string)file_get_contents($root.'/public/image.php');
+$source = (string)src_file($root.'/app/views/settings.php');
+$image = (string)src_file($root.'/public/image.php');
 $fail = 0;
 $c = function (string $n, bool $ok) use (&$fail) {
     echo ($ok ? 'PASS' : 'FAIL')." $n\n";

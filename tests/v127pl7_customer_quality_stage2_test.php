@@ -3,7 +3,7 @@
 declare(strict_types=1);
 require_once __DIR__ . '/_source_match.php';
 $root = dirname(__DIR__);
-$read = static fn ($p) => (string)file_get_contents($root.'/'.$p);
+$read = static fn ($p) => (string)src_file($root.'/'.$p);
 $quality = $read('app/core/customer_quality.php');
 $review = $read('app/views/customers-review.php');
 $customers = $read('app/views/customers.php');
@@ -16,7 +16,7 @@ $checks = [
  ['bulk OSM helper and reverification window',src_has($quality, 'function customer_bulk_verify_batch') && src_has($quality, 'verified_at IS NULL OR verified_at < DATE_SUB')],
  ['bulk OSM queues suggestions without auto-applying them',src_has($quality, 'customer_review_enqueue((int)$row') && src_has($quality, 'address_suggestion')],
  ['CLI is explicit and locked',src_has($cli, "PHP_SAPI!=='cli'") && src_has($cli, 'bulk.lock')],
- ['review queue page and batch endpoint exist',is_file(dirname(__DIR__).'/app/views/customers-review.php') && src_has((string)file_get_contents(dirname(__DIR__).'/app/core/endpoints.php'), "'customers-verify-batch' =>")], // routing itself: tests/front_controller_behaviour_test.php
+ ['review queue page and batch endpoint exist',is_file(dirname(__DIR__).'/app/views/customers-review.php') && src_has((string)src_file(dirname(__DIR__).'/app/core/endpoints.php'), "'customers-verify-batch' =>")], // routing itself: tests/front_controller_behaviour_test.php
  ['review queue supports individual and batch decisions',src_has($review, 'bulk_resolve') && src_has($review, 'decision') && src_has($quality, 'function customer_review_apply_item')],
  ['duplicate suspects must be merged, not overwritten',src_has($quality, "t('err_review_use_merge')")],
  ['merge relinks shipment customer_id only',src_has($quality, 'UPDATE shipments SET customer_id=? WHERE customer_id=?') && src_has($quality, 'Historical shipment snapshots are intentionally untouched')],

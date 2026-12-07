@@ -3,16 +3,16 @@
 declare(strict_types=1);
 require_once __DIR__ . '/_source_match.php';
 $root = dirname(__DIR__);
-$ship = file_get_contents($root.'/app/views/shipments.php');
-$new = file_get_contents($root.'/app/views/new.php');
-$history = file_get_contents($root.'/app/views/history.php');
-$shipJs = file_get_contents($root.'/public/assets/shipments.js');
-$formJs = file_get_contents($root.'/public/assets/shipment-form.js');
-$core = file_get_contents($root.'/app/core/shipments.php');
-$index = file_get_contents($root.'/public/index.php');
-$settings = file_get_contents($root.'/app/views/settings.php');
-$pageSetup = file_get_contents($root.'/app/views/page-setup.php');
-$updates = file_get_contents($root.'/app/views/system-update.php');
+$ship = src_file($root.'/app/views/shipments.php');
+$new = src_file($root.'/app/views/new.php');
+$history = src_file($root.'/app/views/history.php');
+$shipJs = src_file($root.'/public/assets/shipments.js');
+$formJs = src_file($root.'/public/assets/shipment-form.js');
+$core = src_file($root.'/app/core/shipments.php');
+$index = src_file($root.'/public/index.php');
+$settings = src_file($root.'/app/views/settings.php');
+$pageSetup = src_file($root.'/app/views/page-setup.php');
+$updates = src_file($root.'/app/views/system-update.php');
 $langs = [];
 foreach (['en','pt','nl'] as $lang) {
     $langs[$lang] = require $root.'/lang/'.$lang.'.php';

@@ -2,8 +2,8 @@
 
 declare(strict_types=1);
 require_once __DIR__ . '/_source_match.php';
-$view = file_get_contents(dirname(__DIR__).'/app/views/loading.php');
-$css = file_get_contents(dirname(__DIR__).'/public/assets/app.css');
+$view = src_file(dirname(__DIR__).'/app/views/loading.php');
+$css = src_file(dirname(__DIR__).'/public/assets/app.css');
 $checks = [
     'customer has one wrapper containing country ISO' => (bool)preg_match('/<td data-label="<\?=h\(t\(\'th_customer\'\)\)\?>"><div class="loading-customer">.*?<span class="muted">\(/s', $view),
     'carrier name is in a single carrier-actions wrapper' => src_has($view, '<div class="loading-carrier-actions"><span class="loading-carrier-name"'),

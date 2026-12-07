@@ -75,11 +75,10 @@ try {
     if ($perm !== null) {
         require_perm($perm);
     }
-    $file = dirname(__DIR__) . '/app/views/' . $p . '.php';
-    if (!is_file($file)) {
-        $file = dirname(__DIR__) . '/app/views/not-found.php';
+    // ARC-02: setup (app/pages), POST action (app/actions) and view (app/views), in that order and in this scope
+    foreach (fn_page_files($p, (string)($_SERVER['REQUEST_METHOD'] ?? 'GET')) as $pageFile) {
+        require $pageFile;
     }
-    require $file;
 } catch (Throwable $e) {
     $requestId = bin2hex(random_bytes(8));
     error_log('[fnControl][' . $requestId . '] ' . $e);

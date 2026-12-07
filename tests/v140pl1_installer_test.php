@@ -187,7 +187,7 @@ $loaded = require $tmp . '/cfgtest.php';
 check('config.php round-trips (quotes in password kept, https base_url, timezone)', $loaded['db']['pass'] === "pa'ss\\word" && $loaded['app']['base_url'] === 'https://teste.example.com' && $loaded['app']['timezone'] === 'Europe/Amsterdam' && $loaded['db']['name'] === 'fn_test' && $loaded['csp_enforce'] === true);
 unlink($tmp . '/cfgtest.php');
 
-$st = install_sql_statements((string)file_get_contents($root . '/sql/schema.sql'));
+$st = install_sql_statements((string)src_file($root . '/sql/schema.sql'));
 check('schema.sql splits into statements, none empty or comment-only', count($st) >= 15 && !array_filter($st, static fn ($s) => trim($s) === '' || str_starts_with(ltrim($s), '--')));
 check('schema.sql statements include users and settings tables', (bool)array_filter($st, static fn ($s) => src_has($s, 'CREATE TABLE IF NOT EXISTS users')) && (bool)array_filter($st, static fn ($s) => src_has($s, 'CREATE TABLE IF NOT EXISTS settings')));
 
@@ -220,8 +220,8 @@ foreach ($procs as $i => $ph) {
 $winners = array_keys(array_filter($res, static fn ($r) => $r === 'OK'));
 $final = require $race . '/config.php';
 check('concurrent writers: exactly one config.php written, never replaced (' . implode(',', $res) . ')', count($winners) === 1 && ($final['w'] ?? 0) === $winners[0] && glob($race . '/.config.php.*') === []);
-check('no in-place fallback: without hard links the installer refuses instead of publishing a partial config.php', !str_contains((string)file_get_contents($root . '/app/core/install.php'), 'fopen($path') && src_has((string)file_get_contents($root . '/app/core/install.php'), "throw new RuntimeException(t('install_err_config_link'));"));
-check('config.php written without rename() (rename silently replaces on Linux)', !preg_match('/\brename\s*\(/', preg_replace('#/\*.*?\*/#s', '', (string)file_get_contents($root . '/app/core/install.php'))) && src_has((string)file_get_contents($root . '/app/core/install.php'), '@link($tmp, $path)'));
+check('no in-place fallback: without hard links the installer refuses instead of publishing a partial config.php', !str_contains((string)src_file($root . '/app/core/install.php'), 'fopen($path') && src_has((string)src_file($root . '/app/core/install.php'), "throw new RuntimeException(t('install_err_config_link'));"));
+check('config.php written without rename() (rename silently replaces on Linux)', !preg_match('/\brename\s*\(/', preg_replace('#/\*.*?\*/#s', '', (string)src_file($root . '/app/core/install.php'))) && src_has((string)src_file($root . '/app/core/install.php'), '@link($tmp, $path)'));
 
 $created = install_prepare_storage($tmp);
 check('storage folders created, secrets 0700, others 0750', count($created) === count(FN_INSTALL_STORAGE) && (fileperms($tmp . '/storage/secrets') & 0777) === 0700 && (fileperms($tmp . '/storage/uploads') & 0777) === 0750);
@@ -271,7 +271,7 @@ $admin = $GLOBALS['ADMIN'] ?? [];
 check('admin created with the chosen login, name and language', ($admin[0] ?? '') === 'felipe.b' && ($admin[1] ?? '') === 'Felipe' && ($admin[4] ?? '') === 'pt');
 check('2.4.0: a generated temporary password must always be changed at first sign-in', ($admin[3] ?? null) === 1 && ($r['must_change'] ?? null) === true);
 check('admin password stored as a hash of the shown temporary password', isset($admin[2]) && password_verify($r['admin_password'], $admin[2]) && $admin[2] !== $r['admin_password']);
-$src = (string)file_get_contents($root . '/app/core/install.php');
+$src = (string)src_file($root . '/app/core/install.php');
 check('admin row: role admin, active, must-change flag bound (always 1 for a generated password)', src_has($src, 'VALUES(?,?,?,"admin",1,?,?)') && src_has($src, '$mustChange = $chosen ?'));
 check('wizard pending, 2FA required, owner protected', ($GLOBALS['SETTINGS']['setup_wizard_pending'] ?? '') === '1' && ($GLOBALS['SETTINGS']['admin_2fa_required'] ?? '') === '1' && ($GLOBALS['SETTINGS']['protected_user_logins'] ?? '') === '["felipe.b"]');
 check('new installation starts with free references and sequential shipment numbers (v1.4.0-pl4)', ($GLOBALS['SETTINGS']['ref_config'] ?? '') === '{"mode":"sequential","segments":[],"extra":true,"examples":[]}');
@@ -303,7 +303,7 @@ check('demo data happens before the "Installed" history entry', (static function
 // Every SQL source is read and split before the first SQL statement runs: unsupported SQL in a data migration, or a
 // missing / non-regular data migration file, means no schema statement and no data statement is executed.
 $dataFile = $tmp . '/sql/migrations/' . FN_INSTALL_DATA_MIGRATIONS[0];
-$dataOriginal = (string)file_get_contents($dataFile);
+$dataOriginal = (string)src_file($dataFile);
 $noSqlRun = static fn (): bool => !array_filter($GLOBALS['LOG'], static fn ($l) => str_starts_with($l, 'exec:') || str_starts_with($l, 'stmt:'));
 $tryInstall = static function () use ($tmp, $good): ?Throwable {
     $GLOBALS['FAKE']->tables = [];
@@ -347,7 +347,7 @@ if (function_exists('posix_geteuid') && posix_geteuid() !== 0) {
 } else {
     echo "SKIP unreadable data migration file (running as root: read permission cannot be removed)\n";
 }
-check('disposable data migration file restored', (string)file_get_contents($dataFile) === $dataOriginal);
+check('disposable data migration file restored', (string)src_file($dataFile) === $dataOriginal);
 
 // ---- Part 2b: CMR fields of a new installation = those of an updated one (real SQL on SQLite) ----
 if (extension_loaded('pdo_sqlite')) {
@@ -365,14 +365,14 @@ if (extension_loaded('pdo_sqlite')) {
     fclose($fh);
     $hadBefore = (int)$lite->query("SELECT COUNT(*) FROM cmr_fields WHERE field_key='g_u2'")->fetchColumn();
     foreach (FN_INSTALL_DATA_MIGRATIONS as $name) {
-        foreach (install_sql_statements((string)file_get_contents($root . '/sql/migrations/' . $name)) as $q) {
+        foreach (install_sql_statements((string)src_file($root . '/sql/migrations/' . $name)) as $q) {
             $lite->exec(str_replace('INSERT IGNORE', 'INSERT OR IGNORE', $q));
         }
     }
     $u2 = $lite->query("SELECT x_mm,y_mm FROM cmr_fields WHERE field_key='g_u2'")->fetch(PDO::FETCH_NUM);
     check('CSV alone lacks g_u2 (why 009 data must run)', $hadBefore === 0);
     check('after the 009 data: g_u2 ("Carton(s)") present at 72.3/126.6 like an updated installation', is_array($u2) && abs((float)$u2[0] - 72.3) < 0.01 && abs((float)$u2[1] - 126.6) < 0.01);
-    check('documents.php prints g_u2, so the field must exist', src_has((string)file_get_contents($root . '/app/core/documents.php'), "'g_u2'=>"));
+    check('documents.php prints g_u2, so the field must exist', src_has((string)src_file($root . '/app/core/documents.php'), "'g_u2'=>"));
 } else {
     echo "SKIP CMR fields SQLite check (pdo_sqlite not available)\n";
 }
@@ -383,7 +383,7 @@ exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg($cli) . ' --db-pass=secre
 check('command refuses --db-pass (exit 1, explains why)', $c1 === 1 && src_has(implode("\n", $o1), 'shell history'));
 exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg($cli) . ' --help 2>&1', $o2, $c2);
 check('command --help works without config.php', $c2 === 0 && src_has(implode("\n", $o2), 'FNCONTROL_DB_PASS'));
-$cliSrc = (string)file_get_contents($cli);
+$cliSrc = (string)src_file($cli);
 check('command refuses when it cannot confirm the user (no posix)', src_has($cliSrc, "if (!function_exists('posix_geteuid')) \$fail(t('install_err_posix'));") && in_array('posix', FN_INSTALL_EXTENSIONS, true));
 check('command always refuses root (no override option)', src_has($cliSrc, 'if (posix_geteuid() === 0) {') && src_has($cliSrc, "\$fail(t('install_err_root')); }") && !str_contains($cliSrc, 'allow-root'));
 check('command writes config.php only after install_run succeeded', src_pos($cliSrc, 'install_run(') < src_pos($cliSrc, 'install_write_config('));
@@ -391,7 +391,7 @@ check('command is CLI only', src_has($cliSrc, "if (PHP_SAPI !== 'cli') { http_re
 
 $keys = [];
 foreach (['app/core/install.php', 'bin/fncontrol-install.php', 'app/views/setup.php'] as $f) {
-    preg_match_all("/t\\('([a-z0-9_]+)'/", (string)file_get_contents($root . '/' . $f), $m);
+    preg_match_all("/t\\('([a-z0-9_]+)'/", (string)src_file($root . '/' . $f), $m);
     $keys = array_merge($keys, $m[1]);
 }
 preg_match_all("/'(install_(?:err|step|check|verify)_[a-z0-9_]+)'/", $src . $cliSrc, $m2);

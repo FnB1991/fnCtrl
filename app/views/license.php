@@ -1,37 +1,8 @@
 <?php
+
 declare(strict_types=1);
-/*
- * Licence page (admins). installation code, current licence, install a licence file.
- * online check. aligned layout, coloured states, customer/supplier details sent by fnAdmin.
- */
-$u = require_perm('admin.settings');
-if (($u['role'] ?? '') !== 'admin') {
-    http_response_code(403);
-    page_header(t('forbidden'));
-    echo '<div class="alert error">' . h(t('permission_denied')) . '</div>';
-    page_footer();
-    exit;
-}
-if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    csrf_check();
-    if ((string)($_POST['action'] ?? '') === 'check') {
-        $res = license_online_check(true);
-        license_reset_cache();
-        flash(str_starts_with($res, 'error') ? 'error' : 'ok', t('license_online_result_' . explode(':', $res)[0], ['detail' => (string)(explode(':', $res)[1] ?? '')]));
-        redirect(app_url('license'));
-    }
-    $text = (string)($_POST['license_text'] ?? '');
-    if (isset($_FILES['license_file']) && is_array($_FILES['license_file']) && (int)($_FILES['license_file']['error'] ?? UPLOAD_ERR_NO_FILE) === UPLOAD_ERR_OK && (int)$_FILES['license_file']['size'] <= 20000) {
-        $text = (string)file_get_contents((string)$_FILES['license_file']['tmp_name']);
-    }
-    $err = license_install($text);
-    if ($err === '') {
-        flash('ok', t('license_saved'));
-        redirect(app_url('license'));
-    }
-    flash('error', t($err));
-    redirect(app_url('license'));
-}
+
+require_once dirname(__DIR__) . '/pages/license.php';
 $s = license_state();
 $data = is_array($s['data']) ? $s['data'] : null;
 $info = $data ? license_online_info() : [];

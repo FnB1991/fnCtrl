@@ -171,12 +171,12 @@ $oldShip = ['company' => 'X', 'street' => 'S 1', 'postcode_city' => '1000 AA', '
 [$newErr] = validate_shipment($oldShip);
 [$editErr] = validate_shipment($oldShip, true);
 check('a new shipment must follow the format, an edited old one with an older-format reference is accepted', $newErr !== [] && $editErr === []);
-$shipCode = (string)file_get_contents($root . '/app/core/shipments.php');
+$shipCode = (string)src_file($root . '/app/core/shipments.php');
 check('editing an existing shipment does not re-check its first reference against the current format', src_has($shipCode, 'validate_shipment($d,$editSh!==null)') && src_has($shipCode, "if(!\$editing&&!\$manual&&\$refCfg['mode']==='reference'"));
 $codeHits = [];
 foreach (['app', 'public', 'bin'] as $dir) {
     foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator("$root/$dir", FilesystemIterator::SKIP_DOTS)) as $f) {
-        if (in_array($f->getExtension(), ['php', 'js', 'csv'], true) && src_has((string)file_get_contents($f->getPathname()), 'NNR')) {
+        if (in_array($f->getExtension(), ['php', 'js', 'csv'], true) && src_has((string)src_file($f->getPathname()), 'NNR')) {
             $codeHits[] = substr($f->getPathname(), strlen($root) + 1);
         }
     }
@@ -250,7 +250,7 @@ try {
     $threw = true;
 }
 check('sequential numbering refuses to run outside the shipment transaction', $threw);
-$ship = (string)file_get_contents($root . '/app/core/shipments.php');
+$ship = (string)src_file($root . '/app/core/shipments.php');
 check('save_shipment numbers sequential SHs inside the lock, after GET_LOCK', src_pos($ship, 'GET_LOCK("cmr_shipment_write"') < src_pos($ship, "\$sh=sh_sequence_next(\$pdo,'-')") && src_has($ship, "elseif(!\$manual&&ref_config()['mode']!=='reference'){\$needsAutoSequence=true;"));
 check('a typed manual SH cannot imitate a sequential number', src_has($ship, "'\\d{4}-\\d{4,}\$/',\$sh)"));
 
@@ -289,15 +289,15 @@ if ($node !== '') {
 } else {
     echo "SKIP JavaScript pattern check (node not available)\n";
 }
-$jsSrc = (string)file_get_contents($root . '/public/assets/shipment-form.js');
+$jsSrc = (string)src_file($root . '/public/assets/shipment-form.js');
 check('form script uses the configured pattern, no fixed NNR rule left', src_has($jsSrc, 'cfg.refRegex') && !str_contains($jsSrc, 'NNR'));
 
 // 7) screens
-$setup = (string)file_get_contents($root . '/app/views/setup.php');
+$setup = (string)src_file($root . '/app/views/setup.php');
 check('wizard: 4 steps with References as step 2', src_has($setup, "\$steps = [1 => t('setup_step1'), 2 => t('ref_step'), 3 => t('setup_step2'), 4 => t('setup_step3')];") && src_has($setup, "require __DIR__ . '/partials/reference-form.php';"));
-check('reference page asks admin.settings', src_has((string)file_get_contents($root . '/app/views/references.php'), "require_perm('admin.settings')")); // registered route: tests/front_controller_behaviour_test.php
-check('settings show the current format with a change button', src_has((string)file_get_contents($root . '/app/views/settings.php'), 'id="references"'));
-check('New CMR shows the expected format next to the references', src_has((string)file_get_contents($root . '/app/views/new.php'), 'ref-format-hint'));
+check('reference page asks admin.settings', src_has((string)src_file($root . '/app/views/references.php'), "require_perm('admin.settings')")); // registered route: tests/front_controller_behaviour_test.php
+check('settings show the current format with a change button', src_has((string)src_file($root . '/app/views/settings.php'), 'id="references"'));
+check('New CMR shows the expected format next to the references', src_has((string)src_file($root . '/app/views/new.php'), 'ref-format-hint'));
 $missing = [];
 foreach (['en', 'pt', 'nl'] as $l) {
     $L = require "$root/lang/$l.php";

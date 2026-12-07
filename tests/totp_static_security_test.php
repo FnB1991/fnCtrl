@@ -11,13 +11,13 @@ $expect = static function (bool $ok, string $label) use (&$checks, &$fail): void
         $fail[] = $label;
     }
 };
-$totp = file_get_contents($root.'/app/core/totp.php');
-$auth = file_get_contents($root.'/app/core/auth.php');
-$login = file_get_contents($root.'/public/login.php');
-$index = file_get_contents($root.'/public/index.php');
-$password = file_get_contents($root.'/app/views/password.php');
-$users = file_get_contents($root.'/app/views/users.php');
-$cli = file_get_contents($root.'/bin/fncontrol-2fa-reset.php');
+$totp = src_file($root.'/app/core/totp.php');
+$auth = src_file($root.'/app/core/auth.php');
+$login = src_file($root.'/public/login.php');
+$index = src_file($root.'/public/index.php');
+$password = src_file($root.'/app/views/password.php');
+$users = src_file($root.'/app/views/users.php');
+$cli = src_file($root.'/bin/fncontrol-2fa-reset.php');
 $expect(src_has($totp, 'hash_equals') && src_has($totp, "hash_hmac('sha1'") && src_has($totp, 'random_bytes(20)'), 'TOTP SHA-1 / constant-time comparison');
 $expect(src_has($totp, 'random_bytes(32)') && src_has($totp, 'sodium_crypto_secretbox') && src_has($totp, 'SODIUM_CRYPTO_SECRETBOX_NONCEBYTES'), 'Encrypted secret and random key/cookie material');
 $expect(src_has($totp, "'__Host-fnc_td'") && src_has($totp, "'secure'=>true") && src_has($totp, "'httponly'=>true") && src_has($totp, "'samesite'=>'Lax'"), 'Trusted device cookie flags');
@@ -31,15 +31,15 @@ $expect(src_has($auth, "PHP_SAPI==='cli'") && src_has($auth, "'fncontrol-2fa-res
 // TST-01: expired trusted-device clean-up is checked by behaviour in tests/v127pl22_security_integration_test.php (privacy_housekeeping)
 $expect(src_has($login, '$pending[\'attempts\']') && src_has($login, '>=5') && src_has($login, 'unset($_SESSION[\'pending_2fa\'])'), 'Five failed 2FA attempts discard the pending login');
 $expect(src_has($password, 'DELETE FROM trusted_devices WHERE user_id=?') && src_has($users, 'DELETE FROM trusted_devices WHERE user_id=?') && src_has($users, 'totp_secret_enc=NULL'), 'Password changes, user deactivation/deletion and anonymization revoke trusted devices');
-$maintenance = file_get_contents($root.'/app/views/system-update.php');
+$maintenance = src_file($root.'/app/views/system-update.php');
 $expect(src_has($maintenance, "DELETE FROM trusted_devices"), 'Maintenance session-version revocation clears trusted devices');
 foreach ([$login,$password,$users] as $htmlSource) {
     $expect(!preg_match('/<script\b(?![^>]*\bsrc=)[^>]*>/i', $htmlSource), 'No inline executable scripts in 2FA-related pages');
 }
 $expect(is_file($root.'/sql/migrations/015_totp_2fa.sql') && is_file($root.'/sql/migrations/014_user_sessions_maintenance.sql'), '015 migration exists and 014 remains');
-$expect(src_has((string)file_get_contents($root.'/app/core/totp.php'), "/storage/secrets/totp.key"), 'TOTP key is kept under runtime storage/ (never packaged)');
+$expect(src_has((string)src_file($root.'/app/core/totp.php'), "/storage/secrets/totp.key"), 'TOTP key is kept under runtime storage/ (never packaged)');
 if ($fail) {
     foreach ($fail as $x) {
-        fwrite(STDERR,"FAIL {$x}\n");
+        fwrite(STDERR, "FAIL {$x}\n");
     }exit(1);
 }echo "PASS TOTP static security contract {$checks}/{$checks}\n";

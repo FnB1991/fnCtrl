@@ -17,7 +17,7 @@ function check(string $name, bool $ok): void
         $fail++;
     }
 }
-$read = static fn (string $p): string => (string)file_get_contents($root . '/' . $p);
+$read = static fn (string $p): string => (string)src_file($root . '/' . $p);
 require $root . '/app/core/errors.php';
 require $root . '/app/core/passwords.php';
 require $root . '/app/core/backup_crypto.php';
@@ -43,10 +43,10 @@ if (backup_crypto_available()) {
     $plain = random_bytes(200000) . str_repeat('A', 65536 * 2);
     file_put_contents("$dir/p.gz", $plain);
     backup_encrypt_file("$dir/p.gz", "$dir/p.gz.fncb", $pub);
-    $enc = (string)file_get_contents("$dir/p.gz.fncb");
+    $enc = (string)src_file("$dir/p.gz.fncb");
     check('F-05 encrypted file starts with the format marker and hides the content', str_starts_with($enc, 'FNCB1') && !str_contains($enc, str_repeat('A', 64)));
     backup_decrypt_file("$dir/p.gz.fncb", "$dir/out.gz", $pair);
-    check('F-05 the private key restores the exact file', file_get_contents("$dir/out.gz") === $plain);
+    check('F-05 the private key restores the exact file', src_file("$dir/out.gz") === $plain);
     $other = sodium_crypto_box_keypair();
     $wrongOk = true;
     try {
@@ -91,7 +91,7 @@ if (backup_crypto_available()) {
 $mig = $read('app/core/migrations.php');
 $idx = $read('public/index.php');
 check('F-05 migration_backup encrypts when a key is set, prunes and records history', src_has($mig, 'backup_encrypt_file($path,$path.\'.fncb\',$publicKey)') && src_has($mig, 'backup_prune($dir,backup_retention_days())') && src_has($mig, "add_history(null,'Backup created'"));
-$ep = (string)file_get_contents(dirname(__DIR__).'/app/core/endpoints.php');
+$ep = (string)src_file(dirname(__DIR__).'/app/core/endpoints.php');
 check('F-05 download needs the account password and is logged', src_has($ep, 'password_verify((string)($_POST[\'confirm_password\'] ?? \'\')') && src_has($ep, "add_history(null, 'Backup downloaded'")); // POST/CSRF/Admin role by request: "+B
 check('F-05 key and decrypt tools exist and refuse the web', src_has($read('bin/fncontrol-backup-key.php'), "PHP_SAPI !== 'cli'") && src_has($read('bin/fncontrol-backup-decrypt.php'), "PHP_SAPI !== 'cli'"));
 check('F-05 only the Admin role may change the backup key', src_has($read('app/views/settings.php'), "if((\$u['role']??'')==='admin'&&array_key_exists('backup_public_key',\$_POST))"));

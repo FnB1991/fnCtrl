@@ -15,7 +15,7 @@ function check(string $name, bool $ok): void
         $fail++;
     }
 }
-$css = (string)file_get_contents("$root/public/assets/app.css");
+$css = (string)src_file("$root/public/assets/app.css");
 preg_match_all('/@font-face\{font-family:Inter;src:url\(fonts\/([A-Za-z-]+)\.woff2\)[^}]*font-weight:([0-9 ]+);/', $css, $m, PREG_SET_ORDER);
 $faces = [];
 foreach ($m as $f) {
@@ -29,7 +29,7 @@ foreach (array_keys($faces) as $f) {
 }
 check('status pill under its checkbox, aligned with the label text (18px box + 9px gap)', src_has($css, '.settings-section .dialog-check+.verification-status{display:flex;width:max-content;max-width:100%;margin:6px 0 14px 27px}'));
 check('settings checkboxes one per line', src_has($css, '.settings-section>.dialog-check{display:flex;'));
-$view = (string)file_get_contents("$root/app/views/settings.php");
+$view = (string)src_file("$root/app/views/settings.php");
 check('proxy help under the proxies field', src_has($view, "setting('trusted_proxies','127.0.0.1,::1,10.97.0.1'))?>\"><small class=\"field-help\"><?=h(t('trusted_proxies_help'))?></small></label>"));
 check('session help under the session field', src_has($view, "setting('session_max_hours','12'))?>\"><small class=\"field-help\"><?=h(t('session_max_hours_fixed'))?></small></label>"));
 check('no misplaced proxy/session note at the end of the quality section', !str_contains($view, "<?=h(t('trusted_proxies_help'))?> · <?=h(t('session_max_hours_fixed'))?>"));

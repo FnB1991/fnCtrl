@@ -17,8 +17,8 @@ function check(string $name, bool $ok): void
     }
 }
 
-$render = (string)file_get_contents("$root/app/core/render.php");
-$settings = (string)file_get_contents("$root/app/views/settings.php");
+$render = (string)src_file("$root/app/core/render.php");
+$settings = (string)src_file("$root/app/views/settings.php");
 
 check('render.php: top header now renders #theme-switch with the 3 theme-option buttons', src_has($render, 'id="theme-switch"') && src_count($render, 'data-theme-choice="light"') >= 1 && src_has($render, 'data-theme-choice="dark"') && src_has($render, 'data-theme-choice="auto"'));
 check('render.php: the header theme-switch is inside the logged-in top-actions block, not gated by any can() check', (function () use ($render) {

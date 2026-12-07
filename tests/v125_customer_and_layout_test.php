@@ -3,7 +3,7 @@
 declare(strict_types=1);
 require_once __DIR__ . '/_source_match.php';
 $root = dirname(__DIR__);
-$read = static fn (string $p): string => (string)file_get_contents($root.'/'.$p);
+$read = static fn (string $p): string => (string)src_file($root.'/'.$p);
 $customers = $read('app/views/customers.php');
 $helpers = $read('app/core/shipments.php');
 $css = $read('public/assets/app.css');

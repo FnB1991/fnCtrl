@@ -70,7 +70,7 @@ check('non-admin: page renders one card per version except fully-admin versions'
 check('non-admin: 1.6.0 (fully admin) has no card', !isset($cards['1.6.0']));
 check('non-admin: 1.5.0 card shows only the user-facing item', isset($cards['1.5.0']) && !str_contains($cards['1.5.0'], 'verificação online') && src_has($cards['1.5.0'], 'modo somente leitura'));
 // v1.4.0-pl1: follow the real VERSION; a version with no user-visible change has no card and therefore no pill
-$installedFamily = preg_replace('/-.*$/', '', trim((string)file_get_contents("$root/VERSION")));
+$installedFamily = preg_replace('/-.*$/', '', trim((string)src_file("$root/VERSION")));
 check('installed pill only on the installed version (VERSION family '.$installedFamily.')', isset($cards[$installedFamily]) ? (src_has($cards[$installedFamily], '<span class="pill success">installed</span>') && src_count($html, 'pill success') === 1) : src_count($html, 'pill success') === 0);
 check('date = latest APPLIED patch level of the version (1.2.7 -> 19-11-2026, failed 20-11 ignored)', src_has($cards['1.2.7'] ?? '', '<time>19-11-2026</time>'));
 check('1.2.6 date from its latest patch level (pl6 -> 17-11-2026)', src_has($cards['1.2.6'] ?? '', '<time>17-11-2026</time>'));
@@ -92,5 +92,5 @@ foreach ($m2[1] as $c) {
     $cardsAdmin[$hh[1] ?? ''] = $c;
 }
 check('admin: page renders a card for every version, including fully-admin 1.6.0', count($cardsAdmin) === count($data) && isset($cardsAdmin['1.6.0']));
-check('admin: 1.5.0 card shows both the user item and the admin-only item',isset($cardsAdmin['1.5.0']) && src_has($cardsAdmin['1.5.0'],'modo somente leitura') && src_has($cardsAdmin['1.5.0'],'verificação online'));
+check('admin: 1.5.0 card shows both the user item and the admin-only item', isset($cardsAdmin['1.5.0']) && src_has($cardsAdmin['1.5.0'], 'modo somente leitura') && src_has($cardsAdmin['1.5.0'], 'verificação online'));
 exit($fail ? 1 : 0);

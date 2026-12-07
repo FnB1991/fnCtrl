@@ -1,37 +1,12 @@
 <?php
+
 declare(strict_types=1);
-// v1.9.0 phase 2: fnCtrl Analytics. The route itself is already gated twice before this file ever loads
-// (public/index.php checks license_feature('analytics') and require_perm('reports.view')), and can()
-// checks the licence again independently of role/permission -- so by the time execution reaches this
-// line, access is already confirmed both by permission and by licence, for every entry point including a
-// direct URL hit. require_perm() below is defense-in-depth, not the only gate.
-$u = require_perm('reports.view');
 
-if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    csrf_check();
-    $action = (string)($_POST['action'] ?? '');
-    try {
-        if ($action === 'save_filter') {
-            require_perm('reports.view');
-            $raw = $_POST['filters'] ?? [];
-            if (!is_array($raw)) {
-                throw new RuntimeException(t('err_report_filter_name'));
-            }
-            report_saved_filter_save((int)$u['id'], (string)($_POST['filter_name'] ?? ''), report_filters_normalize($raw));
-            flash('ok', t('report_filter_saved'));
-        } elseif ($action === 'delete_filter') {
-            require_perm('reports.view');
-            report_saved_filter_delete((int)$u['id'], (int)($_POST['filter_id'] ?? 0));
-            flash('ok', t('report_filter_deleted'));
-        } else {
-            throw new RuntimeException(t('err_invalid_action'));
-        }
-    } catch (Throwable $e) {
-        flash('error', user_error_message($e, 'reports'));
-    }
-    redirect(app_url('reports'));
-}
-
+require_once dirname(__DIR__) . '/pages/reports.php';
+/**
+ * Set up by app/pages/reports.php (shared request setup, same scope):
+ * @var array<mixed> $u
+ */
 // A saved filter can be loaded via ?load_filter=ID (strictly scoped to the current user -- see
 // report_saved_filter_get()); its stored JSON is normalized exactly like any other input before use.
 $rawFilters = $_GET;

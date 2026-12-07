@@ -59,14 +59,14 @@ $err = function (callable $f): string {
 check('measurements 25% off (wrong edge or wrong scale) are rejected', $err(fn () => cmr_calibration_solve(['sx' => 1,'sy' => 1,'ox' => 0,'oy' => 0], 20, 30, 140, 230)) === 'calibration_out_of_range');
 check('swapped/garbage measurements rejected', $err(fn () => cmr_calibration_solve(['sx' => 1,'sy' => 1,'ox' => 0,'oy' => 0], 180, 270, 20, 30)) === 'calibration_out_of_range');
 check('X beyond the A4 width (215 mm) rejected', $err(fn () => cmr_calibration_solve(['sx' => 1,'sy' => 1,'ox' => 0,'oy' => 0], 40, 30, 215, 270)) === 'calibration_enter_all');
-$page = file_get_contents("$root/app/views/page-setup.php");
+$page = src_file("$root/app/views/page-setup.php");
 check('page setup validates X up to 210 and Y up to 297', src_has($page, "\$num('cal_ax',210),\$num('cal_ay',297),\$num('cal_bx',210),\$num('cal_by',297)"));
 check('scale warning uses 3% on both axes', src_has($page, "abs(\$new['sx']-1)>0.03||abs(\$new['sy']-1)>0.03"));
-check('on-screen preview intentionally shows nominal (paper) positions', src_has(file_get_contents("$root/app/views/new.php"), 'The on-screen preview shows where the data lands on the PAPER'));
+check('on-screen preview intentionally shows nominal (paper) positions', src_has(src_file("$root/app/views/new.php"), 'The on-screen preview shows where the data lands on the PAPER'));
 check('huge offset rejected', $err(fn () => cmr_calibration_solve(['sx' => 1,'sy' => 1,'ox' => 0,'oy' => 0], 50, 60, 210, 300 - 10)) === 'calibration_out_of_range');
 
-$doc = file_get_contents("$root/app/core/documents.php");
-$page = file_get_contents("$root/app/views/page-setup.php");
+$doc = src_file("$root/app/core/documents.php");
+$page = src_file("$root/app/views/page-setup.php");
 check('CMR PDF uses the shared transform', src_has($doc, '$cal=cmr_print_transform();') && src_has($doc, '[$x,$y]=cmr_apply_transform($cal,'));
 check('calibration sheet prints the marks through the current transform', src_has((string)src_function($doc, 'calibration_pdf'), 'cmr_apply_transform($cal,$nx,$ny)'));
 check('page setup has the two-point form and saves all four values with history', src_has($page, "name=\"tab\" value=\"cmr_calibrate\"") && src_has($page, "cmr_calibration_solve(") && src_has($page, "'CMR calibration applied'"));
@@ -76,6 +76,6 @@ check('decimal comma accepted', src_has($page, "str_replace(',','.'"));
 foreach (['en','pt','nl'] as $l) {
     $L = require "$root/lang/$l.php";
     $miss = array_filter(['calibration_two_point','calibration_step_print','calibration_step_measure','calibration_step_enter','calibration_point','calibration_expected','calibration_from_left','calibration_from_top','calibration_note','calibration_apply','calibration_applied','calibration_enter_all','calibration_out_of_range','calibration_invalid_current','calibration_scale_warning'], fn ($k) => empty($L[$k]));
-    check("$l has the calibration texts",!$miss);
+    check("$l has the calibration texts", !$miss);
 }
 exit($fail === 0 ? 0 : 1);

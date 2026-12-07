@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+require_once __DIR__ . '/_source_match.php';
 /*
  * Static resource validation (tooling item of the 2.6 remediation):
  *  1. every literal t('key') used by the PHP code exists in lang/en.php (keys built at run time, t('prefix_'.$x),
@@ -19,7 +20,7 @@ $php = array_merge(glob($root . '/app/core/*.php') ?: [], glob($root . '/app/vie
 
 $missing = [];
 foreach ($php as $f) {
-    preg_match_all("/\\bt\\(\\s*'([a-z0-9_]+)'/", (string)file_get_contents($f), $m);
+    preg_match_all("/\\bt\\(\\s*'([a-z0-9_]+)'/", (string)src_file($f), $m);
     foreach ($m[1] as $k) {
         if (!str_ends_with($k, '_') && !array_key_exists($k, $en)) {
             $missing[$k] = basename($f);
@@ -101,13 +102,13 @@ $hooks = [
 ];
 $css = '';
 foreach (glob($root . '/public/assets/*.css') ?: [] as $c) {
-    $css .= file_get_contents($c);
+    $css .= src_file($c);
 }
 preg_match_all('/\.(-?[A-Za-z_][A-Za-z0-9_-]*)/', $css, $m);
 $defined = array_flip($m[1]);
 $unstyled = [];
 foreach (array_merge($php, glob($root . '/public/assets/*.js') ?: []) as $f) {
-    preg_match_all('/class=(?:\\\\?["\'])([^"\'$<{}\\\\]*)(?:\\\\?["\'])/', (string)file_get_contents($f), $m);
+    preg_match_all('/class=(?:\\\\?["\'])([^"\'$<{}\\\\]*)(?:\\\\?["\'])/', (string)src_file($f), $m);
     foreach ($m[1] as $list) {
         foreach (preg_split('/\s+/', trim($list)) ?: [] as $c) {
             if ($c === '' || str_ends_with($c, '-') || !preg_match('/^[A-Za-z_][A-Za-z0-9_-]*$/', $c)) {

@@ -16,11 +16,11 @@ function check(string $name, bool $ok): void
     }
 }
 
-$idx = file_get_contents("$root/public/index.php");
-$view = file_get_contents("$root/app/views/loading.php");
-$js = file_get_contents("$root/public/assets/app.js");
-$shipments = file_get_contents("$root/app/core/shipments.php");
-$render = file_get_contents("$root/app/core/render.php");
+$idx = src_file("$root/public/index.php");
+$view = src_file("$root/app/views/loading.php");
+$js = src_file("$root/public/assets/app.js");
+$shipments = src_file("$root/app/core/shipments.php");
+$render = src_file("$root/app/core/render.php");
 
 // TST-01: checked by request in tests/front_controller_behaviour_test.php (loading-save-batch POST/permission/CSRF)
 // TST-01: checked by request in tests/front_controller_behaviour_test.php (loading-save-batch answered)
@@ -38,7 +38,7 @@ check('view: a row\'s checkbox is always selectable; scannability is carried as 
 check('view: the batch dialog posts every selected SH and reuses the real confirm fields', src_has($view, 'id="loading-batch-sh-list"') && src_has($view, 'name="carrier_choice"') && src_has($view, 'name="loaded_at_local"'));
 
 // 2.2.0: the Outbound query moved to loading_pending_rows() (app/core/planned_transport.php), shared by the page and loading-data
-$shipCore = (string)file_get_contents("$root/app/core/planned_transport.php");
+$shipCore = (string)src_file("$root/app/core/planned_transport.php");
 check('loading_pending_rows() counts total and scanned pallets for the batch checkbox', src_has($shipCore, "pallet_total,(SELECT COUNT(*) FROM pallets p WHERE p.sh=s.sh AND p.status='active' AND p.scanned_at IS NOT NULL) pallet_scanned")); // JSON integers: tests/front_controller_behaviour_test.php
 
 check('JS: refreshLoadingTable() rebuilds the batch checkbox column on every poll, not just on first load', src_has($js, 'loadingBatchScannable(x)') && src_has($js, "cb.className='loading-batch-check'"));
@@ -54,6 +54,6 @@ foreach (['en','pt','nl'] as $l) {
     $miss = array_filter(['loading_batch_select','loading_batch_scanned_of','loading_batch_no_pallets','loading_batch_bar_count','loading_batch_confirm_button','loading_batch_dialog_title','shipments_marked_loaded','err_batch_empty','err_batch_not_pending','err_batch_incomplete','err_batch_partial'], fn ($k) => empty($L[$k]));
     check("$l has the batch-confirm texts", !$miss);
 }
-check('render.php exposes the batch strings as body data-* for the JS (same pattern as the existing loading-* ones)', src_has($render, 'data-loading-batch-select=') && src_has($render, 'data-loading-batch-scanned-of=') && src_has($render,'data-loading-batch-bar-count=') && src_has($render,'data-loading-batch-dialog-title='));
+check('render.php exposes the batch strings as body data-* for the JS (same pattern as the existing loading-* ones)', src_has($render, 'data-loading-batch-select=') && src_has($render, 'data-loading-batch-scanned-of=') && src_has($render, 'data-loading-batch-bar-count=') && src_has($render, 'data-loading-batch-dialog-title='));
 
 exit($fail === 0 ? 0 : 1);

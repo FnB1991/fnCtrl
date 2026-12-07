@@ -8,6 +8,8 @@ parameters:
     paths:
         - app/core
         - app/views
+        - app/pages
+        - app/actions
         - app/data
         - public
         - bin

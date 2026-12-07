@@ -319,37 +319,37 @@ fn_relay_subprocess_checks($permOut);
 // Static/structural checks: migrations, routing, nav wiring, translations -- same convention as
 // tests/v170_loading_batch_wiring_test.php for end-to-end wiring that isn't exercised by calling code.
 // ---------------------------------------------------------------------------------------------------
-check('migration 024_saved_filters.sql exists and defines the saved_filters table scoped by user_id', src_has((string)@file_get_contents("$root/sql/migrations/024_saved_filters.sql"), 'CREATE TABLE IF NOT EXISTS saved_filters') && src_has((string)@file_get_contents("$root/sql/migrations/024_saved_filters.sql"), 'user_id'));
+check('migration 024_saved_filters.sql exists and defines the saved_filters table scoped by user_id', src_has((string)@src_file("$root/sql/migrations/024_saved_filters.sql"), 'CREATE TABLE IF NOT EXISTS saved_filters') && src_has((string)@src_file("$root/sql/migrations/024_saved_filters.sql"), 'user_id'));
 check('migration 025_shipments_analytics_indexes.sql adds loaded_at and loaded_carrier indexes', (function () use ($root) {
-    $s = (string)@file_get_contents("$root/sql/migrations/025_shipments_analytics_indexes.sql");
+    $s = (string)@src_file("$root/sql/migrations/025_shipments_analytics_indexes.sql");
     return src_has($s, 'ADD INDEX IF NOT EXISTS idx_ship_loaded_at (loaded_at)') && src_has($s, 'ADD INDEX IF NOT EXISTS idx_ship_loaded_carrier (loaded_carrier)');
 })());
 check('migration 025_shipments_analytics_indexes.sql deliberately does NOT re-index customer_id (already indexed via the fk_ship_customer foreign key)', (function () use ($root) {
-    $s = (string)@file_get_contents("$root/sql/migrations/025_shipments_analytics_indexes.sql");
+    $s = (string)@src_file("$root/sql/migrations/025_shipments_analytics_indexes.sql");
     $sqlOnly = implode("\n", array_filter(explode("\n", $s), fn ($l) => !str_starts_with(ltrim($l), '--')));
     return !preg_match('/\(customer_id\)/', $sqlOnly);
 })());
 check('migration 026_reports_permissions.sql exists and seeds reports.view/export as 0 for non-admin roles', (function () use ($root) {
-    $s = (string)@file_get_contents("$root/sql/migrations/026_reports_permissions.sql");
+    $s = (string)@src_file("$root/sql/migrations/026_reports_permissions.sql");
     return src_has($s, "reports.view") && src_has($s, "reports.export") && src_has($s, "WHERE `key` <> 'admin'");
 })());
 // 2.2.0: no longer pinned to 27 -- the splitter test's file count must simply match sql/migrations/ (028 onward add to it)
 $migrationCount = count(glob("$root/sql/migrations/*.sql") ?: []);
-check("tests/v161_migration_sql_splitter_test.php file-count assertion matches sql/migrations/ ($migrationCount files, incl. 1.9.0's 024-026)", $migrationCount >= 27 && src_has((string)file_get_contents("$root/tests/v161_migration_sql_splitter_test.php"), "'$migrationCount migration files found'"));
+check("tests/v161_migration_sql_splitter_test.php file-count assertion matches sql/migrations/ ($migrationCount files, incl. 1.9.0's 024-026)", $migrationCount >= 27 && src_has((string)src_file("$root/tests/v161_migration_sql_splitter_test.php"), "'$migrationCount migration files found'"));
 
-$idx = (string)file_get_contents("$root/public/index.php");
+$idx = (string)src_file("$root/public/index.php");
 // TST-01: checked by request in tests/front_controller_behaviour_test.php (Analytics refused without the licence module before the permission check)
 check('public/index.php: reports is in the route whitelist', src_has($idx, "'reports'"));
 require_once $root.'/app/core/routes.php';
 check('routes.php: reports page requires reports.view (index.php and the sidebar both read it)', fn_route_permission('reports') === 'reports.view');
 
-$render = (string)file_get_contents("$root/app/core/render.php");
+$render = (string)src_file("$root/app/core/render.php");
 check('render.php: reports appears in the admin nav with the admin_reports label', src_has($render, "'reports'=>'admin_reports'"));
 check('render.php: reports has a nav icon mapped (bar-chart)', src_has($render, "'reports'=>'bar-chart'"));
 check('render.php: the sidebar takes each entry\'s permission from routes.php', src_has($render, 'fn_route_permission($p)'));
 check('render.php: reports is reachable from the mobile "more" menu too', src_has($render, "'reports','admin_reports','reports.view','bar-chart'"));
 
-$usersView = (string)file_get_contents("$root/app/views/users.php");
+$usersView = (string)src_file("$root/app/views/users.php");
 check('users.php: the role-permission matrix UI groups reports.view/reports.export together', src_has($usersView, "'reports'=>['reports.view','reports.export']"));
 
 foreach (['en', 'pt', 'nl'] as $l) {
@@ -366,9 +366,9 @@ foreach (['en', 'pt', 'nl'] as $l) {
 }
 
 check('app/views/reports.php exists', is_file("$root/app/views/reports.php"));
-check('app/views/reports.php: requires reports.view (defence-in-depth; the route already gates it)', src_has((string)file_get_contents("$root/app/views/reports.php"), "require_perm('reports.view')"));
-check('app/views/reports.php: export is behind its own require_perm(reports.export)', src_has((string)file_get_contents("$root/app/views/reports.php"), "require_perm('reports.export')"));
-check('app/views/reports.php: does not duplicate aggregation logic -- calls into report_compare()/report_filters_normalize() from app/core/reports.php', src_has((string)file_get_contents("$root/app/views/reports.php"), 'report_compare($f)') && src_has((string)file_get_contents("$root/app/views/reports.php"), 'report_filters_normalize('));
+check('app/views/reports.php: requires reports.view (defence-in-depth; the route already gates it)', src_has((string)src_file("$root/app/views/reports.php"), "require_perm('reports.view')"));
+check('app/views/reports.php: export is behind its own require_perm(reports.export)', src_has((string)src_file("$root/app/views/reports.php"), "require_perm('reports.export')"));
+check('app/views/reports.php: does not duplicate aggregation logic -- calls into report_compare()/report_filters_normalize() from app/core/reports.php', src_has((string)src_file("$root/app/views/reports.php"), 'report_compare($f)') && src_has((string)src_file("$root/app/views/reports.php"), 'report_filters_normalize('));
 
 echo $fail === 0 ? "\nRESULT: ALL OK\n" : "\nRESULT: FAILED ($fail)\n";
 exit($fail === 0 ? 0 : 1);

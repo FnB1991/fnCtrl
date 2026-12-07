@@ -12,13 +12,13 @@ $assert = static function (bool $ok, string $label) use (&$failed, &$checks): vo
         $failed++;
     }
 };
-$documents = (string)file_get_contents($root.'/app/core/documents.php');
-$pdf = (string)file_get_contents($root.'/app/core/pdf.php');
-$migrations = (string)file_get_contents($root.'/app/core/migrations.php');
-$view = (string)file_get_contents($root.'/app/views/new.php');
-$formJs = (string)file_get_contents($root.'/public/assets/shipment-form.js');
-$csv = (string)file_get_contents($root.'/app/data/cmr_field_positions_mm.csv');
-$migration = (string)file_get_contents($root.'/sql/migrations/009_cmr_carton_unit.sql');
+$documents = (string)src_file($root.'/app/core/documents.php');
+$pdf = (string)src_file($root.'/app/core/pdf.php');
+$migrations = (string)src_file($root.'/app/core/migrations.php');
+$view = (string)src_file($root.'/app/views/new.php');
+$formJs = (string)src_file($root.'/public/assets/shipment-form.js');
+$csv = (string)src_file($root.'/app/data/cmr_field_positions_mm.csv');
+$migration = (string)src_file($root.'/sql/migrations/009_cmr_carton_unit.sql');
 $assert(src_has($documents, "'TOTAL QUANTITY'") && !str_contains($documents, "'QUANTITY - TOTAL SHIPMENT'"), 'Label title renamed to TOTAL QUANTITY');
 $assert(src_has($documents, 'strtoupper(qty_label((int)($s[\'ctn\'] ?? 0),\'en\'))'), 'Label quantity value remains unchanged (e.g. 13 CARTONS)');
 $assert(src_count($documents, "'L', 37)") >= 2, 'Label title cells capped at 37 mm where required');

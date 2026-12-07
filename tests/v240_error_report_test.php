@@ -19,7 +19,7 @@ function check(string $name, bool $ok): void
         $fail++;
     }
 }
-$read = static fn (string $f): string => (string)file_get_contents($root . '/' . $f);
+$read = static fn (string $f): string => (string)src_file($root . '/' . $f);
 
 $tmp = sys_get_temp_dir() . '/fn-error-report-' . bin2hex(random_bytes(4));
 putenv('FN_TEST_ERROR_REPORT_FILE=' . $tmp . '/logs/error-summary.json');
