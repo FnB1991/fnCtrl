@@ -10,6 +10,10 @@ ini_set('log_errors', '1');
  * response, never a stack trace or PHP's own blank fatal-error page. See error_handling.php for the
  * handler itself; it is loaded first, before anything below touches the database. */
 require_once __DIR__ . '/error_handling.php';
+/* 2.4.0 (review L10): no page takes an array query parameter; one (?q[]=x) is dropped here instead of
+ * raising "Array to string conversion" warnings in every view that reads it as text. */
+foreach ($_GET as $fnGetKey => $fnGetValue) { if (!is_scalar($fnGetValue)) unset($_GET[$fnGetKey]); }
+unset($fnGetKey, $fnGetValue);
 fn_install_global_error_handlers();
 
 $GLOBALS['CSP_NONCE'] = base64_encode(random_bytes(16));

@@ -397,8 +397,15 @@ function get_shipment(string $sh): ?array {
 // 2026-11-24: $eventId lets several shipments loaded together (see mark_loaded_batch()) share one loading_event_id,
 // so a future report can find "everything that went on this truck" by that id. A single-shipment call omits it and
 // keeps generating its own, same as before.
+/** 2.4.0 (review L1): loading values longer than their database columns get a field message, not a database error. */
+function loading_input_length_guard(array $d): void {
+    foreach(['load_notes'=>[500,'load_notes'],'truck_plate'=>[40,'truck_plate'],'loaded_carrier'=>[150,'loading_carrier']] as $key=>[$max,$label])
+        if(mb_strlen(trim((string)($d[$key]??'')),'UTF-8')>$max) throw new RuntimeException(t('err_field_too_long',['field'=>t($label),'max'=>(string)$max]));
+}
+function reason_length_guard(string $reason,string $label): void { if(mb_strlen(trim($reason),'UTF-8')>500) throw new RuntimeException(t('err_field_too_long',['field'=>t($label),'max'=>'500'])); }
 function mark_loaded(string $sh,array $d,?string $eventId=null): void {
     if(trim((string)($d['loaded_carrier']??''))==='') throw new RuntimeException(t('err_actual_carrier'));
+    loading_input_length_guard($d);
     require_perm('loading.confirm');
     $localInput=trim((string)($d['loaded_at_local']??''));
     $localZone=app_timezone();$utcZone=new DateTimeZone('UTC');
@@ -446,6 +453,7 @@ function mark_loaded_batch(array $shList,array $d): array {
     require_perm('loading.confirm');
     $shList=array_values(array_unique(array_filter(array_map(static fn($v)=>trim((string)$v),$shList),static fn($v)=>$v!=='')));
     if(!$shList) throw new RuntimeException(t('err_batch_empty'));
+    loading_input_length_guard($d);
     $pdo=db();$notPending=[];$incomplete=[];
     foreach($shList as $sh){
         $q=$pdo->prepare('SELECT cmr_status,loading_status FROM shipments WHERE sh=?');$q->execute([$sh]);$row=$q->fetch(PDO::FETCH_ASSOC);
@@ -470,6 +478,7 @@ function mark_loaded_batch(array $shList,array $d): array {
 function revert_loaded(string $sh,string $reason): void {
     require_perm('loading.confirm');
     if(trim($reason)==='')throw new RuntimeException(t('err_reason_required'));
+    reason_length_guard($reason,'reason_label');
     $pdo=db();$pdo->beginTransaction();try{$lock=(int)$pdo->query('SELECT GET_LOCK("cmr_shipment_write",10)')->fetchColumn(); if($lock!==1) throw new RuntimeException(t('err_shipment_lock'));
         $q=$pdo->prepare('SELECT * FROM shipments WHERE sh=? FOR UPDATE');$q->execute([$sh]);$s=$q->fetch();
         if(!$s||$s['loading_status']!=='Loaded')throw new RuntimeException(t('err_not_loaded'));
@@ -482,6 +491,7 @@ function revert_loaded(string $sh,string $reason): void {
 function cancel_shipment(string $sh,string $reason): void {
     require_perm('shipments.cancel');
     if(trim($reason)==='')throw new RuntimeException(t('err_cancel_reason'));
+    reason_length_guard($reason,'cancel_reason');
     $pdo=db();$pdo->beginTransaction();try{$lock=(int)$pdo->query('SELECT GET_LOCK("cmr_shipment_write",10)')->fetchColumn(); if($lock!==1) throw new RuntimeException(t('err_shipment_lock'));
         $q=$pdo->prepare('SELECT * FROM shipments WHERE sh=? FOR UPDATE');$q->execute([$sh]);$s=$q->fetch();
         if(!$s||$s['cmr_status']==='Cancelled')throw new RuntimeException(t('err_cancelled_missing'));

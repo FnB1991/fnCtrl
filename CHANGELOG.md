@@ -19,6 +19,38 @@ client on a CloudPanel server from the operator's computer. No migration, no new
 - Without `--answers` the installer behaves exactly as before.
 - `tests/v240_install_answers_test.php` (43 checks).
 
+### Fixes from the 2.3.0 review
+No migration, no new permission.
+- **Customer review (H1).** A "Review customer suggestions" card left without a choice is tied to its own form (the
+  correction of one SH, or one New CMR). It is dropped when another form loads and is never shown on, or applied to,
+  another shipment. A choice posted from another form is refused and nothing is saved. Normal saves are no longer
+  skipped while an old card is parked.
+- **Spaced postcodes (H2).** Postcodes that contain a space (SE, CZ, SK, GR "111 51", GB "SW1A 1AA", CA "K1A 0B1",
+  IE "D02 X285", NL "1011 AB") are recognised by the country's pattern and no longer cut in two, so the CMR address
+  (box 2) is right and no false "postcode invalid" review items are created. Addresses saved wrongly before stay as
+  they are until they are corrected.
+- **SH prefix (M1).** General Settings applies the first-access wizard's rule (1 to 4 letters, stored in upper case).
+- **Logins (M2, M3).** A login that another user has, or that the audit trail still records (a deleted user, or a
+  login renamed away), cannot be given to a user; the admin sees "This login is already in use" or "This login stays
+  reserved" instead of a generic error.
+- **Names instead of logins.** History and the shipment history show the person's name (the login on hover). The
+  History user filter also matches (part of) a name.
+- **Required address (M4).** Street and postcode/city are marked required on New CMR, as the server already demands.
+- **Length checks (L1).** Loading notes (500), truck plate (40), actual carrier (150), cancel and revert reasons
+  (500) and user display name (120) get a field message instead of a generic error.
+- **Verification status (L2).** A customer's verified date and source are set by the server only, never from the
+  request.
+- **Settings history (L3).** Each General Settings change is logged under its own kind with the setting's name; the
+  online-verification box is not saved as off while it is disabled.
+- **Layout (L4, L5).** Status pills no longer break inside the word; the Outbound refresh buttons wrap on phones.
+- **Singular counts (L6).** "1 item open", "1 day ago" and 15 similar texts in EN, PT and NL.
+- **New CMR preview (L7).** In sequential mode the SH preview says "Enter a reference" until one is typed.
+- **CMR created history (L8).** A creation lists the values only; an empty quantity shows "—".
+- **Carriers CSV (L9).** Import removes the export's formula guard (apostrophe before "+31…"), like customers.
+- **Query parameters (L10).** An array query parameter (`?q[]=x`) is dropped once in bootstrap instead of raising
+  warnings in the views.
+- `tests/v240_review_fixes_test.php`.
+
 ## 2.3.0
 
 MINOR release. Package: `2.2.3 → 2.3.0`. **One migration (`029_security_hardening.sql`), one new permission

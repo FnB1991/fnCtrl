@@ -8,7 +8,8 @@ $sh=trim((string)($_GET['sh']??''));$user=trim((string)($_GET['user']??''));$typ
 $hideSession=!$partial&&(string)($_GET['hide_session']??'1')==='1';
 $sql='SELECT * FROM history WHERE 1=1';$args=[];
 if($sh!==''){$sql.=' AND sh=?';$args[]=$sh;}
-if($user!==''){$sql.=' AND user_login=?';$args[]=$user;}
+/* 2.4.0: the user filter takes a login or (part of) a person's name */
+if($user!==''){$uq=db()->prepare("SELECT login FROM users WHERE login=? OR display_name LIKE ? ESCAPE '\\\\'");$uq->execute([$user,'%'.addcslashes($user,'%_\\').'%']);$userLogins=array_values(array_unique(array_merge([$user],array_map('strval',$uq->fetchAll(PDO::FETCH_COLUMN)))));$sql.=' AND user_login IN ('.implode(',',array_fill(0,count($userLogins),'?')).')';array_push($args,...$userLogins);}
 if($type!==''){$sql.=' AND event_type=?';$args[]=$type;}
 if($from!==''){$sql.=' AND DATE(ts)>=?';$args[]=$from;}
 if($to!==''){$sql.=' AND DATE(ts)<=?';$args[]=$to;}
@@ -55,7 +56,7 @@ if(!$partial)page_header(t('admin_history'));
 <?php endif;?>
 <section class="history-timeline" aria-label="<?=h(t('history'))?>">
 <?php foreach($rows as $r):$changes=history_timeline_changes($r);$cat=history_event_category((string)$r['event_type']);$catIcon=['session'=>'key','system'=>'settings','operational'=>'package'][$cat];?><article class="history-event history-cat-<?=h($cat)?>">
- <header><span class="history-cat-icon" title="<?=h(t('history_cat_'.$cat))?>" aria-hidden="true"><?=nav_icon($catIcon)?></span><time datetime="<?=h(date('c',strtotime((string)$r['ts'].' UTC')))?>"><?=h(fmt_local($r['ts']))?></time><span>·</span><span><?=h($r['user_login'])?></span><span>·</span><strong><?=h(history_event_label((string)$r['event_type']))?></strong><?php if(!$partial&&$r['sh']):?><a class="history-sh" href="<?=h(app_url('detail',['sh'=>$r['sh']]))?>"><?=h($r['sh'])?></a><?php endif;?></header>
+ <header><span class="history-cat-icon" title="<?=h(t('history_cat_'.$cat))?>" aria-hidden="true"><?=nav_icon($catIcon)?></span><time datetime="<?=h(date('c',strtotime((string)$r['ts'].' UTC')))?>"><?=h(fmt_local($r['ts']))?></time><span>·</span><?php $who=display_user_identity((string)$r['user_login']);?><span title="<?=h($who['login'])?>"><?=h($who['name'])?></span><span>·</span><strong><?=h(history_event_label((string)$r['event_type']))?></strong><?php if(!$partial&&$r['sh']):?><a class="history-sh" href="<?=h(app_url('detail',['sh'=>$r['sh']]))?>"><?=h($r['sh'])?></a><?php endif;?></header>
  <?php if($changes):?><ul><?php foreach($changes as $change):?><li><?=h($change)?></li><?php endforeach;?></ul><?php endif;?>
 </article><?php endforeach;?>
 <?php if(!$rows):?><p class="muted"><?=h(t('no_records'))?></p><?php endif;?>

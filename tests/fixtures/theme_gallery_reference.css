@@ -1342,3 +1342,8 @@ main:has(.loading-batch-bar:not(.is-empty)) .loading-table-wrap{padding-bottom:7
 /* 2.3.0 (M2): System health: the status stays on one line */
 .health-table td:nth-child(2){white-space:nowrap}
 @media(max-width:700px){.health-table{min-width:0}.health-table thead{display:none}.health-table tr{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;padding:10px 0;border-bottom:1px solid var(--line)}.health-table th,.health-table td{display:block;border:0;padding:0 12px;background:none}.health-table td:nth-child(3){grid-column:1/-1}.health-table td:nth-child(3):empty{display:none}}
+/* 2.4.0 (review L4): status pills never break inside the word ("Activ / e") */
+.status-pill{white-space:nowrap}
+/* 2.4.0 (review L5): longer translations of the refresh buttons wrap instead of running off a phone screen */
+.loading-refresh-actions{flex-wrap:wrap}
+.loading-refresh-actions>*{max-width:100%}

@@ -131,7 +131,7 @@ function history_field_label(string $field): string {
 /** One stored value in the user's language. */
 function history_value_text(string $key, mixed $value): string {
     if ($key === 'active') return ($value === null || $value === '') ? '—' : ((int)$value === 1 ? t('status_active') : t('status_inactive'));
-    if ($key === 'ctn') return qty_label((int)($value ?? 0));
+    if ($key === 'ctn') return ($value === null || $value === '') ? '—' : qty_label((int)$value); // 2.4.0 (review L8)
     if (in_array($key, ['loaded_carrier', 'planned_carrier', 'Planned carrier'], true) && trim((string)$value) === '') return t('to_define');
     if ($value === null || $value === '' || $value === '—') return '—';
     if (is_bool($value)) return $value ? t('hv_yes') : t('hv_no');
@@ -319,7 +319,7 @@ function history_detail_template_text(string $d, string $event, array $row = [])
     if (preg_match('/^Permissions changed for role (.+)$/', $d, $m)) return t('hd_role_permissions_for', ['role' => $m[1]]);
     if (preg_match('/^2FA reset via CLI for (.+)$/', $d, $m)) return t('hd_2fa_reset_cli', ['login' => $m[1]]);
     if (preg_match('/^(.*) · (.*) · (.*) · (\d+) users · until (.*)$/u', $d, $m)) return $m[1] . ' · ' . $m[2] . ' · ' . $m[3] . ' · ' . t('hd_license_users_until', ['users' => $m[4], 'until' => $m[5]]);
-    if ($event === 'Customer quality setting changed' || $event === 'Security setting changed') return history_setting_label($d);
+    if ($event === 'Customer quality setting changed' || $event === 'Security setting changed' || ($event === 'Settings changed' && history_setting_label($d) !== $d)) return history_setting_label($d);
     if ($event === 'Reference format changed' || $event === 'Reference format learned') {
         $after = json_decode((string)($row['new_value'] ?? ''), true);
         if (is_array($after) && function_exists('ref_describe')) return isset($after['segments']) && is_array($after['segments']) ? ref_describe($after['segments']) : t('ref_free');
@@ -345,7 +345,11 @@ function history_context_text(string $context): string {
 /** Setting key written as details of a setting event => its label on the Settings page. */
 function history_setting_label(string $key): string {
     $map = ['admin_2fa_required'=>'admin_2fa_required_label','verify_customers_online'=>'verify_customers_online','customer_auto_normalize'=>'customer_auto_normalize',
-        'customer_auto_reuse'=>'customer_auto_reuse','customer_bulk_verify'=>'customer_bulk_verify','customer_reverify_days'=>'customer_reverify_days'];
+        'customer_auto_reuse'=>'customer_auto_reuse','customer_bulk_verify'=>'customer_bulk_verify','customer_reverify_days'=>'customer_reverify_days',
+        // 2.4.0 (review L3): General Settings keys, logged as "Settings changed"
+        'sender_name'=>'sender_company','sender_street'=>'sender_street','sender_postcode_city'=>'sender_postcode_city','sender_country'=>'sender_country',
+        'sh_prefix'=>'sh_prefix','session_idle_minutes'=>'session_idle_minutes','session_max_hours'=>'session_max_hours','trusted_proxies'=>'trusted_proxies_label',
+        'privacy_authority'=>'privacy_authority_label','reprint_search_days'=>'search_days','stale_pending_days'=>'stale_pending_days_label'];
     return isset($map[$key]) ? t($map[$key]) : $key;
 }
 
@@ -375,6 +379,8 @@ function history_timeline_changes(array $r): array {
             $bv = $b[$key] ?? (($key === 'loaded_carrier') ? ($b['planned_carrier'] ?? null) : null); $av = $a[$key] ?? null;
             if ($bv === $av || ($bv === null && $av === null) || ($bv === null && $av === '')) continue;
             if (is_numeric($bv) && is_numeric($av) && (float)$bv === (float)$av) continue;
+            // 2.4.0 (review L8): a creation has no "before", so it lists the values only
+            if ($b === []) { if ($av === null || $av === '') continue; $changes[] = history_field_label($key) . ': ' . history_value_text($key, $av); continue; }
             $changes[] = history_field_label($key) . ': ' . history_value_text($key, $bv) . ' → ' . history_value_text($key, $av);
         }
     } elseif ($before !== null || $after !== null) {

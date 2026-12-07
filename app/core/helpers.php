@@ -217,7 +217,8 @@ function upload_setting_replace(string $key, string $newRelative): void {
     $path = dirname(__DIR__, 2) . '/' . $old;
     if (is_file($path) && !is_link($path)) @unlink($path);
 }
-function t(string $key, array $vars = []): string { global $T; $value=(string)($T[$key] ?? $key); foreach($vars as $k=>$v){$value=str_replace('{'.$k.'}',(string)$v,$value);} return $value; }
+/* 2.4.0 (review L6): a count of exactly 1 uses the singular "<key>_one" when the catalogue has one */
+function t(string $key, array $vars = []): string { global $T; $n=$vars['count']??$vars['n']??null; if($n!==null&&(string)$n==='1'&&isset($T[$key.'_one']))$key.='_one'; $value=(string)($T[$key] ?? $key); foreach($vars as $k=>$v){$value=str_replace('{'.$k.'}',(string)$v,$value);} return $value; }
 function app_url(string $page = 'dashboard', array $params = []): string { return 'index.php?' . http_build_query(['p'=>$page] + $params); }
 function require_post(): void { if ($_SERVER['REQUEST_METHOD'] !== 'POST') { http_response_code(405); exit(isset($GLOBALS['T']) ? t('err_method_not_allowed') : 'Method not allowed'); } }
 function country_iso_map(): array {
@@ -515,6 +516,8 @@ function display_user_identity(string $login): array {
  * @param list<string> $head
  * @param iterable<array<int,string|null>> $rows
  */
+/** 2.4.0 (review L9): undo the export's formula guard (a leading apostrophe before = + @ -) on import. */
+function csv_unescape_cell(?string $value): string { $value=(string)$value; return preg_replace("/^(\\s*)'(?=\\s*[=+@-])/u",'$1',$value,1) ?? $value; }
 function carrier_csv_import(PDO $pdo,array $head,iterable $rows,bool $hasAddrColumns,?callable $onRow=null):int{
     $head=array_map(fn($x)=>trim((string)preg_replace('/^\xEF\xBB\xBF/','',(string)$x)),$head);
     $addrLen=['street'=>150,'postcode_city'=>150,'country'=>80];

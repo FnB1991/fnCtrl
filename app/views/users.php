@@ -9,6 +9,16 @@ function user_target_guard(array $me,array $target): void { assert_protected_use
  if(!user_is_admin_actor($me)&&(int)($target['id']??0)!==(int)($me['id']??0)&&user_holds_admin_permission($target))throw new RuntimeException(t('admin_user_admin_perm_only')); }
 /** v2.2.3 (security F-01): a non-admin user manager may assign only roles without admin.* permissions. */
 function user_role_assign_guard(array $me,string $role): void { if($role==='admin'&&!user_is_admin_actor($me))throw new RuntimeException(t('admin_role_admin_only')); if(!user_is_admin_actor($me)&&role_grants_admin_permission($role))throw new RuntimeException(t('admin_role_admin_perm_only')); }
+/** 2.4.0 (review M2/M3): a login can be given to a user only when no other user has it and it is not reserved.
+ * A login is reserved when the audit trail still records it (a deleted user, or a login that was renamed away),
+ * so a new person never inherits another person's history. */
+function user_login_available_guard(PDO $pdo,string $login,int $exceptId=0): void {
+ $q=$pdo->prepare('SELECT COUNT(*) FROM users WHERE login=? AND id<>?');$q->execute([$login,$exceptId]);
+ if((int)$q->fetchColumn()>0)throw new RuntimeException(t('login_in_use'));
+ $q=$pdo->prepare("SELECT COUNT(*) FROM history WHERE user_login=? OR (event_type='User deleted' AND new_value=?)");$q->execute([$login,$login]);
+ if((int)$q->fetchColumn()>0)throw new RuntimeException(t('login_reserved'));
+}
+function user_display_name_guard(string $name): void { if(mb_strlen($name,'UTF-8')>120)throw new RuntimeException(t('err_field_too_long',['field'=>t('display_name'),'max'=>'120'])); }
 function user_last_admin_guard(PDO $pdo,int $id): void { $q=$pdo->prepare("SELECT COUNT(*) FROM users WHERE active=1 AND role='admin' AND id<>? AND deleted_at IS NULL");$q->execute([$id]);if((int)$q->fetchColumn()<1)throw new RuntimeException(t('last_active_admin')); }
 if($_SERVER['REQUEST_METHOD']==='POST'){
  csrf_check();$action=(string)($_POST['action']??'');
@@ -16,7 +26,7 @@ if($_SERVER['REQUEST_METHOD']==='POST'){
   if($action==='add'){
    $login=mb_strtolower(trim((string)($_POST['login']??'')));$name=trim((string)($_POST['display_name']??''));$role=(string)($_POST['role']??'operator');$pw=(string)($_POST['password']??'');$lang=(string)($_POST['language']??'en');
    if(!preg_match('/^[a-z0-9._-]{2,64}$/',$login)||$name===''||!user_role_exists($role))throw new RuntimeException(t('invalid_user_details'));
-   user_role_assign_guard($me,$role);
+   user_role_assign_guard($me,$role);user_display_name_guard($name);user_login_available_guard($pdo,$login);
    if(!in_array($lang,['en','pt','nl'],true))$lang='en';if($x=password_problem($pw))throw new RuntimeException($x);
    // v1.4.0-pl6: licence user limit (admins included); the lock keeps two parallel creations from both passing
    license_with_user_slot($pdo,static function() use($pdo,$login,$name,$pw,$role,$lang): void { $pdo->prepare('INSERT INTO users(login,display_name,password_hash,role,language,must_change_pw) VALUES(?,?,?,?,?,1)')->execute([$login,$name,fn_password_hash($pw),$role,$lang]); });
@@ -29,6 +39,7 @@ if($_SERVER['REQUEST_METHOD']==='POST'){
    $pdo->beginTransaction();try{$q=$pdo->prepare('SELECT id,login,role,active FROM users WHERE id=? AND deleted_at IS NULL FOR UPDATE');$q->execute([$id]);$target=$q->fetch(PDO::FETCH_ASSOC);if(!$target)throw new RuntimeException(t('user_not_found'));user_target_guard($me,$target);
     $login=mb_strtolower(trim((string)($_POST['login']??'')));$name=trim((string)($_POST['display_name']??''));$lang=(string)($_POST['language']??'en');
     if(!preg_match('/^[a-z0-9._-]{2,64}$/',$login)||$name===''||!in_array($lang,['en','pt','nl'],true))throw new RuntimeException(t('invalid_user_details'));
+    user_display_name_guard($name);if($login!==mb_strtolower((string)$target['login']))user_login_available_guard($pdo,$login,$id);
     $role=$target['role'];$active=(int)$target['active'];$roleChanged=false;
     if($id!==(int)$me['id']){
      $requested=(string)($_POST['role']??$role);if(!user_role_exists($requested))throw new RuntimeException(t('invalid_role'));if($requested!==$role)user_role_assign_guard($me,$requested);

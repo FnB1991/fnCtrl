@@ -12,7 +12,7 @@ function customer_csv_safe(string $value): string {
     return preg_match('/^[\x00-\x20]*[=+@\-]/u',$value) ? "'".$value : $value;
 }
 function customer_csv_unescape(string $value): string {
-    return preg_replace("/^(\\s*)'(?=\\s*[=+@-])/u",'$1',$value,1) ?? $value;
+    return csv_unescape_cell($value);
 }
 
 if(isset($_GET['export'])){

@@ -39,6 +39,8 @@ function dm2_check(string $label, bool $ok, string $detail = ''): void
     }
 }
 
+// 2026-12-07 (2.4.0 review L4/L5): re-pinned after adding three colourless rules before the DM-2 marker
+// (.status-pill nowrap, .loading-refresh-actions wrap); the DM-2 block itself is unchanged.
 // 2026-12-01 (2.2.0 planned transport fields): re-pinned after adding three colourless rules before the DM-2 marker
 // and the 7/8-column #loading-table widths (Planned pickup column) -- the dark-theme block itself is unchanged.
 // 2026-11-29 (2.1.2 UI/UX audit fix): re-pinned after adding .carrier-address{display:block} to app.css
@@ -78,7 +80,7 @@ function dm2_check(string $label, bool $ok, string $detail = ''): void
 // unchanged; only the light-theme prefix byte content shrank.
 // 2026-12-03 (2.2.3 audit fixes): re-pinned after the colourless layout rules listed in v170_dm1_theme_tokens_test.php.
 // 2026-12-04 (2.3.0 layout): re-pinned after the layout rules listed in v170_dm1_theme_tokens_test.php (no dark-theme change).
-const DM2_DM1_APP_CSS_SHA256 = 'f187ce8e549354996c271d3a36c4fecd04c58faafdbd16f9301ed7bc55978ac4';
+const DM2_DM1_APP_CSS_SHA256 = '3e0e5d665bc2d24c3b8142f70994ae2b8bff76c7ceec3e2dc47be0b79167aa6a';
 const DM2_BEGIN = '/* 1.7.0 DM-2 dark theme: BEGIN.';
 const DM2_ROOT = ':root[data-theme="dark"]';
 const DM2_PAPER = ':root[data-theme="dark"] :is(.live-label,.cmr-preview-paper,.totp-qr)';

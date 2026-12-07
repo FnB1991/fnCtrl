@@ -2,9 +2,23 @@
 declare(strict_types=1);
 require_once __DIR__ . '/license.php'; // v1.4.0-pl6
 
-function customer_quality_split(string $value): array {
+/* 2.4.0 (review H2): postcodes that contain a space (SE/CZ/SK/GR "111 51", GB "SW1A 1AA", CA "K1A 0B1",
+ * IE "D02 X285", NL "1011 AB") are recognised by the country's own pattern before the generic
+ * "first word = postcode" split, so they are no longer cut in two. */
+function customer_spaced_postcode_patterns(): array {
+    return [
+        'SE'=>'\d{3}\s\d{2}','CZ'=>'\d{3}\s\d{2}','SK'=>'\d{3}\s\d{2}','GR'=>'\d{3}\s\d{2}',
+        'GB'=>'[A-Z]{1,2}\d[A-Z\d]?\s\d[A-Z]{2}','CA'=>'[A-Z]\d[A-Z]\s\d[A-Z]\d','IE'=>'[A-Z]\d[\dW]\s[A-Z\d]{4}',
+        'NL'=>'\d{4}\s[A-Z]{2}',
+    ];
+}
+function customer_quality_split(string $value, string $iso = ''): array {
     $value=trim(preg_replace('/\s+/u',' ',$value)??$value);
     if(preg_match('/^(.+?)\s+-\s+(.+)$/u',$value,$m))return [trim($m[1]),trim($m[2])];
+    $spaced=customer_spaced_postcode_patterns()[strtoupper($iso)]??null;
+    if($spaced!==null){
+        if(preg_match('/^('.$spaced.')(?:\s+(.+))?$/iu',$value,$m))return [trim($m[1]),trim($m[2]??'')];
+    }
     if(preg_match('/^(\S+)\s+(.+)$/u',$value,$m))return [trim($m[1]),trim($m[2])];
     return [$value,''];
 }
@@ -26,7 +40,7 @@ function customer_normalize(array $c): array {
     }
     $iso=strtoupper((string)($data['country_iso']??''));$pc=(string)($data['postcode_city']??'');
     if($pc!==''){
-        [$postal,$city]=customer_quality_split($pc);$postal=trim($postal);
+        [$postal,$city]=customer_quality_split($pc,$iso);$postal=trim($postal);
         $uppercasePostal=in_array($iso,['NL','GB','CA','IE','MT','LV'],true)
             || (in_array($iso,['PL','PT'],true) && preg_match('/^[0-9\s-]+$/',$postal));
         if($uppercasePostal)$postal=strtoupper($postal);
@@ -51,7 +65,7 @@ function customer_normalize(array $c): array {
         $street=preg_replace('/\bStr\.(?=\d)/u','Str. ',$street)??$street;
         $data['street']=$street;
     }
-    $street=(string)($data['street']??'');$city=customer_quality_split((string)($data['postcode_city']??''))[1];
+    $street=(string)($data['street']??'');$city=customer_quality_split((string)($data['postcode_city']??''),strtoupper((string)($data['country_iso']??'')))[1];
     if($street!==''&&!preg_match('/\d/u',$street))$warnings[]='street_no_number';
     if($street!==''&&$city!==''&&mb_strtolower(trim($street),'UTF-8')===mb_strtolower(trim($city),'UTF-8'))$warnings[]='street_is_city';
     if($city!==''&&preg_match('/^[A-Z]{1,2}\s+.+$/iu',$city)&&!preg_match('/^(La|Le|El|Il|De|Den|St|Les|Los|Las|Am)\s/iu',$city))$warnings[]='split_city';

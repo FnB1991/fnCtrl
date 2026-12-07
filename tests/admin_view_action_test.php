@@ -87,6 +87,7 @@ function asset_url(string $path):string{return $path.'?v=fixture';}
 function current_lang():string{return $GLOBALS['test_lang']??'en';}
 function current_user():?array{return null;}
 function login_return_target(string $r):string{return 'index.php';} // v2.3.0 (U3) stub
+function display_user_identity(string $login):array{return ['name'=>$login,'login'=>$login];} // 2.4.0 stub (history shows the person's name)
 function protected_user_logins():array{$raw=(string)($GLOBALS['admin_settings']['protected_user_logins']??'[]');$v=json_decode($raw,true);return is_array($v)?array_values(array_filter(array_map('strtolower',$v),'is_string')):[];}
 function is_protected_user_login(string $login):bool{return in_array(strtolower(trim($login)),protected_user_logins(),true);}
 function assert_protected_user_target_access(string $actorLogin,string $targetLogin,?array $protectedLogins=null):void{$list=$protectedLogins??protected_user_logins();$list=array_map('strtolower',$list);if(in_array(strtolower(trim($targetLogin)),$list,true)&&strtolower(trim($actorLogin))!==strtolower(trim($targetLogin)))throw new RuntimeException(t('protected_user_locked'));}

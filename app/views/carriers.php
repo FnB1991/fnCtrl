@@ -17,7 +17,7 @@ if($_SERVER['REQUEST_METHOD']==='POST'){require_perm('carriers.edit');if(!$canEd
  elseif($a==='toggle'){$id=(int)$_POST['id'];$q=db()->prepare('SELECT * FROM carriers WHERE id=?');$q->execute([$id]);$before=$q->fetch(PDO::FETCH_ASSOC)?:null;db()->prepare('UPDATE carriers SET active=1-active WHERE id=?')->execute([$id]);$q=db()->prepare('SELECT * FROM carriers WHERE id=?');$q->execute([$id]);audit_party_change('carrier',$id,$before,$q->fetch(PDO::FETCH_ASSOC)?:null,'Carrier active changed');}
  elseif($a==='import'&&isset($_FILES['csv'])&&is_uploaded_file($_FILES['csv']['tmp_name'])){$fh=fopen($_FILES['csv']['tmp_name'],'rb');$head=fgetcsv($fh)?:[];
   /* v1.3.0-pl6: carrier_csv_import() writes only the address columns present in the CSV; a missing column keeps the stored value */
-  $rows=(function()use($fh){while(($r=fgetcsv($fh))!==false)yield $r;})();
+  $rows=(function()use($fh){while(($r=fgetcsv($fh))!==false)yield array_map('csv_unescape_cell',$r);})();
   $n=carrier_csv_import(db(),$head,$rows,(function_exists('db_column_exists')&&db_column_exists('carriers','street')),fn(int $id,?array $before,?array $after)=>audit_party_change('carrier',$id,$before,$after,$before?'Carrier updated':'Carrier created'));
   fclose($fh);add_history(null,'Carriers imported',null,['rows'=>$n],null,'CSV import processed; individual carrier events recorded');flash('ok',t('carrier_rows_processed',['count'=>$n]));}
  flash('ok',t('carrier_data_saved'));
