@@ -12,7 +12,7 @@ $checks=[
  'Changelog content is translated in EN/PT/NL'=>isset($data[0]['items'][0]['en'],$data[0]['items'][0]['pt'],$data[0]['items'][0]['nl']),
  'Current version shows installed pill (computed from VERSION, pl21)'=>str_contains($view,"\$installed=\$belongsTo(\$currentVersion")&&str_contains($view,"t('installed')"),
  'New CMR responsible block follows cargo and precedes generate buttons'=>strpos($new,"t('section_cargo')")<strpos($new,"t('responsible_section')")&&strpos($new,"t('responsible_section')")<strpos($new,"t('create_cmr')"), /* v1.3.0-pl2: single Create CMR button */
- 'New CMR optional VAT and user-controlled suggestion flow exist'=>str_contains($new,'customer_vat_number')&&str_contains($new,'customer_verify_choice'),
+ 'New CMR optional VAT and user-controlled suggestion flow exist'=>str_contains($new,'customer_vat_number')&&str_contains($new,'id="customer-match"'), // 2.5.0: suggestions are offered beside the fields (Use suggestion / Keep as typed)
  'Shipment detail formats weights and resolves display names'=>str_contains($detail,'format_weight')&&str_contains($detail,'display_user_identity'),
  'No inline scripts or event attributes added to new views'=>!preg_match('/<script\b(?![^>]*\bsrc=)|\son[a-z]+\s*=/i',$page.$view),
 ];

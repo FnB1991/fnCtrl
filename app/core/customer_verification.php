@@ -349,3 +349,49 @@ function customer_verify_online(array $input): array {
     if($osmAttempted&&!$osmAnswered){$serviceAvailable=false;$serviceOk=false;} // pl13: OSM failure is never turned into "not found" (or "verified") by a VIES answer
     return ['available'=>$serviceAvailable,'verified'=>$serviceOk,'message'=>implode(' · ',array_unique($messages)),'suggestion'=>$suggestion,'differences'=>$differences,'sources'=>$sources,'source'=>$verificationSource,'notes'=>$notes,'verified_at'=>($serviceOk&&empty($notes['postcode_found'])&&empty($notes['city_found']))?gmdate('Y-m-d H:i:s'):null]; // pl15: an unresolved postcode/city difference is never stored as verified
 }
+/**
+ * 2.5.0: online check results are kept for 30 days per address, so the same address is never looked up twice and
+ * saving a New CMR never waits for the map or VAT services. The New CMR page asks for the check in the background
+ * (api-customer-verify) while the operator is still filling in the form; the save only reads this cache.
+ */
+function customer_verify_cache_dir(): string { return (string)($GLOBALS['FN_CUSTOMER_VERIFY_CACHE_DIR']??(dirname(__DIR__,2).'/storage/verification/cache')); }
+/** @param array<mixed> $input */
+function customer_verify_cache_key(array $input): string {
+    $iso=strtoupper(trim((string)($input['country_iso']??'')));if($iso==='')$iso=country_iso((string)($input['country']??''));
+    $vat=strtoupper(preg_replace('/[\s.\-]+/','',(string)($input['vat_number']??''))??'');
+    $parts=[customer_verification_normalize((string)($input['company']??'')),customer_verification_normalize((string)($input['street']??'')),customer_verification_normalize((string)($input['postcode_city']??'')),$iso,$vat];
+    return hash('sha256',implode('|',$parts));
+}
+/**
+ * @param array<mixed> $input
+ * @return array<mixed>|null
+ */
+function customer_verify_cache_get(array $input): ?array {
+    $file=customer_verify_cache_dir().'/'.customer_verify_cache_key($input).'.json';
+    if(!is_file($file)||filemtime($file)<time()-30*86400)return null;
+    $data=json_decode((string)@file_get_contents($file),true);
+    return is_array($data)?$data:null;
+}
+/**
+ * @param array<mixed> $input
+ * @param array<mixed> $result
+ */
+function customer_verify_cache_put(array $input, array $result): void {
+    if(empty($result['available']))return; // "could not check" is never kept: the next attempt asks again
+    $dir=customer_verify_cache_dir();if(!is_dir($dir)&&!@mkdir($dir,0750,true)&&!is_dir($dir))return;
+    @file_put_contents($dir.'/'.customer_verify_cache_key($input).'.json',json_encode($result,JSON_UNESCAPED_UNICODE),LOCK_EX);
+    // the suggestion itself is what the services returned: when the operator takes it, the save finds it as checked
+    if(!empty($result['differences'])&&!empty($result['verified_at'])&&is_array($result['suggestion']??null)){
+        $sg=$result['suggestion']+['vat_number'=>$input['vat_number']??''];
+        $clean=$result;$clean['differences']=[];
+        @file_put_contents($dir.'/'.customer_verify_cache_key($sg).'.json',json_encode($clean,JSON_UNESCAPED_UNICODE),LOCK_EX);
+    }
+}
+/**
+ * @param array<mixed> $input
+ * @return array<mixed>
+ */
+function customer_verify_with_cache(array $input): array {
+    $cached=customer_verify_cache_get($input);if($cached!==null)return $cached+['cached'=>true];
+    $result=customer_verify_online($input);customer_verify_cache_put($input,$result);return $result;
+}

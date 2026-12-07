@@ -81,6 +81,33 @@ function customer_snapshot(array $d): array {
     if(function_exists('customer_normalize') && setting('customer_auto_normalize','1')==='1')$raw=customer_normalize($raw)['data'];
     return $raw;
 }
+/**
+ * 2.5.0: a New CMR for a customer that is already saved prints the saved details, in their standardized form, not
+ * the way they were typed this time ("acme gmbh" typed, "Acme GmbH" printed). If the saved record itself was never
+ * standardized (older data), it is standardized now, with a history entry.
+ *
+ * @param array<mixed> $snapshot
+ * @return array<mixed>
+ */
+function shipment_use_saved_customer(PDO $pdo,int $customerId,array $snapshot,string $sh): array {
+    $q=$pdo->prepare('SELECT * FROM customers WHERE id=? FOR UPDATE');$q->execute([$customerId]);$row=$q->fetch(PDO::FETCH_ASSOC);
+    if(!$row)return $snapshot;
+    $fields=['company','street','postcode_city','country','country_iso'];
+    $saved=array_intersect_key($row,array_flip($fields));
+    if(setting('customer_auto_normalize','1')==='1'){
+        $std=customer_normalize($saved)['data'];
+        $changed=[];foreach($fields as $f)if((string)($std[$f]??'')!==(string)($row[$f]??''))$changed[$f]=(string)($std[$f]??'');
+        if($changed){
+            $sets=[];$params=[];foreach($changed as $f=>$v){$sets[]=$f.'=?';$params[]=$v;}$params[]=$customerId;
+            $pdo->prepare('UPDATE customers SET '.implode(',',$sets).' WHERE id=?')->execute($params);
+            $after=$pdo->prepare('SELECT * FROM customers WHERE id=?');$after->execute([$customerId]);
+            audit_party_change('customer',$customerId,$row,$after->fetch(PDO::FETCH_ASSOC)?:null,'Customer updated',$sh,'Customer details standardized (SH '.$sh.')');
+        }
+        $saved=$std;
+    }
+    foreach($fields as $f)if(trim((string)($saved[$f]??''))!=='')$snapshot[$f]=(string)$saved[$f];
+    return $snapshot;
+}
 /** @param array<mixed> $snapshot */
 function find_matching_customer(array $snapshot, ?PDO $pdo=null): ?int {
     $pdo ??= db();
@@ -251,6 +278,7 @@ function save_shipment(array $d, ?string $editSh=null, ?string $createToken=null
         }
       }
       $customerId=find_matching_customer($snapshot,$pdo);$createdCustomer=false;$updatedCustomer=false;$reusedCustomer=$customerId!==null;
+      if($editSh===null&&$customerId!==null)$snapshot=shipment_use_saved_customer($pdo,$customerId,$snapshot,$sh);
       if($editSh!==null){
         $oldCustomerQ=$pdo->prepare('SELECT customer_id FROM shipments WHERE sh=? FOR UPDATE');$oldCustomerQ->execute([$editSh]);$oldCustomerId=(int)($oldCustomerQ->fetchColumn()?:0);
         if($customerId===null && $oldCustomerId>0){

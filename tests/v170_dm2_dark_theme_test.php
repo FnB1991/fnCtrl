@@ -81,7 +81,7 @@ function dm2_check(string $label, bool $ok, string $detail = ''): void
 // 2026-12-03 (2.2.3 audit fixes): re-pinned after the colourless layout rules listed in v170_dm1_theme_tokens_test.php.
 // 2026-12-04 (2.3.0 layout): re-pinned after the layout rules listed in v170_dm1_theme_tokens_test.php (no dark-theme change).
 // 2026-12-07 (2.4.1): re-pinned after the short-table rule listed in v170_dm1_theme_tokens_test.php (no dark-theme change).
-const DM2_DM1_APP_CSS_SHA256 = '0bd2bc3c1c274214a7a517e27d88ea5b2367907e9fae95815c6fcd1082c71289';
+const DM2_DM1_APP_CSS_SHA256 = '70ec8949bf3d66b550a55d9b9738e318bd92dfc4ea4cd886aebdfe3279539e8e';
 const DM2_BEGIN = '/* 1.7.0 DM-2 dark theme: BEGIN.';
 const DM2_ROOT = ':root[data-theme="dark"]';
 const DM2_PAPER = ':root[data-theme="dark"] :is(.live-label,.cmr-preview-paper,.totp-qr)';

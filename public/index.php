@@ -161,11 +161,26 @@ try {
   $pq=db()->prepare('SELECT password_hash FROM users WHERE id=?');$pq->execute([(int)$dlUser['id']]);if(!password_verify((string)($_POST['confirm_password']??''),(string)$pq->fetchColumn())){flash('error',t('totp_password_incorrect'));redirect(app_url('update-database',['backup'=>$f]));}
   try{add_history(null,'Backup downloaded',null,$f,null,'Backup downloaded','web');}catch(Throwable $e){}
   header('Content-Type: '.(str_ends_with($f,'.fncb')?'application/octet-stream':'application/gzip'));header('Content-Disposition: attachment; filename="'.$f.'"');header('Content-Length: '.filesize($path));header('Cache-Control: no-store');readfile($path);exit;}
- $routes=['dashboard','setup','references','license','new','shipments','loading','loading-scan','print-docs','customers','customers-review','customers-verify-batch','carriers','users','settings','history','reports','password','update-database','system-update','integrity','system-health','page-setup','changelog','search','pdf-label-test','download-backup','view','api-customers','loading-data','loading-save','loading-save-batch','session-status','both','detail','print-cmr','print-labels','print-event'];
+ $routes=['dashboard','setup','references','license','new','shipments','loading','loading-scan','print-docs','customers','customers-review','customers-verify-batch','carriers','users','settings','history','reports','password','update-database','system-update','integrity','system-health','page-setup','changelog','search','pdf-label-test','download-backup','view','api-customers','api-customer-match','api-customer-verify','loading-data','loading-save','loading-save-batch','session-status','both','detail','print-cmr','print-labels','print-event'];
  if(!in_array($p,$routes,true)){http_response_code(404);$p='not-found';}
  if($p==='api-customers'){
    require_perm('customers.view');header('Content-Type: application/json');$q='%'.trim((string)($_GET['q']??'')).'%';
    $st=db()->prepare('SELECT id,company,street,postcode_city,country,country_iso FROM customers WHERE active=1 AND (company LIKE ? OR postcode_city LIKE ?) ORDER BY company LIMIT 20');$st->execute([$q,$q]);echo json_encode($st->fetchAll());exit;
+ }
+ // 2.5.0: New CMR customer check. Match = field-by-field comparison with the saved customers (database only, fast).
+ // Verify = the online address/VAT check, asked in the background while the form is filled in; the session is
+ // released first so a slow map or VAT service never holds up the operator's other requests.
+ if($p==='api-customer-match'||$p==='api-customer-verify'){
+   require_post();csrf_check();if(!can('shipments.create')&&!can('shipments.correct')&&!can('customers.edit'))require_perm('shipments.create');
+   header('Content-Type: application/json');header('Cache-Control: no-store');
+   $in=[];foreach(['company','street','postcode_city','country','vat_number'] as $f)$in[$f]=mb_substr(trim((string)($_POST[$f]??'')),0,190);
+   $in['country_iso']=country_iso($in['country']);
+   if($p==='api-customer-match'){echo json_encode(['ok'=>true]+customer_match_report($in),JSON_UNESCAPED_UNICODE);exit;}
+   session_write_close();
+   if(!customer_online_verification_enabled()){echo json_encode(['ok'=>true,'available'=>false,'enabled'=>false]);exit;}
+   if($in['company']===''||$in['street']===''||$in['postcode_city']===''||$in['country']===''){echo json_encode(['ok'=>true,'available'=>false,'incomplete'=>true]);exit;}
+   $r=customer_verify_with_cache($in);
+   echo json_encode(['ok'=>true,'enabled'=>true,'available'=>!empty($r['available']),'verified'=>!empty($r['verified_at']),'differences'=>$r['differences']??[],'suggestion'=>array_intersect_key((array)($r['suggestion']??[]),array_flip(['company','street','postcode_city','country'])),'message'=>(string)($r['message']??'')],JSON_UNESCAPED_UNICODE);exit;
  }
  if($p==='view')$p='shipments';
  $routePerms=['license'=>'admin.settings','dashboard'=>'dashboard.view','new'=>'shipments.create','shipments'=>'shipments.view','loading'=>'loading.view','loading-scan'=>'loading.confirm','print-docs'=>'shipments.print','customers'=>'customers.view','customers-review'=>'customers.view','carriers'=>'carriers.view','users'=>'admin.users','settings'=>'admin.settings','history'=>'history.view','reports'=>'reports.view','update-database'=>'admin.database','system-update'=>'admin.updates','integrity'=>'admin.integrity','system-health'=>'admin.integrity','label-test'=>'admin.page_setup','page-setup'=>'admin.page_setup','detail'=>'shipments.view'];
