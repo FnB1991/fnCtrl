@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 /*
- * 2.3.0 (security F-05): turns an encrypted backup (.sql.gz.fncb) back into the plain .sql.gz.
+ * turns an encrypted backup (.sql.gz.fncb) back into the plain .sql.gz.
  *   php bin/fncontrol-backup-decrypt.php /safe/place/fnctrl-backup.key cmr-before-migrations-20261204-101500.sql.gz.fncb
  * Writes the .sql.gz next to the input (never overwrites). Restore it as described in release/production/ROLLBACK.md.
  * Needs only PHP with sodium; no fnCtrl configuration or database.

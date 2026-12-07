@@ -20,9 +20,9 @@ const FN_INSTALL_EXTENSIONS = ['pdo_mysql', 'sodium', 'mbstring', 'gd', 'zlib', 
 const FN_INSTALL_STORAGE = ['backups', 'migrations', 'secrets', 'updates', 'uploads', 'verification'];
 /** Data parts of 001..009 that schema.sql and data/cmr_field_positions_mm.csv do not contain (all idempotent). */
 const FN_INSTALL_DATA_MIGRATIONS = ['009_cmr_carton_unit.sql'];
-/** 2.4.0: installation code format (same as license_install_code()). */
+/** installation code format (same as license_install_code()). */
 const FN_INSTALL_ID_RE = '/^FNC(-[0-9A-HJKMNP-TV-Z]{4}){4}$/';
-/** 2.4.0: company settings an answers file may preset (setting key => max length), as in the first-access wizard. */
+/** company settings an answers file may preset (setting key => max length), as in the first-access wizard. */
 const FN_INSTALL_COMPANY_FIELDS = ['sender_name' => 190, 'sender_street' => 190, 'sender_postcode_city' => 190, 'sender_country' => 100, 'place_city' => 80];
 
 /**
@@ -79,7 +79,7 @@ function install_validate(array $in): array
     if ($name === '' || mb_strlen($name) > 120) $e[] = 'install_err_admin_name';
     $mail = trim((string)($in['admin_email'] ?? ''));
     if ($mail !== '' && filter_var($mail, FILTER_VALIDATE_EMAIL) === false) $e[] = 'install_err_admin_email';
-    // 2.4.0 (installer panel): optional answers that only an answers file (--answers) can give
+    // optional answers that only an answers file (--answers) can give
     if (isset($in['admin_password']) && (!is_string($in['admin_password']) || password_problem($in['admin_password']) !== null)) $e[] = 'install_err_admin_password';
     if (isset($in['install_id']) && (!is_string($in['install_id']) || !preg_match(FN_INSTALL_ID_RE, $in['install_id']))) $e[] = 'install_err_install_id';
     if (isset($in['sh_prefix']) && (!is_string($in['sh_prefix']) || !preg_match('/^[A-Z]{1,4}$/', $in['sh_prefix']))) $e[] = 'install_err_sh_prefix';
@@ -92,7 +92,7 @@ function install_validate(array $in): array
 }
 
 /**
- * 2.4.0 (installer panel): reads an answers file written for one installation. The file holds the database and admin
+ * reads an answers file written for one installation. The file holds the database and admin
  * passwords, so it must be a regular file (not a link) owned by the user running the installer and readable by that
  * user only (0600 or 0400). It is deleted as soon as it has been read, whether it is valid or not.
  *
@@ -187,7 +187,7 @@ function install_app_version(): string
 }
 
 /**
- * v1.6.1 (1C.3b review): reads an installer SQL source. It must be a regular, readable file that is not a symbolic
+ * reads an installer SQL source. It must be a regular, readable file that is not a symbolic
  * link (a link could redirect the read outside the installation): a missing, linked, non-regular or unreadable source
  * is never treated as an empty (valid) SQL file.
  */
@@ -205,7 +205,7 @@ function install_read_sql(string $root, string $relative): string
 }
 
 /**
- * Statements of an SQL file for the installer. v1.6.1 (1C.3b): a compatibility wrapper around the shared splitter
+ * Statements of an SQL file for the installer. a compatibility wrapper around the shared splitter
  * sql_split_statements() (same rules as the migration runner; ordinary leading comments dropped).
  * @return list<string>
  */
@@ -249,7 +249,7 @@ function install_prepare_storage(string $root): array
  */
 function install_run(string $root, array $in, callable $log, bool $demo = false): array
 {
-    // 2.3.0 (V2): dates written by the installer use the timezone chosen for this installation
+    // dates written by the installer use the timezone chosen for this installation
     if (in_array((string)($in['timezone'] ?? ''), timezone_identifiers_list(), true)) date_default_timezone_set((string)$in['timezone']);
     $pdo = db();
     if (install_existing_tables($pdo) !== []) throw new RuntimeException(t('install_err_db_not_empty'));
@@ -257,7 +257,7 @@ function install_run(string $root, array $in, callable $log, bool $demo = false)
     $log('install_step_storage');
     install_prepare_storage($root);
 
-    // v1.6.1 (1C.3b): every installer SQL file is split with the session sql_mode before anything is executed.
+    // every installer SQL file is split with the session sql_mode before anything is executed.
     // A missing or unreadable source fails closed (install_read_sql); all files are read and split first.
     $sqlMode = sql_session_mode($pdo);
     $schemaStatements = install_sql_statements(install_read_sql($root, 'sql/schema.sql'), $sqlMode);
@@ -287,9 +287,9 @@ function install_run(string $root, array $in, callable $log, bool $demo = false)
 
     $log('install_step_settings');
     unset($GLOBALS['_settings_cache']); // migrations inserted default settings: read them fresh
-    // 2.4.0: an installation code given by the installer panel is stored first, so a licence issued for it beforehand fits
+    // an installation code given by the installer panel is stored first, so a licence issued for it beforehand fits
     if (isset($in['install_id'])) save_setting('install_id', (string)$in['install_id']);
-    // 2.4.0: company details from an answers file; with sender and place of issue known, the first-access wizard is not needed
+    // company details from an answers file; with sender and place of issue known, the first-access wizard is not needed
     $companyDone = false;
     foreach (array_keys(FN_INSTALL_COMPANY_FIELDS) as $k) if (isset($in[$k])) save_setting($k, trim((string)$in[$k]));
     if (isset($in['sh_prefix'])) save_setting('sh_prefix', (string)$in['sh_prefix']);
@@ -298,12 +298,12 @@ function install_run(string $root, array $in, callable $log, bool $demo = false)
     save_setting('installed_at', gmdate('Y-m-d H:i:s'));
     save_setting('installed_version', install_app_version());
     save_setting('admin_2fa_required', ($in['admin_2fa_required'] ?? true) === false ? '0' : '1');
-    // v1.4.0-pl4: a new installation starts with free references and sequential shipment numbers until the
+    // a new installation starts with free references and sequential shipment numbers until the
     // first-access wizard learns the company's own format (older installations learn it from their shipments)
     save_setting('ref_config', '{"mode":"sequential","segments":[],"extra":true,"examples":[]}');
 
     $log('install_step_admin');
-    // 2.4.0: the installer panel may give the admin password chosen by the operator; otherwise a temporary one is made.
+    // the installer panel may give the admin password chosen by the operator; otherwise a temporary one is made.
     // A generated password always has to be changed at first sign-in; a chosen one only when asked (default: yes).
     $chosen = isset($in['admin_password']) && is_string($in['admin_password']) && $in['admin_password'] !== '';
     $password = $chosen ? (string)$in['admin_password'] : install_temporary_password();
@@ -436,10 +436,10 @@ function install_demo_data(int $adminId): void
             'instructions' => '', 'goods' => $goods[$i], 'planned_carrier' => $carriers[$i % 3][0], 'truck_plate' => '',
             'crn' => [1 => 'DEMO-' . (1001 + $i)], 'po' => [1 => ''],
             'sh_mode' => 'auto',
-            // 2.1.3: the shipment save required cmr_date (shipments.cmr_date is NOT NULL); without it --demo stopped
+            // the shipment save required cmr_date (shipments.cmr_date is NOT NULL); without it --demo stopped
             // with SQLSTATE 22007. Since 2.2.0 the shipment save sets the CMR date itself and ignores this value.
             'cmr_date' => (new DateTimeImmutable('now', app_timezone()))->format('Y-m-d'),
-            // v2.2.0: two of the demo shipments carry the optional planned transport details (not printed on the CMR)
+            // two of the demo shipments carry the optional planned transport details (not printed on the CMR)
         ] + ($i < 2 ? [
             'planned_pickup_date' => date('Y-m-d', strtotime('+' . ($i + 1) . ' day')),
             'planned_driver_name' => ['J. de Vries', 'M. Dubois'][$i], 'planned_truck_plate' => ['12-ABC-3', '1-ABC-234'][$i], 'planned_trailer_plate' => ['OR-45-XY', 'Q-AJB-11'][$i],

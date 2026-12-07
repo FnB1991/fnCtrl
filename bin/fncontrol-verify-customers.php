@@ -10,7 +10,7 @@ foreach(array_slice((array)($_SERVER['argv']??[]),1) as $arg){ // PHP 8.5: $argv
  elseif($arg==='--dry-run')$dry=true;
  elseif($arg==='--help'){echo "Usage: php bin/fncontrol-verify-customers.php [--limit=200] [--after=ID] [--dry-run]\n";exit(0);}
 }
-// v1.4.0-pl6: applying results writes data -> needs the verification module and a writable licence
+// applying results writes data -> needs the verification module and a writable licence
 if(!$dry&&(!license_feature('verification')||!license_writable())){fwrite(STDERR,"Not available with the current licence (module or read-only).\n");exit(2);}
 $dir=dirname(__DIR__).'/storage/verification';if(!is_dir($dir)&&!mkdir($dir,0750,true)&&!is_dir($dir))throw new RuntimeException('Cannot create verification storage');
 $fp=fopen($dir.'/bulk.lock','c');if(!$fp||!flock($fp,LOCK_EX|LOCK_NB)){fwrite(STDERR,"Another verification process is running.\n");exit(3);}

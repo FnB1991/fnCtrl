@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 require_once __DIR__ . '/errors.php';
-require_once __DIR__ . '/license.php'; // v1.4.0-pl6: online verification is a licensed module
+require_once __DIR__ . '/license.php'; // online verification is a licensed module
 
 function customer_verification_transport_available(): bool { return function_exists('curl_init') || (function_exists('file_get_contents') && filter_var(ini_get('allow_url_fopen'), FILTER_VALIDATE_BOOLEAN)); }
 function customer_http_get(string $url, array $headers = [], int $timeout = 5): array {
@@ -336,8 +336,4 @@ function customer_verify_online(array $input): array {
     unset($suggestion['_street_level']);
     if($osmAttempted&&!$osmAnswered){$serviceAvailable=false;$serviceOk=false;} // pl13: OSM failure is never turned into "not found" (or "verified") by a VIES answer
     return ['available'=>$serviceAvailable,'verified'=>$serviceOk,'message'=>implode(' · ',array_unique($messages)),'suggestion'=>$suggestion,'differences'=>$differences,'sources'=>$sources,'source'=>$verificationSource,'notes'=>$notes,'verified_at'=>($serviceOk&&empty($notes['postcode_found'])&&empty($notes['city_found']))?gmdate('Y-m-d H:i:s'):null]; // pl15: an unresolved postcode/city difference is never stored as verified
-}
-function customer_save_verification_fields(array &$columns,array &$values,array $verification): void {
-    if(db_column_exists('customers','verified_at')){$columns[]='verified_at';$values[]=$verification['verified_at']??null;}
-    if(db_column_exists('customers','verified_source')){$columns[]='verified_source';$values[]=$verification['source']??null;}
 }

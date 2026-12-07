@@ -2,7 +2,7 @@
 declare(strict_types=1);
 if(!defined('FNCONTROL_TEST_BOOTSTRAP'))require dirname(__DIR__).'/app/core/bootstrap.php';
 $lang=current_lang();$T=require dirname(__DIR__)."/lang/$lang.php";
-// v1.2.7-pl22: the web server sends every unknown path to index.php; answer those with a real 404, not the app.
+// the web server sends every unknown path to index.php; answer those with a real 404, not the app.
 if(!fn_request_path_is_front_controller((string)($_SERVER['REQUEST_URI']??'/'),(string)($_SERVER['SCRIPT_NAME']??'/index.php'))){fn_send_plain_not_found((string)($_SERVER['SCRIPT_NAME']??'/index.php'));}
 if (!empty($_SESSION['pending_2fa']) && empty($_SESSION['uid'])) { $pending=$_SESSION['pending_2fa']; if (time()-(int)($pending['started_at']??0)>300) unset($_SESSION['pending_2fa']); else redirect('login.php?step=2fa'); }
 $p=(string)($_GET['p']??'dashboard');
@@ -31,18 +31,18 @@ if ($p==='loading-data') {
     header('Content-Type: application/json; charset=utf-8'); header('Cache-Control: no-store'); echo json_encode(['ok'=>true,'rows'=>$rows,'total'=>$loadingTotal,'limit'=>FN_OUTBOUND_LIMIT],JSON_UNESCAPED_UNICODE|JSON_INVALID_UTF8_SUBSTITUTE); exit;
 }
 if ($p==='loading-scan') {
-    // v1.3.0-pl1: the camera is allowed on this page only; every other page keeps camera=() from bootstrap.
+    // the camera is allowed on this page only; every other page keeps camera=() from bootstrap.
     header('Permissions-Policy: camera=(self), microphone=(), geolocation=(), payment=(), usb=()',true);
 }
 if ($p==='csrf-token') {
-    // v1.3.0-pl1: lets a long-open scan page renew its CSRF token (same-origin JSON, never cached) and resend its queue.
+    // lets a long-open scan page renew its CSRF token (same-origin JSON, never cached) and resend its queue.
     require_login(); header('Content-Type: application/json; charset=utf-8'); header('Cache-Control: no-store');
     echo json_encode(['ok'=>true,'token'=>csrf_token(),'login'=>(string)(current_user()['login']??'')]); exit;
 }
 if ($p==='loading-scan-api') {
-    // v1.3.0-pl1: one pallet scan (camera or typed). JSON in/out, idempotent per client_event_id.
+    // one pallet scan (camera or typed). JSON in/out, idempotent per client_event_id.
     require_post(); $scanUser=require_perm('loading.confirm'); csrf_check();
-    // 2.3.0 (security F-09): typing a code by hand skips the label's signed token, so it needs its own permission;
+    // typing a code by hand skips the label's signed token, so it needs its own permission;
     // without loading.manual_entry the entry is treated as a camera scan, which requires the token.
     $scanSource=(string)($_POST['source']??'camera');if($scanSource==='manual'&&!can('loading.manual_entry'))$scanSource='camera';
     header('Content-Type: application/json; charset=utf-8'); header('Cache-Control: no-store');
@@ -64,7 +64,7 @@ if ($p==='loading-scan-api') {
     exit;
 }
 if ($p==='loading-scan-reset') {
-    // v1.3.0-pl3: cancel a scan session: the shipment's pallets go back to "not scanned" (scan_events keep the audit trail).
+    // cancel a scan session: the shipment's pallets go back to "not scanned" (scan_events keep the audit trail).
     require_post(); $resetUser=require_perm('loading.confirm'); csrf_check();
     header('Content-Type: application/json; charset=utf-8'); header('Cache-Control: no-store');
     $resetShList=array_values(array_filter(array_map('trim',explode(',',trim((string)($_POST['sh']??'')))),static fn($v)=>$v!==''));
@@ -124,7 +124,7 @@ if($p==='customers-verify-batch'){
     require_post();require_perm(FN_ADMIN_ROLE_ONLY);csrf_check();
     if(((current_user()['role']??'')!=='admin')){http_response_code(403);header('Content-Type: application/json; charset=utf-8');echo json_encode(['ok'=>false,'error'=>t('err_admins_only')]);exit;} // v1.3.0-pl7
     if(!license_feature('verification')){require_login();license_module_denied('verification');} // v1.4.0-pl6
-    if(!license_writable()){require_login();http_response_code(403);header('Content-Type: application/json; charset=utf-8');echo json_encode(['ok'=>false,'error'=>t('license_readonly_action')]);exit;} // v1.4.0-pl6: read-only = no writes
+    if(!license_writable()){require_login();http_response_code(403);header('Content-Type: application/json; charset=utf-8');echo json_encode(['ok'=>false,'error'=>t('license_readonly_action')]);exit;} // read-only = no writes
     if(setting('customer_bulk_verify','1')!=='1'){http_response_code(403);header('Content-Type: application/json; charset=utf-8');echo json_encode(['ok'=>false,'error'=>t('err_bulk_verification_disabled')]);exit;}
     header('Content-Type: application/json; charset=utf-8');header('Cache-Control: no-store');
     $dir=dirname(__DIR__).'/storage/verification';if(!is_dir($dir)&&!mkdir($dir,0750,true)&&!is_dir($dir)){http_response_code(500);echo json_encode(['ok'=>false,'error'=>t('err_verification_storage')]);exit;}
@@ -139,13 +139,13 @@ if($p==='customers-verify-batch'){
     exit;
 }
 try {
- // v1.3.0-pl2: the old preview pages now go to the single print page (bookmarks keep working).
+ // the old preview pages now go to the single print page (bookmarks keep working).
  if(in_array($p,['print-cmr','print-labels','both'],true)){require_perm('shipments.print');redirect(app_url('print-docs',['sh'=>(string)($_GET['sh']??''),'only'=>$p==='print-cmr'?'cmr':($p==='print-labels'?'labels':''),'first'=>(string)($_GET['first']??''),'auto'=>'1']));}
  if($p==='print-cmr'){require_perm('shipments.print');$sh=(string)($_GET['sh']??'');page_header(t('cmr_print_preview'));echo '<div class="alert warn">'.h(t('print_instructions')).'</div><form method="post" action="'.h(app_url('print-event')).'">'.csrf_field().'<input type="hidden" name="sh" value="'.h($sh).'"><input type="hidden" name="kind" value="cmr"><button class="btn primary" data-pdf-generate data-generating-label="'.h(t('generating')).'">'.h(t('print_cmr_action')).'</button></form><iframe title="CMR PDF" style="width:100%;height:78vh;border:1px solid #ccd2d8;background:white" src="'.h(app_url('pdf-cmr',['sh'=>$sh,'first'=>($_GET['first']??'')])).'"></iframe>';page_footer();exit;}
  if($p==='print-labels'){require_perm('shipments.print');$sh=(string)($_GET['sh']??'');page_header(t('label_print_preview'));echo '<div class="alert warn">'.h(t('label_print_instructions')).'</div><form method="post" action="'.h(app_url('print-event')).'">'.csrf_field().'<input type="hidden" name="sh" value="'.h($sh).'"><input type="hidden" name="kind" value="labels"><button class="btn primary" data-pdf-generate data-generating-label="'.h(t('generating')).'">'.h(t('print_labels_action')).'</button></form><iframe title="Pallet labels PDF" style="width:100%;height:78vh;border:1px solid #ccd2d8;background:white" src="'.h(app_url('pdf-labels',['sh'=>$sh])).'"></iframe>';page_footer();exit;}
  if($p==='pdf-cmr'){require_perm('shipments.print');$sh=(string)($_GET['sh']??'');cmr_pdf($sh);}
  if(in_array($p,['pdf-labels','print-labels','pdf-label-test','label-test-pdf'],true)&&!license_feature('labels')){require_login();license_module_denied('labels');} // v1.4.0-pl6
- // v1.9.0: FNCTRL Analytics is its own licensed module -- checked in the backend before the route even
+ // FNCTRL Analytics is its own licensed module -- checked in the backend before the route even
  // loads (and again, independently, inside license_perm_allowed() for reports.* permissions), so no role
  // or per-user permission override, admin included, can reach the module without the licence.
  if($p==='reports'&&!license_feature('analytics')){require_login();license_module_denied('analytics');}
@@ -154,7 +154,7 @@ try {
  if($p==='calibration'){require_perm('admin.page_setup');calibration_pdf();}
  if($p==='pdf-label-test'){require_perm('admin.page_setup');label_test_pdf();}
  if($p==='label-test-pdf'){require_perm('admin.page_setup');label_test_pdf();}
- // 2.3.0 (security F-05): a backup holds every password hash and secret, so downloading one needs the Admin role and the
+ // a backup holds every password hash and secret, so downloading one needs the Admin role and the
  // account password again (POST + CSRF); every download is recorded in the history.
  if($p==='download-backup'){$dlUser=require_perm('admin.database');require_post();csrf_check();if(($dlUser['role']??'')!=='admin'){http_response_code(403);exit(h(t('permission_denied')));}
   $f=basename((string)($_POST['file']??''));$path=dirname(__DIR__).'/storage/backups/'.$f;require_once dirname(__DIR__).'/app/core/backup_crypto.php';if(!preg_match(FN_BACKUP_NAME_RE,$f)||!is_file($path)){http_response_code(404);exit(h(t('err_not_found_plain')));}
@@ -169,7 +169,7 @@ try {
  }
  if($p==='view')$p='shipments';
  $routePerms=['license'=>'admin.settings','dashboard'=>'dashboard.view','new'=>'shipments.create','shipments'=>'shipments.view','loading'=>'loading.view','loading-scan'=>'loading.confirm','print-docs'=>'shipments.print','customers'=>'customers.view','customers-review'=>'customers.view','carriers'=>'carriers.view','users'=>'admin.users','settings'=>'admin.settings','history'=>'history.view','reports'=>'reports.view','update-database'=>'admin.database','system-update'=>'admin.updates','integrity'=>'admin.integrity','system-health'=>'admin.integrity','label-test'=>'admin.page_setup','page-setup'=>'admin.page_setup','detail'=>'shipments.view'];
- // v2.2.3: a user who may open some General Settings tabs but not the settings page itself goes to the first one allowed
+ // a user who may open some General Settings tabs but not the settings page itself goes to the first one allowed
  if($p==='settings'){require_login();if(!can('admin.settings')&&admin_settings_entry_route()!=='settings')redirect(app_url(admin_settings_entry_route()));}
  if(isset($routePerms[$p])) { $perm=$routePerms[$p]; if($p==='new' && isset($_GET['edit']))$perm='shipments.correct'; require_perm($perm); }
  $file=dirname(__DIR__).'/app/views/'.$p.'.php';

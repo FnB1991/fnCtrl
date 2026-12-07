@@ -51,6 +51,16 @@ No migration, no new permission.
   warnings in the views.
 - `tests/v240_review_fixes_test.php`.
 
+### Code clean-up
+No change in behaviour.
+- Removed code that nothing calls: `app/core/migration_journal.php` (696 lines, written in 1.6.1 for steps that were
+  never built; only its own test loaded it) and nine unused functions (`local_now`, `local_day_utc_bounds`,
+  `norm_crn`, `e`, `history_system_event_types`, `customer_quality_known_city_suggestion`,
+  `customer_save_verification_fields`, `update_signing_public_key`, `FnPdf::imageJpeg`). The update package deletes
+  the file on existing installations.
+- Release markers ("v2.3.0 (S2): ") removed from 237 PHP comments; the explanations stay. The history of each change
+  is in git and this changelog.
+
 ## 2.3.0
 
 MINOR release. Package: `2.2.3 → 2.3.0`. **One migration (`029_security_hardening.sql`), one new permission

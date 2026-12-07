@@ -15,7 +15,7 @@ function cmr_pdf(string $sh): never {
       'd_city'=>$s['postcode_city'],'d_cty'=>$s['country'],
       't_city'=>setting('sender_postcode_city',''),'t_cty'=>'The Netherlands','t_date'=>date('d-m-Y',strtotime($s['cmr_date'])),
       'docs'=>'See details in attached Packing List','carrier'=>trim((string)($s['planned_carrier']??'')),
-      // v1.3.0-pl6: box 16 also carries the carrier's address (looked up by the planned carrier's name)
+      // box 16 also carries the carrier's address (looked up by the planned carrier's name)
       ...cmr_carrier_address_fields(trim((string)($s['planned_carrier']??''))),
       'g_l1'=>'This Order Contains:','g_v1'=>(string)$s['pallets'],'g_u1'=>((int)$s['pallets']===1?'Pallet':'Pallets'),
       'g_l2'=>'Quantity:','g_v2'=>(string)(int)($s['ctn'] ?? 0),'g_u2'=>((int)($s['ctn'] ?? 0)===1?'Carton':'Cartons'),
@@ -195,10 +195,10 @@ function label_test_pdf(): never {
     render_labels_pdf($sample, ['NL2611M0001-P01', 'NL2611M0001-P12'], true);
 }
 /**
- * v1.2.7-pl25: one source for the CMR print transform (same defaults everywhere; scale Y historically 1.02).
+ * one source for the CMR print transform (same defaults everywhere; scale Y historically 1.02).
  * x' = x*sx + ox ; y' = 5 + (y-5)*sy + oy  (all mm from the paper's top-left corner)
  */
-/** v1.3.0-pl6: carrier address lines for CMR box 16 (empty when the carrier is not registered or has no address). */
+/** carrier address lines for CMR box 16 (empty when the carrier is not registered or has no address). */
 function cmr_carrier_address_fields(string $carrierName): array {
     $out=['carrier_str'=>'','carrier_city'=>'','carrier_cty'=>''];
     if($carrierName===''||!function_exists('db_column_exists')||!db_column_exists('carriers','street'))return $out;

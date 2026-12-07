@@ -127,7 +127,7 @@ function report_period_summary(array $f, string $from, string $to): array
 }
 
 /**
- * 2.3.0 (M5): print-to-load lead time for the filtered shipments that were loaded: average, median and the share loaded
+ * print-to-load lead time for the filtered shipments that were loaded: average, median and the share loaded
  * within 24 hours, from printed_at to loaded_at (the moment the loading was recorded as happening). Minutes, or null
  * when no shipment in the range was loaded.
  */

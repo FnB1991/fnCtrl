@@ -24,14 +24,6 @@ final class MiniPDF {
         $py=($this->h-$y)*72/25.4;
         $this->content.="BT /$font ".$this->n($size)." Tf 1 0 0 1 ".$this->n($px)." ".$this->n($py)." Tm (".$this->esc($text).") Tj ET\n";
     }
-    public function imageJpeg(string $path,float $x,float $y,float $w,float $h): void {
-        if (!isset($this->images[$path])) {
-            $info=@getimagesize($path); $bytes=@file_get_contents($path);
-            if (!$info || !$bytes || $info['mime']!=='image/jpeg') return;
-            $this->images[$path]=['name'=>'Im'.count($this->images),'width'=>$info[0],'height'=>$info[1],'bytes'=>$bytes];
-        }
-        $im=$this->images[$path]; $this->content.="q ".$this->n($w*72/25.4)." 0 0 ".$this->n($h*72/25.4)." ".$this->n($x*72/25.4)." ".$this->n(($this->h-$y-$h)*72/25.4)." cm /".$im['name']." Do Q\n";
-    }
     public function line(float $x1,float $y1,float $x2,float $y2,float $width=0.2): void {
         $this->content.=$this->n($width)." w ".$this->n($x1*72/25.4)." ".$this->n(($this->h-$y1)*72/25.4)." m ".$this->n($x2*72/25.4)." ".$this->n(($this->h-$y2)*72/25.4)." l S\n";
     }

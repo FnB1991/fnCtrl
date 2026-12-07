@@ -5,7 +5,7 @@ $returnQ=substr(trim((string)($_GET['q']??$_POST['return_q']??'')),0,100);$retur
 if(isset($_GET['export'])){require_perm('carriers.export');header('Content-Type:text/csv; charset=utf-8');header('Content-Disposition:attachment; filename="carriers-export.csv"');$o=fopen('php://output','w');$expAddr=(function_exists('db_column_exists')&&db_column_exists('carriers','street'));fputcsv($o,$expAddr?['name','street','postcode_city','country','contact','phone','email','notes']:['name','contact','phone','email','notes']);foreach(db()->query($expAddr?'SELECT name,street,postcode_city,country,contact,phone,email,notes FROM carriers ORDER BY name':'SELECT name,contact,phone,email,notes FROM carriers ORDER BY name') as $r){foreach($r as &$cell){$cell=(string)$cell;if(preg_match('/^[\x00-\x20]*[=+@\-]/u',$cell))$cell="'".$cell;}unset($cell);fputcsv($o,$r);}exit;}
 if($_SERVER['REQUEST_METHOD']==='POST'){require_perm('carriers.edit');if(!$canEdit){http_response_code(403);exit(h(t('read_only_role')));}csrf_check();try{$a=(string)$_POST['action'];
  if($a==='save'){
-  // v1.3.0-pl6: optional address (CMR box 16). Never required: empty fields are saved as empty.
+  // optional address (CMR box 16). Never required: empty fields are saved as empty.
   $id=(int)($_POST['id']??0);$name=trim((string)($_POST['name']??''));if($name==='')throw new RuntimeException(t('err_carrier_name_required'));
   $cols=['name'=>$name,'contact'=>trim((string)($_POST['contact']??'')),'phone'=>trim((string)($_POST['phone']??'')),'email'=>trim((string)($_POST['email']??'')),'notes'=>trim((string)($_POST['notes']??''))];
   if((function_exists('db_column_exists')&&db_column_exists('carriers','street'))){foreach(['street'=>150,'postcode_city'=>150,'country'=>80] as $c=>$max)$cols[$c]=mb_substr(trim((string)($_POST[$c]??'')),0,$max);}
@@ -16,7 +16,7 @@ if($_SERVER['REQUEST_METHOD']==='POST'){require_perm('carriers.edit');if(!$canEd
    $q=db()->prepare('SELECT * FROM carriers WHERE id=?');$q->execute([$newId]);audit_party_change('carrier',$newId,null,$q->fetch(PDO::FETCH_ASSOC)?:null,'Carrier created');}}
  elseif($a==='toggle'){$id=(int)$_POST['id'];$q=db()->prepare('SELECT * FROM carriers WHERE id=?');$q->execute([$id]);$before=$q->fetch(PDO::FETCH_ASSOC)?:null;db()->prepare('UPDATE carriers SET active=1-active WHERE id=?')->execute([$id]);$q=db()->prepare('SELECT * FROM carriers WHERE id=?');$q->execute([$id]);audit_party_change('carrier',$id,$before,$q->fetch(PDO::FETCH_ASSOC)?:null,'Carrier active changed');}
  elseif($a==='import'&&isset($_FILES['csv'])&&is_uploaded_file($_FILES['csv']['tmp_name'])){$fh=fopen($_FILES['csv']['tmp_name'],'rb');$head=fgetcsv($fh)?:[];
-  /* v1.3.0-pl6: carrier_csv_import() writes only the address columns present in the CSV; a missing column keeps the stored value */
+  /* carrier_csv_import() writes only the address columns present in the CSV; a missing column keeps the stored value */
   $rows=(function()use($fh){while(($r=fgetcsv($fh))!==false)yield array_map('csv_unescape_cell',$r);})();
   $n=carrier_csv_import(db(),$head,$rows,(function_exists('db_column_exists')&&db_column_exists('carriers','street')),fn(int $id,?array $before,?array $after)=>audit_party_change('carrier',$id,$before,$after,$before?'Carrier updated':'Carrier created'));
   fclose($fh);add_history(null,'Carriers imported',null,['rows'=>$n],null,'CSV import processed; individual carrier events recorded');flash('ok',t('carrier_rows_processed',['count'=>$n]));}

@@ -25,7 +25,7 @@ function migration_backup(string $kind = 'before-migrations', string $source = '
     } finally {gzclose($gz);}
     chmod($path,0640);
     require_once __DIR__ . '/backup_crypto.php';
-    // 2.3.0 (security F-05): encrypted to the configured public key (the plain file is removed), then old backups pruned
+    // encrypted to the configured public key (the plain file is removed), then old backups pruned
     $publicKey=backup_public_key();$encrypted=false;
     if($publicKey!==null){
       if(!backup_crypto_available())throw new RuntimeException(t('err_backup_encryption_unavailable'));
@@ -37,7 +37,7 @@ function migration_backup(string $kind = 'before-migrations', string $source = '
     return $name;
 }
 /**
- * Runs the pending migrations in file-name order. v1.6.1 (1C.3b): every pending file is read and split with the
+ * Runs the pending migrations in file-name order. every pending file is read and split with the
  * shared splitter (sql_split_statements) using the sql_mode of the connection that executes them, BEFORE the first
  * statement of any migration runs; an unreadable file or unsupported SQL in any pending file stops everything.
  * Only migration_table_ready() (CREATE TABLE IF NOT EXISTS schema_migrations) runs before that pre-analysis.
@@ -45,7 +45,7 @@ function migration_backup(string $kind = 'before-migrations', string $source = '
  */
 function run_pending_migrations(): array
 {
-    // v1.6.1 (production readiness): two runs at the same time (two admins, or the web and the command line) could both
+    // two runs at the same time (two admins, or the web and the command line) could both
     // read the same "pending" list and apply the same DDL twice. One named lock, held for the whole run, prevents that.
     // The session sql_mode is still read first (before anything else touches the database); then the lock is taken
     // without waiting, so a second run is refused with a clear message instead of queueing up.

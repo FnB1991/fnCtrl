@@ -27,14 +27,14 @@ function destroy_user_session(bool $expired=false): void {
     if(ini_get('session.use_cookies')) { $p=session_get_cookie_params(); setcookie(session_name(),'',time()-42000,$p['path'],$p['domain'],$p['secure'],$p['httponly']); }
     if(session_status()===PHP_SESSION_ACTIVE) session_destroy();
 }
-/** 2.3.0 (U3): the page to return to after signing in, as a relative "index.php?..." link (never another site). */
+/** the page to return to after signing in, as a relative "index.php?..." link (never another site). */
 function login_return_target(string $raw): string {
     if ($raw === '' || strlen($raw) > 500 || !preg_match('#^index\.php(\?[A-Za-z0-9_\-.%=&+]*)?$#D', $raw)) return 'index.php';
     parse_str((string)parse_url($raw, PHP_URL_QUERY), $q);
     if (in_array((string)($q['p'] ?? ''), ['session-status', 'keepalive', 'csrf-token', 'loading-data', 'logout'], true) || isset($q['auto'])) return 'index.php';
     return $raw;
 }
-/** 2.3.0 (U3): "next" parameter for a redirect to the login page, taken from the current GET request. */
+/** "next" parameter for a redirect to the login page, taken from the current GET request. */
 function login_return_param(): string {
     if (($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'GET' || basename((string)($_SERVER['SCRIPT_NAME'] ?? '')) !== 'index.php') return '';
     $q = $_GET; unset($q['lang']);
@@ -89,7 +89,7 @@ function enforce_session_registration(): void {
     }
 }
 /**
- * v2.2.3 (security F-02): after a user changes their own password, every other session of that user is revoked and this
+ * after a user changes their own password, every other session of that user is revoked and this
  * browser gets a fresh session ID, registered again. Before, a stolen session survived the victim's password change.
  */
 function session_rotate_after_password_change(int $userId): void {
@@ -104,23 +104,23 @@ function require_login(): array {
     enforce_session_lifetime();
     $u=current_user();
     if (!$u) { $next=login_return_param(); redirect('login.php'.($next!==''?'?'.ltrim($next,'&'):'')); }
-    // v2.2.3: the background endpoints (session timer poll, keep-alive, CSRF renewal) are exempt, as they already are for
+    // the background endpoints (session timer poll, keep-alive, CSRF renewal) are exempt, as they already are for
     // the 2FA enrolment check below. Before, the session-status poll on the password page got a 302 every second, the
     // JSON parse failed in the browser and each poll stacked one more "change your temporary password" message.
     if ((int)$u['must_change_pw']===1 && !in_array((string)($_GET['p']??''),['password','keepalive','session-status','csrf-token'],true)) { flash('warn',t('temporary_password_change')); redirect(app_url('password')); }
     if (!in_array((string)($_GET['p']??''),['password','keepalive','session-status','update-database'],true) && admin_2fa_enrollment_required($u)) { flash('warn',t('admin_2fa_required_message')); redirect(app_url('password')); }
     if (($u['role']??'')==='admin' && setting('admin_2fa_required','1')==='1' && empty($_SESSION['admin_2fa_unavailable_warned']) && !totp_storage_available()) { $_SESSION['admin_2fa_unavailable_warned']=1; flash('warn',t('admin_2fa_unavailable')); }
-    // v1.4.0-pl1: a new installation opens the first-access wizard for admins until it is completed or skipped
+    // a new installation opens the first-access wizard for admins until it is completed or skipped
     if (($u['role']??'')==='admin' && setting('setup_wizard_pending','0')==='1' && !in_array((string)($_GET['p']??''),['setup','password','keepalive','session-status','update-database','page-setup'],true)) redirect(app_url('setup'));
     if (function_exists('privacy_housekeeping_daily')) privacy_housekeeping_daily();
-    // v1.5.0: online licence check (every ~30 s while in use) and full block of a revoked/suspended/offline installation
+    // online licence check (every ~30 s while in use) and full block of a revoked/suspended/offline installation
     license_online_maybe_check();
     license_block_gate($u);
     return $u;
 }
 
 /**
- * v1.2.7-pl22: admins must use two-step verification (setting admin_2fa_required, default on).
+ * admins must use two-step verification (setting admin_2fa_required, default on).
  * Only enforced when this server can actually store TOTP secrets, so an admin is never locked out.
  */
 function admin_2fa_policy_active(): bool {
@@ -140,7 +140,7 @@ function admin_2fa_policy_active(): bool {
     }
     return $required && $storageOk;
 }
-/** v2.2.3 (security F-03): true when an admin sign-in must be refused: 2FA is required by policy, the keys are unavailable, and config.php does not opt out. */
+/** true when an admin sign-in must be refused: 2FA is required by policy, the keys are unavailable, and config.php does not opt out. */
 function admin_2fa_fail_closed_refusal(): bool {
     if (setting('admin_2fa_required','1')!=='1' || totp_storage_available()) return false;
     return empty($GLOBALS['CONFIG']['app']['admin_2fa_fail_open']);
@@ -227,7 +227,7 @@ function attempt_login(string $login,string $password,bool $adminOnly=false): ?s
     }
 
     $st=db()->prepare('SELECT * FROM users WHERE login=?'); $st->execute([$login]); $u=$st->fetch();
-    // 2.3.0 (F-08): the dummy hash uses the current algorithm, so unknown logins take as long as known ones
+    // the dummy hash uses the current algorithm, so unknown logins take as long as known ones
     $validPassword=password_verify($password,(string)($u['password_hash']??fn_password_dummy_hash()));
     if (!$u || !(int)$u['active'] || !empty($u['deleted_at']) || !$validPassword || ($u['locked_until'] && strtotime($u['locked_until'].' UTC')>time()) || ($adminOnly && ($u['role']??'')!=='admin')) {
         login_attempt_record($ip,$login,false);
@@ -239,9 +239,9 @@ function attempt_login(string $login,string $password,bool $adminOnly=false): ?s
         }
         return t('wrong_login_password');
     }
-    // 2.3.0 (F-08): upgrade an older hash (bcrypt cost 10) to the current algorithm while the plain password is at hand
+    // upgrade an older hash (bcrypt cost 10) to the current algorithm while the plain password is at hand
     if (fn_password_needs_rehash((string)$u['password_hash'])) { try { db()->prepare('UPDATE users SET password_hash=? WHERE id=?')->execute([fn_password_hash($password), (int)$u['id']]); } catch (Throwable $e) { error_log('[fnControl][auth] password rehash failed: ' . $e->getMessage()); } }
-    // v2.2.3 (security F-03): admin two-step verification fails closed. When the policy requires it but this server cannot
+    // admin two-step verification fails closed. When the policy requires it but this server cannot
     // store or read 2FA keys (sodium missing, storage/secrets unreadable), an admin is refused instead of signed in with the
     // password alone. Escape hatch for the server operator only: 'admin_2fa_fail_open' => true under 'app' in config.php.
     if (($u['role']??'')==='admin' && admin_2fa_fail_closed_refusal()) {
@@ -277,13 +277,13 @@ function permission_catalog(): array {
 function permission_default(string $role, string $perm): bool {
     if ($role === 'admin') return true;
     if (str_starts_with($perm, 'admin.')) return false;
-    // v1.9.0: FNCTRL Analytics (reports.*) is Admin-only by default -- Operator and Viewer get neither
+    // FNCTRL Analytics (reports.*) is Admin-only by default -- Operator and Viewer get neither
     // view nor export unless an admin explicitly grants it per-user. This is a default, not a hard lock:
     // the licence gate in license_perm_allowed() is what cannot be bypassed by role or per-user permission
     // (it runs before any role/user permission is even consulted, see can()).
     if (str_starts_with($perm, 'reports.')) return false;
     if (str_ends_with($perm, '.export')) return false;
-    // v2.2.2: choosing another user as the responsible person (new CMR) or as "Loaded by" is Admin-only by
+    // choosing another user as the responsible person (new CMR) or as "Loaded by" is Admin-only by
     // default; any other role records the signed-in user unless an admin grants it (migration 028).
     if (str_ends_with($perm, '.assign_responsible')) return false;
     if ($role === 'viewer') return $perm === 'dashboard.view';
@@ -313,7 +313,7 @@ function role_permission_default(string $role, string $perm): bool {
     return permission_default($role,$perm);
 }
 /**
- * v2.2.3 (security F-01): true when the role carries at least one admin.* permission (role matrix or default).
+ * true when the role carries at least one admin.* permission (role matrix or default).
  * A non-admin user manager may not hand out such a role: it would give database backups, settings or updates.
  */
 function role_grants_admin_permission(string $role): bool {
@@ -324,7 +324,7 @@ function role_grants_admin_permission(string $role): bool {
     return false;
 }
 /**
- * v2.2.3 (security F-01): true when the user effectively holds at least one admin.* permission, through the role or
+ * true when the user effectively holds at least one admin.* permission, through the role or
  * through a per-user override. A non-admin user manager may not edit, reset, re-permission or delete such a user.
  * @param array{id?:int|string,role?:string} $user
  */
@@ -346,7 +346,7 @@ function user_holds_admin_permission(array $user): bool {
 function can(string $perm): bool {
     static $cache=[];
     $u=current_user(); if(!$u)return false;
-    // v1.4.0-pl6: the licence only takes permissions away (read-only, modules), for admins too
+    // the licence only takes permissions away (read-only, modules), for admins too
     if(!license_perm_allowed($perm))return false;
     if($u['role']==='admin')return true;
     if(!in_array($perm,permission_catalog(),true))return false;
@@ -381,7 +381,7 @@ function enforce_maintenance_access(): void {
     redirect('login.php?maintenance=1');
 }
 /**
- * 2.3.0 (security F-14): customer review and merge are Admin-role actions. They used to be checked as the permissions
+ * customer review and merge are Admin-role actions. They used to be checked as the permissions
  * customers.review / customers.merge, which are not in permission_catalog() and so worked only because can() denies
  * unknown keys for everyone but Admin. The explicit check below says what is meant and cannot be opened by a catalog change.
  */

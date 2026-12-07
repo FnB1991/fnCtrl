@@ -1,6 +1,6 @@
 <?php
 declare(strict_types=1);
-/** v1.2.7-pl23: language link attributes for screen readers (lang, hreflang, full name, current). */
+/** language link attributes for screen readers (lang, hreflang, full name, current). */
 if (!function_exists('lang_link_attrs')) {
 function lang_link_attrs(string $code,string $current): string {
     $names=['en'=>'English','pt'=>'Português','nl'=>'Nederlands'];

@@ -2,7 +2,7 @@
 declare(strict_types=1);
 require_once __DIR__ . '/license.php'; // v1.4.0-pl6
 
-/* 2.4.0 (review H2): postcodes that contain a space (SE/CZ/SK/GR "111 51", GB "SW1A 1AA", CA "K1A 0B1",
+/* postcodes that contain a space (SE/CZ/SK/GR "111 51", GB "SW1A 1AA", CA "K1A 0B1",
  * IE "D02 X285", NL "1011 AB") are recognised by the country's own pattern before the generic
  * "first word = postcode" split, so they are no longer cut in two. */
 function customer_spaced_postcode_patterns(): array {
@@ -171,18 +171,6 @@ function customer_quality_rebuild_keys(int $limit=200,int $after=0):array{
     return ['processed'=>count($rows),'last_id'=>$rows?(int)end($rows)['id']:$after,'done'=>count($rows)<$limit];
 }
 
-function customer_quality_known_city_suggestion(string $city,string $iso): ?string {
-    $city=trim($city);
-    if($city===''||!preg_match('/^([A-Z]{1,2})\\s+(.+)$/u',$city,$m))return null;
-    $prefix=$m[1];if(in_array(mb_strtolower($prefix),['la','le','el','il','de','den','st','les','los','las','am'],true))return null;
-    if(!function_exists('db'))return null;
-    try{
-        $q=db()->prepare("SELECT postcode_city FROM customers WHERE active=1 AND country_iso=?");
-        $q->execute([strtoupper($iso)]);
-        while(($value=$q->fetchColumn())!==false){[, $known]=customer_quality_split((string)$value);if($known!==''&&mb_strtolower($known,'UTF-8')===mb_strtolower(str_replace(' ','',$prefix).$m[2],'UTF-8'))return $known;}
-    }catch(Throwable $e){error_log('[fnControl][split-city] '.$e->getMessage());}
-    return null;
-}
 
 
 function customer_review_resolve(int $reviewId,string $status): void {
@@ -247,7 +235,7 @@ function customer_verification_clear_unresolved(array $row,array $notes):void{
     add_history(null,'Customer verification cleared',['verified_at'=>$row['verified_at']],['verified_at'=>null],null,'customer #'.(int)$row['id'].' unresolved '.implode('+',$why).' difference','auto');
 }
 function customer_bulk_verify_batch(int $limit=10,?int $afterId=null,bool $dryRun=false):array {
-    // v1.4.0-pl6: the batch writes (verified_at, review queue, history) -> not while read-only, not without the module (web and CLI)
+    // the batch writes (verified_at, review queue, history) -> not while read-only, not without the module (web and CLI)
     if(!$dryRun&&(!license_writable()||!license_feature('verification')))return ['processed'=>0,'verified'=>0,'review'=>0,'failed'=>0,'last_id'=>$afterId??0,'done'=>true,'disabled'=>true,'license'=>true];
     if(setting('customer_bulk_verify','1')!=='1')return ['processed'=>0,'verified'=>0,'review'=>0,'failed'=>0,'last_id'=>$afterId??0,'done'=>true,'disabled'=>true];
     $limit=max(1,min(50,$limit));$days=max(1,(int)setting('customer_reverify_days','365'));

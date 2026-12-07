@@ -8,7 +8,7 @@ $error=$error??'';
 $lang=current_lang();$T=require dirname(__DIR__).'/lang/'.$lang.'.php';
 $maintenance=maintenance_active();$adminAccess=isset($_GET['admin'])&&$_GET['admin']==='1';
 $step=(string)($_GET['step']??'');
-// 2.3.0 (U3): remember the page the user was sent here from, through the two-step verification step too
+// remember the page the user was sent here from, through the two-step verification step too
 if(isset($_GET['next'])&&($_SERVER['REQUEST_METHOD']??'GET')==='GET'){$nextTarget=login_return_target((string)$_GET['next']);if($nextTarget!=='index.php')$_SESSION['login_next']=$nextTarget;else unset($_SESSION['login_next']);}
 $afterLogin=static function():never{$t=login_return_target((string)($_SESSION['login_next']??''));unset($_SESSION['login_next']);redirect($t);};
 if($step!=='2fa' && is_array($_SESSION['pending_2fa']??null)) { $pendingExisting=$_SESSION['pending_2fa']; if(time()-(int)($pendingExisting['started_at']??0)<=300)redirect('login.php?step=2fa'.($adminAccess?'&admin=1':'')); unset($_SESSION['pending_2fa']); $error=t('totp_invalid_or_expired'); }
@@ -26,14 +26,14 @@ if($_SERVER['REQUEST_METHOD']==='POST'){
         else {
             $login=(string)($pending['login']??'');$ip=client_ip()??'0.0.0.0';
             $keyProblem=false;
-            // 2.3.0 (F-07): a user locked after too many wrong codes cannot try again until the lock ends
+            // a user locked after too many wrong codes cannot try again until the lock ends
             $lockLeft=totp_lock_remaining((int)($pending['user_id']??0));
             if($lockLeft>0){unset($_SESSION['pending_2fa']);$step='';$error=t('totp_locked',['minutes'=>(string)max(1,(int)ceil($lockLeft/60))]);$ok=false;}
             else try {$ok=totp_verify_pending_login((string)($_POST['code']??''),isset($_POST['remember_device']));}
             catch(Throwable $e){error_log('[fnControl][totp-login] '.$e);$ok=false;$keyProblem=!totp_storage_available()||in_array($e->getMessage(),[t('totp_storage_unavailable'),t('totp_sodium_unavailable')],true);}
             if($ok)$afterLogin();
             if($keyProblem){
-                // v1.2.7-pl22: the server cannot read the 2FA key, so no code can ever be accepted. Not the user's fault:
+                // the server cannot read the 2FA key, so no code can ever be accepted. Not the user's fault:
                 // do not count it as a failed attempt, keep the step open and show the recovery procedure.
                 // Logged at most once per sign-in attempt and once per 5 minutes per login, so repeated POSTs cannot flood the history.
                 if(empty($pending['key_problem_logged'])){
@@ -66,7 +66,7 @@ if($_SERVER['REQUEST_METHOD']==='POST'){
         if($error===''){if(!empty($_SESSION['pending_2fa']))redirect('login.php?step=2fa'.($adminAccess?'&admin=1':''));$afterLogin();}
     }
 }
-require_once dirname(__DIR__) . '/app/core/product.php'; $appName=product_name(); /* v1.4.0-pl5: fixed by the author, never a setting */$systemLogo=setting('system_logo_path','');$brandSrc=$systemLogo!==''?'image.php?name='.rawurlencode(basename($systemLogo)):asset_url('assets/img/brand/fnctrl-mark.svg');
+require_once dirname(__DIR__) . '/app/core/product.php'; $appName=product_name(); /* fixed by the author, never a setting */$systemLogo=setting('system_logo_path','');$brandSrc=$systemLogo!==''?'image.php?name='.rawurlencode(basename($systemLogo)):asset_url('assets/img/brand/fnctrl-mark.svg');
 ?>
 <!doctype html><html lang="<?=h($lang)?>"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title><?=h($step==='2fa'?t('totp_title'):t('login'))?> · <?=h($appName)?></title><link rel="icon" href="favicon.svg" type="image/svg+xml"><link rel="alternate icon" href="favicon.ico"><link rel="apple-touch-icon" href="assets/img/brand/apple-touch-icon.png"><link rel="manifest" href="site.webmanifest"><meta name="theme-color" content="#14263D"><?=theme_init_script()?><link rel="preload" href="<?=h('assets/fonts/Inter-Variable.woff2')?>" as="font" type="font/woff2" crossorigin><link rel="stylesheet" href="<?=h(asset_url('assets/app.css'))?>"></head><body class="login"><a class="skip-link" href="#main"><?=h(t('skip_to_content'))?></a><main id="main" class="loginbox"><div class="card"><nav class="login-langs" aria-label="<?=h(t('language'))?>"><a class="<?= $lang==='en'?'active':'' ?>"<?=lang_link_attrs('en',$lang)?> href="?<?= $step==='2fa'?'step=2fa&amp;':'' ?><?= $adminAccess?'admin=1&amp;':'' ?>lang=en">EN</a><a class="<?= $lang==='pt'?'active':'' ?>"<?=lang_link_attrs('pt',$lang)?> href="?<?= $step==='2fa'?'step=2fa&amp;':'' ?><?= $adminAccess?'admin=1&amp;':'' ?>lang=pt">PT</a><a class="<?= $lang==='nl'?'active':'' ?>"<?=lang_link_attrs('nl',$lang)?> href="?<?= $step==='2fa'?'step=2fa&amp;':'' ?><?= $adminAccess?'admin=1&amp;':'' ?>lang=nl">NL</a></nav><div class="login-brand"><img src="<?=h($brandSrc)?>" alt=""><span class="login-brand-divider"></span><span class="login-wordmark"><b><span>fn</span><em>Ctrl</em></b><small>Precision in Every Operation.</small></span></div>
 <?php if($maintenance&&!$adminAccess):?><div class="maintenance-login"><h2><?=h(t('maintenance_title'))?></h2><p><?=h(t('maintenance_description'))?></p><?php if(maintenance_message()!==''):?><div class="alert warn"><?=h(maintenance_message())?></div><?php endif;?><a class="maintenance-admin-link" href="login.php?maintenance=1&amp;admin=1&amp;lang=<?=h($lang)?>"><?=h(t('maintenance_admin_access'))?></a></div>

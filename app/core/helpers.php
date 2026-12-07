@@ -28,7 +28,7 @@ function active_responsibility_users(): array {
 }
 
 /**
- * v2.2.2: may this actor choose another user as the responsible person? $perm is
+ * may this actor choose another user as the responsible person? $perm is
  * 'shipments.assign_responsible' (new CMR) or 'loading.assign_responsible' ("Loaded by"). Admin always may;
  * any other role only with the permission (role matrix or per-user override, see can()).
  */
@@ -54,7 +54,7 @@ function resolve_shipment_responsible(array $data, array $actor, string $perm = 
 
 
 function history_display_details(string $details): string {
-    // v2.3.0: the full translation catalogue lives in history_text.php; this stays for callers loaded without it
+    // the full translation catalogue lives in history_text.php; this stays for callers loaded without it
     if (function_exists('history_detail_text')) return history_detail_text(['details' => $details]);
     $annotation = '';
     if (preg_match('/\[responsibility:([a-z0-9._-]+)\|recorded:([a-z0-9._-]+)\]/i', $details, $m)) {
@@ -64,7 +64,7 @@ function history_display_details(string $details): string {
     if ($details === 'Loading registered' || str_starts_with($details, 'Loading registered;')) {
         $details = t('history_loading_registered');
     }
-    // v2.2.3: "Customer reused" is stored in English (2.2.2 and older wrote it in Portuguese); both show in the UI language
+    // "Customer reused" is stored in English (2.2.2 and older wrote it in Portuguese); both show in the UI language
     if (preg_match('/^(?:Existing customer reused|cliente existente reutilizado) \(#(\d+)\)$/i', $details, $m)) {
         $details = t('customer_existing_reused', ['id'=>$m[1]]);
     }
@@ -192,14 +192,14 @@ function current_lang(): string {
     return 'en';
 }
 /**
- * v2.2.3 (security F-06): the text shown to the user for a caught exception. Domain errors (RuntimeException and
+ * the text shown to the user for a caught exception. Domain errors (RuntimeException and
  * InvalidArgumentException, whose messages come from t()) are shown as they are. Anything else -- above all a
  * PDOException, which extends RuntimeException and carries table, column and constraint names -- is written to the
  * server log with a reference, and the user sees a generic message with that reference.
  */
-require_once __DIR__ . '/errors.php'; // v2.3.0: FnInternalError
+require_once __DIR__ . '/errors.php'; // FnInternalError
 function user_error_message(Throwable $e, string $context = 'app'): string {
-    // v2.3.0: only domain errors are shown, and those carry translated text (t()). Internal errors (FnInternalError,
+    // only domain errors are shown, and those carry translated text (t()). Internal errors (FnInternalError,
     // InvalidArgumentException from programming checks, PDOException) are logged with a reference instead.
     if (!($e instanceof PDOException) && !($e instanceof FnInternalError) && $e instanceof RuntimeException) return $e->getMessage();
     $ref = bin2hex(random_bytes(6));
@@ -207,7 +207,7 @@ function user_error_message(Throwable $e, string $context = 'app'): string {
     return t('err_unexpected', ['ref' => $ref]);
 }
 /**
- * v2.2.3 (security F-11): stores a new upload path in a setting and deletes the file it replaces, so a replaced logo or
+ * stores a new upload path in a setting and deletes the file it replaces, so a replaced logo or
  * CMR background is no longer reachable through public/image.php (which serves storage/uploads without a session).
  */
 function upload_setting_replace(string $key, string $newRelative): void {
@@ -217,7 +217,7 @@ function upload_setting_replace(string $key, string $newRelative): void {
     $path = dirname(__DIR__, 2) . '/' . $old;
     if (is_file($path) && !is_link($path)) @unlink($path);
 }
-/* 2.4.0 (review L6): a count of exactly 1 uses the singular "<key>_one" when the catalogue has one */
+/* a count of exactly 1 uses the singular "<key>_one" when the catalogue has one */
 function t(string $key, array $vars = []): string { global $T; $n=$vars['count']??$vars['n']??null; if($n!==null&&(string)$n==='1'&&isset($T[$key.'_one']))$key.='_one'; $value=(string)($T[$key] ?? $key); foreach($vars as $k=>$v){$value=str_replace('{'.$k.'}',(string)$v,$value);} return $value; }
 function app_url(string $page = 'dashboard', array $params = []): string { return 'index.php?' . http_build_query(['p'=>$page] + $params); }
 function require_post(): void { if ($_SERVER['REQUEST_METHOD'] !== 'POST') { http_response_code(405); exit(isset($GLOBALS['T']) ? t('err_method_not_allowed') : 'Method not allowed'); } }
@@ -248,7 +248,7 @@ function country_name_from_iso(string $iso): string {
     return '';
 }
 /**
- * v2.3.0: a country as typed or stored ("Netherlands", "Nederland", "NL") shown in the user's language on screen
+ * a country as typed or stored ("Netherlands", "Nederland", "NL") shown in the user's language on screen
  * ("Países Baixos" in Portuguese). Only names the ISO map knows, or a two-letter code, are translated; anything else is
  * shown as stored. Printed documents (CMR, labels) keep the stored text. Needs the intl extension, else unchanged.
  */
@@ -290,22 +290,15 @@ function normalize_crn(string $crn): string {
     return strtoupper((string)preg_replace('/[\s\-_\.\/]+/u', '', trim($crn)));
 }
 function sh_from_crn(string $crn, ?string $prefix = null): string {
-    // v1.4.0-pl5: the installation's own format only (references.php); no reference format is written in the code
+    // the installation's own format only (references.php); no reference format is written in the code
     return sh_from_reference($crn, ref_config(), $prefix ?? setting('sh_prefix','NL'));
 }
 /**
- * v1.4.0-pl5: the product name is fixed by the author. It is not a setting: no admin, no settings page and no database
+ * the product name is fixed by the author. It is not a setting: no admin, no settings page and no database
  * value can change it (a stored "app_name" is ignored). Changing it means changing this code.
  */
 /** Installed version (VERSION file), e.g. "1.4.0-pl5". */
 function is_amazon_name(string $name): bool { return (bool)preg_match('/amazon|amzn|amz/i', $name); }
-function local_now(): string { return (new DateTimeImmutable('now', app_timezone()))->format('Y-m-d H:i:s'); }
-function local_day_utc_bounds(): array {
-    $tz=app_timezone();$utc=new DateTimeZone('UTC');
-    $start=(new DateTimeImmutable('today',$tz))->setTimezone($utc);
-    $end=$start->modify('+1 day');
-    return [$start->format('Y-m-d H:i:s'),$end->format('Y-m-d H:i:s')];
-}
 function fmt_local(?string $utc): string {
     if(!$utc)return '—';
     try{return (new DateTimeImmutable($utc,new DateTimeZone('UTC')))->setTimezone(app_timezone())->format('d-m-Y H:i');}
@@ -322,7 +315,7 @@ function trusted_proxy_list(?string $configured = null): array {
     return array_values(array_unique($valid));
 }
 /**
- * 2.3.0 (security F-04): the forwarded client address (Cloudflare's CF-Connecting-IP) is used only when the installation
+ * the forwarded client address (Cloudflare's CF-Connecting-IP) is used only when the installation
  * says it sits behind Cloudflare (setting client_ip_header = 'cf-connecting-ip') AND the request comes from a trusted
  * proxy. New installations default to the direct connection address; migration 029 keeps the previous behaviour for
  * existing installations, so nobody's lockouts or audit addresses change on upgrade.
@@ -378,7 +371,7 @@ function history_ip_for_storage(?string $ip): ?string {
 }
 /** All retention rules in one place: login attempts 30 days, expired trusted devices. History IPs are
  *  truncated at write time (history_ip_for_storage()) and need no later cleanup; see the note above. */
-/** 2.3.0 (M1): days after which a printed, not loaded shipment counts as overdue (Settings, 1-60, default 2). */
+/** days after which a printed, not loaded shipment counts as overdue (Settings, 1-60, default 2). */
 function stale_pending_days(): int {
     $d=(int)setting('stale_pending_days','2');
     return max(1,min(60,$d?:2));
@@ -386,9 +379,9 @@ function stale_pending_days(): int {
 function privacy_housekeeping(): void {
     try { db()->exec("DELETE FROM login_attempts WHERE created_at < UTC_TIMESTAMP() - INTERVAL 30 DAY"); } catch (Throwable $e) {}
     try { db()->exec("DELETE FROM trusted_devices WHERE expires_at < UTC_TIMESTAMP()"); } catch (Throwable $e) { /* migration 015 may not have run yet */ }
-    // 2.3.0 (S3): sessions nobody used for 2 days are past every session limit (at most 24 hours) and are removed
+    // sessions nobody used for 2 days are past every session limit (at most 24 hours) and are removed
     try { db()->exec("DELETE FROM user_sessions WHERE last_seen_at < UTC_TIMESTAMP() - INTERVAL 2 DAY"); } catch (Throwable $e) {}
-    // 2.3.0 (F-05): backups past their retention are removed even when no new backup is made
+    // backups past their retention are removed even when no new backup is made
     try { require_once __DIR__ . '/backup_crypto.php'; backup_prune(dirname(__DIR__, 2) . '/storage/backups', backup_retention_days()); } catch (Throwable $e) {}
 }
 /** Runs privacy_housekeeping() at most once a day from normal traffic; bin/fncontrol-housekeeping.php covers idle days via cron. */
@@ -442,7 +435,7 @@ function password_fold_for_weak_check(string $pw): string {
     $folded = strtolower(str_replace(['_','-','.',' '],'',$pw));
     return strtr($folded, ['0'=>'o','1'=>'i','3'=>'e','4'=>'a','5'=>'s','7'=>'t','@'=>'a','$'=>'s']);
 }
-require_once __DIR__ . '/passwords.php'; // 2.3.0 (F-08): fn_password_hash() and friends
+require_once __DIR__ . '/passwords.php'; // fn_password_hash() and friends
 function password_problem(string $pw): ?string {
     if (strlen($pw) < 10) return t('password_too_short');
     if (strlen($pw) > FN_PASSWORD_MAX_LENGTH) return t('password_too_long', ['max' => FN_PASSWORD_MAX_LENGTH]);
@@ -459,8 +452,6 @@ function parse_csv_rows(string $file): array {
     fclose($fh); return $rows;
 }
 
-function e(string $value): string { return h($value); }
-function norm_crn(string $crn): string { return normalize_crn($crn); }
 function pallet_token(string $code): string {
     $cfg=$GLOBALS['CONFIG']['app']['app_secret'] ?? '';
     if (!is_string($cfg) || strlen($cfg)<32) throw new RuntimeException(t('err_secret_missing'));
@@ -471,7 +462,7 @@ function pallet_token(string $code): string {
     return $out;
 }
 /**
- * Next manual SH number. v1.2.7-pl22: runs INSIDE the caller's shipment transaction (after GET_LOCK), so the counter
+ * Next manual SH number. runs INSIDE the caller's shipment transaction (after GET_LOCK), so the counter
  * row lock and the shipment insert commit or roll back together and a failed save no longer burns a number.
  */
 function sh_manual_next(PDO $pdo): string {
@@ -489,7 +480,7 @@ function add_print_history_once(string $sh,string $eventType): void { $u=current
 function ini_bytes(string $key): int { $value=trim((string)ini_get($key)); if($value==='')return PHP_INT_MAX; $unit=strtolower(substr($value,-1)); $number=(float)$value; return (int)match($unit){'g'=>(int)($number*1024*1024*1024),'m'=>(int)($number*1024*1024),'k'=>(int)($number*1024),default=>(int)$number}; }
 
 
-/** v2.2.3: weight for a KPI card: thousands separator, decimals only when there are any ("3,645 kg", "1,250.5 kg"; PT/NL "3.645 kg"). */
+/** weight for a KPI card: thousands separator, decimals only when there are any ("3,645 kg", "1,250.5 kg"; PT/NL "3.645 kg"). */
 function format_weight_compact(mixed $value): string {
     $en = current_lang()==='en';
     $v = round((float)$value, 2);
@@ -509,14 +500,14 @@ function display_user_identity(string $login): array {
 }
 
 /**
- * v1.3.0-pl6: carriers CSV import (insert new names, update existing ones by name).
+ * carriers CSV import (insert new names, update existing ones by name).
  * Only the address columns present in the CSV header are written; an address column missing from the
  * file keeps the stored value. $onRow(int $id, ?array $before, ?array $after) is called per row (audit).
  *
  * @param list<string> $head
  * @param iterable<array<int,string|null>> $rows
  */
-/** 2.4.0 (review L9): undo the export's formula guard (a leading apostrophe before = + @ -) on import. */
+/** undo the export's formula guard (a leading apostrophe before = + @ -) on import. */
 function csv_unescape_cell(?string $value): string { $value=(string)$value; return preg_replace("/^(\\s*)'(?=\\s*[=+@-])/u",'$1',$value,1) ?? $value; }
 function carrier_csv_import(PDO $pdo,array $head,iterable $rows,bool $hasAddrColumns,?callable $onRow=null):int{
     $head=array_map(fn($x)=>trim((string)preg_replace('/^\xEF\xBB\xBF/','',(string)$x)),$head);

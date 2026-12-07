@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 /**
- * v2.3.0: one place that turns stored History rows into text in the signed-in user's language.
+ * one place that turns stored History rows into text in the signed-in user's language.
  *
  * History rows are append-only (database triggers) and keep their original English event type and details text, which
  * stay the canonical audit record and are what exports and support see. Nothing in the database is rewritten. Every
@@ -81,10 +81,6 @@ function history_session_event_types(): array {
     return array_keys(array_filter(history_event_registry(), static fn(array $e): bool => $e[1] === 'session'));
 }
 
-/** @return list<string> */
-function history_system_event_types(): array {
-    return array_keys(array_filter(history_event_registry(), static fn(array $e): bool => $e[1] === 'system'));
-}
 
 /**
  * Field name (database column or the English label a v2.2.2+ correction writes) => translation key.
@@ -346,7 +342,7 @@ function history_context_text(string $context): string {
 function history_setting_label(string $key): string {
     $map = ['admin_2fa_required'=>'admin_2fa_required_label','verify_customers_online'=>'verify_customers_online','customer_auto_normalize'=>'customer_auto_normalize',
         'customer_auto_reuse'=>'customer_auto_reuse','customer_bulk_verify'=>'customer_bulk_verify','customer_reverify_days'=>'customer_reverify_days',
-        // 2.4.0 (review L3): General Settings keys, logged as "Settings changed"
+        // General Settings keys, logged as "Settings changed"
         'sender_name'=>'sender_company','sender_street'=>'sender_street','sender_postcode_city'=>'sender_postcode_city','sender_country'=>'sender_country',
         'sh_prefix'=>'sh_prefix','session_idle_minutes'=>'session_idle_minutes','session_max_hours'=>'session_max_hours','trusted_proxies'=>'trusted_proxies_label',
         'privacy_authority'=>'privacy_authority_label','reprint_search_days'=>'search_days','stale_pending_days'=>'stale_pending_days_label'];
@@ -359,7 +355,7 @@ function history_setting_label(string $key): string {
  * @return list<string>
  */
 function history_timeline_changes(array $r): array {
-    // v1.3.0-pl9: add_history() stores scalar values as plain text ("Printed"), which json_decode() turns into null;
+    // add_history() stores scalar values as plain text ("Printed"), which json_decode() turns into null;
     // keep the plain text so status changes (cancel, loading reverted) show up in the timeline.
     $rawBefore = (string)($r['previous_value'] ?? ''); $rawAfter = (string)($r['new_value'] ?? '');
     $before = json_decode($rawBefore, true); if ($before === null && $rawBefore !== '' && $rawBefore !== 'null') $before = $rawBefore;
@@ -373,13 +369,13 @@ function history_timeline_changes(array $r): array {
         foreach ($fieldKeys as $key) {
             if (!array_key_exists($key, $b) && !array_key_exists($key, $a) && !($key === 'loaded_carrier' && array_key_exists('planned_carrier', $b))) continue;
             if ($key === 'planned_carrier' && array_key_exists('loaded_carrier', $a) && !array_key_exists('planned_carrier', $a)) continue;
-            // v2.2.0: a correction's "before" is the whole shipment row, so these keys are compared only when the "after"
+            // a correction's "before" is the whole shipment row, so these keys are compared only when the "after"
             // snapshot carries them too (entries written before 2.2.0 do not, and must not show a change to "—")
             if (in_array($key, ['cmr_date','planned_pickup_date','planned_driver_name','planned_truck_plate','planned_trailer_plate'], true) && !array_key_exists($key, $a)) continue;
             $bv = $b[$key] ?? (($key === 'loaded_carrier') ? ($b['planned_carrier'] ?? null) : null); $av = $a[$key] ?? null;
             if ($bv === $av || ($bv === null && $av === null) || ($bv === null && $av === '')) continue;
             if (is_numeric($bv) && is_numeric($av) && (float)$bv === (float)$av) continue;
-            // 2.4.0 (review L8): a creation has no "before", so it lists the values only
+            // a creation has no "before", so it lists the values only
             if ($b === []) { if ($av === null || $av === '') continue; $changes[] = history_field_label($key) . ': ' . history_value_text($key, $av); continue; }
             $changes[] = history_field_label($key) . ': ' . history_value_text($key, $bv) . ' → ' . history_value_text($key, $av);
         }

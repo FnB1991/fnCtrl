@@ -1,6 +1,6 @@
 <?php
 declare(strict_types=1);
-// v2.3.0: FnInternalError (also in errors.php); declared here so the updater runs on its own, without other core files
+// FnInternalError (also in errors.php); declared here so the updater runs on its own, without other core files
 if (!class_exists('FnInternalError', false)) { class FnInternalError extends RuntimeException {} }
 
 class UpdateMigrationFailure extends RuntimeException {}
@@ -18,7 +18,7 @@ function update_safe_path(string $path): bool {
  return true;
 }
 /**
- * v1.2.7-pl22: signed updates. v1.4.0-pl6: the author's update keys are fixed in app/core/product.php. As soon as
+ * signed updates. the author's update keys are fixed in app/core/product.php. As soon as
  * that list has a key, EVERY package must carry manifest.sig (base64 detached Ed25519 signature of manifest.json,
  * which holds the SHA-256 of every file, so the signature covers the whole package), and config.php can no longer
  * name a key (otherwise anyone could sign their own packages). The config.php key is only used while the fixed list
@@ -34,7 +34,6 @@ function update_signing_public_keys(): array {
  $keys=[];foreach($list as $b64){$key=base64_decode(trim((string)$b64),true);if($key===false||strlen($key)!==SODIUM_CRYPTO_SIGN_PUBLICKEYBYTES)throw new RuntimeException(t('err_update_signature_key'));$keys[]=$key;}
  return $keys;
 }
-function update_signing_public_key(): ?string { $k=update_signing_public_keys(); return $k[0]??null; }
 function update_signing_enabled(): bool { try { return update_signing_public_keys()!==[]; } catch(Throwable $e) { return true; } }
 function update_verify_signature(string $manifestRaw, string|false $signature): void {
  $keys=update_signing_public_keys();
@@ -49,7 +48,7 @@ function update_manifest(string $zipPath): array {
  if(!class_exists(ZipArchive::class))throw new RuntimeException(t('err_zip_required'));
  $z=new ZipArchive();if($z->open($zipPath)!==true)throw new RuntimeException(t('err_zip_corrupt'));
  try {
-  // v2.2.3 (security F-13): the manifest is read only when its declared size is sane, so a crafted ZIP cannot exhaust
+  // the manifest is read only when its declared size is sane, so a crafted ZIP cannot exhaust
   // memory before the signature is checked. A real manifest of a full release is well under 1 MB.
   $mst=$z->statName('manifest.json');if($mst===false)throw new RuntimeException(t('err_manifest_missing'));if((int)$mst['size']>1048576)throw new RuntimeException(t('err_manifest_structure'));
   $raw=$z->getFromName('manifest.json');if($raw===false)throw new RuntimeException(t('err_manifest_missing'));
@@ -144,7 +143,7 @@ function update_integrity_baseline(string $version): array
 }
 function update_make_plan(string $zipPath): array { $m=update_validate($zipPath);$create=[];$replace=[];foreach($m['files'] as $f){$p=update_root().'/'.$f['path'];if(is_file($p))$replace[]=$f['path'];else$create[]=$f['path'];}return ['manifest'=>$m,'create'=>$create,'replace'=>$replace,'delete'=>$m['delete']]; }
 /**
- * v1.6.1: state of one update_apply() run, passed between its steps (Entrega 1A refactor).
+ * state of one update_apply() run, passed between its steps (Entrega 1A refactor).
  * Entrega 1C.1: file inventory. A path the package replaces or deletes is only in $existing once its backup copy has
  * been verified; a path the package creates is in $created. A file that existed but whose backup failed is in neither
  * list, so the rollback never touches it.

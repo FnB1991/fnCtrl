@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 /**
- * 2.3.0 (security F-08): password hashing. Argon2id where PHP has it, otherwise bcrypt at cost 12 (was bcrypt cost 10).
+ * password hashing. Argon2id where PHP has it, otherwise bcrypt at cost 12 (was bcrypt cost 10).
  * Older hashes keep working and are upgraded at the next successful sign-in (fn_password_needs_rehash()).
  */
 function fn_password_algo(): string { return defined('PASSWORD_ARGON2ID') ? PASSWORD_ARGON2ID : PASSWORD_BCRYPT; }

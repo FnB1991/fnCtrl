@@ -2,7 +2,7 @@
 declare(strict_types=1);
 require_once __DIR__ . '/timezone.php';
 /*
- * v1.4.0-pl4: configurable reference format and shipment numbering.
+ * configurable reference format and shipment numbering.
  *
  * Until 1.4.0-pl3 the code only knew the reference format of the first installation and built the shipment number
  * (SH) from it. Each installation now has its own format, learned from 3 example references (ref_infer()), stored in
@@ -60,7 +60,7 @@ function ref_config(): array
 }
 
 /**
- * v1.4.0-pl5: an installation without "ref_config" (updated from before 1.4.0-pl5) learns its format once from its own
+ * an installation without "ref_config" (updated from before 1.4.0-pl5) learns its format once from its own
  * data: the 3 most recent FIRST references the old code classified as main references (ref_type 'crn', position 1).
  * The counter keeps the old open length (1 or more digits), so the learned rules accept exactly what was accepted
  * before. No such references (or nothing learnable) = free references. The result is saved and recorded in the history.
@@ -78,7 +78,7 @@ function ref_config_learn_once(): array
         return $cfg; // no tables (yet): free for this request, learn again on the next one
     }
     $refs = array_values(array_unique(array_map('strval', $rows)));
-    // v1.4.0-pl5: every group of 3 (all 60 references) is a candidate; each candidate is checked against the whole sample
+    // every group of 3 (all 60 references) is a candidate; each candidate is checked against the whole sample
     // and the one that accepts the most references wins (a tie keeps the newer group). It must accept at least half of
     // the sample, so one odd group cannot impose its format on the installation.
     $best = null; $bestHits = 0;
@@ -101,7 +101,7 @@ function ref_config_learn_once(): array
 }
 
 /**
- * v1.4.0-pl5: save a learned format only if no format exists yet (INSERT IGNORE on the unique key: never overwrites a
+ * save a learned format only if no format exists yet (INSERT IGNORE on the unique key: never overwrites a
  * format an admin saved meanwhile, and two parallel requests cannot both write). The history event is written in the
  * same transaction, only by the request that actually inserted. Returns the stored format when another request or an
  * admin was first, or null when this request's format was stored (or nothing could be stored: use it for this request).

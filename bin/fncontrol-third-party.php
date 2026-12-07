@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 /*
- * 2.3.0 (security F-16): inventory of the bundled third-party components (third_party.json).
+ * inventory of the bundled third-party components (third_party.json).
  *   php bin/fncontrol-third-party.php           lists each component and checks every file against its SHA-256
  *   php bin/fncontrol-third-party.php --write   rewrites the hashes after a deliberate library update
  * A changed, missing or extra file fails the check (exit 1), so a library cannot change without the inventory saying so.

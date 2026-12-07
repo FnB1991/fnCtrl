@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 /*
- * v1.3.0-pl1: loading by pallet scan. The label QR carries "<pallet code>.<6-char HMAC token>" (see pallet_token()).
+ * loading by pallet scan. The label QR carries "<pallet code>.<6-char HMAC token>" (see pallet_token()).
  * Every scan is recorded in scan_events; the first valid scan of a pallet fills pallets.scanned_*.
  */
 
@@ -12,7 +12,7 @@ final class ScanRequestException extends RuntimeException {}
 function pallet_scan_parse(string $raw): ?array {
     $raw=strtoupper(trim($raw));
     if($raw===''||strlen($raw)>120)return null;
-    // 2.2.0: the shipment-number part may contain hyphens. Sequential shipment numbers are "NL2611-0001"
+    // the shipment-number part may contain hyphens. Sequential shipment numbers are "NL2611-0001"
     // (sh_sequence_next() with marker '-') and typed manual SH may use [A-Z0-9-], so their pallet codes look like
     // "NL2611-0001-P01". The old [A-Z0-9]{3,24} rejected every such label as "not a pallet label".
     if(preg_match('/^([A-Z0-9][A-Z0-9-]{2,23}-P\d{2,3})\.([A-Z2-7]{6})$/',$raw,$m))return ['code'=>$m[1],'token'=>$m[2]];
@@ -89,7 +89,7 @@ function pallet_scan_response(PDO $pdo,string $sh,string $result,?string $pallet
         'pallets'=>array_map(static fn($r)=>['no'=>(int)$r['pallet_no'],'scanned'=>$r['scanned_at']!==null,'source'=>$r['scan_source']],$state['pallets'])];
 }
 
-/** v1.3.0-pl3: cancel a scan session for a shipment that is still waiting for loading. Returns how many pallets were reset. */
+/** cancel a scan session for a shipment that is still waiting for loading. Returns how many pallets were reset. */
 function pallet_scan_reset(PDO $pdo,string $sh,string $user): int {
     $pdo->beginTransaction();
     try{

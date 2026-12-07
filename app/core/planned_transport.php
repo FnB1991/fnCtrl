@@ -1,13 +1,13 @@
 <?php
 declare(strict_types=1);
-// v2.2.0: optional planned transport details of a shipment (planned pickup date, driver name, truck and trailer
+// optional planned transport details of a shipment (planned pickup date, driver name, truck and trailer
 // plates -- planning data only, never printed on the CMR), the automatic CMR date, and the Outbound list rows.
 // Kept apart from shipments.php so the view render tests can load the real code with their fake PDO.
 
-/** v2.2.0: true once migration 027 has added the planned transport columns; the code keeps working before it runs. */
+/** true once migration 027 has added the planned transport columns; the code keeps working before it runs. */
 function shipment_planned_transport_ready(): bool { return db_column_exists('shipments','planned_pickup_date'); }
 /**
- * v2.2.0: the optional planned transport details of a CMR form post (planning data only, never printed on the CMR).
+ * the optional planned transport details of a CMR form post (planning data only, never printed on the CMR).
  * Text is trimmed with inner whitespace collapsed, plates are upper-cased, and an empty value becomes null.
  * @return array{planned_pickup_date:?string,planned_driver_name:?string,planned_truck_plate:?string,planned_trailer_plate:?string}
  */
@@ -17,28 +17,28 @@ function shipment_planned_transport(array $d): array {
     $truck=shipment_plate_normalize((string)($d['planned_truck_plate']??''));$trailer=shipment_plate_normalize((string)($d['planned_trailer_plate']??''));
     return ['planned_pickup_date'=>$date===''?null:$date,'planned_driver_name'=>$driver===''?null:$driver,'planned_truck_plate'=>$truck===''?null:$truck,'planned_trailer_plate'=>$trailer===''?null:$trailer];
 }
-/** v2.2.3: one vehicle plate as stored: trimmed, inner whitespace collapsed, upper-case (planned plates and the actual truck plate). */
+/** one vehicle plate as stored: trimmed, inner whitespace collapsed, upper-case (planned plates and the actual truck plate). */
 function shipment_plate_normalize(string $plate): string { return mb_strtoupper(trim((string)preg_replace('/\s+/u',' ',$plate)),'UTF-8'); }
-/** v2.2.0: the CMR date is always the installation's local date of the save (creation or valid correction), never a form value. */
+/** the CMR date is always the installation's local date of the save (creation or valid correction), never a form value. */
 function shipment_cmr_date_today(): string { return date('Y-m-d'); }
 
 /**
- * v2.2.0: pending shipments for the Outbound list, shared by the page (app/views/loading.php) and its auto-refresh
+ * pending shipments for the Outbound list, shared by the page (app/views/loading.php) and its auto-refresh
  * (index.php?p=loading-data) so both always show the same columns. The planned transport columns are read only once
  * migration 027 has run; before that they come back as null.
  * @return list<array<string,mixed>>
  */
-/** 2.3.0 (U2): pending shipments matching an optional search, used by the Outbound page and its refresh. */
+/** pending shipments matching an optional search, used by the Outbound page and its refresh. */
 function loading_pending_filter(string $q): array {
     $q=trim($q);if($q==='')return ['',[]];$like='%'.$q.'%';
     return [' AND (s.sh LIKE ? OR s.company LIKE ? OR s.planned_carrier LIKE ? OR EXISTS(SELECT 1 FROM shipment_refs r2 WHERE r2.sh=s.sh AND (r2.crn LIKE ? OR r2.crn_display LIKE ? OR r2.ref_value LIKE ? OR r2.po LIKE ?)))',array_fill(0,7,$like)];
 }
-/** 2.3.0 (U2): how many shipments are pending (with the same optional search), so the page can say when the list is capped. */
+/** how many shipments are pending (with the same optional search), so the page can say when the list is capped. */
 function loading_pending_count(string $q=''): int {
     [$where,$args]=loading_pending_filter($q);
     $st=db()->prepare("SELECT COUNT(*) FROM shipments s WHERE s.cmr_status='Printed' AND s.loading_status='Pending'".$where);$st->execute($args);return (int)$st->fetchColumn();
 }
-/** 2.3.0 (U2): the Outbound list is capped (oldest CMR date first) so a large backlog no longer renders and refreshes every row. */
+/** the Outbound list is capped (oldest CMR date first) so a large backlog no longer renders and refreshes every row. */
 const FN_OUTBOUND_LIMIT = 300;
 function loading_pending_rows(string $q='', int $limit=FN_OUTBOUND_LIMIT): array {
     [$where,$args]=loading_pending_filter($q);$limit=max(1,min(2000,$limit));
@@ -55,7 +55,7 @@ function loading_pending_rows(string $q='', int $limit=FN_OUTBOUND_LIMIT): array
 }
 
 /**
- * v2.2.0: extra shipment columns matched by the shipment search (Shipments list and global search): the actual truck
+ * extra shipment columns matched by the shipment search (Shipments list and global search): the actual truck
  * plate recorded at loading and, once migration 027 has run, the planned driver name and truck / trailer plates.
  * @return list<string> qualified column names for "col LIKE ?" terms
  */

@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 
-/* v1.6.1: production mode by default. PHP errors go to the server log, never into the page (stack traces and paths
+/* production mode by default. PHP errors go to the server log, never into the page (stack traces and paths
    would leak to the browser). config.php 'app' => ['debug' => true] turns the display back on for diagnosis only. */
 ini_set('display_errors', '0');
 ini_set('log_errors', '1');
@@ -10,7 +10,7 @@ ini_set('log_errors', '1');
  * response, never a stack trace or PHP's own blank fatal-error page. See error_handling.php for the
  * handler itself; it is loaded first, before anything below touches the database. */
 require_once __DIR__ . '/error_handling.php';
-/* 2.4.0 (review L10): no page takes an array query parameter; one (?q[]=x) is dropped here instead of
+/* no page takes an array query parameter; one (?q[]=x) is dropped here instead of
  * raising "Array to string conversion" warnings in every view that reads it as text. */
 foreach ($_GET as $fnGetKey => $fnGetValue) { if (!is_scalar($fnGetValue)) unset($_GET[$fnGetKey]); }
 unset($fnGetKey, $fnGetValue);
@@ -34,7 +34,7 @@ $sendSecurityHeaders = static function (bool $enforce) use ($cspPolicy): void {
     header('Cross-Origin-Opener-Policy: same-origin');
     header('X-Robots-Tag: noindex, nofollow');
     header('X-XSS-Protection: 0');
-    // v1.6.1: stop browsers from sniffing a response into another content type (uploaded logos, PDFs, JSON), and do not
+    // stop browsers from sniffing a response into another content type (uploaded logos, PDFs, JSON), and do not
     // leak full document URLs (which carry shipment numbers) to other sites. Strict-Transport-Security is set by the
     // web server (see release/production/nginx-example.conf) because only the HTTPS vhost may send it.
     header('X-Content-Type-Options: nosniff');
@@ -57,7 +57,7 @@ if (!is_file($configFile)) {
     $sendSecurityHeaders(true);
     http_response_code(503);
     header('Content-Type: text/plain; charset=utf-8');
-    // v2.3.0: no session or language file yet, so the browser's preferred language picks the text
+    // no session or language file yet, so the browser's preferred language picks the text
     $accept = strtolower(substr((string)($_SERVER['HTTP_ACCEPT_LANGUAGE'] ?? 'en'), 0, 2));
     exit(['pt' => 'O fnCtrl não está configurado. Fale com o administrador do sistema.', 'nl' => 'fnCtrl is niet geconfigureerd. Neem contact op met de systeembeheerder.'][$accept] ?? 'fnCtrl is not configured. Contact the system administrator.');
 }
@@ -65,7 +65,7 @@ $GLOBALS['CONFIG'] = require $configFile;
 if (!empty($GLOBALS['CONFIG']['app']['debug'])) { ini_set('display_errors', '1'); }
 $enforce = (bool)($GLOBALS['CONFIG']['csp_enforce'] ?? true);
 $sendSecurityHeaders($enforce);
-/* v1.4.0-pl1: the installation's own time zone (config app.timezone), Amsterdam when missing or invalid */
+/* the installation's own time zone (config app.timezone), Amsterdam when missing or invalid */
 $tz=(string)($GLOBALS['CONFIG']['app']['timezone']??'Europe/Amsterdam');
 date_default_timezone_set(in_array($tz,timezone_identifiers_list(),true)?$tz:'Europe/Amsterdam');
 ini_set('session.use_strict_mode','1');

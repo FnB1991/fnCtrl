@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 /*
- * 2.3.0 (security F-05): creates the key pair for encrypted database backups.
+ * creates the key pair for encrypted database backups.
  * Run it on the computer that will KEEP the private key (not on the server):
  *   php bin/fncontrol-backup-key.php /safe/place/fnctrl-backup.key
  * It writes the private key file (mode 0600) and prints the public key. Paste the public key into

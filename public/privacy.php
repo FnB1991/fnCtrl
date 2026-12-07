@@ -4,7 +4,7 @@ if(!defined('FNCONTROL_TEST_BOOTSTRAP'))require dirname(__DIR__).'/app/core/boot
 require_once dirname(__DIR__).'/app/core/lang_links.php';
 $lang=current_lang();$T=require dirname(__DIR__).'/lang/'.$lang.'.php';
 $signedIn=false;try{$signedIn=current_user()!==null;}catch(Throwable $e){$signedIn=false;}
-require_once dirname(__DIR__) . '/app/core/product.php'; $appName=product_name(); /* v1.4.0-pl5: fixed by the author, never a setting */$systemLogo=setting('system_logo_path','');$brandSrc=$systemLogo!==''?'image.php?name='.rawurlencode(basename($systemLogo)):asset_url('assets/img/brand/fnctrl-mark.svg');
+require_once dirname(__DIR__) . '/app/core/product.php'; $appName=product_name(); /* fixed by the author, never a setting */$systemLogo=setting('system_logo_path','');$brandSrc=$systemLogo!==''?'image.php?name='.rawurlencode(basename($systemLogo)):asset_url('assets/img/brand/fnctrl-mark.svg');
 $backHref=$signedIn?'index.php':'login.php';
 $langNames=['en'=>'English','pt'=>'Português','nl'=>'Nederlands'];
 ?>
@@ -15,7 +15,7 @@ $langNames=['en'=>'English','pt'=>'Português','nl'=>'Nederlands'];
 <ul class="privacy-list"><li><?=h(t('privacy_data_account'))?></li><li><?=h(t('privacy_data_history'))?></li><li><?=h(t('privacy_data_logins'))?></li><li><?=h(t('privacy_data_business'))?></li></ul>
 <h2><?=h(t('privacy_purpose_h'))?></h2><p><?=h(t('privacy_purpose'))?></p>
 <h2><?=h(t('privacy_cookies_h'))?></h2><p><?=h(t('privacy_cookies'))?></p>
-<?php /* 2.3.0 (F-10, F-12, S1): processors, licence check fields, legal basis, retention and the configured authority */
+<?php /* processors, licence check fields, legal basis, retention and the configured authority */
 $privacySetting=static function(string $k,string $d=''):string{try{return setting($k,$d);}catch(Throwable $e){return $d;}};
 $behindCloudflare=$privacySetting('client_ip_header','')==='cf-connecting-ip';$authority=trim($privacySetting('privacy_authority',''));
 $backupDays=(int)$privacySetting('backup_retention_days','30');if($backupDays<1)$backupDays=30; ?>

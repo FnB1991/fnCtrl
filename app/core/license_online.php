@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 /*
- * v1.5.0: online licence check against the author's fnAdmin.
+ * online licence check against the author's fnAdmin.
  * - While someone works, a page request checks when the last answer is older than 30 s (2 s connect / 3 s total timeout);
  *   cron (bin/fncontrol-license-check.php, every minute) covers idle time.
  * - The answer is signed with the licence key (L1) over "fncontrol-status-v1\n" + payload and echoes our nonce, the
@@ -55,7 +55,7 @@ function license_online_verify(string $body, array $keys, string $lic, string $i
 }
 
 /**
- * v1.6.0: display information sent by fnAdmin (customer record, product names, supplier contact). Only known keys, only
+ * display information sent by fnAdmin (customer record, product names, supplier contact). Only known keys, only
  * short strings/ints/lists, so a stored answer can never inject markup or grow without limit. Pure function.
  * @param array<mixed> $in
  * @return array<string,mixed>
@@ -75,7 +75,7 @@ function license_online_clean_info(array $in): array
     ];
 }
 
-/** v1.6.0: last display information from fnAdmin (empty array until the first answer with it). */
+/** last display information from fnAdmin (empty array until the first answer with it). */
 function license_online_info(): array
 {
     $j = json_decode(setting('license_online_info', ''), true);
@@ -196,7 +196,7 @@ function license_online_maybe_check(): void
 {
     if (PHP_SAPI === 'cli') return;
     if (setting('license_text', '') === '') return;
-    // 2.3.0 (security F-10): when the cron job (bin/fncontrol-license-check.php) is running, pages never wait for the
+    // when the cron job (bin/fncontrol-license-check.php) is running, pages never wait for the
     // licence server; they only read the stored state. Without cron, pages keep checking as before.
     if ((int)setting('license_online_cron_at', '0') > time() - 900) return;
     license_online_check(false);

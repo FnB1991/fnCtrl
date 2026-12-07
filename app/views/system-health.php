@@ -1,6 +1,6 @@
 <?php
 declare(strict_types=1);
-// 2.3.0 (M2): one page that says whether the background jobs run and the installation is in shape.
+// one page that says whether the background jobs run and the installation is in shape.
 // Each line is green (fine), amber (needs a look) or red (broken) and says what to do. Nothing is changed here.
 require_perm('admin.integrity');
 require_once dirname(__DIR__).'/core/backup_crypto.php';

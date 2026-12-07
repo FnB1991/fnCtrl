@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 $u=require_perm('dashboard.view');$pdo=db();
-// v2.0.0: the phase 3 (v1.9.0) period-comparison block was moved out of the Dashboard and into its own
+// the phase 3 (v1.9.0) period-comparison block was moved out of the Dashboard and into its own
 // top-level Analytics page. The Dashboard goes back to showing only what needs attention today.
 $tz=app_timezone();$utc=new DateTimeZone('UTC');$today=new DateTimeImmutable('today',$tz);$tomorrow=$today->modify('+1 day');$monthStart=$today->modify('first day of this month');
 $utcValue=static fn(DateTimeImmutable $d):string=>$d->setTimezone($utc)->format('Y-m-d H:i:s');
@@ -10,7 +10,7 @@ $createdSql='SELECT COUNT(*) FROM shipments WHERE printed_at>=? AND printed_at<?
 $createdToday=$countRange($createdSql,$today,$tomorrow);$palletsToday=$countRange($palletSql,$today,$tomorrow);$createdMonth=$countRange($createdSql,$monthStart,$tomorrow);$palletsMonth=$countRange($palletSql,$monthStart,$tomorrow);
 $pending=(int)$pdo->query("SELECT COUNT(*) FROM shipments WHERE cmr_status='Printed' AND loading_status='Pending'")->fetchColumn();$partial=(int)$pdo->query("SELECT COUNT(*) FROM shipments WHERE cmr_status='Printed' AND loading_status='Partial'")->fetchColumn();
 $loadedToday=$countRange("SELECT COUNT(*) FROM shipments WHERE cmr_status='Printed' AND loading_status='Loaded' AND loaded_at>=? AND loaded_at<?",$today,$tomorrow);
-// 2.3.0 (M1): "overdue" starts after stale_pending_days (Settings, default 2); the count is the real total, the list shows the oldest 30
+// "overdue" starts after stale_pending_days (Settings, default 2); the count is the real total, the list shows the oldest 30
 $staleDays=stale_pending_days();$overdueQ=$pdo->prepare("SELECT sh,company,TIMESTAMPDIFF(DAY,printed_at,UTC_TIMESTAMP()) days_pending FROM shipments WHERE cmr_status='Printed' AND loading_status='Pending' AND printed_at<UTC_TIMESTAMP()-INTERVAL ? DAY ORDER BY printed_at ASC LIMIT 30");$overdueQ->execute([$staleDays]);$overdue=$overdueQ->fetchAll(PDO::FETCH_ASSOC);
 $overdueCountQ=$pdo->prepare("SELECT COUNT(*) FROM shipments WHERE cmr_status='Printed' AND loading_status='Pending' AND printed_at<UTC_TIMESTAMP()-INTERVAL ? DAY");$overdueCountQ->execute([$staleDays]);$overdueCount=(int)$overdueCountQ->fetchColumn();
 $customers=$pdo->query("SELECT company,COUNT(*) shipments,COALESCE(SUM(pallets),0) pallets FROM shipments WHERE printed_at>=UTC_TIMESTAMP()-INTERVAL 90 DAY AND cmr_status<>'Cancelled' GROUP BY company ORDER BY shipments DESC,pallets DESC,company LIMIT 5")->fetchAll(PDO::FETCH_ASSOC);

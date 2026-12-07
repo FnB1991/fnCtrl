@@ -1,6 +1,6 @@
 <?php
 declare(strict_types=1);
-// v1.4.0-pl5: product identity, fixed by the author. Not a setting: no admin screen can change it.
+// product identity, fixed by the author. Not a setting: no admin screen can change it.
 if (!function_exists('product_name')) {
     function product_name(): string { return 'fnCtrl'; }
 }
@@ -8,7 +8,7 @@ if (!function_exists('product_version')) {
     function product_version(): string { $v = @file_get_contents(dirname(__DIR__, 2) . '/VERSION'); return trim($v === false ? '' : $v); }
 }
 /*
- * v1.4.0-pl6: the author's public keys (fnAdmin). Public keys can only CHECK signatures, never create them; the private
+ * the author's public keys (fnAdmin). Public keys can only CHECK signatures, never create them; the private
  * keys never leave the author's fnAdmin. Fixed here on purpose: config.php or a setting must never be able to add a key.
  * Key ids allow a key to be replaced later without invalidating licences signed with the older one.
  */
@@ -22,5 +22,5 @@ function product_license_public_keys(): array { return [
 function product_update_public_keys(): array { return [
     'U1' => 'dlqvZh2SqltFWH/niT/JGNSZP2UxczOLfkim0ICsN3A=', // fnAdmin, created 2026-11-20
 ]; }
-/** v1.5.0: where the online licence check asks (the author's fnAdmin, public endpoint without Cloudflare Access). Fixed on purpose. */
+/** where the online licence check asks (the author's fnAdmin, public endpoint without Cloudflare Access). Fixed on purpose. */
 function product_license_check_url(): string { return 'https://licence.fnsolutions.online/api/check.php'; }
