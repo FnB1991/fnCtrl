@@ -12,15 +12,15 @@ $state->execute([$u['id']]);
 $totpState = $state->fetch(PDO::FETCH_ASSOC) ?: [];
 $totpEnabled = !empty($totpState['totp_enabled_at']);
 $setup = $_SESSION['totp_setup'] ?? null;
-if (is_array($setup) && time() - (int)($setup['started_at'] ?? 0) > 600) {
+if (is_array($setup) && time() - to_int($setup['started_at'] ?? 0) > 600) {
     unset($_SESSION['totp_setup']);
     $setup = null;
 }$qrData = '';
 $manualSecret = '';
-if (is_array($setup) && !$totpEnabled && time() - (int)($setup['started_at'] ?? 0) <= 600) {
-    $manualSecret = (string)$setup['secret'];
+if (is_array($setup) && !$totpEnabled && time() - to_int($setup['started_at'] ?? 0) <= 600) {
+    $manualSecret = to_str($setup['secret']);
     try {
-        $uri = 'otpauth://totp/'.rawurlencode('fnCtrl:'.$u['login']).'?secret='.rawurlencode($manualSecret).'&issuer=fnCtrl&algorithm=SHA1&digits=6&period=30';
+        $uri = 'otpauth://totp/'.rawurlencode('fnCtrl:'.to_str($u['login'])).'?secret='.rawurlencode($manualSecret).'&issuer=fnCtrl&algorithm=SHA1&digits=6&period=30';
         $qrData = totp_qr_png_data_uri($uri);
     } catch (Throwable $e) {
         error_log('[fnControl][totp-qr] '.$e);

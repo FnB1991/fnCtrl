@@ -246,6 +246,8 @@ foreach ($scenarios as $s) {
         }
         mkdir($root . '/storage/backups', 0750, true);
         copy($source, $root . '/app/core/system_updates.php');
+        // 2.8.2: the updater reads mixed values through app/core/typed.php (PHPStan level 9)
+        copy($repo . '/app/core/typed.php', $root . '/app/core/typed.php');
         copy($fixture, $base . '/update_apply_scenario.php');
         ua_check($s, 'copied system_updates.php is byte-identical to the project file', hash_file('sha256', $source) === hash_file('sha256', $root . '/app/core/system_updates.php'));
         ua_check($s, 'temporary root is outside the project', !str_starts_with((string)realpath($root) . '/', $repo . '/'));

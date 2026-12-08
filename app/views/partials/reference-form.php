@@ -30,7 +30,7 @@ $ym = (new DateTimeImmutable('now', app_timezone()))->format('ym');
   <?php if (is_array($a) && $a['ok']): ?>
     <section class="reference-result" aria-live="polite">
       <h3><?= h(t('ref_found')) ?></h3>
-      <p class="reference-pattern"><?= h(ref_describe($a['segments'])) ?></p>
+      <p class="reference-pattern"><?= h(ref_describe(to_arr($a['segments']))) ?></p>
       <?php if ($a['can_reference']):
           $cfgView = ['mode' => 'reference', 'segments' => $a['segments'], 'extra' => true, 'examples' => $refState['examples'], 'legacy' => false];
           $shFromRef = sh_from_reference((string)$refState['examples'][0], $cfgView, $prefixView); ?>

@@ -1,6 +1,7 @@
 <?php
 
 declare(strict_types=1);
+require_once __DIR__ . '/typed.php';
 /*
  * Values derived from the settings table (setting()), with their limits, in one place. No database access of its own
  * beyond setting(); safe to load from tests that provide their own setting().
@@ -31,7 +32,7 @@ function shipment_default_goods(): string
 /** @param array<mixed> $d */
 function shipment_goods(array $d): string
 {
-    $g = trim((string)($d['goods'] ?? ''));
+    $g = trim(to_str($d['goods'] ?? ''));
     return $g !== '' ? $g : shipment_default_goods();
 }
 

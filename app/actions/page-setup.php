@@ -11,7 +11,7 @@ declare(strict_types=1);
 // CSRF check, with app/pages/page-setup.php already loaded. A request that does not redirect or exit here goes on to
 // render app/views/page-setup.php in the same scope.
 csrf_check();
-$postedTab = (string)($_POST['tab'] ?? 'cmr');
+$postedTab = to_str($_POST['tab'] ?? 'cmr');
 try {
     if ($postedTab === 'cmr') {
         foreach (page_setup_cmr_values($_POST) as $k => $v) {
@@ -26,7 +26,7 @@ try {
     } elseif ($postedTab === 'cmr_calibrate') {
         // A4 portrait: X 0–210 mm, Y 0–297 mm
         $num = static function (string $k, float $max): float {
-            $v = str_replace(',', '.', trim((string)($_POST[$k] ?? '')));
+            $v = str_replace(',', '.', trim(to_str($_POST[$k] ?? '')));
             if ($v === '' || !is_numeric($v) || (float)$v < 0 || (float)$v > $max) {
                 throw new RuntimeException(t('calibration_enter_all'));
             }return (float)$v;
@@ -34,11 +34,11 @@ try {
         $before = cmr_print_transform();
         $new = cmr_calibration_solve($before, $num('cal_ax', 210), $num('cal_ay', 297), $num('cal_bx', 210), $num('cal_by', 297));
         // the result must be a setting the CMR form accepts too (SEC-03 ranges); a wildly off measurement is refused
-        page_setup_cmr_values(['cmr_copies' => setting('cmr_copies', '1'),'cmr_offset_x_mm' => (string)$new['ox'],'cmr_offset_y_mm' => (string)$new['oy'],'cmr_scale_x' => (string)$new['sx'],'cmr_scale_y' => (string)$new['sy'],'place_city' => setting('place_city', '')]);
-        save_setting('cmr_scale_x', (string)$new['sx']);
-        save_setting('cmr_scale_y', (string)$new['sy']);
-        save_setting('cmr_offset_x_mm', (string)$new['ox']);
-        save_setting('cmr_offset_y_mm', (string)$new['oy']);
+        page_setup_cmr_values(['cmr_copies' => setting('cmr_copies', '1'),'cmr_offset_x_mm' => to_str($new['ox']),'cmr_offset_y_mm' => to_str($new['oy']),'cmr_scale_x' => to_str($new['sx']),'cmr_scale_y' => to_str($new['sy']),'place_city' => setting('place_city', '')]);
+        save_setting('cmr_scale_x', to_str($new['sx']));
+        save_setting('cmr_scale_y', to_str($new['sy']));
+        save_setting('cmr_offset_x_mm', to_str($new['ox']));
+        save_setting('cmr_offset_y_mm', to_str($new['oy']));
         add_history(null, 'CMR calibration applied', $before, $new, null, 'two-point calibration', 'web');
         flash('ok', t('calibration_applied', ['sx' => number_format($new['sx'], 4),'sy' => number_format($new['sy'], 4),'ox' => number_format($new['ox'], 2),'oy' => number_format($new['oy'], 2)]));
         if (abs($new['sx'] - 1) > 0.03 || abs($new['sy'] - 1) > 0.03) {
@@ -48,7 +48,7 @@ try {
     } elseif ($postedTab === 'label') {
         $keys = ['label_company','label_address'];
         foreach ($keys as $k) {
-            save_setting($k, trim((string)($_POST[$k] ?? '')));
+            save_setting($k, trim(to_str($_POST[$k] ?? '')));
         }page_setup_upload('label_logo', 'label_logo_path', 'label-logo', ['image/png' => 'png','image/jpeg' => 'jpg']);
         if (isset($_POST['remove_label_logo'])) {
             $old = setting('label_logo_path', '');

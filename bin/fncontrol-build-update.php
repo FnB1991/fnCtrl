@@ -1,6 +1,7 @@
 <?php
 
 declare(strict_types=1);
+require_once dirname(__DIR__) . '/app/core/typed.php';
 /*
  * fnControl update package builder (2.0). Run it on YOUR computer from a clean checkout of the release commit.
  *
@@ -45,6 +46,7 @@ function fn_build_tree(string $root): array
     $skip = ['.git/', 'storage/', 'config.php', 'app/Lib/QR/cache/'];
     $out = [];
     $it = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($root, FilesystemIterator::SKIP_DOTS));
+    /** @var SplFileInfo $file */
     foreach ($it as $file) {
         if (!$file->isFile() || $file->isLink()) {
             continue;
@@ -196,8 +198,8 @@ echo "  requires $requires -> version $version\n";
 echo "  files: " . count($files) . ", deleted: " . count($delete) . ", migrations: " . count($migrations) . "\n";
 echo "  base files declared: " . count($base_hashes) . "\n";
 if (isset($manifest['source'])) {
-    echo "  source: base=" . (($manifest['source']['base_commit'] !== null) ? substr($manifest['source']['base_commit'], 0, 12) : 'unknown')
-        . " release=" . (($manifest['source']['release_commit'] !== null) ? substr($manifest['source']['release_commit'], 0, 12) : 'unknown') . "\n";
+    echo "  source: base=" . (($manifest['source']['base_commit'] !== null) ? substr(to_str($manifest['source']['base_commit']), 0, 12) : 'unknown')
+        . " release=" . (($manifest['source']['release_commit'] !== null) ? substr(to_str($manifest['source']['release_commit']), 0, 12) : 'unknown') . "\n";
 }
 echo "Next: php bin/fncontrol-update-sign.php sign $out <secret-key-file>\n";
 exit(0);

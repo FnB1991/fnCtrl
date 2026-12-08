@@ -47,7 +47,7 @@ array_map('unlink', glob("$dir/*"));
 rmdir($dir);
 // M5
 $rep = $read('app/core/reports.php');
-check('lead time: average, median and share within 24 h from printed_at to loaded_at', src_has($rep, 'function report_lead_time(array $f): array') && src_has($rep, 'TIMESTAMPDIFF(MINUTE,printed_at,loaded_at)') && src_has($read('app/views/reports.php'), 'report_duration_label($lead[\'median\'])'));
+check('lead time: average, median and share within 24 h from printed_at to loaded_at', src_has($rep, 'function report_lead_time(array $f): array') && src_has($rep, 'TIMESTAMPDIFF(MINUTE,printed_at,loaded_at)') && src_has($read('app/views/reports.php'), 'report_duration_label(to_int_or_null($lead[\'median\']))'));
 // navigation
 $det = $read('app/views/detail.php');
 check('detail: Scan pallets for printed, not loaded shipments', src_has($det, "app_url('loading-scan',['sh'=>\$sh])") && src_has($det, "\$palletRows&&can('loading.confirm')"));

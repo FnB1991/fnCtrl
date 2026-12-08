@@ -28,6 +28,7 @@ foreach (['app','public','lang','bin'] as $dir) {
     if (!is_dir($base)) {
         continue;
     }$it = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($base, FilesystemIterator::SKIP_DOTS));
+    /** @var SplFileInfo $f */
     foreach ($it as $f) {
         if ($f->isFile() && !$f->isLink()) {
             $rel = $dir.'/'.str_replace('\\', '/', $it->getSubPathName());

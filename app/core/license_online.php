@@ -50,13 +50,13 @@ function license_online_verify(string $body, array $keys, string $lic, string $i
     if (!is_array($env) || ($env['format'] ?? '') !== 'fncontrol-status' || ($env['v'] ?? null) !== 1) {
         return $fail('format');
     }
-    $kid = (string)($env['kid'] ?? '');
+    $kid = to_str($env['kid'] ?? '');
     if (!isset($keys[$kid])) {
         return $fail('key');
     }
     $pub = base64_decode($keys[$kid], true);
-    $raw = base64_decode((string)($env['payload'] ?? ''), true);
-    $sig = base64_decode((string)($env['sig'] ?? ''), true);
+    $raw = base64_decode(to_str($env['payload'] ?? ''), true);
+    $sig = base64_decode(to_str($env['sig'] ?? ''), true);
     if ($pub === false || strlen($pub) !== SODIUM_CRYPTO_SIGN_PUBLICKEYBYTES || $raw === false || $sig === false || strlen($sig) !== SODIUM_CRYPTO_SIGN_BYTES) {
         return $fail('format');
     }
@@ -126,10 +126,10 @@ function license_online_clean_info(array $in): array
     };
     return [
         'licence' => $s($in['licence'] ?? '', 40),
-        'customer' => $grp($in['customer'] ?? null, ['company', 'contact', 'email', 'phone', 'city', 'country', 'vat_number', 'status']) + ['number' => (int)(is_array($in['customer'] ?? null) ? ($in['customer']['number'] ?? 0) : 0)],
+        'customer' => $grp($in['customer'] ?? null, ['company', 'contact', 'email', 'phone', 'city', 'country', 'vat_number', 'status']) + ['number' => to_int(is_array($in['customer'] ?? null) ? ($in['customer']['number'] ?? 0) : 0)],
         'plan' => $s($in['plan'] ?? '', 80),
         'modules' => is_array($in['modules'] ?? null) ? array_slice(array_values(array_map(static fn ($m) => $s($m, 80), array_filter($in['modules'], 'is_scalar'))), 0, 10) : [],
-        'users' => max(0, (int)($in['users'] ?? 0)), 'issued' => $s($in['issued'] ?? '', 10), 'until' => $s($in['until'] ?? '', 10),
+        'users' => max(0, to_int($in['users'] ?? 0)), 'issued' => $s($in['issued'] ?? '', 10), 'until' => $s($in['until'] ?? '', 10),
         'billing' => $s($in['billing'] ?? '', 20), 'environment' => $s($in['environment'] ?? '', 20), 'hosting' => $s($in['hosting'] ?? '', 40),
         'supplier' => $grp($in['supplier'] ?? null, ['name', 'email', 'phone', 'website']),
         // 2.7.1: whether the licence includes updates (fnAdmin 1.5.4+); null = not reported by the licence server
@@ -160,7 +160,7 @@ function license_apply_online(array $state, array $online, int $now): array
         return $state;
     }
     $reason = '';
-    if ($online['lic'] === (string)$state['data']['lic'] && in_array($online['status'], FN_LICENSE_BLOCK_STATUSES, true)) {
+    if ($online['lic'] === to_str($state['data']['lic']) && in_array($online['status'], FN_LICENSE_BLOCK_STATUSES, true)) {
         $reason = $online['status'];
     }
     $days = $online['ok_at'] > 0 ? intdiv(max(0, $now - $online['ok_at']), 86400) : 0;
@@ -190,7 +190,7 @@ function license_online_stored(): array
         $st = db()->prepare('SELECT setting_value FROM settings WHERE setting_key=?');
         $st->execute(['license_online_ok_at']);
         $okAt = (int)$st->fetchColumn();
-        $GLOBALS['_settings_cache']['license_online_ok_at'] = (string)$okAt;
+        settings_cache_put('license_online_ok_at', (string)$okAt);
     }
     return ['status' => setting('license_online_status', ''), 'lic' => setting('license_online_lic', ''), 'ok_at' => $okAt];
 }
@@ -243,7 +243,7 @@ function license_online_check(bool $force = false, ?string $url = null): string
         if (!$r['ok']) {
             return 'error:' . $r['error'];
         }
-        $lic = (string)$r['data']['lic'];
+        $lic = to_str($r['data']['lic']);
         $now = time();
         // one check at a time, and not more often than the TTL (atomic claim on license_online_tried_at)
         db()->prepare('INSERT IGNORE INTO settings(setting_key,setting_value) VALUES(?,?)')->execute(['license_online_tried_at', '0']);
@@ -255,7 +255,7 @@ function license_online_check(bool $force = false, ?string $url = null): string
         if ($claim->rowCount() !== 1) {
             return 'skipped';
         }
-        $GLOBALS['_settings_cache']['license_online_tried_at'] = (string)$now;
+        settings_cache_put('license_online_tried_at', (string)$now);
 
         $install = license_install_hash($code);
         $nonce = bin2hex(random_bytes(16));
@@ -267,10 +267,10 @@ function license_online_check(bool $force = false, ?string $url = null): string
         $req = json_encode(['lic' => $lic, 'install' => $install, 'nonce' => $nonce, 'host' => (string)(license_current_host() ?? ''), 'version' => product_version(), 'users' => $users, 'errors' => error_report_summary()], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
         [$http, $body] = license_online_post($url ?? license_online_url(), (string)$req);
         if ($http !== 200) {
-            save_setting('license_online_error', $http === 0 ? 'no connection' : 'HTTP ' . $http);
-            return 'error:' . ($http === 0 ? 'connection' : 'http-' . $http);
+            save_setting('license_online_error', $http === 0 ? 'no connection' : 'HTTP ' . to_str($http));
+            return 'error:' . ($http === 0 ? 'connection' : 'http-' . to_str($http));
         }
-        $v = license_online_verify($body, product_license_public_keys(), $lic, $install, $nonce, time());
+        $v = license_online_verify(to_str($body), product_license_public_keys(), $lic, $install, $nonce, time());
         if (!$v['ok']) {
             save_setting('license_online_error', 'invalid answer (' . $v['error'] . ')');
             return 'error:' . $v['error'];
@@ -290,21 +290,21 @@ function license_online_check(bool $force = false, ?string $url = null): string
             if ($nr['ok'] && $nr['data']['lic'] === $d['current']) {
                 save_setting('license_text', trim($d['license']));
                 save_setting('license_online_status', 'active');
-                save_setting('license_online_lic', (string)$nr['data']['lic']);
+                save_setting('license_online_lic', to_str($nr['data']['lic']));
                 license_reset_cache();
-                add_history(null, 'License updated online', $lic, $nr['data']['lic'], null, $nr['data']['customer'] . ' · ' . $nr['data']['plan'] . ' · ' . implode('+', $nr['data']['modules']) . ' · ' . $nr['data']['users'] . ' users · until ' . $nr['data']['until'], 'system');
-                return 'updated:' . $nr['data']['lic'];
+                add_history(null, 'License updated online', $lic, $nr['data']['lic'], null, to_str($nr['data']['customer']) . ' · ' . to_str($nr['data']['plan']) . ' · ' . implode('+', to_str_list($nr['data']['modules'])) . ' · ' . to_str($nr['data']['users']) . ' users · until ' . to_str($nr['data']['until']), 'system');
+                return 'updated:' . to_str($nr['data']['lic']);
             }
             save_setting('license_online_error', 'new licence not accepted (' . ($nr['error'] ?: 'number') . ')');
         }
         $before = setting('license_online_status', '') . '|' . setting('license_online_lic', '');
-        save_setting('license_online_status', (string)$d['status']);
+        save_setting('license_online_status', to_str($d['status']));
         save_setting('license_online_lic', $lic);
-        if ($before !== $d['status'] . '|' . $lic && $before !== '|') {
+        if ($before !== to_str($d['status']) . '|' . $lic && $before !== '|') {
             add_history(null, 'License status online', null, $d['status'], null, $lic, 'system');
         }
         license_reset_cache();
-        return 'ok:' . $d['status'];
+        return 'ok:' . to_str($d['status']);
     } catch (Throwable $e) {
         error_log('[fnControl][license-online] ' . $e->getMessage());
         return 'error:exception';
@@ -345,13 +345,13 @@ function license_block_gate(?array $u): void
     if (($s['status'] ?? '') !== 'blocked') {
         return;
     }
-    $p = (string)($_GET['p'] ?? '');
+    $p = to_str($_GET['p'] ?? '');
     $admin = ($u['role'] ?? '') === 'admin';
     if ($admin && in_array($p, ['license', 'password', 'keepalive', 'session-status', 'update-database', 'system-update'], true)) {
         return;
     }
-    $msg = t('license_blocked_' . ($s['block_reason'] ?? 'revoked'));
-    if (str_contains((string)($_SERVER['HTTP_ACCEPT'] ?? ''), 'application/json') || !empty($_SERVER['HTTP_X_REQUESTED_WITH'])) {
+    $msg = t('license_blocked_' . to_str($s['block_reason'] ?? 'revoked'));
+    if (str_contains(to_str($_SERVER['HTTP_ACCEPT'] ?? ''), 'application/json') || !empty($_SERVER['HTTP_X_REQUESTED_WITH'])) {
         http_response_code(403);
         header('Content-Type: application/json; charset=utf-8');
         echo json_encode(['ok' => false, 'license_blocked' => true, 'error' => $msg]);

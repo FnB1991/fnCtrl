@@ -14,12 +14,13 @@ $belongsTo = static function (string $installed, string $family): bool {
 $versionDates = [];
 if (function_exists('update_history_file')) {
     $updateLog = json_decode((string)@file_get_contents(update_history_file()), true) ?: [];
-    foreach ($updateLog as $entry) {
+    foreach (to_arr($updateLog) as $entry) {
+        $entry = to_arr($entry);
         if (($entry['status'] ?? '') !== 'applied') {
             continue;
         }
-        $to = trim((string)($entry['to'] ?? ''));
-        $at = trim((string)($entry['at'] ?? ''));
+        $to = trim(to_str($entry['to'] ?? ''));
+        $at = trim(to_str($entry['at'] ?? ''));
         if ($to === '' || $at === '' || strtotime($at) === false) {
             continue;
         }

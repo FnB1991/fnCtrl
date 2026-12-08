@@ -3,9 +3,9 @@
 declare(strict_types=1);
 
 // ARC-02: request setup shared by the POST action (app/actions/new.php) and the page (app/views/new.php)
-$partial = (string)($_GET['partial'] ?? '') === '1';
+$partial = to_str($_GET['partial'] ?? '') === '1';
 $partialError = '';
-$edit = (string)($_GET['edit'] ?? '');
+$edit = to_str($_GET['edit'] ?? '');
 $u = require_perm($edit !== '' ? 'shipments.correct' : 'shipments.create');
 $old = $edit !== '' ? get_shipment($edit) : null;
 if ($edit !== '' && (!$old || $old['cmr_status'] === 'Cancelled' || $old['loading_status'] === 'Loaded')) {
@@ -45,13 +45,15 @@ $values['cmr_date'] = shipment_cmr_date_today();
 // $_SESSION['_shipment_create_tokens'] below (capped to the last 20) purely so a validation-error
 // re-render can tell which token belongs to the in-progress form; that bookkeeping is no longer
 // load-bearing for correctness.
-$postedCreateToken = (string)($_POST['create_token'] ?? '');
+$postedCreateToken = to_str($_POST['create_token'] ?? '');
 $createToken = ($edit === '' && $postedCreateToken !== '' && preg_match('/^[a-f0-9]{32}$/', $postedCreateToken)) ? $postedCreateToken : ($edit === '' ? bin2hex(random_bytes(16)) : '');
-if ($createToken !== '' && !isset($_SESSION['_shipment_create_tokens'][$createToken])) {
-    $_SESSION['_shipment_create_tokens'][$createToken] = time();
-    if (count($_SESSION['_shipment_create_tokens']) > 20) {
-        $_SESSION['_shipment_create_tokens'] = array_slice($_SESSION['_shipment_create_tokens'], -20, null, true);
+if ($createToken !== '' && !isset(to_arr($_SESSION['_shipment_create_tokens'])[$createToken])) {
+    $createTokens = to_arr($_SESSION['_shipment_create_tokens'] ?? []);
+    $createTokens[$createToken] = time();
+    if (count($createTokens) > 20) {
+        $createTokens = array_slice($createTokens, -20, null, true);
     }
+    $_SESSION['_shipment_create_tokens'] = $createTokens;
 }
 // 2.5.0: the customer is compared with the saved customers and checked online in the background while the form is
 // filled in (api-customer-match / api-customer-verify); there is no review screen on save any more.
@@ -59,7 +61,7 @@ unset($_SESSION['new_customer_verification']);
 // 2.8.0: a shipment received through the API ("Incoming orders") opens here prefilled; printing it links the order
 $inboundId = 0;
 if ($edit === '') {
-    $inboundId = (int)($_POST['inbound_id'] ?? $_GET['inbound'] ?? 0);
+    $inboundId = to_int($_POST['inbound_id'] ?? $_GET['inbound'] ?? 0);
     $inboundRow = $inboundId > 0 ? api_inbound_open($inboundId) : null;
     if ($inboundRow === null) {
         $inboundId = 0;

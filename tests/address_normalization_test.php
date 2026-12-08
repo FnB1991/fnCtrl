@@ -25,10 +25,10 @@ foreach ($cases as $input => $expected) {
     }
 }
 $customers = src_file(dirname(__DIR__).'/app/views/customers.php');
-$ok = src_has($customers, "normalize_address_commas(clean_spaces((string)(\$_POST['street']??'')))")
-    && src_has($customers, "normalize_address_commas(clean_spaces((string)(\$x['street']??(\$before['street']??''))))")
-    && src_has($customers, "normalize_address_commas(clean_spaces((string)(\$_POST['postcode_city']??'')))")
-    && src_has($customers, "normalize_address_commas(clean_spaces((string)(\$x['postcode_city']??\$x['postcode - city']??(\$before['postcode_city']??''))))");
+$ok = src_has($customers, 'normalize_address_commas(clean_spaces(to_str($_POST[\'street\']??\'\')))')
+    && src_has($customers, 'normalize_address_commas(clean_spaces(to_str($x[\'street\']??($before[\'street\']??\'\'))))')
+    && src_has($customers, 'normalize_address_commas(clean_spaces(to_str($_POST[\'postcode_city\']??\'\')))')
+    && src_has($customers, 'normalize_address_commas(clean_spaces(to_str($x[\'postcode_city\']??$x[\'postcode - city\']??($before[\'postcode_city\']??\'\'))))');
 echo ($ok ? 'PASS ' : 'FAIL ')."customer save and CSV import use the shared normalizer\n";
 if (!$ok) {
     $failed++;

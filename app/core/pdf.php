@@ -1,6 +1,7 @@
 <?php
 
 declare(strict_types=1);
+require_once __DIR__ . '/typed.php';
 
 /**
  * Small dependency-free PDF writer for Helvetica text and simple vector lines.
@@ -101,13 +102,14 @@ final class MiniPDF
         $font2 = $add('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>');
         $imageRefs = [];
         foreach ($this->images as $im) {
-            $obj = $add('<< /Type /XObject /Subtype /Image /Width '.$im['width'].' /Height '.$im['height'].' /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length '.strlen($im['bytes'])." >>\nstream\n".$im['bytes']."\nendstream");
-            $imageRefs[] = '/'.$im['name'].' '.$obj.' 0 R';
+            $im = to_arr($im);
+            $obj = $add('<< /Type /XObject /Subtype /Image /Width '.to_str($im['width']).' /Height '.to_str($im['height']).' /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length '.(strlen(to_str($im['bytes'])))." >>\nstream\n".to_str($im['bytes'])."\nendstream");
+            $imageRefs[] = '/'.to_str($im['name']).' '.$obj.' 0 R';
         }
         $xobjects = $imageRefs ? '/XObject << '.implode(' ', $imageRefs).' >>' : '';
         $kids = [];
         foreach ($this->pages as $p) {
-            $stream = $add('<< /Length '.strlen($p)." >>\nstream\n".$p."endstream");
+            $stream = $add('<< /Length '.(strlen(to_str($p)))." >>\nstream\n".to_str($p)."endstream");
             $page = $add('<< /Type /Page /Parent '.$pagesObj.' 0 R /MediaBox [0 0 '.($this->w * 72 / 25.4).' '.($this->h * 72 / 25.4).'] /Resources << /Font << /F1 '.$font1.' 0 R /F2 '.$font2.' 0 R >> '.$xobjects.' >> /Contents '.$stream.' 0 R >>');
             $kids[] = $page.' 0 R';
         }

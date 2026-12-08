@@ -53,12 +53,12 @@ $check('customer snapshot stays raw while saved customer address normalizes', $r
 
 $shipments = (string)src_file($root . '/app/core/shipments.php');
 $insertAt = src_pos($shipments, "INSERT INTO customers('.implode(',',\$cols).')");
-$normalizeStreetAt = src_pos($shipments, "normalize_address_commas(\$snapshot['street'])");
-$normalizeCityAt = src_pos($shipments, "normalize_address_commas(\$snapshot['postcode_city'])");
+$normalizeStreetAt = src_pos($shipments, "normalize_address_commas(to_str(\$snapshot['street']))");
+$normalizeCityAt = src_pos($shipments, "normalize_address_commas(to_str(\$snapshot['postcode_city']))");
 $snapshotAt = src_pos($shipments, '$snapshot=customer_snapshot($d)');
 $check('save-customer INSERT normalizes street and postcode_city', $insertAt !== false && $normalizeStreetAt !== false && $normalizeCityAt !== false && $normalizeStreetAt < $insertAt && $normalizeCityAt < $insertAt);
 $snapshotBody = substr($shipments, src_pos($shipments, 'function customer_snapshot'), src_pos($shipments, 'function find_matching_customer') - src_pos($shipments, 'function customer_snapshot'));
-$check('shipment snapshot remains raw while customer insert normalizes separately', $snapshotAt !== false && src_has($snapshotBody, "trim((string)(\$d['street']??''))") && src_has($shipments, 'customer_insert_from_shipment'));
+$check('shipment snapshot remains raw while customer insert normalizes separately', $snapshotAt !== false && src_has($snapshotBody, 'trim(to_str($d[\'street\']??\'\'))') && src_has($shipments, 'customer_insert_from_shipment'));
 
 $view = (string)src_file($root . '/app/views/new.php');
 $check('preview reads CMR positions from the same configured CSV as the PDF', src_has($view, "setting('cmr_position_file','app/data/cmr_field_positions_mm.csv')") && src_has($view, 'parse_csv_rows($cmrPositionPath)') && !str_contains($view, '$cmrPositionOverrides') && !str_contains($view, 'FROM cmr_fields'));

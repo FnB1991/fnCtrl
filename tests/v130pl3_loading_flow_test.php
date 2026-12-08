@@ -61,7 +61,7 @@ check('iOS sound: AudioContext resumed after the tap', src_has($js, "if(audio.st
 check('cancel: button, own dialog (no browser confirm)', src_has($view, 'id="scan-cancel"') && src_has($view, '<dialog id="scan-cancel-dialog"') && !str_contains($js, 'confirm(')); // reset endpoint POST/CSRF/permission: tests/front_controller_behaviour_test.php
 $ship = $read('app/core/shipments.php');
 check('confirm always available; "load anyway" tick in the form', src_has($view, 'name="confirm_incomplete"') && !str_contains($view, 'id="scan-confirm" <?=$state')); // the tick reaches mark_loaded(): tests/front_controller_behaviour_test.php
-$posRule = src_pos($ship, "if(\$scanTotal>0&&\$scanDone<\$scanTotal&&(string)(\$d['confirm_incomplete']??'')!=='1')throw new RuntimeException(t('scan_confirm_required'");
+$posRule = src_pos($ship, 'if($scanTotal>0&&$scanDone<$scanTotal&&to_str($d[\'confirm_incomplete\']??\'\')!==\'1\')throw new RuntimeException(t(\'scan_confirm_required\'');
 $posLock = src_pos($ship, 'GET_LOCK("cmr_shipment_write",10)', src_pos($ship, 'function mark_loaded'));
 $posUpdate = src_pos($ship, "\$pdo->prepare('UPDATE shipments SET '.\$set.' WHERE sh=?')", src_pos($ship, 'function mark_loaded'));
 check('server enforces the rule inside mark_loaded, after the lock and before the update (any caller, direct POST included)', $posRule !== false && $posLock < $posRule && $posRule < $posUpdate);

@@ -11,7 +11,7 @@ declare(strict_types=1);
 // CSRF check, with app/pages/reports.php already loaded. A request that does not redirect or exit here goes on to
 // render app/views/reports.php in the same scope.
 csrf_check();
-$action = (string)($_POST['action'] ?? '');
+$action = to_str($_POST['action'] ?? '');
 try {
     if ($action === 'save_filter') {
         require_perm('reports.view');
@@ -19,11 +19,11 @@ try {
         if (!is_array($raw)) {
             throw new RuntimeException(t('err_report_filter_name'));
         }
-        report_saved_filter_save((int)$u['id'], (string)($_POST['filter_name'] ?? ''), report_filters_normalize($raw));
+        report_saved_filter_save(to_int($u['id']), to_str($_POST['filter_name'] ?? ''), report_filters_normalize($raw));
         flash('ok', t('report_filter_saved'));
     } elseif ($action === 'delete_filter') {
         require_perm('reports.view');
-        report_saved_filter_delete((int)$u['id'], (int)($_POST['filter_id'] ?? 0));
+        report_saved_filter_delete(to_int($u['id']), to_int($_POST['filter_id'] ?? 0));
         flash('ok', t('report_filter_deleted'));
     } else {
         throw new RuntimeException(t('err_invalid_action'));

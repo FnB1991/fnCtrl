@@ -168,12 +168,12 @@ $users = (string)src_file("$root/app/views/users.php");
 check('users: creation and reactivation take a licence seat', src_has($users, 'license_with_user_slot($pdo,') && src_has($users, 'if($active===0&&$newActive===1)license_assert_user_slot($pdo);'));
 $ep = (string)src_file(dirname(__DIR__).'/app/core/endpoints.php');
 check('label print events and bulk verification are blocked without their module (endpoints.php)', src_has($ep, '($kind === \'labels\' && !license_feature(\'labels\'))') && src_has($ep, "if (!license_feature('verification')) { require_login(); license_module_denied('verification'); }")); // refused by request: tests/front_controller_behaviour_test.php
-check('users: reactivation is counted and saved under the same seat lock', src_has($users, "\$seatLock=\$id!==(int)\$me['id']&&isset(\$_POST['active']);if(\$seatLock)license_user_lock(\$pdo);") && src_has($users, '}finally{if($seatLock)license_user_unlock($pdo);}'));
+check('users: reactivation is counted and saved under the same seat lock', src_has($users, '$seatLock=$id!==to_int($me[\'id\'])&&isset($_POST[\'active\']);if($seatLock)license_user_lock($pdo);') && src_has($users, '}finally{if($seatLock)license_user_unlock($pdo);}'));
 $cq = (string)src_file("$root/app/core/customer_quality.php");
 $cli = (string)src_file("$root/bin/fncontrol-verify-customers.php");
 check('read-only: bulk verification writes nothing (batch function and CLI)', src_has($cq, "if(!\$dryRun&&(!license_writable()||!license_feature('verification')))return") && src_has($cli, "if(!\$dry&&(!license_feature('verification')||!license_writable()))")); // web route by request: tests/front_controller_behaviour_test.php
 $upd = (string)src_file("$root/app/core/system_updates.php");
-check('updates: fixed author keys win over config.php; any fixed key = signature required', src_has($upd, "\$list=\$fixed!==[]?array_values(\$fixed):[];") && src_has($upd, "if(\$list===[]){\$b64=trim((string)(\$GLOBALS['CONFIG']['updates']['public_key']??''));"));
+check('updates: fixed author keys win over config.php; any fixed key = signature required', src_has($upd, "\$list=\$fixed!==[]?array_values(\$fixed):[];") && src_has($upd, "if(\$list===[]){\$b64=trim(to_str(config_value('updates','public_key')??''));"));
 $totp = (string)src_file("$root/app/core/totp.php");
 check('2FA: a missing key is never replaced silently while 2FA secrets exist', src_has($totp, "if(!is_file(\$path) && totp_secrets_exist()) {") && src_pos($totp, 'totp_secrets_exist()) {') < src_pos($totp, "\$fp=@fopen(\$path,'x+b')"));
 $missing = [];

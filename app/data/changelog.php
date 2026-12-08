@@ -4,6 +4,9 @@ declare(strict_types=1);
 // What's new — one entry per version (patch levels grouped inside). Only changes that everyday users notice;
 // admin-only screens and technical fixes are intentionally left out. Dates come from the updater history.
 return [
+ ['version' => '2.8.2','date' => null,'items' => [
+  ['type' => 'improved','audience' => 'admin','en' => 'Internal quality: stricter automatic code checks across the whole application. Nothing changes in how fnCtrl works.','pt' => 'Qualidade interna: verificações automáticas de código mais rigorosas em todo o sistema. Nada muda no funcionamento do fnCtrl.','nl' => 'Interne kwaliteit: strengere automatische codecontroles in de hele applicatie. Er verandert niets aan de werking van fnCtrl.'],
+ ]],
  ['version' => '2.8.1','date' => null,'items' => [
   ['type' => 'fixed','audience' => 'admin','en' => 'E-mail: messages sent by fnCtrl are now formatted correctly, which helps them reach the inbox instead of the spam folder.','pt' => 'E-mail: as mensagens enviadas pelo fnCtrl agora são formatadas corretamente, o que ajuda a chegarem à caixa de entrada em vez da pasta de spam.','nl' => 'E-mail: berichten van fnCtrl worden nu correct opgemaakt, waardoor ze vaker in de inbox komen in plaats van in de spammap.'],
  ]],

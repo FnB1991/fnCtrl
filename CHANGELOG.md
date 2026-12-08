@@ -1,5 +1,26 @@
 # Changelog
 
+## 2.8.2
+
+PATCH release. Package: `2.8.1 → 2.8.2`. **No migration, no new permission, no behaviour change.**
+
+Changed (internal)
+- Static analysis raised from PHPStan level 8 to **level 9** (`phpstan.neon`): 2,434 findings fixed, 0 left. Values
+  read from `mixed` sources (database rows, `$_POST`/`$_GET`, decoded JSON, `CONFIG`, settings) now go through typed
+  accessors in `app/core/typed.php` (`to_str()`, `to_int()`, `to_float()`, `to_arr()`, their `*_or_null()` variants,
+  `to_str_list()`, `to_int_list()`, `config_value()`, `fetch_rows()`). For scalars and `null` each accessor returns
+  exactly what the matching cast returned before; arrays and objects become an empty value instead of a PHP warning.
+- Array shapes documented on the functions that return them (permission catalogue, customer normalisation, CMR
+  calibration, pallet scan state, report summaries, correction diff, update rollback plan).
+- `settings_cache_put()` replaces direct writes to the nested settings cache; `flash()` and the role permission cache
+  build their lists locally before storing them.
+- Every changed file was compared with 2.8.1 as a syntax tree (casts and accessors normalised away): the only
+  differences are the intended ones listed above.
+
+Tests
+- Source-text tests updated for the new accessor calls; updater tests copy `app/core/typed.php` into their temporary
+  installation.
+
 ## 2.8.1
 
 PATCH release. Package: `2.8.0 → 2.8.1`. **No migration, no new permission.**

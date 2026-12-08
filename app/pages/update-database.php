@@ -19,19 +19,19 @@ function migration_diagnosis_snapshot(): array
     }return ['tables' => $details,'applied' => $applied,'captured_at' => date('Y-m-d H:i:s')];
 }
 $error = '';
-$backup = (string)($_GET['backup'] ?? '');
+$backup = to_str($_GET['backup'] ?? '');
 $migrationErrorFile = dirname(__DIR__, 2).'/storage/migrations/last-error.json';
 try {
     $current = migration_diagnosis_snapshot();
     $done = $current['applied'];
     $pending = [];
     foreach (migration_files() as $f) {
-        if (!in_array(basename($f), $done, true)) {
+        if (!in_array(basename($f), to_arr($done), true)) {
             $pending[] = basename($f);
         }
     }if ($pending && is_file($migrationErrorFile)) {
         $lastError = json_decode((string)file_get_contents($migrationErrorFile), true);
-        $error = (string)($lastError['message'] ?? '');
+        $error = to_str(to_arr($lastError)['message'] ?? '');
     } elseif (!$pending && is_file($migrationErrorFile)) {
         @unlink($migrationErrorFile);
     }

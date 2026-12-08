@@ -1,6 +1,7 @@
 <?php
 
 declare(strict_types=1);
+require_once dirname(__DIR__) . '/app/core/typed.php';
 /*
  * inventory of the bundled third-party components (third_party.json).
  *   php bin/fncontrol-third-party.php           lists each component and checks every file against its SHA-256
@@ -23,23 +24,24 @@ if (!is_array($inv) || !is_array($inv['components'] ?? null)) {
 /**
  * Files of one component: a single file, or every file under a folder except the listed exclusions.
  * @param array<mixed> $c
- * @return array<mixed>
+ * @return list<string>
  */
 function third_party_files(string $root, array $c): array
 {
-    $path = rtrim((string)$c['path'], '/');
+    $path = rtrim(to_str($c['path']), '/');
     if (is_file("$root/$path")) {
         return [$path];
     }
     $out = [];
     $it = new RecursiveIteratorIterator(new RecursiveDirectoryIterator("$root/$path", FilesystemIterator::SKIP_DOTS));
+    /** @var SplFileInfo $f */
     foreach ($it as $f) {
         if (!$f->isFile()) {
             continue;
         }
         $rel = substr($f->getPathname(), strlen($root) + 1);
         foreach ((array)($c['exclude'] ?? []) as $ex) {
-            if (str_starts_with($rel, $path . '/' . $ex)) {
+            if (str_starts_with($rel, $path . '/' . to_str($ex))) {
                 continue 2;
             }
         }
@@ -53,16 +55,19 @@ function third_party_files(string $root, array $c): array
 $write = in_array('--write', (array)($_SERVER['argv'] ?? []), true);
 $bad = 0;
 foreach ($inv['components'] as $i => $c) {
+    $c = to_arr($c);
     $files = third_party_files($root, $c);
     $now = [];
     foreach ($files as $f) {
         $h = hash_file('sha256', "$root/$f");
         $now[$f] = $h === false ? 'unreadable' : $h;
     }
-    echo sprintf("%-12s %-8s %-14s %s (%d files)", $c['name'], $c['version'], $c['license'], $c['path'], count($now)),
-    isset($c['osv']) ? '  osv: ' . $c['osv']['ecosystem'] . '/' . $c['osv']['package'] : '', "\n";
+    echo sprintf("%-12s %-8s %-14s %s (%d files)", to_str($c['name']), to_str($c['version']), to_str($c['license']), to_str($c['path']), count($now)),
+    isset($c['osv']) ? '  osv: ' . to_str(to_arr($c['osv'])['ecosystem']) . '/' . to_str(to_arr($c['osv'])['package']) : '', "\n";
     if ($write) {
-        $inv['components'][$i]['sha256'] = $now;
+        $components = $inv['components'];
+        $components[$i] = ['sha256' => $now] + $c;
+        $inv['components'] = $components;
         continue;
     }
     $want = (array)($c['sha256'] ?? []);
@@ -75,7 +80,7 @@ foreach ($inv['components'] as $i => $c) {
         $bad++;
     }
     foreach (array_intersect_key($now, $want) as $f => $h) {
-        if (!hash_equals((string)$want[$f], $h)) {
+        if (!hash_equals(to_str($want[$f]), $h)) {
             echo "  CHANGED $f\n";
             $bad++;
         }

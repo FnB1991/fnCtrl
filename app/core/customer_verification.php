@@ -10,7 +10,7 @@ function customer_verification_transport_available(): bool
     return function_exists('curl_init') || (function_exists('file_get_contents') && filter_var(ini_get('allow_url_fopen'), FILTER_VALIDATE_BOOLEAN));
 }
 /**
- * @param array<mixed> $headers
+ * @param list<string> $headers
  * @return array<mixed>
  */
 function customer_http_get(string $url, array $headers = [], int $timeout = 5): array
@@ -55,7 +55,7 @@ function customer_nominatim_throttle(): void
     if (!is_dir($dir) && !mkdir($dir, 0750, true) && !is_dir($dir)) {
         throw new FnInternalError('verification storage unavailable');
     }
-    $file = (string)($GLOBALS['FN_CUSTOMER_RATE_PATH'] ?? ($dir.'/nominatim.rate'));
+    $file = to_str($GLOBALS['FN_CUSTOMER_RATE_PATH'] ?? ($dir.'/nominatim.rate'));
     if (!is_dir(dirname($file)) && !mkdir(dirname($file), 0750, true) && !is_dir(dirname($file))) {
         throw new FnInternalError('verification storage unavailable');
     }$fp = fopen($file, 'c+');
@@ -79,7 +79,7 @@ function customer_nominatim_throttle(): void
         fclose($fp);
     }
 }
-/** @return array<mixed> */
+/** @return array{0:string,1:string} */
 function customer_postcode_city_parts(string $value, string $iso): array
 {
     $value = trim(preg_text('/\s+/u', ' ', $value));
@@ -154,7 +154,7 @@ function customer_split_street_number(string $street): array
 function customer_compose_street(string $road, array $parts): string
 {
     $road = trim($road);
-    $number = trim((string)($parts['number'] ?? ''));
+    $number = trim(to_str($parts['number'] ?? ''));
     if ($number === '') {
         return $road;
     }
@@ -173,7 +173,7 @@ function customer_verification_log_failure(string $service, string $reason = 'tr
 function customer_nominatim_pause_remaining(): int
 {
     $dir = dirname(__DIR__, 2).'/storage/verification';
-    $file = (string)($GLOBALS['FN_CUSTOMER_PAUSE_PATH'] ?? ($dir.'/nominatim.pause'));
+    $file = to_str($GLOBALS['FN_CUSTOMER_PAUSE_PATH'] ?? ($dir.'/nominatim.pause'));
     $until = is_file($file) ? (int)@file_get_contents($file) : 0;
     return max(0, $until - time());
 }
@@ -183,17 +183,17 @@ function customer_nominatim_pause(): void
     if (!is_dir($dir) && !mkdir($dir, 0750, true) && !is_dir($dir)) {
         return;
     }
-    $file = (string)($GLOBALS['FN_CUSTOMER_PAUSE_PATH'] ?? ($dir.'/nominatim.pause'));
+    $file = to_str($GLOBALS['FN_CUSTOMER_PAUSE_PATH'] ?? ($dir.'/nominatim.pause'));
     @file_put_contents($file, (string)(time() + 600), LOCK_EX);
 }
 /** @param array<mixed> $res */
 function customer_verification_failure_reason(array $res): string
 {
-    $status = (int)($res['status'] ?? 0);
+    $status = to_int($res['status'] ?? 0);
     if ($status >= 400) {
         return 'http_'.$status;
     }
-    $error = strtolower((string)($res['error'] ?? ''));
+    $error = strtolower(to_str($res['error'] ?? ''));
     if (str_contains($error, 'timed out') || str_contains($error, 'timeout')) {
         return 'timeout';
     }
@@ -255,7 +255,7 @@ function customer_postcode_format_ok(string $postcode, string $iso): bool
     if (!isset($formats[$iso])) {
         return (bool)preg_match('/\d/u', $postcode);
     }
-    return (bool)preg_match($formats[$iso], strtoupper($postcode));
+    return (bool)preg_match(to_str($formats[$iso]), strtoupper($postcode));
 }
 /**
  * @param array<mixed> $input
@@ -270,15 +270,15 @@ function customer_verify_online(array $input): array
         customer_verification_log_failure('OSM', 'transport');
         return ['available' => false,'verified' => false,'message' => t('customer_verify_unavailable'),'suggestion' => [],'differences' => [],'sources' => [],'verified_at' => null];
     }
-    $company = trim((string)($input['company'] ?? ''));
-    $street = trim((string)($input['street'] ?? ''));
-    $postcodeCity = trim((string)($input['postcode_city'] ?? ''));
-    $country = trim((string)($input['country'] ?? ''));
-    $iso = strtoupper(trim((string)($input['country_iso'] ?? '')));
+    $company = trim(to_str($input['company'] ?? ''));
+    $street = trim(to_str($input['street'] ?? ''));
+    $postcodeCity = trim(to_str($input['postcode_city'] ?? ''));
+    $country = trim(to_str($input['country'] ?? ''));
+    $iso = strtoupper(trim(to_str($input['country_iso'] ?? '')));
     if ($iso === '') {
         $iso = country_iso($country);
     }
-    $vat = strtoupper(preg_text('/\s+/', '', trim((string)($input['vat_number'] ?? ''))));
+    $vat = strtoupper(preg_text('/\s+/', '', trim(to_str($input['vat_number'] ?? ''))));
     $suggestion = ['company' => $company,'street' => $street,'postcode_city' => $postcodeCity,'country' => $country,'country_iso' => $iso];
     $sources = [];
     $messages = [];
@@ -304,14 +304,14 @@ function customer_verify_online(array $input): array
             $url = 'https://nominatim.openstreetmap.org/search?'.http_build_query($query);
             $res = customer_http_get($url, ['Accept: application/json'], 5);
             if (!empty($res['ok'])) {
-                $rows = json_decode((string)$res['body'], true);
+                $rows = json_decode(to_str($res['body']), true);
                 $retryStreet = customer_street_retry_candidate($street);
                 if (is_array($rows) && !$rows && $retryStreet !== '' && customer_nominatim_pause_remaining() === 0) {
                     customer_nominatim_throttle();
                     $query['street'] = $retryStreet;
                     $res2 = customer_http_get('https://nominatim.openstreetmap.org/search?'.http_build_query($query), ['Accept: application/json'], 5);
                     if (!empty($res2['ok'])) {
-                        $rows2 = json_decode((string)$res2['body'], true);
+                        $rows2 = json_decode(to_str($res2['body']), true);
                         if (!is_array($rows2)) {
                             customer_verification_log_failure('OSM', 'json_invalid');
                             $messages[] = t('customer_verify_unavailable');
@@ -324,7 +324,7 @@ function customer_verify_online(array $input): array
                         json_decode('[]'); // the first response was valid JSON; reset json_last_error for the check below
                     } else {
                         // pl12: a failed retry means "could not check", never "address not found"
-                        if (in_array((int)($res2['status'] ?? 0), [403,429], true)) {
+                        if (in_array(to_int($res2['status'] ?? 0), [403,429], true)) {
                             customer_nominatim_pause();
                             $messages[] = t('customer_verify_paused');
                         } else {
@@ -340,22 +340,22 @@ function customer_verify_online(array $input): array
                 } else {
                     $serviceAvailable = true;
                     $osmAnswered = true;
-                    if (isset($rows[0]['address']) && is_array($rows[0]['address'])) {
-                        $a = $rows[0]['address'];
+                    if (isset(to_arr($rows[0])['address']) && is_array(to_arr($rows[0])['address'])) {
+                        $a = to_arr($rows[0])['address'];
                         $osmAddress = $a;
-                        $road = trim((string)($a['road'] ?? $a['pedestrian'] ?? $a['residential'] ?? ''));
-                        $house = trim((string)($a['house_number'] ?? ''));
+                        $road = trim(to_str($a['road'] ?? $a['pedestrian'] ?? $a['residential'] ?? ''));
+                        $house = trim(to_str($a['house_number'] ?? ''));
                         $streetParts = customer_split_street_number($street);
                         if (preg_match('/[;,]/', $house)) { // pl18: OSM lists several numbers ("117;119"): use the typed one, else the first
                             $list = array_values(array_filter(array_map('trim', preg_split('/[;,]/', $house) ?: [])));
-                            $house = in_array((string)$streetParts['number'], $list, true) ? (string)$streetParts['number'] : (string)($list[0] ?? '');
+                            $house = in_array(to_str($streetParts['number']), $list, true) ? to_str($streetParts['number']) : $list[0] ?? '';
                         }
                         if ($house !== '' && preg_match('/(^|\s)'.preg_quote($house, '/').'($|\s)/u', $road)) {
                             $house = '';
                         } // pl18: number already part of the road name ("Stafford Park 6")
                         if ($road !== '') {
                             if ($house === '') {
-                                if (customer_verification_same((string)$streetParts['name'], $road)) {
+                                if (customer_verification_same(to_str($streetParts['name']), $road)) {
                                     $suggestion['street'] = $street;
                                     $suggestion['_street_level'] = 'street';
                                 } else {
@@ -366,15 +366,15 @@ function customer_verify_online(array $input): array
                                 $suggestion['street'] = customer_verification_same($street, $osmStreet) ? $street : $osmStreet;
                             }
                         }
-                        $pc = trim((string)($a['postcode'] ?? ''));
+                        $pc = trim(to_str($a['postcode'] ?? ''));
                         if ($iso === 'GB') {
                             $pc = strtoupper($pc);
                         }
-                        $town = trim((string)($a['city'] ?? $a['town'] ?? $a['village'] ?? $a['municipality'] ?? ''));
+                        $town = trim(to_str($a['city'] ?? $a['town'] ?? $a['village'] ?? $a['municipality'] ?? ''));
                         if ($pc !== '' || $town !== '') {
                             $suggestion['postcode_city'] = customer_postcode_city_format($pc, $town, $iso);
                         }
-                        $countryCode = strtoupper((string)($a['country_code'] ?? $iso));
+                        $countryCode = strtoupper(to_str($a['country_code'] ?? $iso));
                         if ($countryCode !== '') {
                             $suggestion['country_iso'] = $countryCode;
                         }
@@ -387,7 +387,7 @@ function customer_verify_online(array $input): array
                 }
             } else {
                 $reason = customer_verification_failure_reason($res);
-                if (in_array((int)($res['status'] ?? 0), [403,429], true)) {
+                if (in_array(to_int($res['status'] ?? 0), [403,429], true)) {
                     customer_nominatim_pause();
                     $messages[] = t('customer_verify_paused');
                 } else {
@@ -413,7 +413,7 @@ function customer_verify_online(array $input): array
                 $url = 'https://ec.europa.eu/taxation_customs/vies/rest-api/ms/'.rawurlencode($cc).'/vat/'.rawurlencode($number);
                 $res = customer_http_get($url, ['Accept: application/json'], 5);
                 if (!empty($res['ok'])) {
-                    $data = json_decode((string)$res['body'], true);
+                    $data = json_decode(to_str($res['body']), true);
                     if (is_array($data)) {
                         $serviceAvailable = true;
                     } else {
@@ -422,8 +422,8 @@ function customer_verify_online(array $input): array
                     if (is_array($data) && !empty($data['isValid'])) {
                         $sources[] = 'vies';
                         $serviceOk = true;
-                        $name = trim((string)($data['name'] ?? ''));
-                        $addr = trim((string)($data['address'] ?? ''));
+                        $name = trim(to_str($data['name'] ?? ''));
+                        $addr = trim(to_str($data['address'] ?? ''));
                         if ($name !== '' && $name !== '---') {
                             $suggestion['company'] = $name;
                         }
@@ -521,7 +521,7 @@ function customer_verify_online(array $input): array
                 if (!in_array($n, $suggestedNumbers[0], true)) { // never drop or change a house number
                     $typedParts = customer_split_street_number($street);
                     $foundParts = customer_split_street_number($suggestedStreet);
-                    $composed = ($typedParts['number'] !== '' && $foundParts['name'] !== '') ? customer_compose_street($foundParts['name'], $typedParts) : $street;
+                    $composed = ($typedParts['number'] !== '' && $foundParts['name'] !== '') ? customer_compose_street(to_str($foundParts['name']), $typedParts) : $street;
                     preg_match_all('/\d+/u', $composed, $composedNumbers);
                     foreach ($typedNumbers[0] as $m) {
                         if (!in_array($m, $composedNumbers[0], true)) {
@@ -540,7 +540,7 @@ function customer_verify_online(array $input): array
         [$foundPc,$foundCity] = customer_postcode_city_parts((string)$suggestion['postcode_city'], $iso);
         if ($osmAddress && $typedCity !== '' && $foundCity !== '' && !customer_verification_same($typedCity, $foundCity)) {
             foreach (['city','town','village','municipality','suburb','hamlet','city_district','county','state_district','locality','borough','district','quarter','neighbourhood','province','state'] as $k) {
-                if (isset($osmAddress[$k]) && customer_verification_same($typedCity, (string)$osmAddress[$k])) {
+                if (isset($osmAddress[$k]) && customer_verification_same($typedCity, to_str($osmAddress[$k]))) {
                     $foundCity = $typedCity;
                     break;
                 }
@@ -616,7 +616,7 @@ function customer_verify_online(array $input): array
     }
     $differences = [];
     foreach (['company','street','postcode_city','country','country_iso'] as $key) {
-        $typed = (string)($input[$key] ?? ($key === 'country_iso' ? $iso : ''));
+        $typed = to_str($input[$key] ?? ($key === 'country_iso' ? $iso : ''));
         $found = (string)$suggestion[$key];
         if ($key === 'country' && strtoupper((string)$suggestion['country_iso']) === strtoupper($iso)) {
             continue;
@@ -643,17 +643,17 @@ function customer_verify_online(array $input): array
  */
 function customer_verify_cache_dir(): string
 {
-    return (string)($GLOBALS['FN_CUSTOMER_VERIFY_CACHE_DIR'] ?? (dirname(__DIR__, 2).'/storage/verification/cache'));
+    return to_str($GLOBALS['FN_CUSTOMER_VERIFY_CACHE_DIR'] ?? (dirname(__DIR__, 2).'/storage/verification/cache'));
 }
 /** @param array<mixed> $input */
 function customer_verify_cache_key(array $input): string
 {
-    $iso = strtoupper(trim((string)($input['country_iso'] ?? '')));
+    $iso = strtoupper(trim(to_str($input['country_iso'] ?? '')));
     if ($iso === '') {
-        $iso = country_iso((string)($input['country'] ?? ''));
+        $iso = country_iso(to_str($input['country'] ?? ''));
     }
-    $vat = strtoupper(preg_replace('/[\s.\-]+/', '', (string)($input['vat_number'] ?? '')) ?? '');
-    $parts = [customer_verification_normalize((string)($input['company'] ?? '')),customer_verification_normalize((string)($input['street'] ?? '')),customer_verification_normalize((string)($input['postcode_city'] ?? '')),$iso,$vat];
+    $vat = strtoupper(preg_replace('/[\s.\-]+/', '', to_str($input['vat_number'] ?? '')) ?? '');
+    $parts = [customer_verification_normalize(to_str($input['company'] ?? '')),customer_verification_normalize(to_str($input['street'] ?? '')),customer_verification_normalize(to_str($input['postcode_city'] ?? '')),$iso,$vat];
     return hash('sha256', implode('|', $parts));
 }
 /**

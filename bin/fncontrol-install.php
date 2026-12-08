@@ -173,9 +173,9 @@ if ($dbPass === '') {
 }
 
 // 3) database reachable and EMPTY (before anything is written)
-$GLOBALS['CONFIG'] = ['db' => ['host' => $in['db_host'], 'port' => (int)$in['db_port'], 'name' => $in['db_name'], 'user' => $in['db_user'], 'pass' => $dbPass, 'charset' => 'utf8mb4'],
-    'app' => ['timezone' => $in['timezone'], 'base_url' => rtrim($in['base_url'], '/')]];
-date_default_timezone_set($in['timezone']);
+$GLOBALS['CONFIG'] = ['db' => ['host' => $in['db_host'], 'port' => to_int($in['db_port']), 'name' => $in['db_name'], 'user' => $in['db_user'], 'pass' => $dbPass, 'charset' => 'utf8mb4'],
+    'app' => ['timezone' => $in['timezone'], 'base_url' => rtrim(to_str($in['base_url']), '/')]];
+date_default_timezone_set(to_str($in['timezone']));
 $tables = [];
 try {
     $tables = install_existing_tables(db());
@@ -229,7 +229,7 @@ if ($answers !== null && $answers['license_text'] !== '') {
     $emit(['event' => 'step', 'key' => 'install_step_license', 'text' => t('install_step_license')]);
     $out('… ' . t('install_step_license'));
     try {
-        $GLOBALS['CONFIG']['app']['base_url'] = rtrim((string)$in['base_url'], '/');
+        $GLOBALS['CONFIG'] = array_replace_recursive(to_arr($GLOBALS['CONFIG']), ['app' => ['base_url' => rtrim(to_str($in['base_url']), '/')]]);
         $licErr = license_install($answers['license_text']);
     } catch (Throwable $e) {
         $licErr = 'license_err_format';
@@ -253,7 +253,7 @@ if ($json) {
         $installCode = license_install_code();
     } catch (Throwable $e) {
     }
-    $emit(['event' => 'result', 'ok' => $ok, 'version' => install_app_version(), 'login_url' => rtrim($in['base_url'], '/') . '/login.php',
+    $emit(['event' => 'result', 'ok' => $ok, 'version' => install_app_version(), 'login_url' => rtrim(to_str($in['base_url']), '/') . '/login.php',
         'admin_login' => $in['admin_login'], 'admin_password' => $result['admin_password'], 'must_change_password' => $result['must_change'],
         'install_code' => $installCode, 'license' => $licenseResult, 'migrations' => count($result['migrations']), 'verify' => $checksOut,
         'setup_wizard' => setting('setup_wizard_pending', '1') === '1']);
@@ -261,7 +261,7 @@ if ($json) {
 }
 $out(str_repeat('─', 60));
 $out(t($ok ? 'install_done' : 'install_done_warnings'));
-$out(t('install_done_url', ['url' => rtrim($in['base_url'], '/') . '/login.php']));
+$out(t('install_done_url', ['url' => rtrim(to_str($in['base_url']), '/') . '/login.php']));
 $out(t('install_done_login', ['login' => $in['admin_login']]));
 if ($result['admin_password'] !== '') {
     $out(t('install_done_password', ['password' => $result['admin_password']]));

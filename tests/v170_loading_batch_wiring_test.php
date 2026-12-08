@@ -34,7 +34,7 @@ check('view: batch-select column only rendered for users who can confirm loading
 // 2026-11-24 (issue #3, "Camada 2"): the checkbox is no longer disabled when a shipment isn't fully scanned -- it now
 // also drives the new "Escanear selecionadas" button, which doesn't need the shipment scanned yet. Scannability is
 // still computed and carried as data-batch-scannable, which gates only the CONFIRM button (see v170_scan_group_wiring_test.php).
-check('view: a row\'s checkbox is always selectable; scannability is carried as data-batch-scannable, not a disabled attribute', src_has($view, '$scannable=(int)$r[\'pallet_total\']===0||(int)$r[\'pallet_scanned\']>=(int)$r[\'pallet_total\'];') && !preg_match('/loading-batch-check[^>]*\bdisabled\b/', $view));
+check('view: a row\'s checkbox is always selectable; scannability is carried as data-batch-scannable, not a disabled attribute', src_has($view, '$palletTotal=to_int($r[\'pallet_total\']);$scannable=$palletTotal===0||to_int($r[\'pallet_scanned\'])>=$palletTotal;') && !preg_match('/loading-batch-check[^>]*\bdisabled\b/', $view));
 check('view: the batch dialog posts every selected SH and reuses the real confirm fields', src_has($view, 'id="loading-batch-sh-list"') && src_has($view, 'name="carrier_choice"') && src_has($view, 'name="loaded_at_local"'));
 
 // 2.2.0: the Outbound query moved to loading_pending_rows() (app/core/planned_transport.php), shared by the page and loading-data

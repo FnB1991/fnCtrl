@@ -6,14 +6,14 @@ declare(strict_types=1);
 // CSRF check, with app/pages/shipments.php already loaded. A request that does not redirect or exit here goes on to
 // render app/views/shipments.php in the same scope.
 csrf_check();
-$sh = (string)($_POST['sh'] ?? '');
-$ajax = (string)($_POST['ajax'] ?? '') === '1';
+$sh = to_str($_POST['sh'] ?? '');
+$ajax = to_str($_POST['ajax'] ?? '') === '1';
 try {
-    $a = (string)($_POST['action'] ?? '');
+    $a = to_str($_POST['action'] ?? '');
     if ($a === 'reprint') {
         require_perm('shipments.print');
-        $kind = (string)($_POST['kind'] ?? '');
-        $reason = trim((string)($_POST['reason'] ?? ''));
+        $kind = to_str($_POST['kind'] ?? '');
+        $reason = trim(to_str($_POST['reason'] ?? ''));
         if (!license_feature('labels') && $kind !== 'cmr') {
             $kind = 'cmr';
         } // v1.4.0-pl6
@@ -34,13 +34,13 @@ try {
         redirect(app_url($target, ['sh' => $sh,'only' => $kind === 'both' ? '' : $kind,'auto' => '1']));
     } elseif ($a === 'cancel') {
         require_perm('shipments.cancel');
-        $reason = trim((string)($_POST['reason'] ?? ''));
+        $reason = trim(to_str($_POST['reason'] ?? ''));
         if (mb_strlen($reason) < 3 || mb_strlen($reason) > 500) {
             throw new RuntimeException(t('err_cancel_reason'));
         }cancel_shipment($sh, $reason);
     } elseif ($a === 'revert') {
         require_perm('loading.confirm');
-        revert_loaded($sh, (string)$_POST['reason']);
+        revert_loaded($sh, to_str($_POST['reason']));
     } elseif ($a === 'loaded') {
         require_perm('loading.confirm');
         mark_loaded($sh, $_POST);

@@ -8,7 +8,7 @@ $me = current_user();
 $myEmail = '';
 try {
     $q = db()->prepare('SELECT email FROM users WHERE id=?');
-    $q->execute([(int)($me['id'] ?? 0)]);
+    $q->execute([to_int($me['id'] ?? 0)]);
     $myEmail = (string)$q->fetchColumn();
 } catch (Throwable $e) {
 }

@@ -29,6 +29,6 @@ check('finish and skip both close the wizard and are recorded', src_count($view,
 check('every POST is CSRF-checked', src_has($view, "csrf_check();"));
 check('changes recorded in history', src_count($view, "add_history(null, 'Settings changed'") === 2);
 check('prefix validated as 1-4 letters', src_has($view, "preg_match('/^[A-Z]{1,4}\$/', \$prefix)"));
-check('time zone from config (Amsterdam when missing or invalid)', src_has($boot, "\$tz=(string)(\$GLOBALS['CONFIG']['app']['timezone']??'Europe/Amsterdam');") && src_has($boot, "in_array(\$tz,timezone_identifiers_list(),true)?\$tz:'Europe/Amsterdam'") && !str_contains($boot, "date_default_timezone_set('Europe/Amsterdam');"));
+check('time zone from config (Amsterdam when missing or invalid)', src_has($boot, "\$tz=to_str(config_value('app','timezone')??'Europe/Amsterdam');") && src_has($boot, "in_array(\$tz,timezone_identifiers_list(),true)?\$tz:'Europe/Amsterdam'") && !str_contains($boot, "date_default_timezone_set('Europe/Amsterdam');"));
 check('wizard CSS present', src_has($read('public/assets/app.css'), '/* 1.4.0-pl1: first-access wizard */'));
 exit($fail ? 1 : 0);

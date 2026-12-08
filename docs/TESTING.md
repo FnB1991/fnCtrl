@@ -7,7 +7,7 @@
 1. PHP lint of every tracked PHP file.
 2. Every `tests/*.php` file in its own PHP process. A test passes when it exits with 0 and prints no line that starts
    with `FAIL`, `PHP Fatal` or `Fatal`. A failing test is run once more before it counts as failed.
-3. PHPStan (level 8, `phpstan.neon`) and Pest when installed (`composer install`). `FN_REQUIRE_TOOLS=phpstan` (CI)
+3. PHPStan (level 9, `phpstan.neon`) and Pest when installed (`composer install`). `FN_REQUIRE_TOOLS=phpstan` (CI)
    turns a missing analyser into a failure.
 
 Run one test: `php tests/<name>_test.php`.
@@ -58,7 +58,7 @@ CSS diff first; the pins only prove the fixture matches the stylesheet.
 
 ## Static analysis
 
-PHPStan **level 8** is clean (`phpstan.neon`; `app/`, `public/`, `bin/`, including `app/pages` and `app/actions`).
+PHPStan **level 9** is clean (`phpstan.neon`; `app/`, `public/`, `bin/`, including `app/pages` and `app/actions`).
 Functions that can return `false`/`null` are called through typed wrappers in `app/core/typed.php` or checked
 explicitly. Level 9 reports about 2,200 findings (`mixed` from request and database arrays) and is not planned.
 
@@ -69,7 +69,7 @@ Semgrep (CI job `semgrep`, blocking): `p/php`, `p/javascript` and `.semgrep/fnct
 
 | Job | Blocking | What it runs |
 |---|---|---|
-| `test` (PHP 8.3, 8.5) | yes | Lint, every `tests/*.php`, PHPStan level 8, the MariaDB 11.8 integration test (service container; `FN_REQUIRE_TOOLS=phpstan,mariadb`), third-party file hashes (`bin/fncontrol-third-party.php`), release archive validation (`git archive` from tracked files, `unzip -t`, no config/secrets/backups inside) |
+| `test` (PHP 8.3, 8.5) | yes | Lint, every `tests/*.php`, PHPStan level 9, the MariaDB 11.8 integration test (service container; `FN_REQUIRE_TOOLS=phpstan,mariadb`), third-party file hashes (`bin/fncontrol-third-party.php`), release archive validation (`git archive` from tracked files, `unzip -t`, no config/secrets/backups inside) |
 | `browser` | yes | The Python Playwright tests in `tests/browser-tests.txt` (layout at phone/tablet/desktop widths, menus, search; WCAG AA contrast, field borders and focus outline in light and dark themes, `v126pl3_accessibility_browser_test.py`). The full theme token sets are checked by `tests/v170_dm1_*`/`v170_dm2_*` |
 | `format` | yes | PHP-CS-Fixer and Prettier in check mode |
 | `semgrep` | yes | Semgrep with the configs above |

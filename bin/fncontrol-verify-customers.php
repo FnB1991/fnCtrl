@@ -14,9 +14,9 @@ $limit = 200;
 $dry = false;
 $after = null;
 foreach (array_slice((array)($_SERVER['argv'] ?? []), 1) as $arg) { // PHP 8.5: $argv is not guaranteed in every scope
-    if (preg_match('/^--limit=(\d+)$/', $arg, $m)) {
+    if (preg_match('/^--limit=(\d+)$/', to_str($arg), $m)) {
         $limit = max(1, min(1000, (int)$m[1]));
-    } elseif (preg_match('/^--after=(\d+)$/', $arg, $m)) {
+    } elseif (preg_match('/^--after=(\d+)$/', to_str($arg), $m)) {
         $after = (int)$m[1];
     } elseif ($arg === '--dry-run') {
         $dry = true;
@@ -47,9 +47,9 @@ try {
             echo "Paused by Nominatim rate limit.\n";
             break;
         }
-        $r = customer_bulk_verify_batch(min(50, $limit - $total['processed']), $cursor, $dry);
+        $r = customer_bulk_verify_batch(min(50, $limit - $total['processed']), to_int_or_null($cursor), $dry);
         foreach (['processed','verified','review','failed'] as $k) {
-            $total[$k] += $r[$k];
+            $total[$k] += to_int($r[$k]);
         }
         $cursor = $r['last_id'] ?: $cursor;
         printf("Processed %d; verified %d; review %d; failed %d\n", $total['processed'], $total['verified'], $total['review'], $total['failed']);

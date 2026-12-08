@@ -15,20 +15,20 @@ require_once __DIR__.'/planned_transport.php'; // planned transport details, aut
 function validate_shipment(array $d, bool $editing = false): array
 {
     $errors = [];
-    $company = trim((string)($d['company'] ?? ''));
+    $company = trim(to_str($d['company'] ?? ''));
     if ($company === '') {
         $errors[] = t('err_company_required');
     }
     // the consignee's full address is required on the server too (CMR Convention art. 6: name and address of
     // the consignee), not only by the browser's "required" attribute
     foreach (['street' => 'street_label','postcode_city' => 'postcode_city_label','country' => 'country_label'] as $addrKey => $addrLabel) {
-        if (trim((string)($d[$addrKey] ?? '')) === '') {
+        if (trim(to_str($d[$addrKey] ?? '')) === '') {
             $errors[] = t('err_field_required', ['field' => t($addrLabel)]);
         }
     }
     // values longer than their database columns get a field message instead of a database error
     foreach (['company' => [190,'company_label'],'street' => [190,'street_label'],'postcode_city' => [190,'postcode_city_label'],'country' => [100,'country_label'],'goods' => [200,'goods'],'instructions' => [500,'hf_instructions'],'planned_carrier' => [150,'planned_carrier_label']] as $lenKey => [$lenMax,$lenLabel]) {
-        if (mb_strlen(trim((string)($d[$lenKey] ?? ''))) > $lenMax) {
+        if (mb_strlen(trim(to_str($d[$lenKey] ?? ''))) > $lenMax) {
             $errors[] = t('err_field_too_long', ['field' => t($lenLabel),'max' => $lenMax]);
         }
     }
@@ -44,13 +44,13 @@ function validate_shipment(array $d, bool $editing = false): array
     if (!is_numeric($d['gross_kg'] ?? null) || (float)$d['gross_kg'] <= 0 || (float)$d['gross_kg'] > 99999999.99) {
         $errors[] = t('err_gross');
     }
-    $net = trim((string)($d['net_kg_manual'] ?? ''));
+    $net = trim(to_str($d['net_kg_manual'] ?? ''));
     if ($net !== '' && (!is_numeric($net) || (float)$net < 0 || (float)$net > 99999999.99)) {
         $errors[] = t('err_net');
     } elseif ($net !== '' && is_numeric($d['gross_kg'] ?? null) && (float)$net > (float)$d['gross_kg']) {
         $errors[] = t('err_net_above_gross');
     }
-    $lines = array_values(array_filter(array_map('trim', explode("\n", (string)($d['instructions'] ?? '')))));
+    $lines = array_values(array_filter(array_map('trim', explode("\n", to_str($d['instructions'] ?? '')))));
     if (count($lines) > 4) {
         $errors[] = t('err_instructions');
     }
@@ -78,8 +78,8 @@ function validate_shipment(array $d, bool $editing = false): array
     $refPattern = ref_describe($refCfg['segments']);
     $refExample = ref_example_text($refCfg);
     for ($i = 1;$i <= 10;$i++) {
-        $value = mb_strtoupper(trim((string)($d['crn'][$i] ?? '')), 'UTF-8');
-        $po = mb_strtoupper(trim((string)($d['po'][$i] ?? '')), 'UTF-8');
+        $value = mb_strtoupper(trim(to_str(to_arr($d['crn'])[$i] ?? '')), 'UTF-8');
+        $po = mb_strtoupper(trim(to_str(to_arr($d['po'])[$i] ?? '')), 'UTF-8');
         if ($value === '') {
             if ($po !== '') {
                 $errors[] = sprintf(t('err_po_no_ref'), $i);
@@ -103,7 +103,7 @@ function validate_shipment(array $d, bool $editing = false): array
         $errors[] = t('err_first_ref');
     }
     if ($manual) {
-        $reason = trim((string)($d['manual_reason'] ?? ''));
+        $reason = trim(to_str($d['manual_reason'] ?? ''));
         if (mb_strlen($reason) < 5 || mb_strlen($reason) > 200) {
             $errors[] = t('err_manual_reason');
         }
@@ -140,7 +140,7 @@ function validate_shipment(array $d, bool $editing = false): array
         }
     }
     if ($manual && ($d['manual_sh_kind'] ?? 'sequence') === 'typed') {
-        $sh = strtoupper(trim((string)($d['manual_sh'] ?? '')));
+        $sh = strtoupper(trim(to_str($d['manual_sh'] ?? '')));
         if (!preg_match('/^[A-Z0-9-]{3,20}$/', $sh)) {
             $errors[] = t('err_typed_sh');
         }
@@ -157,11 +157,11 @@ function validate_shipment(array $d, bool $editing = false): array
 function customer_snapshot(array $d): array
 {
     $raw = [
-        'company' => normalize_address_commas(clean_spaces((string)$d['company'])),
-        'street' => trim((string)($d['street'] ?? '')),
-        'postcode_city' => trim((string)($d['postcode_city'] ?? '')),
-        'country' => trim((string)($d['country'] ?? '')),
-        'country_iso' => strtoupper(trim((string)($d['country_iso'] ?? country_iso((string)($d['country'] ?? ''))))),
+        'company' => normalize_address_commas(clean_spaces(to_str($d['company']))),
+        'street' => trim(to_str($d['street'] ?? '')),
+        'postcode_city' => trim(to_str($d['postcode_city'] ?? '')),
+        'country' => trim(to_str($d['country'] ?? '')),
+        'country_iso' => strtoupper(trim(to_str($d['country_iso'] ?? country_iso(to_str($d['country'] ?? ''))))),
     ];
     // 2.7.2: a known country or abbreviation ("NL", "Holanda", "D") is saved as its full English name and ISO code
     if (function_exists('country_canonical')) {
@@ -194,8 +194,8 @@ function shipment_use_saved_customer(PDO $pdo, int $customerId, array $snapshot,
         $std = customer_normalize($saved)['data'];
         $changed = [];
         foreach ($fields as $f) {
-            if ((string)($std[$f] ?? '') !== (string)($row[$f] ?? '')) {
-                $changed[$f] = (string)($std[$f] ?? '');
+            if (to_str($std[$f] ?? '') !== to_str($row[$f] ?? '')) {
+                $changed[$f] = to_str($std[$f] ?? '');
             }
         }
         if ($changed) {
@@ -213,8 +213,8 @@ function shipment_use_saved_customer(PDO $pdo, int $customerId, array $snapshot,
         $saved = $std;
     }
     foreach ($fields as $f) {
-        if (trim((string)($saved[$f] ?? '')) !== '') {
-            $snapshot[$f] = (string)$saved[$f];
+        if (trim(to_str($saved[$f] ?? '')) !== '') {
+            $snapshot[$f] = to_str($saved[$f]);
         }
     }
     return $snapshot;
@@ -237,16 +237,16 @@ function find_matching_customer(array $snapshot, ?PDO $pdo = null): ?int
         $q = pdo_query($pdo, "SELECT id,company,street,postcode_city,country_iso FROM customers WHERE active=1 AND (identity_key IS NULL OR identity_key='') ORDER BY id");
         while ($r = $q->fetch(PDO::FETCH_ASSOC)) {
             if (hash_equals($key, customer_identity_key($r))) {
-                return (int)$r['id'];
+                return to_int($r['id']);
             }
         }
     }
-    $rawStreet = (string)($snapshot['street'] ?? '');
-    $rawPc = (string)($snapshot['postcode_city'] ?? '');
+    $rawStreet = to_str($snapshot['street'] ?? '');
+    $rawPc = to_str($snapshot['postcode_city'] ?? '');
     $normalizedStreet = normalize_address_commas($rawStreet);
     $normalizedPc = normalize_address_commas($rawPc);
     $legacy = $pdo->prepare('SELECT id FROM customers WHERE active=1 AND company=? AND country_iso=? AND ((street=? AND postcode_city=?) OR (street=? AND postcode_city=?)) ORDER BY id LIMIT 1');
-    $legacy->execute([(string)$snapshot['company'],(string)($snapshot['country_iso'] ?? ''),$rawStreet,$rawPc,$normalizedStreet,$normalizedPc]);
+    $legacy->execute([to_str($snapshot['company']),to_str($snapshot['country_iso'] ?? ''),$rawStreet,$rawPc,$normalizedStreet,$normalizedPc]);
     $legacyId = $legacy->fetchColumn();
     if ($legacyId !== false && $legacyId !== null) {
         return (int)$legacyId;
@@ -261,10 +261,10 @@ function find_matching_customer(array $snapshot, ?PDO $pdo = null): ?int
 function customer_insert_from_shipment(PDO $pdo, array $snapshot, array $d): int
 {
     $cols = ['company','street','postcode_city','country','country_iso'];
-    $vals = [$snapshot['company'],normalize_address_commas($snapshot['street']),normalize_address_commas($snapshot['postcode_city']),$snapshot['country'],$snapshot['country_iso']];
+    $vals = [$snapshot['company'],normalize_address_commas(to_str($snapshot['street'])),normalize_address_commas(to_str($snapshot['postcode_city'])),$snapshot['country'],$snapshot['country_iso']];
     if (db_column_exists('customers', 'vat_number')) {
         $cols[] = 'vat_number';
-        $vals[] = trim((string)($d['customer_vat_number'] ?? ''));
+        $vals[] = trim(to_str($d['customer_vat_number'] ?? ''));
     }
     if (db_column_exists('customers', 'identity_key')) {
         $cols[] = 'identity_key';
@@ -272,19 +272,20 @@ function customer_insert_from_shipment(PDO $pdo, array $snapshot, array $d): int
     }
     if (db_column_exists('customers', 'verified_at')) {
         $cols[] = 'verified_at';
-        $v = trim((string)($d['customer_verified_at'] ?? ''));
+        $v = trim(to_str($d['customer_verified_at'] ?? ''));
         $vals[] = $v !== '' ? $v : null;
     }
     if (db_column_exists('customers', 'verified_source')) {
         $cols[] = 'verified_source';
-        $v = trim((string)($d['customer_verified_source'] ?? ''));
+        $v = trim(to_str($d['customer_verified_source'] ?? ''));
         $vals[] = $v !== '' ? $v : null;
     }
     $pdo->prepare('INSERT INTO customers('.implode(',', $cols).') VALUES('.implode(',', array_fill(0, count($cols), '?')).')')->execute($vals);
     $newId = (int)$pdo->lastInsertId();
     if (setting('customer_auto_reuse', '1') === '1') {
         foreach (customer_quality_find_suspects($snapshot, $newId) as $suspect) {
-            customer_review_enqueue($newId, 'duplicate_suspect', $snapshot, $suspect, (int)$suspect['id']);
+            $suspect = to_arr($suspect);
+            customer_review_enqueue($newId, 'duplicate_suspect', $snapshot, $suspect, to_int($suspect['id']));
         }
     }
     return $newId;
@@ -300,12 +301,12 @@ function customer_insert_from_shipment(PDO $pdo, array $snapshot, array $d): int
  * @param array<mixed> $snapshot
  * @param array<mixed> $d
  * @param array<mixed> $refs
- * @return array<mixed>
+ * @return array{printed:array<string, array{0:mixed,1:mixed}>, planned:array<string, array{0:mixed,1:mixed}>}
  */
 function shipment_correction_diff(array $old, array $oldRefs, array $snapshot, array $d, array $refs, bool $amazon, bool $plannedReady, ?string $oldVat = null): array
 {
-    $text = static fn (mixed $v): string => trim(str_replace(["\r\n", "\r"], "\n", (string)($v ?? '')));
-    $kg = static fn (mixed $v): string => ($v === null || trim((string)$v) === '') ? '' : number_format((float)$v, 2, '.', '');
+    $text = static fn (mixed $v): string => trim(str_replace(["\r\n", "\r"], "\n", to_str($v ?? '')));
+    $kg = static fn (mixed $v): string => ($v === null || trim(to_str($v)) === '') ? '' : number_format(to_float($v), 2, '.', '');
     $goods = shipment_goods($d);
     $refList = static function (array $rows, string $typedKey): array {
         usort($rows, static fn (array $a, array $b): int => (int)$a['position'] <=> (int)$b['position']);
@@ -330,9 +331,9 @@ function shipment_correction_diff(array $old, array $oldRefs, array $snapshot, a
         'Postcode / city' => [$text($old['postcode_city'] ?? ''), $text($snapshot['postcode_city'] ?? '')],
         'Country' => [$text($old['country'] ?? ''), $text($snapshot['country'] ?? '')],
         'Country code' => [$text($old['country_iso'] ?? ''), $text($snapshot['country_iso'] ?? '')],
-        'Amazon shipment' => [(int)($old['is_amazon'] ?? 0) === 1 ? 'yes' : 'no', $amazon ? 'yes' : 'no'],
-        'Pallets' => [(string)(int)($old['pallets'] ?? 0), (string)(int)($d['pallets'] ?? 0)],
-        'Cartons' => [(string)(int)($old['ctn'] ?? 0), (string)(int)($d['ctn'] ?? 0)],
+        'Amazon shipment' => [to_int($old['is_amazon'] ?? 0) === 1 ? 'yes' : 'no', $amazon ? 'yes' : 'no'],
+        'Pallets' => [(string)to_int($old['pallets'] ?? 0), (string)to_int($d['pallets'] ?? 0)],
+        'Cartons' => [(string)to_int($old['ctn'] ?? 0), (string)to_int($d['ctn'] ?? 0)],
         'Gross weight (kg)' => [$kg($old['gross_kg'] ?? null), $kg($d['gross_kg'] ?? null)],
         'Net weight (kg)' => [$kg($old['net_kg_manual'] ?? null), $kg($d['net_kg_manual'] ?? null)],
         'Goods' => [$text($old['goods'] ?? ''), $goods],
@@ -361,7 +362,7 @@ function shipment_correction_diff(array $old, array $oldRefs, array $snapshot, a
 }
 /**
  * "Pallets: 2 → 3; Driver: — → J. Smith" for the history log (English, like the rest of the technical log).
- * @param array<mixed> $changes
+ * @param array<string, array{0:mixed,1:mixed}> $changes
  */
 function shipment_correction_diff_text(array $changes): string
 {
@@ -373,7 +374,7 @@ function shipment_correction_diff_text(array $changes): string
     };
     $parts = [];
     foreach ($changes as $label => [$o, $n]) {
-        $parts[] = $label.': '.$show((string)$o).' → '.$show((string)$n);
+        $parts[] = $label.': '.$show(to_str($o)).' → '.$show(to_str($n));
     }
     return implode('; ', $parts);
 }
@@ -429,7 +430,7 @@ function shipment_save(array $d, ?string $editSh = null, ?string $createToken = 
     if ($editSh !== null) {
         $st = db()->prepare('SELECT sh_mode,manual_reason FROM shipments WHERE sh=?');
         $st->execute([$editSh]);
-        $existing = $st->fetch();
+        $existing = to_arr($st->fetch());
         if ($existing) {
             $d['sh_mode'] = $existing['sh_mode'] === 'manual' ? 'manual' : 'auto';
             if ($existing['sh_mode'] === 'manual') {
@@ -440,7 +441,7 @@ function shipment_save(array $d, ?string $editSh = null, ?string $createToken = 
     }
     [$errors,$refs,$sh,$amazon,$manual] = validate_shipment($d, $editSh !== null);
     if ($errors) {
-        throw new RuntimeException(implode(' ', $errors));
+        throw new RuntimeException(implode(' ', to_str_list($errors)));
     }
     $needsManualSequence = false;
     $needsAutoSequence = false;
@@ -464,7 +465,7 @@ function shipment_save(array $d, ?string $editSh = null, ?string $createToken = 
             if ($hasToken) {
                 $claim = shipment_claim_attempt_in_transaction($pdo, (string)$createToken);
                 if ($claim['state'] === 'replay') {
-                    return ['sh' => (string)$claim['sh'],'customer_created' => false,'correction_kind' => ''];
+                    return ['sh' => to_str($claim['sh']),'customer_created' => false,'correction_kind' => ''];
                 }
             }
             if ($needsManualSequence) {
@@ -473,7 +474,7 @@ function shipment_save(array $d, ?string $editSh = null, ?string $createToken = 
             if ($needsAutoSequence) {
                 $sh = sh_sequence_next($pdo, '-');
             }
-            $result = shipment_save_locked($pdo, $d, $editSh, $actor, $refs, (string)$sh, (bool)$amazon, (bool)$manual);
+            $result = shipment_save_locked($pdo, $d, $editSh, $actor, to_arr($refs), to_str($sh), (bool)$amazon, (bool)$manual);
             // Same transaction, same commit as the shipment itself -- see the comment at the claim above.
             if ($hasToken) {
                 shipment_record_attempt_done_in_transaction($pdo, (string)$createToken, $result['sh']);
@@ -504,8 +505,8 @@ function save_shipment(array $d, ?string $editSh = null, ?string $createToken = 
     $GLOBALS['FN_LAST_CORRECTION_KIND'] = $r['correction_kind'];
     // 2.8.0: a CMR printed from an incoming API order is linked to it; the integration is told about the change
     if (function_exists('api_shipment_event')) {
-        if ($editSh === null && (int)($d['inbound_id'] ?? 0) > 0) {
-            api_inbound_mark_printed((int)$d['inbound_id'], $r['sh']);
+        if ($editSh === null && to_int($d['inbound_id'] ?? 0) > 0) {
+            api_inbound_mark_printed(to_int($d['inbound_id']), $r['sh']);
         }
         api_shipment_event($editSh === null ? 'shipment.printed' : 'shipment.corrected', $r['sh']);
     }
@@ -521,9 +522,10 @@ function save_shipment(array $d, ?string $editSh = null, ?string $createToken = 
  */
 function shipment_save_locked(PDO $pdo, array $d, ?string $editSh, array $actor, array $refs, string $sh, bool $amazon, bool $manual): array
 {
-    $recordedBy = (string)($actor['login'] ?? '');
+    $recordedBy = to_str($actor['login'] ?? '');
     $responsible = $editSh === null ? resolve_shipment_responsible($d, $actor, 'shipments.assign_responsible') : $recordedBy;
     foreach ($refs as $r) {
+        $r = to_arr($r);
         if ($r['ref_type'] !== 'crn') {
             continue;
         }$q = $pdo->prepare('SELECT sh FROM shipment_refs WHERE ref_value=? AND ref_type="crn" LIMIT 1 FOR UPDATE');
@@ -558,16 +560,16 @@ function shipment_save_locked(PDO $pdo, array $d, ?string $editSh, array $actor,
             throw new RuntimeException(t('err_loaded_correct'));
         }
         // optimistic locking: the form posts the revision and last-change time it was opened with
-        if (isset($d['expected_rev']) && ((string)$d['expected_rev'] !== (string)$cur['rev'] || (string)($d['expected_change'] ?? '') !== (string)($cur['last_change_at'] ?? ''))) {
-            throw new RuntimeException(t('err_correction_conflict', ['user' => display_user_identity((string)($cur['last_change_by'] ?? ''))['name'] ?: '—','time' => fmt_local($cur['last_change_at'] ?? null)]));
+        if (isset($d['expected_rev']) && (to_str($d['expected_rev']) !== to_str($cur['rev']) || to_str($d['expected_change'] ?? '') !== to_str($cur['last_change_at'] ?? ''))) {
+            throw new RuntimeException(t('err_correction_conflict', ['user' => display_user_identity(to_str($cur['last_change_by'] ?? ''))['name'] ?: '—','time' => fmt_local(to_str_or_null($cur['last_change_at'] ?? null))]));
         }
         $curRefsQ = $pdo->prepare('SELECT position,crn,crn_display,po,ref_type,ref_value FROM shipment_refs WHERE sh=? AND active=1 ORDER BY position FOR UPDATE');
         $curRefsQ->execute([$editSh]);
         $curRefs = $curRefsQ->fetchAll(PDO::FETCH_ASSOC);
         $curVat = null;
-        if ((int)($cur['customer_id'] ?? 0) > 0 && db_column_exists('customers', 'vat_number')) {
+        if (to_int($cur['customer_id'] ?? 0) > 0 && db_column_exists('customers', 'vat_number')) {
             $vq = $pdo->prepare('SELECT vat_number FROM customers WHERE id=?');
-            $vq->execute([(int)$cur['customer_id']]);
+            $vq->execute([to_int($cur['customer_id'])]);
             $vv = $vq->fetchColumn();
             $curVat = $vv === false ? null : (string)($vv ?? '');
         }
@@ -581,11 +583,11 @@ function shipment_save_locked(PDO $pdo, array $d, ?string $editSh, array $actor,
         }
     }
     [$customerId,$createdCustomer,$snapshot] = shipment_resolve_customer($pdo, $d, $editSh, $cur, $snapshot, $sh);
-    $net = trim((string)($d['net_kg_manual'] ?? ''));
+    $net = trim(to_str($d['net_kg_manual'] ?? ''));
     $netValue = $net === '' ? null : number_format((float)$net, 2, '.', '');
     $goods = shipment_goods($d);
-    $gross = number_format((float)$d['gross_kg'], 2, '.', '');
-    $pallets = (int)$d['pallets'];
+    $gross = number_format(to_float($d['gross_kg']), 2, '.', '');
+    $pallets = to_int($d['pallets']);
     // the CMR date is set here, never taken from the form: creation date, or the date of this valid correction
     $cmrDate = shipment_cmr_date_today();
     $plannedReady = shipment_planned_transport_ready();
@@ -593,14 +595,14 @@ function shipment_save_locked(PDO $pdo, array $d, ?string $editSh, array $actor,
     $plannedHistory = $plannedReady ? $planned : [];
     $rev = 1;
     if ($cur !== null) { // set only for a correction
-        $rev = (int)$cur['rev'] + 1;
+        $rev = to_int($cur['rev']) + 1;
         $sql = 'UPDATE shipments SET customer_id=?,rev=?,company=?,street=?,postcode_city=?,country=?,country_iso=?,is_amazon=?,pallets=?,ctn=?,gross_kg=?,net_kg=0,net_kg_manual=?,goods=?,instructions=?,planned_carrier=?,cmr_date=?'.($plannedReady ? ',planned_pickup_date=?,planned_driver_name=?,planned_truck_plate=?,planned_trailer_plate=?' : '').',last_change_at=UTC_TIMESTAMP(),last_change_by=? WHERE sh=?';
-        $pdo->prepare($sql)->execute([$customerId,$rev,$snapshot['company'],$snapshot['street'],$snapshot['postcode_city'],$snapshot['country'],$snapshot['country_iso'],(int)$amazon,$pallets,(int)$d['ctn'],$gross,$netValue,$goods,trim((string)($d['instructions'] ?? '')),trim((string)($d['planned_carrier'] ?? '')),$cmrDate,...($plannedReady ? array_values($planned) : []),$recordedBy,$editSh]);
+        $pdo->prepare($sql)->execute([$customerId,$rev,$snapshot['company'],$snapshot['street'],$snapshot['postcode_city'],$snapshot['country'],$snapshot['country_iso'],to_int($amazon),$pallets,to_int($d['ctn']),$gross,$netValue,$goods,trim(to_str($d['instructions'] ?? '')),trim(to_str($d['planned_carrier'] ?? '')),$cmrDate,...($plannedReady ? array_values($planned) : []),$recordedBy,$editSh]);
         $pdo->prepare('DELETE FROM shipment_refs WHERE sh=?')->execute([$editSh]);
     } else {
         $columns = 'sh,rev,cmr_status,loading_status,customer_id,company,street,postcode_city,country,country_iso,is_amazon,pallets,ctn,gross_kg,net_kg,net_kg_manual,sh_mode,manual_reason,goods,instructions,planned_carrier,cmr_date,printed_at,printed_by';
         $values = '?,1,"Printed","Pending",?,?,?,?,?,?,?,?,?,?,0,?,?,?,?,?,?,?,UTC_TIMESTAMP(),?';
-        $params = [$sh,$customerId,$snapshot['company'],$snapshot['street'],$snapshot['postcode_city'],$snapshot['country'],$snapshot['country_iso'],(int)$amazon,$pallets,(int)$d['ctn'],$gross,$netValue,$manual ? 'manual' : 'auto',$manual ? trim((string)$d['manual_reason']) : null,$goods,trim((string)($d['instructions'] ?? '')),trim((string)($d['planned_carrier'] ?? '')),$cmrDate,$responsible];
+        $params = [$sh,$customerId,$snapshot['company'],$snapshot['street'],$snapshot['postcode_city'],$snapshot['country'],$snapshot['country_iso'],to_int($amazon),$pallets,to_int($d['ctn']),$gross,$netValue,$manual ? 'manual' : 'auto',$manual ? trim(to_str($d['manual_reason'])) : null,$goods,trim(to_str($d['instructions'] ?? '')),trim(to_str($d['planned_carrier'] ?? '')),$cmrDate,$responsible];
         if (db_column_exists('shipments', 'printed_recorded_by')) {
             $columns .= ',printed_recorded_by';
             $values .= ',?';
@@ -616,15 +618,15 @@ function shipment_save_locked(PDO $pdo, array $d, ?string $editSh, array $actor,
         $pdo->prepare('INSERT INTO shipments('.$columns.') VALUES('.$values.')')->execute($params);
     }
     shipment_write_refs_and_pallets($pdo, $sh, $refs, $pallets, $editSh !== null);
-    $newSnapshot = array_merge($snapshot, ['pallets' => $pallets,'ctn' => (int)$d['ctn'],'gross_kg' => $gross,'goods' => $goods,'planned_carrier' => trim((string)($d['planned_carrier'] ?? '')),'cmr_date' => $cmrDate] + $plannedHistory);
+    $newSnapshot = array_merge($snapshot, ['pallets' => $pallets,'ctn' => to_int($d['ctn']),'gross_kg' => $gross,'goods' => $goods,'planned_carrier' => trim(to_str($d['planned_carrier'] ?? '')),'cmr_date' => $cmrDate] + $plannedHistory);
     if ($correctionDiff !== null) { // set only for a correction
         add_history($sh, 'Correction', ['shipment' => $cur,'refs' => $curRefs], ['shipment' => $newSnapshot,'refs' => $refs], $rev, 'Shipment corrected: '.shipment_correction_diff_text(array_merge($correctionDiff['printed'], $correctionDiff['planned'])).'; previous references preserved in history; pallet records reconciled.');
     } else {
         // CQ-03: the pallet count is computed first, not assigned inside the string concatenation
-        $details = 'CMR created; '.$pallets.' pallet records created'.($manual ? '; SH Manual Created: '.trim((string)$d['manual_reason']) : '').($responsible !== $recordedBy ? '; [responsibility:'.$responsible.'|recorded:'.$recordedBy.']' : '');
+        $details = 'CMR created; '.$pallets.' pallet records created'.($manual ? '; SH Manual Created: '.trim(to_str($d['manual_reason'])) : '').($responsible !== $recordedBy ? '; [responsibility:'.$responsible.'|recorded:'.$recordedBy.']' : '');
         add_history($sh, 'CMR created', null, $newSnapshot, 1, $details);
         if ($manual) {
-            add_history($sh, 'SH Manual Created', null, $sh, 1, trim((string)$d['manual_reason']));
+            add_history($sh, 'SH Manual Created', null, $sh, 1, trim(to_str($d['manual_reason'])));
         }
     }
     return ['sh' => $sh,'customer_created' => $createdCustomer,'correction_kind' => ''];
@@ -634,7 +636,7 @@ function shipment_save_locked(PDO $pdo, array $d, ?string $editSh, array $actor,
  * Planned-transport-only correction: updated in place, revision and CMR date kept, no reprint.
  * @param array<mixed> $cur
  * @param array<mixed> $d
- * @param array<mixed> $changes
+ * @param array<string, array{0:mixed,1:mixed}> $changes
  */
 function shipment_save_planned_only(PDO $pdo, string $editSh, array $cur, array $d, string $recordedBy, array $changes): void
 {
@@ -652,7 +654,7 @@ function shipment_save_planned_only(PDO $pdo, string $editSh, array $cur, array 
     foreach (array_keys($plannedNew) as $col) {
         $plannedOld[$col] = $cur[$col] ?? null;
     }
-    add_history($editSh, 'Planned transport updated', $plannedOld, $plannedNew, (int)$cur['rev'], 'Planned transport updated (not printed; revision and CMR date kept): '.shipment_correction_diff_text($changes));
+    add_history($editSh, 'Planned transport updated', $plannedOld, $plannedNew, to_int($cur['rev']), 'Planned transport updated (not printed; revision and CMR date kept): '.shipment_correction_diff_text($changes));
 }
 
 /**
@@ -678,7 +680,7 @@ function shipment_resolve_customer(PDO $pdo, array $d, ?string $editSh, ?array $
         $snapshot = shipment_use_saved_customer($pdo, $customerId, $snapshot, $sh);
     }
     if ($editSh !== null && $cur !== null) {
-        $oldCustomerId = (int)($cur['customer_id'] ?? 0);
+        $oldCustomerId = to_int($cur['customer_id'] ?? 0);
         if ($customerId === null && $oldCustomerId > 0) {
             $otherQ = $pdo->prepare('SELECT COUNT(*) FROM shipments WHERE customer_id=? AND sh<>?');
             $otherQ->execute([$oldCustomerId,$editSh]);
@@ -688,7 +690,7 @@ function shipment_resolve_customer(PDO $pdo, array $d, ?string $editSh, ?array $
             $origin = $originQ->fetchColumn();
             if ($otherCount === 0 && $origin) {
                 $sets = ['company=?','street=?','postcode_city=?','country=?','country_iso=?'];
-                $params = [$snapshot['company'],normalize_address_commas($snapshot['street']),normalize_address_commas($snapshot['postcode_city']),$snapshot['country'],$snapshot['country_iso']];
+                $params = [$snapshot['company'],normalize_address_commas(to_str($snapshot['street'])),normalize_address_commas(to_str($snapshot['postcode_city'])),$snapshot['country'],$snapshot['country_iso']];
                 if (db_column_exists('customers', 'vat_number') && array_key_exists('customer_vat_number', $d)) {
                     $sets[] = 'vat_number=?';
                     $params[] = trim((string)$d['customer_vat_number']);
@@ -745,6 +747,7 @@ function shipment_write_refs_and_pallets(PDO $pdo, string $sh, array $refs, int 
 {
     $refIns = $pdo->prepare('INSERT INTO shipment_refs(sh,position,crn,crn_display,po,active,ref_type,ref_value) VALUES(?,?,?,?,?,1,?,?)');
     foreach ($refs as $r) {
+        $r = to_arr($r);
         $refIns->execute([$sh,$r['position'],$r['crn'],$r['typed'],$r['po'],$r['ref_type'],$r['ref_value']]);
     }
     $digits = $pallets > 99 ? 3 : 2;
@@ -829,7 +832,7 @@ function shipment_claim_attempt_in_transaction(PDO $pdo, string $token): array
             throw $e;
         } // not actually a duplicate-token collision; some other DB error
         if ($row['status'] === 'done') {
-            return ['state' => 'replay','sh' => (string)$row['sh']];
+            return ['state' => 'replay','sh' => to_str($row['sh'])];
         }
         // Anything else observed here ('failed', or an orphaned 'pending' left over from before this
         // fix, or from manual DB intervention) is safe to reclaim outright: under the new design a
@@ -884,7 +887,7 @@ function get_shipment(string $sh): ?array
 {
     $q = db()->prepare('SELECT * FROM shipments WHERE sh=?');
     $q->execute([$sh]);
-    $s = $q->fetch();
+    $s = to_arr($q->fetch());
     if (!$s) {
         return null;
     }
@@ -903,7 +906,7 @@ function get_shipment(string $sh): ?array
 function loading_input_length_guard(array $d): void
 {
     foreach (['load_notes' => [500,'load_notes'],'truck_plate' => [40,'truck_plate'],'loaded_carrier' => [150,'loading_carrier']] as $key => [$max,$label]) {
-        if (mb_strlen(trim((string)($d[$key] ?? '')), 'UTF-8') > $max) {
+        if (mb_strlen(trim(to_str($d[$key] ?? '')), 'UTF-8') > $max) {
             throw new RuntimeException(t('err_field_too_long', ['field' => t($label),'max' => (string)$max]));
         }
     }
@@ -917,12 +920,12 @@ function reason_length_guard(string $reason, string $label): void
 /** @param array<mixed> $d */
 function mark_loaded(string $sh, array $d, ?string $eventId = null): void
 {
-    if (trim((string)($d['loaded_carrier'] ?? '')) === '') {
+    if (trim(to_str($d['loaded_carrier'] ?? '')) === '') {
         throw new RuntimeException(t('err_actual_carrier'));
     }
     loading_input_length_guard($d);
     domain_require('loading.confirm');
-    $localInput = trim((string)($d['loaded_at_local'] ?? ''));
+    $localInput = trim(to_str($d['loaded_at_local'] ?? ''));
     $localZone = app_timezone();
     $utcZone = new DateTimeZone('UTC');
     $local = DateTimeImmutable::createFromFormat('!Y-m-d\\TH:i', $localInput, $localZone);
@@ -942,7 +945,7 @@ function mark_loaded(string $sh, array $d, ?string $eventId = null): void
     shipment_write_locked(static function (PDO $pdo) use ($sh, $d, $eventId, $local, $loadedUtc, $loadedSql, $utcZone): void {
         $q = $pdo->prepare('SELECT * FROM shipments WHERE sh=? FOR UPDATE');
         $q->execute([$sh]);
-        $s = $q->fetch();
+        $s = to_arr($q->fetch());
         if (!$s || $s['cmr_status'] === 'Cancelled' || $s['loading_status'] !== 'Pending') {
             throw new RuntimeException(t('err_unavailable_loading'));
         }
@@ -950,12 +953,12 @@ function mark_loaded(string $sh, array $d, ?string $eventId = null): void
         $scanQ = $pdo->prepare("SELECT COUNT(*) total,SUM(CASE WHEN scanned_at IS NOT NULL THEN 1 ELSE 0 END) done FROM pallets WHERE sh=? AND status='active'");
         $scanQ->execute([$sh]);
         $scanRow = $scanQ->fetch(PDO::FETCH_ASSOC) ?: [];
-        $scanTotal = (int)($scanRow['total'] ?? 0);
-        $scanDone = (int)($scanRow['done'] ?? 0);
-        if ($scanTotal > 0 && $scanDone < $scanTotal && (string)($d['confirm_incomplete'] ?? '') !== '1') {
+        $scanTotal = to_int($scanRow['total'] ?? 0);
+        $scanDone = to_int($scanRow['done'] ?? 0);
+        if ($scanTotal > 0 && $scanDone < $scanTotal && to_str($d['confirm_incomplete'] ?? '') !== '1') {
             throw new RuntimeException(t('scan_confirm_required', ['missing' => (string)($scanTotal - $scanDone)]));
         }
-        $printedAt = new DateTimeImmutable((string)$s['printed_at'], $utcZone);
+        $printedAt = new DateTimeImmutable(to_str($s['printed_at']), $utcZone);
         $printedAtMinute = $printedAt->setTime((int)$printedAt->format('H'), (int)$printedAt->format('i'), 0);
         if ($loadedUtc < $printedAtMinute) {
             throw new RuntimeException(t('err_loaded_at_before_print'));
@@ -963,11 +966,11 @@ function mark_loaded(string $sh, array $d, ?string $eventId = null): void
         $id = $eventId ?? uuidv4();
         $actor = current_user() ?? [];
         $responsible = resolve_shipment_responsible($d, $actor, 'loading.assign_responsible');
-        $recordedBy = (string)($actor['login'] ?? '');
+        $recordedBy = to_str($actor['login'] ?? '');
         $set = 'loading_status="Loaded",loaded_at=?,loaded_recorded_at=UTC_TIMESTAMP(),loaded_by=?,loaded_carrier=?,truck_plate=?,load_notes=?,loaded_source="web",loading_event_id=?';
         // the actual truck plate gets the same normalisation as the planned plates (trimmed, inner spaces collapsed, upper-case)
-        $truckPlate = shipment_plate_normalize((string)($d['truck_plate'] ?? ''));
-        $params = [$loadedSql,$responsible,trim((string)$d['loaded_carrier']),$truckPlate,trim((string)$d['load_notes']),$id];
+        $truckPlate = shipment_plate_normalize(to_str($d['truck_plate'] ?? ''));
+        $params = [$loadedSql,$responsible,trim(to_str($d['loaded_carrier'])),$truckPlate,trim(to_str($d['load_notes'])),$id];
         if (db_column_exists('shipments', 'loaded_recorded_by')) {
             $set .= ',loaded_recorded_by=?';
             $params[] = $recordedBy;
@@ -977,11 +980,11 @@ function mark_loaded(string $sh, array $d, ?string $eventId = null): void
         $recordedQ = $pdo->prepare('SELECT loaded_recorded_at FROM shipments WHERE sh=?');
         $recordedQ->execute([$sh]);
         $recordedAt = (string)$recordedQ->fetchColumn();
-        $historyAfter = ['loaded_at' => $loadedSql,'loaded_recorded_at' => $recordedAt,'loaded_at_local' => $local->format('Y-m-d H:i'),'loaded_carrier' => trim((string)$d['loaded_carrier']),'truck_plate' => $truckPlate,'load_notes' => trim((string)($d['load_notes'] ?? '')),'loaded_by' => $responsible];
+        $historyAfter = ['loaded_at' => $loadedSql,'loaded_recorded_at' => $recordedAt,'loaded_at_local' => $local->format('Y-m-d H:i'),'loaded_carrier' => trim(to_str($d['loaded_carrier'])),'truck_plate' => $truckPlate,'load_notes' => trim(to_str($d['load_notes'] ?? '')),'loaded_by' => $responsible];
         $historyDetails = 'Loading registered; actual time and recorded time stored'.($responsible !== $recordedBy ? '; '.'[responsibility:'.$responsible.'|recorded:'.$recordedBy.']' : '');
-        add_history($sh, 'Loaded', ['planned_carrier' => (string)($s['planned_carrier'] ?? '')], $historyAfter, (int)$s['rev'], $historyDetails, 'web', $id);
+        add_history($sh, 'Loaded', ['planned_carrier' => to_str($s['planned_carrier'] ?? '')], $historyAfter, to_int($s['rev']), $historyDetails, 'web', $id);
         if ($scanTotal > 0 && $scanDone < $scanTotal) {
-            add_history($sh, 'Loaded with unscanned pallets', null, ['scanned' => $scanDone,'total' => $scanTotal], (int)$s['rev'], 'Confirmed with '.$scanDone.' of '.$scanTotal.' pallets scanned', 'web');
+            add_history($sh, 'Loaded with unscanned pallets', null, ['scanned' => $scanDone,'total' => $scanTotal], to_int($s['rev']), 'Confirmed with '.$scanDone.' of '.$scanTotal.' pallets scanned', 'web');
         }
     });
     if (function_exists('api_shipment_event')) {
@@ -1009,7 +1012,7 @@ final class BatchLoadException extends RuntimeException
 function mark_loaded_batch(array $shList, array $d): array
 {
     domain_require('loading.confirm');
-    $shList = array_values(array_unique(array_filter(array_map(static fn ($v) => trim((string)$v), $shList), static fn ($v) => $v !== '')));
+    $shList = array_values(array_unique(array_filter(array_map(static fn ($v) => trim(to_str($v)), $shList), static fn ($v) => $v !== '')));
     if (!$shList) {
         throw new RuntimeException(t('err_batch_empty'));
     }
@@ -1028,8 +1031,8 @@ function mark_loaded_batch(array $shList, array $d): array
         $scanQ = $pdo->prepare("SELECT COUNT(*) total,SUM(CASE WHEN scanned_at IS NOT NULL THEN 1 ELSE 0 END) done FROM pallets WHERE sh=? AND status='active'");
         $scanQ->execute([$sh]);
         $scanRow = $scanQ->fetch(PDO::FETCH_ASSOC) ?: [];
-        $total = (int)($scanRow['total'] ?? 0);
-        $done = (int)($scanRow['done'] ?? 0);
+        $total = to_int($scanRow['total'] ?? 0);
+        $done = to_int($scanRow['done'] ?? 0);
         if ($total > 0 && $done < $total) {
             $incomplete[] = $sh;
         }
@@ -1067,7 +1070,7 @@ function revert_loaded(string $sh, string $reason): void
     shipment_write_locked(static function (PDO $pdo) use ($sh, $reason): void {
         $q = $pdo->prepare('SELECT * FROM shipments WHERE sh=? FOR UPDATE');
         $q->execute([$sh]);
-        $s = $q->fetch();
+        $s = to_arr($q->fetch());
         if (!$s || $s['loading_status'] !== 'Loaded') {
             throw new RuntimeException(t('err_not_loaded'));
         }
@@ -1075,7 +1078,7 @@ function revert_loaded(string $sh, string $reason): void
             throw new RuntimeException(t('err_cancelled_pending'));
         }
         $pdo->prepare('UPDATE shipments SET loading_status="Pending",loaded_at=NULL,loaded_recorded_at=NULL,loaded_by=NULL,loaded_carrier=NULL,truck_plate=NULL,load_notes=NULL,loaded_source=NULL,loading_event_id=NULL WHERE sh=?')->execute([$sh]);
-        add_history($sh, 'Loading reverted', 'Loaded', 'Pending', (int)$s['rev'], $reason);
+        add_history($sh, 'Loading reverted', 'Loaded', 'Pending', to_int($s['rev']), $reason);
     });
     if (function_exists('api_shipment_event')) {
         api_shipment_event('shipment.loading_reverted', $sh);
@@ -1091,7 +1094,7 @@ function cancel_shipment(string $sh, string $reason): void
     shipment_write_locked(static function (PDO $pdo) use ($sh, $reason): void {
         $q = $pdo->prepare('SELECT * FROM shipments WHERE sh=? FOR UPDATE');
         $q->execute([$sh]);
-        $s = $q->fetch();
+        $s = to_arr($q->fetch());
         if (!$s || $s['cmr_status'] === 'Cancelled') {
             throw new RuntimeException(t('err_cancelled_missing'));
         }
@@ -1103,7 +1106,7 @@ function cancel_shipment(string $sh, string $reason): void
             throw new RuntimeException(t('err_admin_cancel_loaded'));
         }
         $pdo->prepare('UPDATE shipments SET cmr_status="Cancelled",cancelled_at=UTC_TIMESTAMP(),cancelled_by=?,cancel_reason=? WHERE sh=?')->execute([$user['login'],$reason,$sh]);
-        add_history($sh, $s['loading_status'] === 'Loaded' ? 'Cancelled After Loading' : 'Cancelled', $s['cmr_status'], 'Cancelled', (int)$s['rev'], $reason);
+        add_history($sh, $s['loading_status'] === 'Loaded' ? 'Cancelled After Loading' : 'Cancelled', $s['cmr_status'], 'Cancelled', to_int($s['rev']), $reason);
     });
     if (function_exists('api_shipment_event')) {
         api_shipment_event('shipment.cancelled', $sh);

@@ -7,18 +7,18 @@ require_once dirname(__DIR__) . '/pages/shipments.php';
  * Set up by app/pages/shipments.php (shared request setup, same scope):
  * @var array<mixed> $u
  */
-$q = trim((string)($_GET['q'] ?? ''));
-$status = (string)($_GET['status'] ?? '');
-$dateFrom = (string)($_GET['from'] ?? '');
-$dateTo = (string)($_GET['to'] ?? '');
+$q = trim(to_str($_GET['q'] ?? ''));
+$status = to_str($_GET['status'] ?? '');
+$dateFrom = to_str($_GET['from'] ?? '');
+$dateTo = to_str($_GET['to'] ?? '');
 // an invalid date in the URL is ignored instead of breaking the page
 $validYmd = static function (string $v): string {
     return (preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', $v, $m) && checkdate((int)$m[2], (int)$m[3], (int)$m[1])) ? $v : '';
 };
 $dateFrom = $validYmd($dateFrom);
 $dateTo = $validYmd($dateTo);
-$dateField = (string)($_GET['date_field'] ?? 'cmr');
-$period = (string)($_GET['period'] ?? '');
+$dateField = to_str($_GET['date_field'] ?? 'cmr');
+$period = to_str($_GET['period'] ?? '');
 $tz = app_timezone();
 $utc = new DateTimeZone('UTC');
 $today = new DateTimeImmutable('today', $tz);
@@ -97,7 +97,7 @@ if (!$exporting) {
     $totalRows = (int)$countSt->fetchColumn();
     $totalPages = max(1, (int)ceil($totalRows / $perPage));
 }
-$pageNumber = max(1, (int)($_GET['page'] ?? 1));
+$pageNumber = max(1, to_int($_GET['page'] ?? 1));
 $pageNumber = min($pageNumber, $totalPages);
 $paginationParams = ['q' => $q,'status' => $status,'period' => $period,'date_field' => $dateField,'from' => $dateFrom,'to' => $dateTo];
 $sql .= ' GROUP BY s.sh ORDER BY s.printed_at DESC';
@@ -115,8 +115,8 @@ if ($exporting) {
     $out = output_stream();
     fputcsv($out, ['SH',t('th_customer'),'CRN',t('th_cmr'),t('th_loading'),t('th_pallets'),t('qty'),t('loading_carrier'),t('th_date'),t('loaded_at')]);
     foreach ($st as $r) {
-        $carrier = $r['loading_status'] === 'Loaded' && trim((string)($r['loaded_carrier'] ?? '')) !== '' ? $r['loaded_carrier'] : ($r['planned_carrier'] ?: t('to_define'));
-        $values = [$r['sh'],$r['company'],$r['crns'],t('status_'.strtolower($r['cmr_status'])),t('status_'.strtolower($r['loading_status'])),(string)$r['pallets'],qty_label((int)$r['ctn']),$carrier,(string)$r['cmr_date'],fmt_local($r['loaded_at'] ?? null)];
+        $carrier = to_arr($r)['loading_status'] === 'Loaded' && trim(to_str(to_arr($r)['loaded_carrier'] ?? '')) !== '' ? to_arr($r)['loaded_carrier'] : (to_arr($r)['planned_carrier'] ?: t('to_define'));
+        $values = [to_arr($r)['sh'],to_arr($r)['company'],to_arr($r)['crns'],t('status_'.strtolower(to_str(to_arr($r)['cmr_status']))),t('status_'.strtolower(to_str(to_arr($r)['loading_status']))),to_str(to_arr($r)['pallets']),qty_label(to_int(to_arr($r)['ctn'])),$carrier,to_str(to_arr($r)['cmr_date']),fmt_local(to_str_or_null(to_arr($r)['loaded_at'] ?? null))];
         fputcsv($out, array_map('csv_safe_cell', $values));
     }
     exit;

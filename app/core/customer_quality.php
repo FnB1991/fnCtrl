@@ -16,7 +16,7 @@ function customer_spaced_postcode_patterns(): array
         'NL' => '\d{4}\s[A-Z]{2}',
     ];
 }
-/** @return array<mixed> */
+/** @return array{0:string,1:string} */
 function customer_quality_split(string $value, string $iso = ''): array
 {
     $value = trim(preg_replace('/\s+/u', ' ', $value) ?? $value);
@@ -25,7 +25,7 @@ function customer_quality_split(string $value, string $iso = ''): array
     }
     $spaced = customer_spaced_postcode_patterns()[strtoupper($iso)] ?? null;
     if ($spaced !== null) {
-        if (preg_match('/^('.$spaced.')(?:\s+(.+))?$/iu', $value, $m)) {
+        if (preg_match('/^('.to_str($spaced).')(?:\s+(.+))?$/iu', $value, $m)) {
             return [trim($m[1]),trim($m[2] ?? '')];
         }
     }
@@ -167,7 +167,7 @@ function customer_smart_case(string $field, string $value): string
 }
 /**
  * @param array<mixed> $c
- * @return array<mixed>
+ * @return array{data:array<mixed>, changes:array<mixed>, warnings:list<string>}
  */
 function customer_normalize(array $c): array
 {
@@ -178,7 +178,7 @@ function customer_normalize(array $c): array
         if (!array_key_exists($f, $data)) {
             continue;
         }
-        $v = trim((string)$data[$f]);
+        $v = trim(to_str($data[$f]));
         $v = preg_replace('/\s+/u', ' ', $v) ?? $v;
         $v = preg_replace('/\s+,/u', ',', $v) ?? $v;
         $v = preg_replace('/,(?=\S)/u', ', ', $v) ?? $v;
@@ -243,7 +243,7 @@ function customer_normalize(array $c): array
             }
         }
         $formats = customer_postcode_formats();
-        if (isset($formats[$iso]) && !preg_match($formats[$iso], $postal)) {
+        if (isset($formats[$iso]) && !preg_match(to_str($formats[$iso]), $postal)) {
             $warnings[] = 'postcode_invalid';
         }
         if ($postal !== '' && $city !== '') {
@@ -269,7 +269,7 @@ function customer_normalize(array $c): array
     if ($city !== '' && preg_match('/^[A-Z]{1,2}\s+.+$/iu', $city) && !preg_match('/^(La|Le|El|Il|De|Den|St|Les|Los|Las|Am)\s/iu', $city)) {
         $warnings[] = 'split_city';
     }
-    if (isset($c['country_iso']) && $iso !== '' && $iso !== strtoupper((string)$c['country_iso'])) {
+    if (isset($c['country_iso']) && $iso !== '' && $iso !== strtoupper(to_str($c['country_iso']))) {
         $data['country_iso'] = $iso;
     }
     foreach ($c as $k => $v) {
@@ -300,11 +300,11 @@ function customer_identity_key(array $c): string
         $s = preg_replace('/\s+/', ' ', $s) ?? $s;
         return $compact ? str_replace(' ', '', $s) : trim($s);
     };
-    $name = $normal((string)($c['company'] ?? ''));
+    $name = $normal(to_str($c['company'] ?? ''));
     $name = preg_replace('/\b(gmbh|ag|bv|nv|sa|s a|b v|n v|sas|sarl|srl|s r l|spa|s p a|s l|s l u|sl|slu|ltd|limited|ab|oy|oyj|as|aps|kg|lda|bvba|sprl|se|plc|llc|inc|ug|kft|doo|sro|ek)\b/u', ' ', $name) ?? $name;
     $name = trim(preg_replace('/\s+/', ' ', $name) ?? $name);
-    [$postal] = customer_quality_split((string)($c['postcode_city'] ?? ''));
-    return substr($name.'|'.$normal((string)($c['street'] ?? '')).'|'.$normal($postal, true).'|'.strtoupper(trim((string)($c['country_iso'] ?? ''))), 0, 255);
+    [$postal] = customer_quality_split(to_str($c['postcode_city'] ?? ''));
+    return substr($name.'|'.$normal(to_str($c['street'] ?? '')).'|'.$normal($postal, true).'|'.strtoupper(trim(to_str($c['country_iso'] ?? ''))), 0, 255);
 }
 function customer_quality_similarity(string $a, string $b): float
 {
@@ -367,10 +367,10 @@ function customer_review_enqueue(int $customerId, string $type, array $current, 
  */
 function customer_quality_is_suspect(array $candidate, array $existing): bool
 {
-    $name = customer_quality_similarity((string)($candidate['company'] ?? ''), (string)($existing['company'] ?? ''));
-    $addr = customer_quality_similarity((string)($candidate['street'] ?? '').' '.(string)($candidate['postcode_city'] ?? ''), (string)($existing['street'] ?? '').' '.(string)($existing['postcode_city'] ?? ''));
-    $sameAddress = customer_quality_similarity((string)($candidate['street'] ?? ''), (string)($existing['street'] ?? '')) >= .99
-        && customer_quality_similarity((string)($candidate['postcode_city'] ?? ''), (string)($existing['postcode_city'] ?? '')) >= .99;
+    $name = customer_quality_similarity(to_str($candidate['company'] ?? ''), to_str($existing['company'] ?? ''));
+    $addr = customer_quality_similarity(to_str($candidate['street'] ?? '').' '.to_str($candidate['postcode_city'] ?? ''), to_str($existing['street'] ?? '').' '.to_str($existing['postcode_city'] ?? ''));
+    $sameAddress = customer_quality_similarity(to_str($candidate['street'] ?? ''), to_str($existing['street'] ?? '')) >= .99
+        && customer_quality_similarity(to_str($candidate['postcode_city'] ?? ''), to_str($existing['postcode_city'] ?? '')) >= .99;
     // Same physical address with a different legal entity is review-only, never an automatic merge.
     return ($name >= .85 && $addr >= .85) || ($addr >= .93 && $name >= .5) || ($sameAddress && $name < .99);
 }
@@ -381,11 +381,11 @@ function customer_quality_is_suspect(array $candidate, array $existing): bool
 function customer_quality_find_suspects(array $c, int $excludeId = 0): array
 {
     $q = db()->prepare('SELECT id,company,street,postcode_city,country_iso FROM customers WHERE active=1 AND country_iso=? AND id<>? ORDER BY id DESC LIMIT 1000');
-    $q->execute([strtoupper((string)($c['country_iso'] ?? '')),$excludeId]);
+    $q->execute([strtoupper(to_str($c['country_iso'] ?? '')),$excludeId]);
     $out = [];
     foreach ($q->fetchAll(PDO::FETCH_ASSOC) as $r) {
-        $ns = customer_quality_similarity((string)$c['company'], (string)$r['company']);
-        $as = customer_quality_similarity((string)$c['street'].' '.(string)$c['postcode_city'], (string)$r['street'].' '.(string)$r['postcode_city']);
+        $ns = customer_quality_similarity(to_str($c['company']), to_str($r['company']));
+        $as = customer_quality_similarity(to_str($c['street']).' '.to_str($c['postcode_city']), to_str($r['street']).' '.to_str($r['postcode_city']));
         if (customer_quality_is_suspect($c, $r)) {
             $out[] = $r + ['name_score' => $ns,'address_score' => $as];
         }
@@ -408,7 +408,7 @@ function customer_quality_apply(array $data, int $id = 0, string $source = 'manu
     }
     if ($id > 0) {
         foreach ($result['warnings'] as $w) {
-            customer_review_enqueue($id, $w, $data, $enabled ? [] : $normalized['data']);
+            customer_review_enqueue($id, $w, $data, ($enabled ? [] : $normalized['data']));
         }
         if (!$enabled && $normalized['changes']) {
             customer_review_enqueue($id, 'postcode_invalid', $data, $normalized['data']);
@@ -461,7 +461,7 @@ function customer_review_resolve(int $reviewId, string $status): void
         throw new InvalidArgumentException('Invalid review status');
     }
     db()->prepare('UPDATE customer_review_items SET status=?,resolved_at=UTC_TIMESTAMP(),resolved_by=? WHERE id=? AND status=\'open\'')
-        ->execute([$status,(int)(current_user()['id'] ?? 0),$reviewId]);
+        ->execute([$status,to_int(current_user()['id'] ?? 0),$reviewId]);
 }
 function customer_merge_records(int $sourceId, int $targetId): void
 {
@@ -497,7 +497,7 @@ function customer_merge_records(int $sourceId, int $targetId): void
         add_history(null, 'Customer merged', $source, $after, null, 'customer #'.$sourceId.' merged into customer #'.$targetId.'; shipments relinked by customer_id only', 'web');
         add_history(null, 'Customer merge target', null, ['customer_id' => $targetId,'relinked_shipments' => $relinked], null, 'target of merge from customer #'.$sourceId.'; shipments relinked: '.$relinked, 'web');
         $pdo->prepare("UPDATE customer_review_items SET status='accepted',resolved_at=UTC_TIMESTAMP(),resolved_by=? WHERE status='open' AND (customer_id=? OR other_customer_id=?)")
-            ->execute([(int)(current_user()['id'] ?? 0),$sourceId,$sourceId]);
+            ->execute([to_int(current_user()['id'] ?? 0),$sourceId,$sourceId]);
         $pdo->commit();
     } catch (Throwable $e) {
         if ($pdo->inTransaction()) {
@@ -516,15 +516,15 @@ function customer_undo_auto_event(int $historyId): void
         if (!$event || ($event['source'] ?? '') !== 'auto') {
             throw new RuntimeException(t('err_undo_only_automatic'));
         }
-        if (!in_array((string)$event['event_type'], ['Customer updated','Customer address normalized'], true)) {
+        if (!in_array(to_str($event['event_type']), ['Customer updated','Customer address normalized'], true)) {
             throw new RuntimeException(t('err_undo_not_possible'));
         }
-        if (!preg_match('/customer #(\d+)/', (string)$event['details'], $m)) {
+        if (!preg_match('/customer #(\d+)/', to_str($event['details']), $m)) {
             throw new RuntimeException(t('err_undo_no_customer'));
         }
         $id = (int)$m[1];
-        $before = json_decode((string)$event['previous_value'], true);
-        $after = json_decode((string)$event['new_value'], true);
+        $before = json_decode(to_str($event['previous_value']), true);
+        $after = json_decode(to_str($event['new_value']), true);
         if (!is_array($before) || !is_array($after)) {
             throw new RuntimeException(t('err_undo_no_values'));
         }
@@ -537,7 +537,7 @@ function customer_undo_auto_event(int $historyId): void
         foreach ($after as $field => $value) {
             if (array_key_exists($field, $current)) {
                 $now = $current[$field];
-                if (($now === null) !== ($value === null) || ($now !== null && (string)$now !== (string)$value)) {
+                if (($now === null) !== ($value === null) || ($now !== null && to_str($now) !== to_str($value))) {
                     throw new RuntimeException(t('err_undo_customer_changed'));
                 }
             }
@@ -581,9 +581,9 @@ function customer_verification_clear_unresolved(array $row, array $notes): void
     if (empty($row['verified_at']) || !db_column_exists('customers', 'verified_at')) {
         return;
     }
-    db()->prepare('UPDATE customers SET verified_at=NULL WHERE id=?')->execute([(int)$row['id']]);
+    db()->prepare('UPDATE customers SET verified_at=NULL WHERE id=?')->execute([to_int($row['id'])]);
     $why = array_values(array_filter([!empty($notes['postcode_found']) ? 'postcode' : '',!empty($notes['city_found']) ? 'city' : '']));
-    add_history(null, 'Customer verification cleared', ['verified_at' => $row['verified_at']], ['verified_at' => null], null, 'customer #'.(int)$row['id'].' unresolved '.implode('+', $why).' difference', 'auto');
+    add_history(null, 'Customer verification cleared', ['verified_at' => $row['verified_at']], ['verified_at' => null], null, 'customer #'.to_int($row['id']).' unresolved '.implode('+', $why).' difference', 'auto');
 }
 /** @return array<mixed> */
 function customer_bulk_verify_batch(int $limit = 10, ?int $afterId = null, bool $dryRun = false): array
@@ -620,22 +620,22 @@ function customer_bulk_verify_batch(int $limit = 10, ?int $afterId = null, bool 
             $stats['failed']++;
             continue;
         }
-        if (!empty($v['verified']) && empty($v['differences']) && (!empty($v['notes']['postcode_found']) || !empty($v['notes']['city_found']))) {
+        if (!empty($v['verified']) && empty($v['differences']) && (!empty(to_arr($v['notes'])['postcode_found']) || !empty(to_arr($v['notes'])['city_found']))) {
             if (!$dryRun) {
                 $current = ['company' => $row['company'],'street' => $row['street'],'postcode_city' => $row['postcode_city'],'country' => $row['country'],'country_iso' => $row['country_iso']];
                 $flag = [];
-                if (!empty($v['notes']['postcode_found'])) {
-                    $flag['postcode_found'] = (string)$v['notes']['postcode_found'];
-                    $flag['postcode_source'] = (string)($v['notes']['postcode_source'] ?? 'osm');
+                if (!empty(to_arr($v['notes'])['postcode_found'])) {
+                    $flag['postcode_found'] = to_str(to_arr($v['notes'])['postcode_found']);
+                    $flag['postcode_source'] = to_str(to_arr($v['notes'])['postcode_source'] ?? 'osm');
                 }
-                if (!empty($v['notes']['city_found'])) {
-                    $flag['city_found'] = (string)$v['notes']['city_found'];
-                    $flag['city_source'] = (string)($v['notes']['city_source'] ?? 'osm');
+                if (!empty(to_arr($v['notes'])['city_found'])) {
+                    $flag['city_found'] = to_str(to_arr($v['notes'])['city_found']);
+                    $flag['city_source'] = to_str(to_arr($v['notes'])['city_source'] ?? 'osm');
                 }
-                $flagType = !empty($v['notes']['postcode_found']) ? 'postcode_mismatch' : 'city_mismatch';
+                $flagType = !empty(to_arr($v['notes'])['postcode_found']) ? 'postcode_mismatch' : 'city_mismatch';
                 customer_review_enqueue((int)$row['id'], $flagType, $current, $flag);
                 customer_review_supersede((int)$row['id'], $flagType, customer_review_hash($flagType, $flag));
-                customer_verification_clear_unresolved($row, $v['notes']);
+                customer_verification_clear_unresolved($row, to_arr($v['notes']));
             }
             $stats['review']++;
             continue;
@@ -652,34 +652,34 @@ function customer_bulk_verify_batch(int $limit = 10, ?int $afterId = null, bool 
                 }
                 if (db_column_exists('customers', 'verified_source')) {
                     $sets[] = 'verified_source=?';
-                    $vals[] = $v['source'] ?? implode('+', $v['sources'] ?? ['osm']);
+                    $vals[] = $v['source'] ?? implode('+', to_str_list($v['sources'] ?? ['osm']));
                 }
                 if ($sets) {
                     $vals[] = (int)$row['id'];
                     db()->prepare('UPDATE customers SET '.implode(',', $sets).' WHERE id=?')->execute($vals);
                 }
-                add_history(null, 'Customer verified', $before, ['verified_at' => $v['verified_at'] ?? null,'verified_source' => $v['source'] ?? implode('+', $v['sources'] ?? ['osm'])], null, 'customer #'.(int)$row['id'].' verified by online services', 'auto');
+                add_history(null, 'Customer verified', $before, ['verified_at' => $v['verified_at'] ?? null,'verified_source' => $v['source'] ?? implode('+', to_str_list($v['sources'] ?? ['osm']))], null, 'customer #'.(int)$row['id'].' verified by online services', 'auto');
             }
             $stats['verified']++;
         } else {
             if (!$dryRun) {
                 $current = ['company' => $row['company'],'street' => $row['street'],'postcode_city' => $row['postcode_city'],'country' => $row['country'],'country_iso' => $row['country_iso']];
                 if (!empty($v['differences'])) {
-                    $suggested = $v['suggestion'] ?? [];
+                    $suggested = to_arr($v['suggestion'] ?? []);
                     $suggested['_verified_at'] = $v['verified_at'] ?? null;
-                    /* pl16: null stays null (no artificial timestamp) */ $suggested['_verified_source'] = $v['source'] ?? implode('+', $v['sources'] ?? ['osm']);
-                    if (!empty($v['notes']['city_found'])) {
-                        $suggested['city_found'] = (string)$v['notes']['city_found'];
-                        $suggested['city_source'] = (string)($v['notes']['city_source'] ?? 'osm');
+                    /* pl16: null stays null (no artificial timestamp) */ $suggested['_verified_source'] = $v['source'] ?? implode('+', to_str_list($v['sources'] ?? ['osm']));
+                    if (!empty(to_arr($v['notes'])['city_found'])) {
+                        $suggested['city_found'] = to_str(to_arr($v['notes'])['city_found']);
+                        $suggested['city_source'] = to_str(to_arr($v['notes'])['city_source'] ?? 'osm');
                     }
-                    if (!empty($v['notes']['postcode_found'])) {
-                        $suggested['postcode_found'] = (string)$v['notes']['postcode_found'];
-                        $suggested['postcode_source'] = (string)($v['notes']['postcode_source'] ?? 'osm');
+                    if (!empty(to_arr($v['notes'])['postcode_found'])) {
+                        $suggested['postcode_found'] = to_str(to_arr($v['notes'])['postcode_found']);
+                        $suggested['postcode_source'] = to_str(to_arr($v['notes'])['postcode_source'] ?? 'osm');
                     } // pl12: keep the postcode difference visible
                     customer_review_enqueue((int)$row['id'], 'address_suggestion', $current, $suggested);
                     customer_review_supersede((int)$row['id'], 'address_suggestion', customer_review_hash('address_suggestion', $suggested));
-                    if (!empty($v['notes']['postcode_found']) || !empty($v['notes']['city_found'])) {
-                        customer_verification_clear_unresolved($row, $v['notes']);
+                    if (!empty(to_arr($v['notes'])['postcode_found']) || !empty(to_arr($v['notes'])['city_found'])) {
+                        customer_verification_clear_unresolved($row, to_arr($v['notes']));
                     }
                 } else {
                     customer_review_enqueue((int)$row['id'], 'address_not_found', $current, []);
@@ -729,18 +729,18 @@ function customer_review_apply_item(int $reviewId): void
         if (!$item) {
             throw new RuntimeException(t('err_review_item_not_found'));
         }
-        $suggested = json_decode((string)$item['suggested_value'], true);
-        if ((string)$item['item_type'] === 'duplicate_suspect') {
+        $suggested = json_decode(to_str($item['suggested_value']), true);
+        if (to_str($item['item_type']) === 'duplicate_suspect') {
             throw new RuntimeException(t('err_review_use_merge'));
         }
-        if (!customer_review_type_applicable((string)$item['item_type'])) {
+        if (!customer_review_type_applicable(to_str($item['item_type']))) {
             throw new RuntimeException(t('err_review_type_not_applicable'));
         }
         if (!is_array($suggested) || !$suggested) {
             throw new RuntimeException(t('err_review_no_suggestion'));
         }
         $cq = $pdo->prepare('SELECT * FROM customers WHERE id=? FOR UPDATE');
-        $cq->execute([(int)$item['customer_id']]);
+        $cq->execute([to_int($item['customer_id'])]);
         $before = $cq->fetch(PDO::FETCH_ASSOC);
         if (!$before) {
             throw new RuntimeException(t('err_customer_not_found'));
@@ -778,12 +778,12 @@ function customer_review_apply_item(int $reviewId): void
         if (!$sets) {
             throw new RuntimeException(t('err_review_no_fields'));
         }
-        $values[] = (int)$item['customer_id'];
+        $values[] = to_int($item['customer_id']);
         $pdo->prepare('UPDATE customers SET '.implode(',', $sets).' WHERE id=?')->execute($values);
         $aq = $pdo->prepare('SELECT * FROM customers WHERE id=?');
-        $aq->execute([(int)$item['customer_id']]);
+        $aq->execute([to_int($item['customer_id'])]);
         $after = $aq->fetch(PDO::FETCH_ASSOC) ?: null;
-        audit_party_change('customer', (int)$item['customer_id'], $before, $after, 'Customer updated', null, 'review item #'.$reviewId.' suggestion accepted');
+        audit_party_change('customer', to_int($item['customer_id']), $before, $after, 'Customer updated', null, 'review item #'.$reviewId.' suggestion accepted');
         customer_review_resolve($reviewId, 'accepted');
         $pdo->commit();
     } catch (Throwable $e) {
@@ -802,8 +802,8 @@ function customer_review_apply_item(int $reviewId): void
  */
 function customer_typo_match(array $std): ?int
 {
-    $iso = strtoupper((string)($std['country_iso'] ?? ''));
-    if ($iso === '' || trim((string)($std['company'] ?? '')) === '') {
+    $iso = strtoupper(to_str($std['country_iso'] ?? ''));
+    if ($iso === '' || trim(to_str($std['company'] ?? '')) === '') {
         return null;
     }
     $digits = static function (string $v): string {
@@ -811,8 +811,8 @@ function customer_typo_match(array $std): ?int
         return strtolower(implode(' ', $m[0]));
     };
     $postal = static fn (string $pc): string => strtoupper(preg_replace('/[\s-]+/', '', customer_quality_split($pc, $iso)[0]) ?? '');
-    $typedPostal = $postal((string)($std['postcode_city'] ?? ''));
-    $typedNumbers = $digits((string)($std['street'] ?? ''));
+    $typedPostal = $postal(to_str($std['postcode_city'] ?? ''));
+    $typedNumbers = $digits(to_str($std['street'] ?? ''));
     if ($typedPostal === '' || $typedNumbers === '') {
         return null;
     }
@@ -824,8 +824,8 @@ function customer_typo_match(array $std): ?int
         if ($postal((string)$r['postcode_city']) !== $typedPostal || $digits((string)$r['street']) !== $typedNumbers) {
             continue;
         }
-        $name = customer_quality_similarity((string)$std['company'], (string)$r['company']);
-        $street = customer_quality_similarity((string)$std['street'], (string)$r['street']);
+        $name = customer_quality_similarity(to_str($std['company']), to_str($r['company']));
+        $street = customer_quality_similarity(to_str($std['street']), to_str($r['street']));
         if ($name >= .85 && $street >= .8 && $name + $street > $bestScore) {
             $best = (int)$r['id'];
             $bestScore = $name + $street;
@@ -848,9 +848,9 @@ function customer_match_report(array $typed): array
     $fields = ['company','street','postcode_city','country','vat_number'];
     $input = [];
     foreach ($fields as $f) {
-        $input[$f] = trim((string)($typed[$f] ?? ''));
+        $input[$f] = trim(to_str($typed[$f] ?? ''));
     }
-    $input['country_iso'] = strtoupper(trim((string)($typed['country_iso'] ?? '')));
+    $input['country_iso'] = strtoupper(trim(to_str($typed['country_iso'] ?? '')));
     if ($input['country_iso'] === '' && $input['country'] !== '') {
         $input['country_iso'] = country_iso($input['country']);
     }
@@ -858,11 +858,11 @@ function customer_match_report(array $typed): array
     $std = $normalized['data'];
     $standardized = [];
     foreach ($fields as $f) {
-        if ((string)($std[$f] ?? '') !== $input[$f]) {
+        if (to_str($std[$f] ?? '') !== $input[$f]) {
             $standardized[] = $f;
         }
     }
-    $report = ['standardized' => $std,'changed' => $standardized,'warnings' => $normalized['warnings'] ?? [],'match' => null];
+    $report = ['standardized' => $std,'changed' => $standardized,'warnings' => $normalized['warnings'],'match' => null];
     if ($std['company'] === '' || ($std['street'] === '' && $std['postcode_city'] === '')) {
         return $report;
     }
@@ -885,7 +885,7 @@ function customer_match_report(array $typed): array
         $best = null;
         $bestScore = 0.0;
         foreach (customer_quality_find_suspects($std) as $s) {
-            $score = (float)$s['name_score'] + (float)$s['address_score'];
+            $score = to_float(to_arr($s)['name_score']) + to_float(to_arr($s)['address_score']);
             if ($score > $bestScore) {
                 $best = $s;
                 $bestScore = $score;
@@ -893,7 +893,7 @@ function customer_match_report(array $typed): array
         }
         if ($best !== null) {
             $q = db()->prepare('SELECT * FROM customers WHERE id=?');
-            $q->execute([(int)$best['id']]);
+            $q->execute([to_int(to_arr($best)['id'])]);
             $row = $q->fetch(PDO::FETCH_ASSOC) ?: null;
             $kind = 'similar';
         }
@@ -911,13 +911,13 @@ function customer_match_report(array $typed): array
         if ($f === 'vat_number' && !array_key_exists('vat_number', $row)) {
             continue;
         }
-        $a = (string)($std[$f] ?? '');
-        $b = (string)($saved[$f] ?? '');
+        $a = to_str($std[$f] ?? '');
+        $b = to_str($saved[$f] ?? '');
         // an empty typed VAT number is not a difference: the saved one is simply used
         $same = $f === 'vat_number' && $a === '' ? true : customer_verification_same_text($a, $b);
         $cmp[$f] = ['typed' => $a,'saved' => $b,'same' => $same,'exact' => $a === $b];
     }
-    $report['match'] = ['id' => (int)$row['id'],'kind' => $kind,'fields' => $cmp,'saved' => array_intersect_key($saved, array_flip(array_merge($fields, ['country_iso']))),
+    $report['match'] = ['id' => to_int($row['id']),'kind' => $kind,'fields' => $cmp,'saved' => array_intersect_key($saved, array_flip(array_merge($fields, ['country_iso']))),
         'verified' => !empty($row['verified_at']),'differs' => array_keys(array_filter($cmp, static fn (array $c): bool => !$c['same']))];
     return $report;
 }
@@ -952,12 +952,12 @@ function customer_standardize_preview(int $limit = 2000): array
         $after = customer_normalize($before)['data'];
         $changed = [];
         foreach ($cols as $f) {
-            if ((string)($after[$f] ?? '') !== (string)($before[$f] ?? '')) {
+            if (to_str($after[$f] ?? '') !== to_str($before[$f] ?? '')) {
                 $changed[] = $f;
             }
         }
         if ($changed) {
-            $out[] = ['id' => (int)$r['id'],'before' => $before,'after' => array_intersect_key($after, array_flip($cols)),'fields' => $changed];
+            $out[] = ['id' => to_int($r['id']),'before' => $before,'after' => array_intersect_key($after, array_flip($cols)),'fields' => $changed];
         }
         if (count($out) >= $limit) {
             break;
@@ -975,7 +975,7 @@ function customer_standardize_apply(array $rows): int
     $pdo = db();
     $done = 0;
     foreach ($rows as $row) {
-        $id = (int)($row['id'] ?? 0);
+        $id = to_int($row['id'] ?? 0);
         $before = (array)($row['before'] ?? []);
         $after = (array)($row['after'] ?? []);
         if ($id <= 0 || !$after) {
@@ -989,7 +989,7 @@ function customer_standardize_apply(array $rows): int
             $stale = !$cur;
             if ($cur) {
                 foreach ($before as $f => $v) {
-                    if ((string)($cur[$f] ?? '') !== (string)$v) {
+                    if (to_str($cur[$f] ?? '') !== to_str($v)) {
                         $stale = true;
                         break;
                     }
@@ -1005,7 +1005,7 @@ function customer_standardize_apply(array $rows): int
                 if (!in_array($f, ['company','street','postcode_city','country','country_iso','vat_number'], true)) {
                     continue;
                 }$sets[] = $f.'=?';
-                $params[] = (string)$v;
+                $params[] = to_str($v);
             }
             if (db_column_exists('customers', 'identity_key')) {
                 $sets[] = 'identity_key=?';

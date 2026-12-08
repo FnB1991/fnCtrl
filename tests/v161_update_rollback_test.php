@@ -230,6 +230,8 @@ foreach ($scenarios as $s => [$mode, $state, $needs]) {
         }
         mkdir($root . '/app/core', 0755, true);
         copy($source, $root . '/app/core/system_updates.php');
+        // 2.8.2: the updater reads mixed values through app/core/typed.php (PHPStan level 9)
+        copy($repo . '/app/core/typed.php', $root . '/app/core/typed.php');
         copy($fixture, $base . '/update_rollback_scenario.php');
         ur_check($s, 'copied system_updates.php is byte-identical to the project file', hash_file('sha256', $source) === hash_file('sha256', $root . '/app/core/system_updates.php'));
 

@@ -116,7 +116,7 @@ mock([osm(['road' => 'Von-Ketteler-Straße','house_number' => '2','postcode' => 
 $r = customer_verify_online(['company' => 'X','street' => 'Von Ketteler Str. 2','postcode_city' => '47906 - Kempen','country' => 'Germany','country_iso' => 'DE']);
 check('street difference suggested and postcode kept+flagged in the same result', isset($r['differences']['street']) && !isset($r['differences']['postcode_city']) && ($r['notes']['postcode_found'] ?? '') === '47929');
 $quality = file_get_contents(dirname(__DIR__).'/app/core/customer_quality.php');
-check('bulk verification copies postcode_found into address_suggestion items', src_has($quality, "\$suggested['postcode_found']=(string)\$v['notes']['postcode_found']"));
+check('bulk verification copies postcode_found into address_suggestion items', src_has($quality, '$suggested[\'postcode_found\']=to_str(to_arr($v[\'notes\'])[\'postcode_found\'])'));
 
 // P1 city in other OSM levels, composite numbers, unit parts
 mock([osm(['road' => 'Dorpsstraat','house_number' => '7','postcode' => '1234 AB','hamlet' => 'Klein Dorp','locality' => 'Grootstad','country_code' => 'nl'])]);

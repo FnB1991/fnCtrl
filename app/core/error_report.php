@@ -1,6 +1,7 @@
 <?php
 
 declare(strict_types=1);
+require_once __DIR__ . '/typed.php';
 /*
  * Error summary for the author's fnAdmin panel.
  * Every request that ends in the "temporarily unavailable" response (an uncaught exception, a fatal error, a database
@@ -51,7 +52,7 @@ function error_report_summary(): array
     if (!is_array($j)) {
         return $empty;
     }
-    return ['total' => max(0, (int)($j['total'] ?? 0)), 'last_at' => max(0, (int)($j['last_at'] ?? 0)), 'last' => mb_substr((string)($j['last'] ?? ''), 0, FN_ERROR_REPORT_MAX_TEXT)];
+    return ['total' => max(0, to_int($j['total'] ?? 0)), 'last_at' => max(0, to_int($j['last_at'] ?? 0)), 'last' => mb_substr(to_str($j['last'] ?? ''), 0, FN_ERROR_REPORT_MAX_TEXT)];
 }
 
 /** Count one error. Never throws: it runs inside the error handler. */
@@ -72,7 +73,7 @@ function error_report_record(Throwable $e, string $context): void
                 return;
             }
             $j = json_decode((string)stream_get_contents($fh, 4096), true);
-            $total = is_array($j) ? max(0, (int)($j['total'] ?? 0)) : 0;
+            $total = is_array($j) ? max(0, to_int($j['total'] ?? 0)) : 0;
             $data = ['total' => $total + 1, 'last_at' => time(), 'last' => error_report_scrub($context, get_class($e), $e->getMessage())];
             ftruncate($fh, 0);
             rewind($fh);

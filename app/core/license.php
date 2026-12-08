@@ -64,7 +64,7 @@ function license_install_code(): string
     if (!preg_match('/^FNC(-[0-9A-HJKMNP-TV-Z]{4}){4}$/', $stored)) {
         throw new FnInternalError('installation code unavailable');
     }
-    $GLOBALS['_settings_cache']['install_id'] = $stored;
+    settings_cache_put('install_id', $stored);
     return $stored;
 }
 function license_install_hash(string $code): string
@@ -90,8 +90,8 @@ function license_normalize_host(string $h): string
 function license_current_host(): ?string
 {
     // CLI: no request, null. Web: the Host header, '' when the request has none (never mistaken for CLI).
-    $request = PHP_SAPI === 'cli' ? null : (string)($_SERVER['HTTP_HOST'] ?? '');
-    return license_resolve_host((string)($GLOBALS['CONFIG']['app']['base_url'] ?? ''), $request);
+    $request = PHP_SAPI === 'cli' ? null : to_str($_SERVER['HTTP_HOST'] ?? '');
+    return license_resolve_host(to_str(config_value('app', 'base_url') ?? ''), $request);
 }
 /**
  * Pure part of license_current_host(). $requestHost null = CLI (no request): the canonical host, or null when none is
@@ -116,7 +116,7 @@ function license_resolve_host(string $baseUrl, ?string $requestHost): ?string
 }
 function license_base_url_configured(): bool
 {
-    return license_normalize_host((string)parse_url((string)($GLOBALS['CONFIG']['app']['base_url'] ?? ''), PHP_URL_HOST)) !== '';
+    return license_normalize_host(to_str(parse_url(to_str(config_value('app', 'base_url') ?? ''), PHP_URL_HOST))) !== '';
 }
 
 /**
@@ -134,9 +134,9 @@ function license_verify_text(string $text, array $keys, string $installCode, ?st
     if (!is_array($env) || ($env['format'] ?? '') !== 'fncontrol-license' || ($env['v'] ?? null) !== 1) {
         return $fail('license_err_format');
     }
-    $kid = (string)($env['kid'] ?? '');
-    $payloadB64 = (string)($env['payload'] ?? '');
-    $sigB64 = (string)($env['sig'] ?? '');
+    $kid = to_str($env['kid'] ?? '');
+    $payloadB64 = to_str($env['payload'] ?? '');
+    $sigB64 = to_str($env['sig'] ?? '');
     if (!isset($keys[$kid])) {
         return $fail('license_err_key');
     }
@@ -157,7 +157,7 @@ function license_verify_text(string $text, array $keys, string $installCode, ?st
     $modules = $p['modules'] ?? null;
     $domains = $p['domains'] ?? null;
     if (!is_string($p['lic'] ?? null) || $p['lic'] === '' || !is_string($p['customer'] ?? null) || !in_array($p['plan'] ?? null, FN_LICENSE_PLANS, true)
-        || !is_array($modules) || array_diff($modules, FN_LICENSE_MODULES) !== [] || !is_int($p['users'] ?? null) || $p['users'] < 1 || $p['users'] > 100000
+        || !is_array($modules) || array_diff(to_str_list($modules), FN_LICENSE_MODULES) !== [] || !is_int($p['users'] ?? null) || $p['users'] < 1 || $p['users'] > 100000
         || !$date($p['issued'] ?? null) || !$date($p['until'] ?? null) || !is_array($domains) || $domains === [] || !is_string($p['install'] ?? null)) {
         return $fail('license_err_format');
     }
@@ -167,7 +167,7 @@ function license_verify_text(string $text, array $keys, string $installCode, ?st
     if (!hash_equals((string)$p['install'], license_install_hash($installCode))) {
         return $fail('license_err_install');
     }
-    $domains = array_values(array_map(static fn ($d): string => strtolower(trim((string)$d)), $domains));
+    $domains = array_values(array_map(static fn ($d): string => strtolower(trim(to_str($d))), $domains));
     foreach ($domains as $d) {
         if (!preg_match(FN_LICENSE_DOMAIN_RE, $d)) {
             return $fail('license_err_format');
@@ -194,11 +194,11 @@ function license_compute_state(?array $lic, int $trialStart, int $now, string $t
         return ['status' => $now < $end ? 'trial' : 'readonly', 'licensed' => false, 'writable' => $now < $end, 'features' => $all,
             'max_users' => FN_LICENSE_TRIAL_USERS, 'days_left' => max(0, $left), 'until' => gmdate('Y-m-d', $end), 'data' => null];
     }
-    $features = ['cmr' => true, 'labels' => $lic['plan'] === 'cmr_labels', 'dock' => in_array('dock', $lic['modules'], true), 'verification' => in_array('verification', $lic['modules'], true), 'analytics' => in_array('analytics', $lic['modules'], true)];
-    $days = (int)floor((strtotime($lic['until'] . ' 00:00:00 UTC') - strtotime($today . ' 00:00:00 UTC')) / 86400);
+    $features = ['cmr' => true, 'labels' => $lic['plan'] === 'cmr_labels', 'dock' => in_array('dock', to_arr($lic['modules']), true), 'verification' => in_array('verification', to_arr($lic['modules']), true), 'analytics' => in_array('analytics', to_arr($lic['modules']), true)];
+    $days = (int)floor((strtotime(to_str($lic['until']) . ' 00:00:00 UTC') - strtotime($today . ' 00:00:00 UTC')) / 86400);
     $status = $days > FN_LICENSE_WARN_DAYS ? 'licensed' : ($days >= 0 ? 'expiring' : ($days >= -FN_LICENSE_GRACE_DAYS ? 'grace' : 'readonly'));
     return ['status' => $status, 'licensed' => true, 'writable' => $status !== 'readonly', 'features' => $features,
-        'max_users' => (int)$lic['users'], 'days_left' => $days, 'until' => $lic['until'], 'data' => $lic];
+        'max_users' => to_int($lic['users']), 'days_left' => $days, 'until' => $lic['until'], 'data' => $lic];
 }
 
 /**
@@ -208,7 +208,7 @@ function license_compute_state(?array $lic, int $trialStart, int $now, string $t
 function license_state(): array
 {
     if (isset($GLOBALS['_license_state'])) {
-        return $GLOBALS['_license_state'];
+        return to_arr($GLOBALS['_license_state']);
     }
     try {
         $code = license_install_code();
@@ -229,7 +229,7 @@ function license_state(): array
             $st = db()->prepare('SELECT setting_value FROM settings WHERE setting_key=?');
             $st->execute(['license_trial_started']);
             $start = (int)$st->fetchColumn();
-            $GLOBALS['_settings_cache']['license_trial_started'] = (string)$start;
+            settings_cache_put('license_trial_started', (string)$start);
             if ($start <= 0) {
                 throw new FnInternalError('trial start unavailable');
             }
@@ -273,7 +273,7 @@ function license_reset_cache(): void
 if (!function_exists('license_feature')) {
     function license_feature(string $feature): bool
     {
-        return (bool)(license_state()['features'][$feature] ?? false);
+        return (bool)(to_arr(license_state()['features'])[$feature] ?? false);
     }
 }
 if (!function_exists('license_writable')) {
@@ -290,13 +290,13 @@ function license_perm_allowed(string $perm): bool
     if (!$s['writable'] && in_array($perm, FN_LICENSE_WRITE_PERMS, true)) {
         return false;
     }
-    if (str_starts_with($perm, 'loading.') && empty($s['features']['dock'])) {
+    if (str_starts_with($perm, 'loading.') && empty(to_arr($s['features'])['dock'])) {
         return false;
     }
     // FNCTRL Analytics is its own licensed module, same mechanism as 'dock' above -- this runs
     // before any role/user permission is consulted (see can()), so no permission override, admin included,
     // can bypass the absence of the licence.
-    if (str_starts_with($perm, 'reports.') && empty($s['features']['analytics'])) {
+    if (str_starts_with($perm, 'reports.') && empty(to_arr($s['features'])['analytics'])) {
         return false;
     }
     return true;
@@ -313,8 +313,8 @@ function license_assert_user_slot(PDO $pdo): void
     if (!$s['writable']) {
         throw new RuntimeException(t('license_readonly_action'));
     }
-    if (license_active_users($pdo) >= (int)$s['max_users']) {
-        throw new RuntimeException(t('license_user_limit', ['max' => (string)$s['max_users']]));
+    if (license_active_users($pdo) >= to_int($s['max_users'])) {
+        throw new RuntimeException(t('license_user_limit', ['max' => to_str($s['max_users'])]));
     }
 }
 
@@ -367,7 +367,7 @@ function license_install(string $text): string
     if (function_exists('license_online_check') && PHP_SAPI !== 'cli') {
         license_online_check(true);
     }
-    add_history(null, 'License installed', null, $r['data']['lic'], null, $r['data']['customer'] . ' · ' . $r['data']['plan'] . ' · ' . implode('+', $r['data']['modules']) . ' · ' . $r['data']['users'] . ' users · until ' . $r['data']['until'], 'web');
+    add_history(null, 'License installed', null, $r['data']['lic'], null, to_str($r['data']['customer']) . ' · ' . to_str($r['data']['plan']) . ' · ' . implode('+', to_str_list($r['data']['modules'])) . ' · ' . to_str($r['data']['users']) . ' users · until ' . to_str($r['data']['until']), 'web');
     return '';
 }
 
@@ -383,15 +383,15 @@ function license_banner_html(?array $u): string
     $s = license_state();
     $admin = ($u['role'] ?? '') === 'admin';
     $link = $admin ? ' <a href="' . h(app_url('license')) . '">' . h(t('license_open_page')) . '</a>' : '';
-    if ($admin && !empty($s['online']['warn'])) {
-        return '<div class="alert warn license-banner" role="status">' . h(t('license_banner_offline', ['days' => (string)$s['online']['offline_days'], 'max' => (string)FN_LICENSE_ONLINE_BLOCK_DAYS])) . $link . '</div>';
+    if ($admin && !empty(to_arr($s['online'])['warn'])) {
+        return '<div class="alert warn license-banner" role="status">' . h(t('license_banner_offline', ['days' => to_str(to_arr($s['online'])['offline_days']), 'max' => to_str(FN_LICENSE_ONLINE_BLOCK_DAYS)])) . $link . '</div>';
     }
     return match ($s['status']) {
-        'blocked' => '<div class="alert error license-banner" role="alert">' . h(t('license_blocked_' . ($s['block_reason'] ?? 'revoked'))) . $link . '</div>',
+        'blocked' => '<div class="alert error license-banner" role="alert">' . h(t('license_blocked_' . to_str($s['block_reason'] ?? 'revoked'))) . $link . '</div>',
         'readonly' => '<div class="alert error license-banner" role="alert">' . h(t($s['licensed'] ? 'license_banner_readonly' : 'license_banner_trial_over')) . $link . '</div>',
-        'grace' => $admin ? '<div class="alert error license-banner" role="alert">' . h(t('license_banner_grace', ['days' => (string)(FN_LICENSE_GRACE_DAYS + (int)$s['days_left'])])) . $link . '</div>' : '',
-        'expiring' => $admin ? '<div class="alert warn license-banner" role="status">' . h(t('license_banner_expiring', ['days' => (string)$s['days_left'], 'date' => (string)$s['until']])) . $link . '</div>' : '',
-        'trial' => $admin ? '<div class="alert warn license-banner" role="status">' . h(t('license_banner_trial', ['days' => (string)$s['days_left']])) . $link . '</div>' : '',
+        'grace' => $admin ? '<div class="alert error license-banner" role="alert">' . h(t('license_banner_grace', ['days' => (string)(FN_LICENSE_GRACE_DAYS + to_int($s['days_left']))])) . $link . '</div>' : '',
+        'expiring' => $admin ? '<div class="alert warn license-banner" role="status">' . h(t('license_banner_expiring', ['days' => to_str($s['days_left']), 'date' => to_str($s['until'])])) . $link . '</div>' : '',
+        'trial' => $admin ? '<div class="alert warn license-banner" role="status">' . h(t('license_banner_trial', ['days' => to_str($s['days_left'])])) . $link . '</div>' : '',
         default => '',
     };
 }
@@ -401,7 +401,7 @@ function license_module_denied(string $feature): never
 {
     http_response_code(403);
     $msg = t('license_module_missing', ['module' => t('license_module_' . $feature)]);
-    if (str_contains((string)($_SERVER['HTTP_ACCEPT'] ?? ''), 'application/json') || !empty($_SERVER['HTTP_X_REQUESTED_WITH'])) {
+    if (str_contains(to_str($_SERVER['HTTP_ACCEPT'] ?? ''), 'application/json') || !empty($_SERVER['HTTP_X_REQUESTED_WITH'])) {
         header('Content-Type: application/json; charset=utf-8');
         echo json_encode(['ok' => false, 'error' => $msg]);
         exit;

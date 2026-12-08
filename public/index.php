@@ -11,7 +11,7 @@ declare(strict_types=1);
  */
 if (!defined('FNCONTROL_TEST_BOOTSTRAP')) {
     // 2.8.0: /api/v1/... is the integration API (public/api.php): token authentication, no session
-    if (preg_match('#/api/v\d+(/|$)#', (string)(parse_url((string)($_SERVER['REQUEST_URI'] ?? '/'), PHP_URL_PATH) ?? '')) === 1) {
+    if (preg_match('#/api/v\d+(/|$)#', to_str(parse_url(to_str($_SERVER['REQUEST_URI'] ?? '/'), PHP_URL_PATH) ?? '')) === 1) {
         require __DIR__ . '/api.php';
         return;
     }
@@ -20,12 +20,12 @@ if (!defined('FNCONTROL_TEST_BOOTSTRAP')) {
 require_once dirname(__DIR__) . '/app/core/routes.php';
 require_once dirname(__DIR__) . '/app/core/endpoints.php';
 // the web server sends every unknown path to index.php; answer those with a real 404, not the app.
-if (!fn_request_path_is_front_controller((string)($_SERVER['REQUEST_URI'] ?? '/'), (string)($_SERVER['SCRIPT_NAME'] ?? '/index.php'))) {
-    fn_send_plain_not_found((string)($_SERVER['SCRIPT_NAME'] ?? '/index.php'));
+if (!fn_request_path_is_front_controller(to_str($_SERVER['REQUEST_URI'] ?? '/'), to_str($_SERVER['SCRIPT_NAME'] ?? '/index.php'))) {
+    fn_send_plain_not_found(to_str($_SERVER['SCRIPT_NAME'] ?? '/index.php'));
 }
 if (!empty($_SESSION['pending_2fa']) && empty($_SESSION['uid'])) {
     $pending = $_SESSION['pending_2fa'];
-    if (time() - (int)($pending['started_at'] ?? 0) > 300) {
+    if (time() - to_int(to_arr($pending)['started_at'] ?? 0) > 300) {
         unset($_SESSION['pending_2fa']);
     } else {
         redirect('login.php?step=2fa');
@@ -38,7 +38,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
     }
     csrf_check();
 }
-$p = (string)($_GET['p'] ?? 'dashboard');
+$p = to_str($_GET['p'] ?? 'dashboard');
 if ($p === 'loading-scan') {
     // the camera is allowed on this page only; every other page keeps camera=() from bootstrap.
     header('Permissions-Policy: camera=(self), microphone=(), geolocation=(), payment=(), usb=()', true);
@@ -81,7 +81,7 @@ try {
         require_perm($perm);
     }
     // ARC-02: setup (app/pages), POST action (app/actions) and view (app/views), in that order and in this scope
-    foreach (fn_page_files($p, (string)($_SERVER['REQUEST_METHOD'] ?? 'GET')) as $pageFile) {
+    foreach (fn_page_files($p, to_str($_SERVER['REQUEST_METHOD'] ?? 'GET')) as $pageFile) {
         require $pageFile;
     }
 } catch (Throwable $e) {

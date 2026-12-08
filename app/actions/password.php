@@ -11,13 +11,13 @@ declare(strict_types=1);
 // CSRF check, with app/pages/password.php already loaded. A request that does not redirect or exit here goes on to
 // render app/views/password.php in the same scope.
 csrf_check();
-$action = (string)($_POST['action'] ?? 'password_change');
+$action = to_str($_POST['action'] ?? 'password_change');
 try {
     if ($action === 'totp_start') {
         $q = db()->prepare('SELECT password_hash,totp_enabled_at FROM users WHERE id=?');
         $q->execute([$u['id']]);
         $row = $q->fetch(PDO::FETCH_ASSOC);
-        if (!password_verify((string)($_POST['current'] ?? ''), (string)($row['password_hash'] ?? ''))) {
+        if (!password_verify(to_str($_POST['current'] ?? ''), to_str($row['password_hash'] ?? ''))) {
             throw new RuntimeException(t('totp_password_incorrect'));
         }
         if (!empty($row['totp_enabled_at'])) {
@@ -31,14 +31,14 @@ try {
         flash('ok', t('totp_setup_started'));
     } elseif ($action === 'totp_confirm') {
         $setup = $_SESSION['totp_setup'] ?? null;
-        if (!is_array($setup) || time() - (int)($setup['started_at'] ?? 0) > 600) {
+        if (!is_array($setup) || time() - to_int($setup['started_at'] ?? 0) > 600) {
             throw new RuntimeException(t('totp_invalid_or_expired'));
         }
-        $step = totp_verify((string)$setup['secret'], (string)($_POST['code'] ?? ''));
+        $step = totp_verify(to_str($setup['secret']), to_str($_POST['code'] ?? ''));
         if ($step === null) {
             throw new RuntimeException(t('totp_invalid_or_expired'));
         }
-        $enc = totp_encrypt_secret((string)$setup['secret']);
+        $enc = totp_encrypt_secret(to_str($setup['secret']));
         $pdo = db();
         $pdo->beginTransaction();
         try {
@@ -53,7 +53,7 @@ try {
             }throw $e;
         }
         unset($_SESSION['totp_setup']);
-        totp_issue_trusted_device((int)$u['id']);
+        totp_issue_trusted_device(to_int($u['id']));
         add_history(null, '2FA enabled', null, 'TOTP enabled');
         flash('ok', t('totp_enabled'));
     } elseif ($action === 'totp_disable') {
@@ -63,7 +63,7 @@ try {
             $q = $pdo->prepare('SELECT password_hash,totp_secret_enc,totp_last_step FROM users WHERE id=? FOR UPDATE');
             $q->execute([$u['id']]);
             $row = $q->fetch(PDO::FETCH_ASSOC);
-            if (!password_verify((string)($_POST['current'] ?? ''), (string)($row['password_hash'] ?? ''))) {
+            if (!password_verify(to_str($_POST['current'] ?? ''), to_str($row['password_hash'] ?? ''))) {
                 throw new RuntimeException(t('totp_password_incorrect'));
             }
             if (empty($row['totp_secret_enc'])) {
@@ -71,9 +71,9 @@ try {
             }if (($u['role'] ?? '') === 'admin' && admin_2fa_policy_active()) {
                 throw new RuntimeException(t('admin_2fa_cannot_disable'));
             }
-            $secret = totp_decrypt_secret((string)$row['totp_secret_enc']);
-            $last = $row['totp_last_step'] === null ? null : (int)$row['totp_last_step'];
-            $step = totp_verify($secret, (string)($_POST['code'] ?? ''), null, $last);
+            $secret = totp_decrypt_secret(to_str($row['totp_secret_enc']));
+            $last = $row['totp_last_step'] === null ? null : to_int($row['totp_last_step']);
+            $step = totp_verify($secret, to_str($_POST['code'] ?? ''), null, $last);
             if ($step === null) {
                 throw new RuntimeException(t('totp_invalid_or_expired'));
             }
@@ -89,7 +89,7 @@ try {
         add_history(null, '2FA disabled');
         flash('ok', t('totp_disabled'));
     } elseif ($action === 'totp_remove_device') {
-        $id = (int)($_POST['device_id'] ?? 0);
+        $id = to_int($_POST['device_id'] ?? 0);
         $q = db()->prepare('SELECT token_hash FROM trusted_devices WHERE id=? AND user_id=?');
         $q->execute([$id,$u['id']]);
         $hash = $q->fetchColumn();
@@ -97,7 +97,7 @@ try {
             throw new RuntimeException(t('totp_device_not_found'));
         }
         db()->prepare('DELETE FROM trusted_devices WHERE id=? AND user_id=?')->execute([$id,$u['id']]);
-        $token = (string)($_COOKIE[totp_trusted_cookie_name()] ?? '');
+        $token = to_str($_COOKIE[totp_trusted_cookie_name()] ?? '');
         if ($token !== '' && hash_equals((string)$hash, hash('sha256', $token))) {
             totp_clear_trusted_cookie();
         }add_history(null, 'Trusted device removed', null, (string)$id);
@@ -108,9 +108,9 @@ try {
         add_history(null, 'All trusted devices removed');
         flash('ok', t('totp_devices_removed'));
     } else {
-        $cur = (string)($_POST['current'] ?? '');
-        $pw = (string)($_POST['new'] ?? '');
-        $repeat = (string)($_POST['repeat'] ?? '');
+        $cur = to_str($_POST['current'] ?? '');
+        $pw = to_str($_POST['new'] ?? '');
+        $repeat = to_str($_POST['repeat'] ?? '');
         $q = db()->prepare('SELECT password_hash FROM users WHERE id=?');
         $q->execute([$u['id']]);
         $hash = (string)$q->fetchColumn();
@@ -124,7 +124,7 @@ try {
             db()->prepare('UPDATE users SET password_hash=?,must_change_pw=0 WHERE id=?')->execute([fn_password_hash($pw),$u['id']]);
             db()->prepare('DELETE FROM trusted_devices WHERE user_id=?')->execute([$u['id']]);
             totp_clear_trusted_cookie();
-            session_rotate_after_password_change((int)$u['id']);
+            session_rotate_after_password_change(to_int($u['id']));
             add_history(null, 'Password changed', null, null, null, 'Other sessions signed out');
             flash('ok', t('password_changed_ok'));
             redirect('index.php');

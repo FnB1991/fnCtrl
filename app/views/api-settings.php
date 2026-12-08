@@ -5,7 +5,7 @@ declare(strict_types=1);
 // 2.8.0: Settings > API. A new token is shown once (only its hash is stored). docs/API.md describes the API.
 require_perm('admin.settings');
 $ready = api_ready();
-$newToken = (string)($_SESSION['api_new_token'] ?? '');
+$newToken = to_str($_SESSION['api_new_token'] ?? '');
 unset($_SESSION['api_new_token']);
 $tokens = $ready ? api_tokens_list() : [];
 $events = explode(' ', setting('webhook_events', ''));
@@ -16,7 +16,7 @@ if ($ready) {
     } catch (Throwable $e) {
     }
 }
-$base = rtrim((string)($GLOBALS['CONFIG']['app']['base_url'] ?? ''), '/');
+$base = rtrim(to_str(config_value('app', 'base_url') ?? ''), '/');
 page_header(t('settings_tab_api'));
 admin_fnctrl_tabs('api-settings');
 ?>
@@ -47,8 +47,8 @@ admin_fnctrl_tabs('api-settings');
   <?php if ($tokens === []): ?><p class="muted"><?= h(t('api_tokens_none')) ?></p><?php else: ?>
   <div class="tablewrap"><table class="grid api-tokens-table"><thead><tr><th scope="col"><?= h(t('name')) ?></th><th scope="col"><?= h(t('api_token')) ?></th><th scope="col"><?= h(t('api_scopes')) ?></th><th scope="col"><?= h(t('api_last_used')) ?></th><th scope="col"><?= h(t('api_expires')) ?></th><th scope="col"><?= h(t('actions')) ?></th></tr></thead><tbody>
   <?php foreach ($tokens as $tk): $revoked = $tk['revoked_at'] !== null; ?>
-    <tr class="<?= $revoked ? 'muted' : '' ?>"><td data-label="<?= h(t('name')) ?>"><?= h((string)$tk['name']) ?></td><td data-label="<?= h(t('api_token')) ?>"><code><?= h((string)$tk['token_prefix']) ?>…</code></td><td data-label="<?= h(t('api_scopes')) ?>"><?= h(str_replace(' ', ', ', (string)$tk['scopes'])) ?></td><td data-label="<?= h(t('api_last_used')) ?>"><?= h(fmt_local($tk['last_used_at'] ?? null)) ?></td><td data-label="<?= h(t('api_expires')) ?>"><?= h($tk['expires_at'] !== null ? fmt_local((string)$tk['expires_at']) : t('api_never')) ?></td>
-    <td data-label="<?= h(t('actions')) ?>"><?php if ($revoked): ?><span class="muted"><?= h(t('api_revoked')) ?></span><?php else: ?><form method="post" class="inline"><?= csrf_field() ?><input type="hidden" name="action" value="revoke_token"><input type="hidden" name="token_id" value="<?= (int)$tk['id'] ?>"><button class="btn-secondary btn-sm"><?= h(t('api_revoke')) ?></button></form><?php endif; ?></td></tr>
+    <tr class="<?= $revoked ? 'muted' : '' ?>"><td data-label="<?= h(t('name')) ?>"><?= h(to_str($tk['name'])) ?></td><td data-label="<?= h(t('api_token')) ?>"><code><?= h(to_str($tk['token_prefix'])) ?>…</code></td><td data-label="<?= h(t('api_scopes')) ?>"><?= h(str_replace(' ', ', ', to_str($tk['scopes']))) ?></td><td data-label="<?= h(t('api_last_used')) ?>"><?= h(fmt_local(to_str_or_null($tk['last_used_at'] ?? null))) ?></td><td data-label="<?= h(t('api_expires')) ?>"><?= h($tk['expires_at'] !== null ? fmt_local(to_str($tk['expires_at'])) : t('api_never')) ?></td>
+    <td data-label="<?= h(t('actions')) ?>"><?php if ($revoked): ?><span class="muted"><?= h(t('api_revoked')) ?></span><?php else: ?><form method="post" class="inline"><?= csrf_field() ?><input type="hidden" name="action" value="revoke_token"><input type="hidden" name="token_id" value="<?= to_int($tk['id']) ?>"><button class="btn-secondary btn-sm"><?= h(t('api_revoke')) ?></button></form><?php endif; ?></td></tr>
   <?php endforeach; ?>
   </tbody></table></div>
   <?php endif; ?>

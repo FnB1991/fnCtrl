@@ -84,7 +84,7 @@ check('H1 the parked review is no longer loaded from the session on every page',
 check('H1 (2.5.0) any parked review left from 2.4 is dropped on every load', src_has($new, "unset(\$_SESSION['new_customer_verification']);") && !str_contains($new, "if(\$_SERVER['REQUEST_METHOD']!=='POST')unset(\$_SESSION['new_customer_verification']);"));
 check('H1 (2.5.0) no review choice is accepted on save any more', !str_contains($new, 'customer_verify_choice') && !str_contains($new, 'name="customer_verify_form"'));
 check('L2 the verified date and source are removed from the request', src_has($new, "unset(\$_POST['customer_verified_at'],\$_POST['customer_verified_source']);"));
-check('M4 street and postcode/city are required on New CMR', src_has($new, '<input name="street" value="<?=h((string)$values[\'street\'])?>" required>') && src_has($new, '<input name="postcode_city" value="<?=h((string)$values[\'postcode_city\'])?>" required>'));
+check('M4 street and postcode/city are required on New CMR', src_has($new, '<input name="street" value="<?=h(to_str($values[\'street\']))?>" required>') && src_has($new, '<input name="postcode_city" value="<?=h(to_str($values[\'postcode_city\']))?>" required>'));
 check('L7 sequential mode asks for a reference instead of a manual SH', src_has($read('public/assets/shipment-form.js'), 'waitingForRef') && src_has($new, 'data-sh-enter-reference='));
 
 // ---- M1 / L3: General Settings ----------------------------------------------------------------------------------

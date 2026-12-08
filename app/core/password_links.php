@@ -1,6 +1,7 @@
 <?php
 
 declare(strict_types=1);
+require_once __DIR__ . '/typed.php';
 
 /*
  * 2.8.0: one-time links by e-mail. "reset": Forgot password? on the sign-in page (valid 30 minutes). "invite": a new
@@ -63,11 +64,11 @@ function password_link_use(array $link, string $password, string $repeat): void
     try {
         // claim the link first: two parallel requests with the same link cannot both set a password
         $claim = $pdo->prepare('UPDATE password_links SET used_at=UTC_TIMESTAMP() WHERE id=? AND used_at IS NULL');
-        $claim->execute([(int)$link['id']]);
+        $claim->execute([to_int($link['id'])]);
         if ($claim->rowCount() !== 1) {
             throw new RuntimeException(t('password_link_invalid'));
         }
-        $uid = (int)$link['user_id'];
+        $uid = to_int($link['user_id']);
         $pdo->prepare('UPDATE users SET password_hash=?,must_change_pw=0,failed_logins=0,locked_until=NULL WHERE id=?')->execute([fn_password_hash($password), $uid]);
         $pdo->prepare('DELETE FROM user_sessions WHERE user_id=?')->execute([$uid]);
         $pdo->prepare('DELETE FROM trusted_devices WHERE user_id=?')->execute([$uid]);
@@ -78,7 +79,7 @@ function password_link_use(array $link, string $password, string $repeat): void
         }
         throw $e;
     }
-    history_insert_raw((string)$link['login'], $link['purpose'] === 'invite' ? 'Password set from invitation' : 'Password reset by e-mail link', 'Other sessions signed out', client_ip() ?? '');
+    history_insert_raw(to_str($link['login']), $link['purpose'] === 'invite' ? 'Password set from invitation' : 'Password reset by e-mail link', 'Other sessions signed out', client_ip() ?? '');
 }
 /**
  * "Forgot password?": sends a reset link when the login or e-mail matches one active user with an e-mail address.
@@ -135,21 +136,21 @@ function password_invite_send(int $userId): bool
     $q = db()->prepare('SELECT id,login,display_name,email FROM users WHERE id=? AND active=1 AND deleted_at IS NULL');
     $q->execute([$userId]);
     $u = $q->fetch(PDO::FETCH_ASSOC);
-    if (!is_array($u) || !mail_valid_address((string)$u['email'])) {
+    if (!is_array($u) || !mail_valid_address(to_str($u['email']))) {
         return false;
     }
     $token = password_link_create($userId, 'invite', client_ip() ?? '');
     try {
         mail_send([
-            'to' => [(string)$u['email']],
+            'to' => [to_str($u['email'])],
             'subject' => 'Your fnCtrl account',
-            'text' => password_link_mail_text('invite', (string)$u['display_name'], (string)$u['login'], $token),
+            'text' => password_link_mail_text('invite', to_str($u['display_name']), to_str($u['login']), $token),
         ]);
-        add_history(null, 'User invited', null, (string)$u['login'], null, 'Invitation sent to ' . $u['email'] . ', valid 72 hours');
+        add_history(null, 'User invited', null, to_str($u['login']), null, 'Invitation sent to ' . to_str($u['email']) . ', valid 72 hours');
         return true;
     } catch (Throwable $e) {
         error_log('[fnControl][mail] invitation: ' . $e->getMessage());
-        add_history(null, 'E-mail failed', null, (string)$u['login'], null, 'Invitation: ' . mb_substr($e->getMessage(), 0, 200));
+        add_history(null, 'E-mail failed', null, to_str($u['login']), null, 'Invitation: ' . mb_substr($e->getMessage(), 0, 200));
         db()->prepare("UPDATE password_links SET used_at=UTC_TIMESTAMP() WHERE user_id=? AND purpose='invite' AND used_at IS NULL")->execute([$userId]);
         return false;
     }

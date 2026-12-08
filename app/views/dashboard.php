@@ -19,10 +19,10 @@ $countRange = static function (string $sql, DateTimeImmutable $a, DateTimeImmuta
 $rangeQ = $pdo->prepare('SELECT COUNT(*) month_n,COALESCE(SUM(pallets),0) month_p,COALESCE(SUM(CASE WHEN printed_at>=? THEN 1 ELSE 0 END),0) today_n,COALESCE(SUM(CASE WHEN printed_at>=? THEN pallets ELSE 0 END),0) today_p FROM shipments WHERE printed_at>=? AND printed_at<?');
 $rangeQ->execute([$utcValue($today),$utcValue($today),$utcValue($monthStart),$utcValue($tomorrow)]);
 $range = $rangeQ->fetch(PDO::FETCH_ASSOC) ?: [];
-$createdToday = (int)($range['today_n'] ?? 0);
-$palletsToday = (int)($range['today_p'] ?? 0);
-$createdMonth = (int)($range['month_n'] ?? 0);
-$palletsMonth = (int)($range['month_p'] ?? 0);
+$createdToday = to_int($range['today_n'] ?? 0);
+$palletsToday = to_int($range['today_p'] ?? 0);
+$createdMonth = to_int($range['month_n'] ?? 0);
+$palletsMonth = to_int($range['month_p'] ?? 0);
 $statusCounts = ['Pending' => 0,'Partial' => 0];
 foreach (pdo_query($pdo, "SELECT loading_status,COUNT(*) n FROM shipments WHERE cmr_status='Printed' AND loading_status IN ('Pending','Partial') GROUP BY loading_status")->fetchAll(PDO::FETCH_ASSOC) as $r) {
     $statusCounts[(string)$r['loading_status']] = (int)$r['n'];

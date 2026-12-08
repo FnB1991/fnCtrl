@@ -75,10 +75,10 @@ require $root . '/app/core/shipments.php';
 // drifting into a hand-written reimplementation that could silently stop matching production.
 // ---------------------------------------------------------------------------------------------------
 $viewCode = (string)src_file($root . '/app/views/new.php');
-check('0. (static) session-ownership (provenance) check is still present in new.php', src_has($viewCode, "isset(\$_SESSION['_shipment_create_tokens'][\$postedToken])"));
+check('0. (static) session-ownership (provenance) check is still present in new.php', src_has($viewCode, 'isset(to_arr($_SESSION[\'_shipment_create_tokens\'])[$postedToken])'));
 if (!preg_match(
-    '/' . src_code_regex('$postedToken=(string)($_POST[\'create_token\']??\'\');')
-    . '\s*' . src_code_regex('$sessionToken=($edit===\'\'&&isset($_SESSION[\'_shipment_create_tokens\'][$postedToken]))?$postedToken:null;')
+    '/' . src_code_regex('$postedToken=to_str($_POST[\'create_token\']??\'\');')
+    . '\s*' . src_code_regex('$sessionToken=($edit===\'\'&&isset(to_arr($_SESSION[\'_shipment_create_tokens\'])[$postedToken]))?$postedToken:null;')
     . '\s*' . src_code_regex('$sh=save_shipment($_POST,$edit!==\'\'?$edit:null,$sessionToken);')
     . '(\s*' . src_code_regex('if($sessionToken!==null)unset($_SESSION[\'_shipment_create_tokens\'][$sessionToken]);') . '[^\n]*)?/',
     $viewCode,

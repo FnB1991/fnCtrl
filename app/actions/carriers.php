@@ -17,21 +17,21 @@ if (!$canEdit) {
     exit(h(t('read_only_role')));
 }csrf_check();
 try {
-    $a = (string)$_POST['action'];
+    $a = to_str($_POST['action']);
     if ($a === 'save') {
         // optional address (CMR box 16). Never required: empty fields are saved as empty.
-        $id = (int)($_POST['id'] ?? 0);
-        $name = trim((string)($_POST['name'] ?? ''));
+        $id = to_int($_POST['id'] ?? 0);
+        $name = trim(to_str($_POST['name'] ?? ''));
         if ($name === '') {
             throw new RuntimeException(t('err_carrier_name_required'));
         }
-        $cols = ['name' => $name,'contact' => trim((string)($_POST['contact'] ?? '')),'phone' => trim((string)($_POST['phone'] ?? '')),'email' => trim((string)($_POST['email'] ?? '')),'notes' => trim((string)($_POST['notes'] ?? ''))];
+        $cols = ['name' => $name,'contact' => trim(to_str($_POST['contact'] ?? '')),'phone' => trim(to_str($_POST['phone'] ?? '')),'email' => trim(to_str($_POST['email'] ?? '')),'notes' => trim(to_str($_POST['notes'] ?? ''))];
         // the SQL column list is a code constant; only the values come from the form (bound parameters)
         $columns = ['name', 'contact', 'phone', 'email', 'notes'];
         if ((function_exists('db_column_exists') && db_column_exists('carriers', 'street'))) {
             $columns = [...$columns, 'street', 'postcode_city', 'country'];
             foreach (['street' => 150,'postcode_city' => 150,'country' => 80] as $c => $max) {
-                $cols[$c] = mb_substr(trim((string)($_POST[$c] ?? '')), 0, $max);
+                $cols[$c] = mb_substr(trim(to_str($_POST[$c] ?? '')), 0, $max);
             }
             // 2.7.2: a known country or abbreviation is saved as its full English name
             $cols['country'] = mb_substr(country_print_name($cols['country']), 0, 80);
@@ -52,11 +52,11 @@ try {
             audit_party_change('carrier', $newId, null, $q->fetch(PDO::FETCH_ASSOC) ?: null, 'Carrier created');
         }
     } elseif ($a === 'toggle') {
-        $id = (int)$_POST['id'];
+        $id = to_int($_POST['id']);
         $q = db()->prepare('SELECT * FROM carriers WHERE id=?');
         $q->execute([$id]);
         $before = $q->fetch(PDO::FETCH_ASSOC) ?: null;
-        $target = isset($_POST['active']) ? ((string)$_POST['active'] === '1' ? 1 : 0) : null;/* the form says which state it wants, so a second click or an old tab cannot flip it back */
+        $target = isset($_POST['active']) ? (to_str($_POST['active']) === '1' ? 1 : 0) : null;/* the form says which state it wants, so a second click or an old tab cannot flip it back */
         if ($target === null) {
             db()->prepare('UPDATE carriers SET active=1-active WHERE id=?')->execute([$id]);
         } else {
@@ -67,11 +67,11 @@ try {
         if (($before['active'] ?? null) !== ($after['active'] ?? null)) {
             audit_party_change('carrier', $id, $before, $after, 'Carrier active changed');
         }if ($after) {
-            flash('ok', t((int)$after['active'] === 1 ? 'carrier_activated' : 'carrier_deactivated', ['name' => (string)$after['name']]));
+            flash('ok', t(to_int($after['active']) === 1 ? 'carrier_activated' : 'carrier_deactivated', ['name' => to_str($after['name'])]));
             redirect($returnUrl($id));
         }
-    } elseif ($a === 'import' && isset($_FILES['csv']) && is_uploaded_file($_FILES['csv']['tmp_name'])) {
-        $fh = fopen($_FILES['csv']['tmp_name'], 'rb');
+    } elseif ($a === 'import' && isset($_FILES['csv']) && is_uploaded_file(to_str(to_arr($_FILES['csv'])['tmp_name']))) {
+        $fh = fopen(to_str(to_arr($_FILES['csv'])['tmp_name']), 'rb');
         if ($fh === false) {
             throw new RuntimeException(t('err_csv_read'));
         }$head = fgetcsv($fh) ?: [];
@@ -93,4 +93,4 @@ try {
     flash('ok', t('carrier_data_saved'));
 } catch (Throwable $e) {
     flash('error', user_error_message($e, 'carriers'));
-}redirect($returnUrl((int)($_POST['id'] ?? 0)));
+}redirect($returnUrl(to_int($_POST['id'] ?? 0)));
