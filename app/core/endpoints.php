@@ -125,11 +125,18 @@ function endpoint_session_status(): void
     exit;
 }
 
+/**
+ * the ISO code and full English name of a typed country ("NL" -> NL, "The Netherlands"); both empty when unknown.
+ * Used by the country fields (New CMR, Customers, Carriers, Settings) to replace an abbreviation when the field is left.
+ */
 function endpoint_country_iso(): void
 {
-    require_perm('customers.view');
+    if (!can('customers.view') && !can('shipments.create') && !can('admin.settings') && !can('carriers.view')) {
+        require_perm('customers.view');
+    }
     header('Content-Type: application/json; charset=utf-8');
-    echo json_encode(['iso' => country_iso((string)($_GET['country'] ?? ''))], JSON_UNESCAPED_UNICODE);
+    $iso = country_iso(mb_substr((string)($_GET['country'] ?? ''), 0, 100));
+    echo json_encode(['iso' => $iso, 'name' => $iso !== '' ? country_name_from_iso($iso) : ''], JSON_UNESCAPED_UNICODE);
     exit;
 }
 

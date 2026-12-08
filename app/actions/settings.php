@@ -48,6 +48,9 @@ try {
             'customer_auto_normalize','customer_auto_reuse','customer_bulk_verify' => '1','customer_reverify_days' => '365',default => ''
         });
         $v = trim((string)($_POST[$k] ?? ''));
+        if ($k === 'sender_country') {
+            $v = mb_substr(country_print_name($v), 0, 100);
+        }
         if ($k === 'session_idle_minutes' && ((int)$v < 5 || (int)$v > 480)) {
             continue;
         }if ($k === 'session_max_hours' && ((int)$v < 1 || (int)$v > 24)) {

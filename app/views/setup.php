@@ -32,7 +32,7 @@ $steps = [1 => t('setup_step1'), 2 => t('ref_step'), 3 => t('setup_step2'), 4 =>
     <label><?= h(t('sender_company')) ?><input name="sender_name" required maxlength="190" value="<?= h(setting('sender_name', '')) ?>" autocomplete="organization"></label>
     <label><?= h(t('sender_street')) ?><input name="sender_street" maxlength="190" value="<?= h(setting('sender_street', '')) ?>" autocomplete="address-line1"></label>
     <label><?= h(t('sender_postcode_city')) ?><input name="sender_postcode_city" maxlength="190" value="<?= h(setting('sender_postcode_city', '')) ?>"></label>
-    <label><?= h(t('sender_country')) ?><input name="sender_country" maxlength="100" value="<?= h(setting('sender_country', '')) ?>" autocomplete="country-name"></label>
+    <label><?= h(t('sender_country')) ?><input name="sender_country" data-country-field maxlength="100" value="<?= h(setting('sender_country', '')) ?>" autocomplete="country-name"></label>
     <label><?= h(t('setup_sh_prefix')) ?><input name="sh_prefix" required maxlength="4" pattern="[A-Za-z]{1,4}" value="<?= h(setting('sh_prefix', 'NL')) ?>"></label>
   </div>
   <p class="muted"><?= h(t('setup_sh_prefix_help')) ?></p>

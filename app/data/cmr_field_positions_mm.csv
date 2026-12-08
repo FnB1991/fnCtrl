@@ -3,7 +3,7 @@ s_name,21.1,14.9,62.0,4.2,Arial bold 10pt,Box 1 sender company
 s_str,21.1,19.1,62.0,3.8,Arial 9pt,Box 1 sender street
 s_city,21.1,22.8,62.0,3.8,Arial 9pt,Box 1 sender postcode + city
 s_cty,21.1,26.5,62.0,3.8,Arial 9pt,Box 1 sender country
-sh,161.0,16.3,36.0,5.4,"Arial bold 12pt, left","SH digits only (e.g. 2610370010), printed right of the pre-printed ""NL"""
+sh,161.0,16.3,36.0,5.4,"Arial bold 12pt, left","SH: without the pre-printed prefix (Page setup), else the full number 10.5 mm further left (2.7.2)"
 c_name,21.1,40.8,88.0,4.0,Arial bold 10pt,Box 2 consignee company
 c_str,21.1,44.8,88.0,3.8,Arial 9pt,Box 2 consignee street
 c_city,21.1,48.6,88.0,3.8,Arial 9pt,Box 2 consignee postcode - city
@@ -12,7 +12,7 @@ c_cont,21.1,56.1,88.0,3.8,Arial 9pt,Box 2 consignee contact (optional)
 d_city,21.1,67.6,88.0,3.8,Arial 9pt,Box 3 place of delivery: postcode - city
 d_cty,21.1,71.5,88.0,3.8,Arial 9pt,Box 3 place of delivery: country
 t_city,21.1,85.4,50.0,3.8,Arial 9pt,Box 4 place of taking over: sender postcode + city
-t_cty,21.1,89.8,36.0,3.8,Arial 9pt,"Box 4 country: fixed text ""The Netherlands"""
+t_cty,21.1,89.8,36.0,3.8,Arial 9pt,"Box 4 country: sender country, full English name (2.7.2)"
 t_date,59.1,89.8,30.0,3.8,"Arial 9pt, date dd-mm-yyyy",Box 4 date (dd-mm-yyyy)
 docs,21.1,102.8,88.0,4.2,Arial bold 10pt,"Box 5 fixed text ""See details in attached Packing List"""
 carrier,113.6,41.8,76.6,4.2,Arial bold 10pt,Box 16 carrier name

@@ -148,6 +148,10 @@ function require_login(): array
 {
     return ['id' => 1,'login' => 'pl2-test','display_name' => 'PL2 Test','role' => 'admin'];
 }
+function country_print_name(string $country, string $iso = ''): string
+{
+    return strtoupper(trim($country)) === 'NETHERLANDS' ? 'The Netherlands' : trim($country);
+}
 function country_iso(string $country): string
 {
     return strtoupper($country) === 'NETHERLANDS' ? 'NL' : '';

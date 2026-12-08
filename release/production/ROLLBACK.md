@@ -2,6 +2,13 @@
 
 Rollback is never automatic against production data. Every step below is run by a person, after reading it.
 
+## 2.7.2 → 2.7.1
+
+Files only: 2.7.2 has no migration. Use "rollback latest files" on the System update page. Countries saved by 2.7.2
+keep their full English name (2.7.1 prints them as stored, which is the same text); the setting
+`cmr_sh_preprinted_prefix` is ignored by 2.7.1 (it always removes two letters again). If
+`bin/fncontrol-country-check.php --apply` was run, its changes stay; they are listed in History.
+
 ## 2.7.1 → 2.7.0
 
 Files only: 2.7.1 has no migration. Use "rollback latest files" on the System update page. The stored check details

@@ -1944,6 +1944,8 @@ Het databasewachtwoord wordt onzichtbaar ingetypt of gelezen uit FNCONTROL_DB_PA
 'cm_typo' => 'Spelling gecorrigeerd volgens de opgeslagen klant: {fields}.',
 'carrier_rows_skipped' => '{count} regels overgeslagen met een verkeerd aantal kolommen (bestandsregels {lines}).',
 'err_page_setup_invalid' => 'Controleer de CMR-afdrukinstellingen: 1 tot 4 exemplaren, verschuivingen tussen -50 en 50 mm, schaal tussen 0,5 en 2, plaats van uitgifte maximaal 80 tekens.',
+'cmr_sh_preprinted_label' => 'Voorgedrukt SH-voorvoegsel op het formulier',
+'cmr_sh_preprinted_help' => 'Letters die al naast het SH-vak op uw CMR-formulieren staan (bijvoorbeeld NL). Een zendingsnummer dat daarmee begint, wordt zonder die letters afgedrukt; elk ander nummer volledig. Leeg laten om altijd het volledige nummer af te drukken.',
 'cmr_default_goods_label' => 'Standaard goederenomschrijving (vak 9)',
 'cmr_default_goods_help' => 'Gebruikt als Goederen op het nieuwe CMR leeg blijft. Leeg hier = "Computer Parts".',
 'session_expired_login' => 'U bent niet meer aangemeld. Meld u opnieuw aan en herhaal de actie.',

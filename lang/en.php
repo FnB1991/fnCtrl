@@ -1944,6 +1944,8 @@ The database password is typed without echo or read from FNCONTROL_DB_PASS; it i
 'cm_typo' => 'Spelling corrected from the saved customer: {fields}.',
 'carrier_rows_skipped' => 'Skipped {count} rows with the wrong number of columns (file lines {lines}).',
 'err_page_setup_invalid' => 'Check the CMR print settings: copies 1 to 4, offsets between -50 and 50 mm, scale between 0.5 and 2, place of issue up to 80 characters.',
+'cmr_sh_preprinted_label' => 'SH prefix pre-printed on the form',
+'cmr_sh_preprinted_help' => 'Letters already printed beside the SH box of your CMR forms (for example NL). A shipment number that starts with them is printed without them; any other number is printed in full. Leave empty to always print the full number.',
 'cmr_default_goods_label' => 'Default goods description (box 9)',
 'cmr_default_goods_help' => 'Used when the New CMR form leaves Goods empty. Empty here = "Computer Parts".',
 'session_expired_login' => 'You are not signed in any more. Sign in again, then repeat the action.',

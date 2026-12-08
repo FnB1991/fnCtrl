@@ -178,7 +178,7 @@ check('calibration PDF needs admin.page_setup', $r['status'] === 403 && !in_arra
 $r = $get('country-iso', ['country' => 'Netherlands'], []);
 check('country-iso needs customers.view', $r['status'] === 403);
 $r = $get('country-iso', ['country' => 'Netherlands'], ['customers.view']);
-check('country-iso answers the ISO code', json_decode($r['body'], true) === ['iso' => 'NL']);
+check('country-iso answers the ISO code and the full English name', json_decode($r['body'], true) === ['iso' => 'NL', 'name' => 'The Netherlands']);
 $r = $post('keepalive', [], []);
 check('keepalive: POST + CSRF + sign-in, renews the activity time', $r['status'] === 200 && (json_decode($r['body'], true)['ok'] ?? false) === true && isset($r['session']['last_activity']));
 $r = $get('session-status', [], [], 'operator', ['session' => ['last_activity' => time(), 'login_at' => time()]]);

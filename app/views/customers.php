@@ -107,7 +107,7 @@ if ($customerImportPreview && $canEdit):?><section class="card customer-import-p
    <label><?=h(t('company_label'))?><input name="company" value="<?=h($editRow['company'] ?? '')?>" required></label>
    <label><?=h(t('street_label'))?><input name="street" value="<?=h($editRow['street'] ?? '')?>"></label>
    <label><?=h(t('postcode_city_label'))?><input name="postcode_city" value="<?=h($editRow['postcode_city'] ?? '')?>"></label>
-   <label><?=h(t('country_label'))?><input id="customer-country" name="country" value="<?=h($editRow['country'] ?? '')?>" required></label>
+   <label><?=h(t('country_label'))?><input id="customer-country" name="country" data-country-field value="<?=h($editRow['country'] ?? '')?>" required></label>
    <label><?=h(t('iso_code'))?><input id="customer-iso" name="country_iso" maxlength="2" value="<?=h($editRow['country_iso'] ?? '')?>" autocomplete="off"></label><label><?=h(t('vat_number'))?><input name="vat_number" maxlength="20" value="<?=h($editRow['vat_number'] ?? '')?>"></label>
    <label><?=h(t('status'))?><select name="active"><option value="1" <?=(!isset($editRow['active']) || (int)$editRow['active'] === 1) ? 'selected' : ''?>><?=h(t('status_active'))?></option><option value="0" <?=((isset($editRow['active']) && (int)$editRow['active'] === 0) ? 'selected' : '')?>><?=h(t('status_inactive'))?></option></select></label>
   </div>

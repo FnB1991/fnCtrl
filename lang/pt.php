@@ -1944,6 +1944,8 @@ A senha do banco é digitada sem aparecer ou lida de FNCONTROL_DB_PASS; ela nunc
 'cm_typo' => 'Grafia corrigida pelo cliente salvo: {fields}.',
 'carrier_rows_skipped' => '{count} linhas ignoradas por terem o número errado de colunas (linhas do arquivo {lines}).',
 'err_page_setup_invalid' => 'Verifique os ajustes de impressão do CMR: cópias de 1 a 4, deslocamentos entre -50 e 50 mm, escala entre 0,5 e 2, local de emissão com até 80 caracteres.',
+'cmr_sh_preprinted_label' => 'Prefixo do SH pré-impresso no formulário',
+'cmr_sh_preprinted_help' => 'Letras que já vêm impressas ao lado do campo SH dos seus formulários CMR (por exemplo NL). Um número de expedição que começa com elas é impresso sem elas; qualquer outro número sai completo. Deixe vazio para sempre imprimir o número completo.',
 'cmr_default_goods_label' => 'Descrição padrão da mercadoria (campo 9)',
 'cmr_default_goods_help' => 'Usada quando o campo Mercadoria do Novo CMR fica vazio. Vazio aqui = "Computer Parts".',
 'session_expired_login' => 'Você não está mais conectado. Entre novamente e repita a ação.',

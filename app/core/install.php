@@ -378,12 +378,14 @@ function install_run(string $root, array $in, callable $log, bool $demo = false)
     $companyDone = false;
     foreach (array_keys(FN_INSTALL_COMPANY_FIELDS) as $k) {
         if (isset($in[$k])) {
-            save_setting($k, trim((string)$in[$k]));
+            save_setting($k, $k === 'sender_country' && function_exists('country_print_name') ? country_print_name((string)$in[$k]) : trim((string)$in[$k]));
         }
     }
     if (isset($in['sh_prefix'])) {
         save_setting('sh_prefix', (string)$in['sh_prefix']);
     }
+    // 2.7.2: a new installation prints the full SH number (no prefix pre-printed on the form); existing ones keep "NL"
+    save_setting('cmr_sh_preprinted_prefix', '');
     if (trim((string)($in['sender_name'] ?? '')) !== '' && trim((string)($in['place_city'] ?? '')) !== '') {
         $companyDone = true;
     }
@@ -522,12 +524,12 @@ function install_demo_data(int $adminId): void
     }
 
     $customers = [
-        ['Example Retail B.V.', 'Marktplein 12', '1012 AB - Amsterdam', 'Netherlands', 'NL'],
+        ['Example Retail B.V.', 'Marktplein 12', '1012 AB - Amsterdam', 'The Netherlands', 'NL'],
         ['Muster Elektronik GmbH', 'Beispielweg 7', '10115 - Berlin', 'Germany', 'DE'],
         ['Exemple Distribution SAS', '4 Rue de l\'Exemple', '69001 - Lyon', 'France', 'FR'],
         ['Esempio Logistica S.r.l.', 'Via Esempio 21', '20121 - Milano', 'Italy', 'IT'],
         ['Ejemplo Comercial S.L.', 'Calle Ejemplo 8', '28001 - Madrid', 'Spain', 'ES'],
-        ['Voorbeeld Groothandel B.V.', 'Industrieweg 40', '5611 AA - Eindhoven', 'Netherlands', 'NL'],
+        ['Voorbeeld Groothandel B.V.', 'Industrieweg 40', '5611 AA - Eindhoven', 'The Netherlands', 'NL'],
     ];
     $cu = $pdo->prepare('INSERT INTO customers(company,street,postcode_city,country,country_iso) VALUES(?,?,?,?,?)');
     foreach ($customers as $r) {

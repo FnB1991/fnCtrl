@@ -1,5 +1,42 @@
 # Changelog
 
+## 2.7.2
+
+PATCH release. Package: `2.7.1 → 2.7.2`. **No migration, no new permission.** Country names and the SH number on the
+CMR.
+
+Fixed
+- Countries are always the full English name on the CMR and the pallet label: an abbreviation or a name in another
+  language ("NL", "D", "UK", "Holanda", "Duitsland") prints as "The Netherlands", "Germany", "United Kingdom". The
+  Netherlands is always "The Netherlands". This covers boxes 1, 2, 3, 4, 16 and 22, the label address line, the New CMR
+  preview and reprints of older shipments.
+- CMR box 4 (place of taking over) printed a fixed "The Netherlands". It now prints the sender country
+  (Settings › Company).
+- An unknown country name got the ISO code of its first two letters ("Reino Unido" → RE, Réunion; "Verenigd
+  Koninkrijk" → VE, Venezuela). The code now comes from the country table, or stays empty. The big code on the pallet
+  label uses the same lookup.
+- The online customer check wrote "Netherlands" without "The"; it now uses the same table.
+- The CMR always cut the first two letters of the SH number (for forms with "NL" pre-printed), so another prefix was
+  printed wrong ("ANT2612M0042" → "T2612M0042").
+
+New
+- Country table `app/data/countries.php`: the 249 ISO 3166-1 countries plus Kosovo (XK), each with its printed English
+  name and the spellings fnCtrl recognises: ISO alpha-2 and alpha-3 codes, English, Dutch and Portuguese (Brazil and
+  Portugal) names from Unicode CLDR, international vehicle registration signs (D, F, CH, IRL…), EU VAT prefixes (EL,
+  XI) and common forms (UK, USA, UAE, Holland). Matching ignores case, accents, punctuation and a leading article.
+- Country fields (New CMR, Customers, Carriers, Settings, first-access wizard): an abbreviation is replaced by the full
+  English name when the field is left, and on save. Screens still show the country in the user's language.
+- Page setup › **SH prefix pre-printed on the form** (`cmr_sh_preprinted_prefix`, 0–4 letters). A number that starts
+  with exactly that prefix is printed without it, beside the pre-printed letters; any other number is printed in full.
+  Installations from before 2.7.2 behave as "NL" until the setting is saved; new installations start empty (full
+  number).
+- `bin/fncontrol-country-check.php`: read-only report of stored countries that differ from the table; `--apply`
+  corrects customers, carriers and the sender country (History). Printed shipments are listed, never changed.
+
+Tests
+- `tests/v272_country_names_test.php`: table size, no spelling shared by two countries, every printed name printable
+  by the PDF font, abbreviations in three languages, stored-code rules, SH printing and the Page setup validation.
+
 ## 2.7.1
 
 PATCH release. Package: `2.7.0 → 2.7.1`. **No migration, no new permission.** Completes the 2.7.0 update offer: the

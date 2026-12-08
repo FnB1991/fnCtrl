@@ -34,7 +34,8 @@ try {
         }
         save_setting('sender_name', $name);
         foreach (['sender_street' => 190, 'sender_postcode_city' => 190, 'sender_country' => 100] as $k => $max) {
-            save_setting($k, mb_substr(trim((string)($_POST[$k] ?? '')), 0, $max));
+            $value = trim((string)($_POST[$k] ?? ''));
+            save_setting($k, mb_substr($k === 'sender_country' ? country_print_name($value) : $value, 0, $max));
         }
         save_setting('sh_prefix', $prefix);
         add_history(null, 'Settings changed', $before, ['sender_name' => $name, 'sh_prefix' => $prefix], null, 'First-access wizard: sender', 'web');

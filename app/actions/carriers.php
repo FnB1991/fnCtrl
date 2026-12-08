@@ -33,6 +33,8 @@ try {
             foreach (['street' => 150,'postcode_city' => 150,'country' => 80] as $c => $max) {
                 $cols[$c] = mb_substr(trim((string)($_POST[$c] ?? '')), 0, $max);
             }
+            // 2.7.2: a known country or abbreviation is saved as its full English name
+            $cols['country'] = mb_substr(country_print_name($cols['country']), 0, 80);
         }
         if ($id) {
             $q = db()->prepare('SELECT * FROM carriers WHERE id=?');

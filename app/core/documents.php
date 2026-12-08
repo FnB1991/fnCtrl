@@ -23,13 +23,17 @@ function cmr_pdf(string $sh): never
         $pos[$r['field']] = $r;
     }
     $pdf = new MiniPDF(210, 297);
-    $sender = ['s_name' => setting('sender_name', ''),'s_str' => setting('sender_street'),'s_city' => setting('sender_postcode_city', ''),'s_cty' => setting('sender_country', ''),
-      'x_name' => setting('sender_name', ''),'x_str' => setting('sender_street'),'x_city' => setting('sender_postcode_city', ''),'x_cty' => setting('sender_country', '')];
+    // 2.7.2: every country on the CMR is the full English name ("NL" -> "The Netherlands"); box 4 is the sender's country
+    $senderCountry = country_print_name(setting('sender_country', ''));
+    $sender = ['s_name' => setting('sender_name', ''),'s_str' => setting('sender_street'),'s_city' => setting('sender_postcode_city', ''),'s_cty' => $senderCountry,
+      'x_name' => setting('sender_name', ''),'x_str' => setting('sender_street'),'x_city' => setting('sender_postcode_city', ''),'x_cty' => $senderCountry];
+    $consigneeCountry = country_print_name((string)$s['country'], (string)($s['country_iso'] ?? ''));
+    [$shText, $shShift] = cmr_sh_print((string)$s['sh']);
     $data = $sender + [
-      'sh' => preg_replace('/^[A-Z]{2}/', '', $s['sh']),
-      'c_name' => $s['company'],'c_str' => $s['street'],'c_city' => $s['postcode_city'],'c_cty' => $s['country'],
-      'd_city' => $s['postcode_city'],'d_cty' => $s['country'],
-      't_city' => setting('sender_postcode_city', ''),'t_cty' => 'The Netherlands','t_date' => date('d-m-Y', strtotime($s['cmr_date'])),
+      'sh' => $shText,
+      'c_name' => $s['company'],'c_str' => $s['street'],'c_city' => $s['postcode_city'],'c_cty' => $consigneeCountry,
+      'd_city' => $s['postcode_city'],'d_cty' => $consigneeCountry,
+      't_city' => setting('sender_postcode_city', ''),'t_cty' => $senderCountry,'t_date' => date('d-m-Y', strtotime($s['cmr_date'])),
       'docs' => 'See details in attached Packing List','carrier' => trim((string)($s['planned_carrier'] ?? '')),
       // box 16 also carries the carrier's address (looked up by the planned carrier's name)
       ...cmr_carrier_address_fields(trim((string)($s['planned_carrier'] ?? ''))),
@@ -63,7 +67,7 @@ function cmr_pdf(string $sh): never
         if (!array_key_exists($key, $data) || $data[$key] === '') {
             continue;
         }
-        [$x,$y] = cmr_apply_transform($cal, (float)$r['x_mm'], (float)$r['y_mm']);
+        [$x,$y] = cmr_apply_transform($cal, (float)$r['x_mm'] + ($key === 'sh' ? $shShift : 0.0), (float)$r['y_mm']);
         $height = (float)$r['height_mm'];
         $width = (float)$r['width_mm'];
         $font = (string)$r['font'];
@@ -138,7 +142,7 @@ function render_labels_pdf(array $s, array $palletCodes, bool $isSample = false)
                 $companyX = 5;
             }
             label_pdf_text($pdf, $companyX, 7, setting('label_company', setting('sender_name', '')), 11, true);
-            label_pdf_text($pdf, $companyX, 12, setting('label_address', setting('sender_street', '').' · '.setting('sender_postcode_city', '').' · '.setting('sender_country', '')), 8);
+            label_pdf_text($pdf, $companyX, 12, setting('label_address', setting('sender_street', '').' · '.setting('sender_postcode_city', '').' · '.country_print_name(setting('sender_country', ''))), 8);
             label_pdf_text($pdf, 112, 7, 'SH', 8, true);
             label_pdf_text($pdf, 112, 13, (string)$s['sh'], 14, true, 'L', 36);
             $pdf->Line(4, 17, 148, 17);
@@ -155,9 +159,12 @@ function render_labels_pdf(array $s, array $palletCodes, bool $isSample = false)
                 $customerSize -= 0.5;
             }
             label_pdf_text($pdf, 5, 32, $customer, $customerSize, true, 'L', 116);
-            label_pdf_text($pdf, 5, 38, trim((string)($s['postcode_city'] ?? '') . ', ' . (string)($s['country'] ?? '')), 10, false, 'L', 116);
+            // 2.7.2: full English country name on the address line; the big box shows the ISO code resolved from the
+            // country (a code stored from the first letters of a name, like "RE" for "Reino Unido", is not trusted)
+            $labelCountry = country_print_name((string)($s['country'] ?? ''), (string)($s['country_iso'] ?? ''));
+            label_pdf_text($pdf, 5, 38, trim((string)($s['postcode_city'] ?? '') . ', ' . $labelCountry), 10, false, 'L', 116);
             $pdf->Rect(124, 20, 24, 18);
-            $iso = strtoupper((string)($s['country_iso'] ?? ''));
+            $iso = country_resolve((string)($s['country'] ?? ''), (string)($s['country_iso'] ?? '')) ?: strtoupper((string)($s['country_iso'] ?? ''));
             $isoSize = 46;
             $pdf->SetFont('Arial', 'B', $isoSize);
             while ($pdf->GetStringWidth($iso) > 21 && $isoSize > 20) {
@@ -310,7 +317,23 @@ function cmr_carrier_address_fields(string $carrierName): array
     if (!$r) {
         return $out;
     }
-    return ['carrier_str' => trim((string)$r['street']),'carrier_city' => trim((string)$r['postcode_city']),'carrier_cty' => trim((string)$r['country'])];
+    return ['carrier_str' => trim((string)$r['street']),'carrier_city' => trim((string)$r['postcode_city']),'carrier_cty' => function_exists('country_print_name') ? country_print_name((string)$r['country']) : trim((string)$r['country'])];
+}
+/** left shift (mm) of the SH number when it is printed in full, over the place of a pre-printed prefix */
+const CMR_SH_FULL_SHIFT_MM = -10.5;
+/**
+ * the SH number as printed on the CMR, and the x shift in mm. When the form has the SH prefix pre-printed (Page setup,
+ * "SH prefix pre-printed on the form"; installations from before 2.7.2 keep "NL") and the number starts with exactly that
+ * prefix, only the rest is printed beside it. Otherwise the full number is printed, starting where the prefix would be.
+ * @return array{0:string,1:float}
+ */
+function cmr_sh_print(string $sh): array
+{
+    $prefix = strtoupper(trim(setting('cmr_sh_preprinted_prefix', 'NL')));
+    if ($prefix !== '' && str_starts_with($sh, $prefix) && strlen($sh) > strlen($prefix)) {
+        return [substr($sh, strlen($prefix)), 0.0];
+    }
+    return [$sh, CMR_SH_FULL_SHIFT_MM];
 }
 /** @return array<mixed> */
 /**
@@ -333,6 +356,14 @@ function page_setup_cmr_values(array $post): array
             throw new RuntimeException(t('err_page_setup_invalid'));
         }
         $out[$k] = $v;
+    }
+    // 2.7.2: the SH prefix pre-printed on the CMR form (0-4 capital letters; empty = the full number is printed)
+    if (array_key_exists('cmr_sh_preprinted_prefix', $post)) {
+        $pre = strtoupper(trim((string)$post['cmr_sh_preprinted_prefix']));
+        if (!preg_match('/^[A-Z]{0,4}$/', $pre)) {
+            throw new RuntimeException(t('err_page_setup_invalid'));
+        }
+        $out['cmr_sh_preprinted_prefix'] = $pre;
     }
     // CQ-05: the goods text used when the New CMR form leaves it empty (empty here = the built-in default)
     if (array_key_exists('cmr_default_goods', $post)) {
