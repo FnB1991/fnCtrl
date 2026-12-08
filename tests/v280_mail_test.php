@@ -44,6 +44,10 @@ check('MIME: the subject cannot add a header', !preg_match('/^Bcc:/mi', $head) &
 check('MIME: a non-ASCII sender name is encoded', str_contains($head, 'From: =?UTF-8?B?' . base64_encode('Müller Logistics') . '?= <noreply@example.test>'));
 check('MIME: Reply-To, Message-ID and Auto-Submitted are set', str_contains($head, 'Reply-To: <office@example.test>') && str_contains($head, 'Message-ID: <abc@example.test>') && str_contains($head, 'Auto-Submitted: auto-generated'));
 check('MIME: the PDF is attached in base64', str_contains($msg, 'Content-Disposition: attachment; filename="CMR-NL1.pdf"') && str_contains($msg, base64_encode('%PDF-1.4 test')));
+// 2.8.1: CRLF, lone LF and lone CR each become exactly one CRLF (2.8.0 turned CRLF into CR CR LF)
+$plain = mail_build(['to' => ['a@x.test'], 'subject' => 'Test', 'text' => "A\r\n\r\nB\nC\rD\r\n"], 'eol');
+$plainBody = base64_decode(str_replace("\r\n", '', explode("\r\n\r\n", $plain, 2)[1]));
+check('MIME: line endings are normalised to single CRLF', $plainBody === "A\r\n\r\nB\r\nC\r\nD\r\n");
 
 /** runs one delivery against the fake server; returns [error or '', what the server received] */
 function fake_smtp_send(string $mode, array $mail): array

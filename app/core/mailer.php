@@ -140,7 +140,9 @@ function mail_build(array $m, string $messageId): string
     if (mail_valid_address($reply)) {
         $h[] = 'Reply-To: <' . $reply . '>';
     }
-    $text = chunk_split(base64_encode(str_replace(["\r\n", "\r", "\n"], "\r\n", $m['text'])), 76, "\r\n");
+    // one pass: every CRLF, lone CR or lone LF becomes exactly one CRLF (str_replace with a list ran the pairs one after
+    // another and turned each CRLF into CR CR LF, which some spam filters score as a malformed message)
+    $text = chunk_split(base64_encode((string)preg_replace('/\r\n|\r|\n/', "\r\n", $m['text'])), 76, "\r\n");
     if (empty($m['attachments'])) {
         $h[] = 'Content-Type: text/plain; charset=UTF-8';
         $h[] = 'Content-Transfer-Encoding: base64';

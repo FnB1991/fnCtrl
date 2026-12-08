@@ -33,7 +33,8 @@
 | 2.6.0 → 2.7.0 | Yes | MINOR, direct, no migration, no new permission (updates offered by the licence server: offer shown on System update, authenticated download, same validation as an upload). |
 | 2.7.0 → 2.7.1 | Yes | PATCH, direct, no migration, no new permission (Licence page shows whether updates are included; System update says why nothing is offered). |
 | 2.7.1 → 2.7.2 | Yes | PATCH, direct, no migration, no new permission (country names in full English from one table, CMR box 4 from the sender country, full SH unless pre-printed). |
-| 2.7.2 → 2.8.0 | Yes | MINOR, direct, one additive migration (`030_email_and_api.sql`: `users.email`, `customers.email`, tables `password_links`, `api_tokens`, `api_requests`, `api_inbound`, `webhook_deliveries`, permission `shipments.email` denied for non-admin roles); one new permission. E-mail (SMTP) and the integration API, both off until switched on. Current `UPGRADE.md` |
+| 2.7.2 → 2.8.0 | Yes | MINOR, direct, one additive migration (`030_email_and_api.sql`: `users.email`, `customers.email`, tables `password_links`, `api_tokens`, `api_requests`, `api_inbound`, `webhook_deliveries`, permission `shipments.email` denied for non-admin roles); one new permission. E-mail (SMTP) and the integration API, both off until switched on. |
+| 2.8.0 → 2.8.1 | Yes | PATCH, direct, no migration, no new permission (e-mail line endings CRLF instead of CR CR LF). Current `UPGRADE.md` |
 | 2.3.0 → 2.4.1 | Yes | One package that also carries 2.4.0, for an installation that did not apply 2.4.0; same notes as 2.4.0 |
 | Skipping two or more MINOR versions in one package | Not built or tested | The update engine's `requires` check (exact-string match, see `VERSIONING_POLICY.md` §5) refuses this by construction; always apply the latest package for each intermediate version |
 
@@ -95,6 +96,8 @@ flag (fnAdmin 1.5.4 and later); without it the Licence page shows no Updates row
 | 2.7.0 | None | No schema change, no new permission rows. The licence check writes the setting `update_offer` (empty when nothing is offered). Still 30 migrations |
 | 2.7.1 | None | No schema change. The stored check details (`license_online_info`) may now hold `updates`. Still 30 migrations |
 | 2.7.2 | None | No schema change, no new permission rows. New optional setting `cmr_sh_preprinted_prefix` (missing = "NL", the old behaviour; new installations write ""). Still 30 migrations |
+| 2.8.0 | `030_email_and_api.sql` | Additive: `users.email`, `customers.email`, tables `password_links`, `api_tokens`, `api_requests`, `api_inbound`, `webhook_deliveries`, permission `shipments.email`. 31 migrations |
+| 2.8.1 | None | No schema change, no new permission rows. Still 31 migrations |
 
 **Process note (added 2026-11-25):** the line above was wrong for several commits because a later change added a
 migration to an already-labelled "1.8.0" branch without this file being revisited. Before any release is tagged
