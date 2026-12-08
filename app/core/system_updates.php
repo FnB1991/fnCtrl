@@ -101,9 +101,10 @@ function update_signing_enabled(): bool
         return true;
     }
 }
-function update_verify_signature(string $manifestRaw, string|false $signature): void
+/** @param list<non-empty-string>|null $keys raw public keys; null = the fixed update keys (tests pass the contract test keys) */
+function update_verify_signature(string $manifestRaw, string|false $signature, ?array $keys = null): void
 {
-    $keys = update_signing_public_keys();
+    $keys = $keys ?? update_signing_public_keys();
     if ($keys === []) {
         return;
     }

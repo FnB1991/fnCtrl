@@ -1,0 +1,32 @@
+{
+    "format": "fnctrl-install-answers",
+    "v": 1,
+    "lang": "nl",
+    "timezone": "Europe/Amsterdam",
+    "admin": {
+        "login": "admin",
+        "name": "Jan de Vries",
+        "password": "Test-Client-Pass-2026",
+        "must_change_password": false
+    },
+    "admin_2fa_required": true,
+    "install_id": "FNC-7K2P-9XQM-4TDA-H3WN",
+    "company": {
+        "sender_name": "Client B.V.",
+        "sender_street": "Havenweg 1",
+        "sender_postcode_city": "3011 AA Rotterdam",
+        "sender_country": "The Netherlands",
+        "sh_prefix": "CC",
+        "place_city": "Rotterdam"
+    },
+    "license_text": "",
+    "demo": false,
+    "db": {
+        "host": "127.0.0.1",
+        "port": 3306,
+        "name": "fnc_cmr_client_company",
+        "user": "fnc_cmr_client_company",
+        "pass": "Db-Pass-Test-Contract-1"
+    },
+    "base_url": "https://cmr.client-company.com"
+}

@@ -34,6 +34,23 @@ try {
         $_SESSION['update_plan'] = ['zip' => $dest,'manifest' => $plan['manifest'],'create' => $plan['create'],'replace' => $plan['replace'],'delete' => $plan['delete']];
         flash('ok', t('package_validated'));
         redirect(app_url('system-update'));
+    } elseif ($action === 'download_offer') {
+        // 2.7.0: the package fnAdmin offered with the licence check; same validation and confirmation as an upload
+        $offer = update_online_offer();
+        if ($offer === null) {
+            throw new RuntimeException(t('update_online_err_none'));
+        }
+        $dest = update_online_download($offer);
+        try {
+            $plan = update_make_plan($dest);
+        } catch (Throwable $validationError) {
+            update_remove_incoming($dest);
+            throw $validationError;
+        }
+        $plan['manifest']['notes'] = $offer['notes'];
+        $_SESSION['update_plan'] = ['zip' => $dest,'manifest' => $plan['manifest'],'create' => $plan['create'],'replace' => $plan['replace'],'delete' => $plan['delete']];
+        flash('ok', t('update_online_downloaded'));
+        redirect(app_url('system-update'));
     } elseif ($action === 'apply') {
         if (!$plan || !is_file($plan['zip'])) {
             throw new RuntimeException(t('err_upload_validate_first'));

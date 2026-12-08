@@ -24,12 +24,13 @@
 | 2.1.3 → 2.2.0 | Yes | MINOR, direct, one additive migration (`027_shipment_planned_transport.sql`): optional planned transport details and the automatic CMR date. Production (2.1.1) goes to 2.1.3 first. |
 | 2.2.0 → 2.2.1 | Yes | PATCH, direct, CSS only, no new migration (Outbound batch-select column alignment). |
 | 2.2.1 → 2.2.2 | Yes | PATCH, direct, one additive migration (`028_assign_responsible_permissions.sql`): CMR correction by diff without a reason, two opt-in assign-responsible permissions, Outbound layout fixes. |
-| 2.2.2 → 2.2.3 | Yes | PATCH, direct, code only, no new migration, no new permission (2.2.2 audit fixes: bugs 1–7, D1/D2/D6, security phase 1). Current `UPGRADE.md` |
+| 2.2.2 → 2.2.3 | Yes | PATCH, direct, code only, no new migration, no new permission (2.2.2 audit fixes: bugs 1–7, D1/D2/D6, security phase 1). |
 | 2.2.3 → 2.3.0 | Yes | MINOR, direct, one migration (`029_security_hardening.sql`: two `users` columns, `client_ip_header` kept for existing installs, `loading.manual_entry` copied from `loading.confirm`, orphan `admin.label_test` rows removed); one new permission. |
 | 2.3.0 → 2.4.0 | Yes | MINOR, direct, no new migration, no new permission (2.3.0 review fixes, error summary sent with the licence check, installer `--answers`/`--json`, dead-code removal; four files deleted). |
 | 2.4.0 → 2.4.1 | Yes | PATCH, direct, no migration (row menu clipped, activate/deactivate state, short tables on tablets) |
 | 2.4.1 → 2.5.0 | Yes | MINOR, direct, no migration (New CMR customer check, letter case, background online check, bulk standardize). |
-| 2.5.0 → 2.6.0 | Yes | MINOR, direct, no migration, no new permission (engineering remediation: central CSRF, schema-scoped named locks with a 24-hour legacy window, route table, default goods setting). Current `UPGRADE.md` |
+| 2.5.0 → 2.6.0 | Yes | MINOR, direct, no migration, no new permission (engineering remediation: central CSRF, schema-scoped named locks with a 24-hour legacy window, route table, default goods setting). Applied to production 2026-12-08 |
+| 2.6.0 → 2.7.0 | Yes | MINOR, direct, no migration, no new permission (updates offered by the licence server: offer shown on System update, authenticated download, same validation as an upload). Current `UPGRADE.md` |
 | 2.3.0 → 2.4.1 | Yes | One package that also carries 2.4.0, for an installation that did not apply 2.4.0; same notes as 2.4.0 |
 | Skipping two or more MINOR versions in one package | Not built or tested | The update engine's `requires` check (exact-string match, see `VERSIONING_POLICY.md` §5) refuses this by construction; always apply the latest package for each intermediate version |
 
@@ -37,18 +38,16 @@
 
 | Version range | PHP | Database | Required PHP extensions |
 |---|---|---|---|
-| 1.6.0 – 2.4.0 | 8.3+ (CI also on 8.5, the production version) | MariaDB 11.8 (production) | `pdo_mysql`, `sodium`, `mbstring`, `gd`, `zlib`, `json`, `posix`, `zip`, `fileinfo` — enforced by `FN_INSTALL_EXTENSIONS` in `app/core/install.php` and by the update engine's extension preflight. Unchanged through 2.0.0, 2.1.0, 2.1.1, 2.1.2, 2.1.3 and 2.2.0 — none of those releases added a dependency on a PHP extension not already in this list. |
+| 1.6.0 – 2.7.0 | 8.3+ (CI on 8.3 and 8.5; production runs 8.5) | MariaDB 11.8 (production; CI integration test on 11.8) | `pdo_mysql`, `sodium`, `mbstring`, `gd`, `zlib`, `json`, `posix`, `zip`, `fileinfo` — enforced by `FN_INSTALL_EXTENSIONS` in `app/core/install.php` and by the update engine's extension preflight. Unchanged through 2.0.0, 2.1.0, 2.1.1, 2.1.2, 2.1.3 and 2.2.0 — none of those releases added a dependency on a PHP extension not already in this list. |
 
-**Branch status, as of this revision (2026-12-01):** `origin/main` carries 2.0.0 through 2.1.3 (PR #6, PR #8); 2.2.0 (PR #9) is merged; 2.2.1 (PR #10) is merged; 2.2.2 is on its own branch until it is merged. **2.1.1
-is the version currently running in production** (from project records, not verified on the server); 2.1.2 was
-merged but never applied there. The 2.1.3 packages are built unsigned and must be signed with the supplier key
-before use. Tags for 2.0.0–2.1.3 have not been created yet (`VERSIONING_POLICY.md` §9).
+**Branch status, as of this revision (2026-12-08):** `origin/main` carries everything up to 2.6.0 (PR #26, merge
+`e459925`). **2.6.0 is the version running in production** (applied 2026-12-08 with the 2.5.0 → 2.6.0 package, from
+project records). 2.7.0 is on its own branch until it is merged; its packages are built unsigned and must be signed
+in fnAdmin before use. Tags from v2.0.0 on have not been created yet (`VERSIONING_POLICY.md` §9).
 
-**Test-environment limitation, confirmed in this audit (re-checked 2026-11-29, still true at 2.1.2):** the
-automated test suite (`php bin/run-tests.php`, both locally and in GitHub Actions CI) runs **entirely against
-SQLite**, never against MariaDB. No release through 2.1.1 has had its MariaDB compatibility verified by an
-automated test. See the "MariaDB validation" status in the release's own PR review for whether a manual check was
-performed before that release shipped.
+**Test environment:** until 2.5.0 the automated suite ran only against SQLite. Since 2.6.0, CI also runs the
+MariaDB 11.8 integration test (`tests/mariadb_integration_test.php`, `docs/TESTING.md`); releases before 2.6.0 were
+validated on MariaDB only by hand, as noted in each release's PR.
 
 ## Update-engine protocol compatibility
 
@@ -60,9 +59,12 @@ this repository** and confirm with the supplier first.
 ## Licence-protocol compatibility
 
 The licence-check protocol and the trusted key set (`product_update_public_keys()` in `app/core/product.php`)
-have not changed in any release covered by this document (1.6.0 through 2.2.0). The FNCTRL Analytics
-module (1.9.0) is gated through the existing `license_perm_allowed()` check, not a new protocol. No compatibility
-action is needed for this range. This section exists so a future change has somewhere to record what it affects.
+have not changed in any release covered by this document (1.6.0 through 2.7.0). The FNCTRL Analytics
+module (1.9.0) is gated through the existing `license_perm_allowed()` check, not a new protocol. 2.4.0 adds an
+optional `errors` summary to the check request (ignored by fnAdmin before 1.5.1). 2.7.0 reads the `update` offer that
+fnAdmin 1.5 and later already put in the signed status answer, and downloads offered packages from
+`/api/update-download.php`; with an older fnAdmin there is simply no offer. The formats are pinned by
+`tests/contract/` (identical copies in fnAdmin and the fnCtrl Installer).
 
 ## Database migration compatibility
 
@@ -86,6 +88,7 @@ action is needed for this range. This section exists so a future change has some
 | 2.4.1 | None | No schema change |
 | 2.5.0 | None | No schema change, no new permission rows. Online check results are cached as files in `storage/verification/cache/` (no table). Still 30 migrations |
 | 2.6.0 | None | No schema change, no new permission rows, no new settings row (the optional `cmr_default_goods` is written only when an administrator sets it). Still 30 migrations |
+| 2.7.0 | None | No schema change, no new permission rows. The licence check writes the setting `update_offer` (empty when nothing is offered). Still 30 migrations |
 
 **Process note (added 2026-11-25):** the line above was wrong for several commits because a later change added a
 migration to an already-labelled "1.8.0" branch without this file being revisited. Before any release is tagged

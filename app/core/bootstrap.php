@@ -116,6 +116,7 @@ require_once __DIR__.'/scanning.php';
 require_once __DIR__.'/reports.php';
 require_once __DIR__.'/migrations.php';
 require_once __DIR__.'/system_updates.php';
+require_once __DIR__.'/update_online.php';
 
 $T = require dirname(__DIR__, 2) . '/lang/' . current_lang() . '.php';
 if (session_status() === PHP_SESSION_ACTIVE && !empty($_SESSION['uid'])) {

@@ -17,6 +17,17 @@ if ($error !== '') {
 } if (str_contains($version, '-test')) {
     echo '<div class="alert warn">'.h(t('test_package_warning')).'</div>';
 }
+// 2.7.0: update offered by the supplier's licence server for exactly this version
+$offer = update_online_offer();
+if ($offer !== null && !$plan) {
+    echo '<section class="card update-offer-card"><h2>'.h(t('update_online_title')).': '.h($version).' → '.h($offer['version']).'</h2><p>'.h(t('update_online_intro', ['version' => $offer['version'], 'current' => $version])).'</p>';
+    if ($offer['notes'] !== '') {
+        echo '<details><summary>'.h(t('update_online_notes')).'</summary><p class="update-offer-notes">'.nl2br(h($offer['notes']), false).'</p></details>';
+    }
+    echo '<form method="post">'.csrf_field().'<input type="hidden" name="action" value="download_offer"><button class="btn-primary">'.h(t('update_online_download')).'</button></form></section>';
+} elseif (setting('license_text', '') !== '' && !$plan) {
+    echo '<p class="muted update-offer-none">'.h(t('update_online_none')).'</p>';
+}
 $phpUploadLimit = min(ini_bytes('upload_max_filesize'), ini_bytes('post_max_size'));
 $phpUploadLimitLabel = number_format($phpUploadLimit / 1048576, 0).' MB';
 echo '<section class="card"><h2>'.h(t('upload_update')).'</h2><p>'.h(t('system_update_intro')).' '.h(t('zip_maximum')).': '.h($phpUploadLimitLabel).' ('.h(t('php_upload_limit')).').</p><p class="muted update-signing-status">'.h(t(update_signing_enabled() ? 'update_signing_on' : 'update_signing_off')).'</p><form method="post" enctype="multipart/form-data">'.csrf_field().'<input type="hidden" name="action" value="upload"><label>'.h(t('update_zip')).'<input type="file" name="update_zip" accept=".zip,application/zip" required></label><button class="btn-secondary">'.h(t('validate_package')).'</button></form></section>';

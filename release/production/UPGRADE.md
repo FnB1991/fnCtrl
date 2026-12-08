@@ -1,5 +1,23 @@
-# fnCtrl — upgrade an existing installation to 2.6.0
+# fnCtrl — upgrade an existing installation to 2.7.0
 
+**2.7.0** is a MINOR release on top of 2.6.0: updates offered by the supplier's licence server appear on System
+update and can be downloaded and checked there. PHP and language files plus one new file
+(`app/core/update_online.php`). **No migration, no new permission.** Package `fnctrl-update-2.6.0-to-2.7.0`; it
+requires exactly **2.6.0**.
+
+Before installing:
+- Maintenance mode is required (the built-in updater turns it on), as for every release; see 2.6.0 below for the
+  OPcache note after a manual copy.
+- Nothing to configure. The first licence check after the update (cron, every minute) stores the offer, if fnAdmin
+  has one for 2.7.0. The download goes to `licence.fnsolutions.online` over HTTPS, the same host as the licence check,
+  so a firewall that allows the check allows the download.
+- An offered package is never applied by itself: an administrator presses **Download and check**, reviews the plan
+  and confirms with the password, exactly as for an uploaded package. Uploading by hand keeps working.
+
+After installing: System update shows "No update is offered for this version" until the supplier signs a newer
+package for 2.7.0.
+
+## 2.6.0
 **2.6.0** is a MINOR release on top of 2.5.0: engineering remediation from the 2026-12-07 audit (central CSRF check,
 database-scoped named locks, route table, fewer queries per request, History date filter in local days, carriers
 CSV import that skips bad rows) and one new optional Page setup field, "Default goods description". PHP, JavaScript,

@@ -1,0 +1,21 @@
+{
+    "app": "fnControl",
+    "format": 2,
+    "version": "2.7.0",
+    "requires": "2.6.0",
+    "base": {
+        "app/core/product.php": "cba06b5736faf67e54b07b561eae94395e774c517a7d910a54369e1263ccfbd4"
+    },
+    "files": [
+        {
+            "path": "VERSION",
+            "sha256": "362148d7721ad4a1bb64981ff8d604ef7f4d22267ea8845042f54f90940f24fd"
+        },
+        {
+            "path": "app/core/product.php",
+            "sha256": "11507a0e2f5e69d5dfa40a62a1bd7b6ee57e6bcd85c67c9b8431b36fff21c437"
+        }
+    ],
+    "delete": [],
+    "migrations": []
+}

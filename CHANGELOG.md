@@ -1,5 +1,35 @@
 # Changelog
 
+## 2.7.0
+
+MINOR release. Package: `2.6.0 → 2.7.0`. **No migration, no new permission.** New feature (updates offered by the
+licence server), so MINOR (`docs/VERSIONING_POLICY.md` §2 question 1). The update package format, its signing and the
+licence protocol are unchanged: the offer was already part of fnAdmin's signed status answer (fnAdmin 1.5), fnCtrl
+only reads it now.
+
+New
+- System update: when the supplier's fnAdmin offers a signed package for exactly the running version, the page shows
+  "Update available: 2.7.0 → x.y.z" with the release notes and **Download and check**. The package is downloaded from
+  `https://licence.fnsolutions.online/api/update-download.php` (fixed in `app/core/product.php`) with the same proof as
+  the licence check (licence number + installation hash), must match the offered SHA-256, and then goes through exactly
+  the same checks as an uploaded package (update keys, manifest, base files). It is applied only after the admin's
+  password and confirmation, as before. Uploading a package by hand still works.
+- The offer is kept in the setting `update_offer` by the licence check and is cleared when fnAdmin no longer offers
+  one. An offer for another version, or from an answer that is not "active", is ignored. fnAdmin's "includes updates"
+  switch now decides whether an installation is offered and may download updates.
+- `app/core/update_online.php`: offer, download (64 MB limit, HTTPS, no redirects, existing files never overwritten)
+  and error messages (no connection, not entitled, not found, busy, checksum mismatch).
+
+Tests
+- `tests/v270_contract_test.php` and `tests/contract/`: fixtures produced by fnAdmin (licence, signed status answer
+  with an update offer, signed manifest; public test-only keys) and by the fnCtrl Installer (answers file, `--json`
+  result), verified with fnCtrl's own code. fnAdmin and the Installer keep identical copies and test that they still
+  produce them, so a format change on any side fails a test.
+
+Docs
+- `docs/RELEASE_COMPATIBILITY.md`: environment table and branch status brought up to date (2.7.0, PHP 8.3+ with 8.5
+  in production, MariaDB 11.8).
+
 ## 2.6.0
 
 MINOR release. Package: `2.5.0 → 2.6.0`. **No migration, no new permission.** Engineering remediation from the

@@ -563,6 +563,11 @@ function update_signing_enabled(): bool
 {
     return false;
 }
+/** @return array<string,mixed>|null 2.7.0: update offered by the licence check (none in these cases) */
+function update_online_offer(): ?array
+{
+    return $GLOBALS['admin_update_offer'] ?? null;
+}
 function fn_request_path_is_front_controller(string $uri, string $script): bool
 {
     return true;
@@ -919,6 +924,11 @@ function run_case(string $case): void
                 require $pageFile;
             }
                 break;
+            case 'system_update_view_offer':$GLOBALS['admin_update_offer'] = ['version' => '9.9.0','requires' => '2.7.0','sha256' => str_repeat('a', 64),'notes' => "Line <b>1</b>\nLine 2",'signed_update_id' => 4];
+                foreach (fn_page_files('system-update', (string)$_SERVER['REQUEST_METHOD']) as $pageFile) {
+                    require $pageFile;
+                }
+                break;
             case 'maintenance_enable':$_SERVER['REQUEST_METHOD'] = 'POST';
                 $_POST = ['action' => 'manual_maintenance_toggle','password' => 'Admin12345','maintenance_message' => 'Warehouse maintenance'];
                 try {
@@ -979,7 +989,7 @@ function run_case(string $case): void
     }
     $out = ob_get_clean();
     $renderDir = sys_get_temp_dir().'/fncontrol_111_render';
-    if (in_array($case, ['users_view','users_view_operator','users_view_attempts','matrix_view','user_dialog_create','user_dialog_edit','user_dialog_delete','database_view','database_view_pending','system_update_view','login_maintenance'], true)) {
+    if (in_array($case, ['users_view','users_view_operator','users_view_attempts','matrix_view','user_dialog_create','user_dialog_edit','user_dialog_delete','database_view','database_view_pending','system_update_view','system_update_view_offer','login_maintenance'], true)) {
         if (!is_dir($renderDir)) {
             mkdir($renderDir, 0750, true);
         }file_put_contents($renderDir.'/'.$case.'.html', $out);
@@ -1089,6 +1099,8 @@ function run_case(string $case): void
             break;
         case 'database_migrate':$assert(in_array('014_user_sessions_maintenance.sql', $db->applied, true), 'migration action executed');
             break;
+        case 'system_update_view_offer':$assert(src_has($out, 'update-offer-card') && src_has($out, '→ 9.9.0') && src_has($out, 'name="action" value="download_offer"') && src_has($out, 'Line &lt;b&gt;1&lt;/b&gt;<br>') && !src_has($out, 'Line <b>1'), 'offered update shown with escaped notes and the download form');
+            break;
         case 'system_update_view':$assert(src_has($out, 'manual-maintenance-card') && src_has($out, 'Disabled'), 'maintenance card rendered');
             break;
         case 'maintenance_enable':$assert(setting('maintenance_mode') === '1' && setting('maintenance_session_version') === '2' && is_file(update_storage('maintenance.flag')), 'maintenance enabled, epoch incremented and shared flag created; settings='.json_encode($GLOBALS['admin_settings']).'; flash='.json_encode($GLOBALS['admin_flash']));
@@ -1111,7 +1123,7 @@ function run_case(string $case): void
 }
 
 if ($case === 'all') {
-    $cases = ['users_view','protected_user_list_ui','users_view_operator','users_view_attempts','matrix_view','user_dialog_create','user_dialog_edit','user_dialog_delete','user_dialog_admin_denied','edit_self_role_denied','edit_admin_as_operator_denied','self_permissions_denied','nonadmin_admin_permission_exception','custom_role_assignment','edit_user','protected_user_edit_post','protected_user_permissions_post','protected_user_restore_permissions_post','protected_user_temp_password_post','protected_user_delete_post','protected_user_dialog_direct','save_user_permissions','restore_user_permissions','temporary_password','delete_user','delete_self','last_admin','save_matrix','save_matrix_admin_perm_denied','operator_create_role_denied','operator_rename_role_denied','operator_delete_role_denied','create_role','create_role_long_name','rename_role','delete_role_used','delete_role_unused','database_view','database_view_pending','database_backup','database_migrate','system_update_view','maintenance_enable','maintenance_disable','index_user_dialog_route','history_view_user_deleted','login_maintenance','login_admin_form','login_admin_post'];
+    $cases = ['users_view','protected_user_list_ui','users_view_operator','users_view_attempts','matrix_view','user_dialog_create','user_dialog_edit','user_dialog_delete','user_dialog_admin_denied','edit_self_role_denied','edit_admin_as_operator_denied','self_permissions_denied','nonadmin_admin_permission_exception','custom_role_assignment','edit_user','protected_user_edit_post','protected_user_permissions_post','protected_user_restore_permissions_post','protected_user_temp_password_post','protected_user_delete_post','protected_user_dialog_direct','save_user_permissions','restore_user_permissions','temporary_password','delete_user','delete_self','last_admin','save_matrix','save_matrix_admin_perm_denied','operator_create_role_denied','operator_rename_role_denied','operator_delete_role_denied','create_role','create_role_long_name','rename_role','delete_role_used','delete_role_unused','database_view','database_view_pending','database_backup','database_migrate','system_update_view','system_update_view_offer','maintenance_enable','maintenance_disable','index_user_dialog_route','history_view_user_deleted','login_maintenance','login_admin_form','login_admin_post'];
     $fails = [];
     foreach ($cases as $c) {
         $cmd = escapeshellarg(PHP_BINARY).' '.escapeshellarg(__FILE__).' '.escapeshellarg($c);

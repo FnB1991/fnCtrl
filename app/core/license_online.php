@@ -14,6 +14,8 @@ require_once __DIR__ . '/error_report.php';
  * - a newer licence replaced ours  -> the answer carries it and it is installed automatically.
  * - the request also carries the error summary (error_report.php): total since installation, time and scrubbed
  *   description of the last one, so fnAdmin can show a notice when an installation starts failing.
+ * - 2.7.0: a signed update offered for this version is kept in the setting update_offer and shown on System update,
+ *   where an admin downloads it (update_online.php); the package is checked like an uploaded one before anything changes.
  * - no valid contact for 3 days -> warning for admins; for 7 days -> blocked until fnAdmin answers again.
  */
 
@@ -80,7 +82,31 @@ function license_online_verify(string $body, array $keys, string $lic, string $i
         return $fail('format');
     }
     return ['ok' => true, 'error' => '', 'data' => ['status' => $p['status'], 'current' => is_string($p['current'] ?? null) ? $p['current'] : null, 'license' => $licText, 'at' => $p['at'],
-        'info' => is_array($p['info'] ?? null) ? license_online_clean_info($p['info']) : null]];
+        'info' => is_array($p['info'] ?? null) ? license_online_clean_info($p['info']) : null,
+        'update' => ($p['status'] === 'active' && is_array($p['update'] ?? null)) ? license_online_clean_update($p['update']) : null]];
+}
+
+/**
+ * 2.7.0: signed update offered by fnAdmin with the status answer ({version, requires, sha256, notes, signed_update_id}).
+ * Only a well-formed offer for a newer version is kept; anything else is ignored (null), never refused, so a bad
+ * offer cannot cost the installation its licence answer. Pure function.
+ * @param array<mixed> $u
+ * @return array{version:string,requires:string,sha256:string,notes:string,signed_update_id:int}|null
+ */
+function license_online_clean_update(array $u): ?array
+{
+    $re = '/^\d+\.\d+\.\d+(?:-[A-Za-z0-9.-]+)?$/';
+    $version = $u['version'] ?? null;
+    $requires = $u['requires'] ?? null;
+    $sha = $u['sha256'] ?? null;
+    $id = $u['signed_update_id'] ?? null;
+    $notes = $u['notes'] ?? '';
+    if (!is_string($version) || !preg_match($re, $version) || !is_string($requires) || !preg_match($re, $requires) || version_compare($version, $requires, '<=')
+        || !is_string($sha) || !preg_match('/^[a-f0-9]{64}$/', $sha) || !is_int($id) || $id <= 0 || !is_string($notes)) {
+        return null;
+    }
+    $notes = mb_substr(trim((string)preg_replace('/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]+/u', '', $notes)), 0, 4000);
+    return ['version' => $version, 'requires' => $requires, 'sha256' => $sha, 'notes' => $notes, 'signed_update_id' => $id];
 }
 
 /**
@@ -250,6 +276,9 @@ function license_online_check(bool $force = false, ?string $url = null): string
         $d = $v['data'];
         save_setting('license_online_ok_at', (string)time());
         save_setting('license_online_error', '');
+        // 2.7.0: the update fnAdmin offers for exactly this version (shown on System update); cleared when none is offered
+        $offer = $d['update'];
+        save_setting('update_offer', is_array($offer) && $offer['requires'] === product_version() ? (string)json_encode($offer, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) : '');
         if (is_array($d['info'])) {
             save_setting('license_online_info', (string)json_encode($d['info'], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
         }
