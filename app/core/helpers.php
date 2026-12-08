@@ -366,68 +366,127 @@ function require_post(): void
         exit(isset($GLOBALS['T']) ? t('err_method_not_allowed') : 'Method not allowed');
     }
 }
-/** @return array<mixed> */
+/**
+ * the country table (app/data/countries.php): ISO 3166-1 alpha-2 => [printed English name, accepted spellings].
+ * @return array<string,array{0:string,1:list<string>}>
+ */
+function country_table(): array
+{
+    static $table = null;
+    if ($table === null) {
+        $table = require dirname(__DIR__) . '/data/countries.php';
+    }
+    return $table;
+}
+/**
+ * the matching key of a typed country: lower case, accents removed, punctuation folded to single spaces and a leading
+ * article dropped ("The Netherlands", "the netherlands", "Netherlands." and "o Brasil" all match one key).
+ */
+function country_key(string $country): string
+{
+    $s = trim(str_replace(["\u{2019}", '`'], "'", $country));
+    if ($s === '') {
+        return '';
+    }
+    if (class_exists('Normalizer')) {
+        $n = Normalizer::normalize($s, Normalizer::FORM_KD);
+        $s = is_string($n) ? (string)preg_replace('/\p{Mn}+/u', '', $n) : $s;
+    } else {
+        $t = @iconv('UTF-8', 'ASCII//TRANSLIT//IGNORE', $s);
+        $s = is_string($t) ? $t : $s;
+    }
+    $s = mb_strtolower($s, 'UTF-8');
+    $s = trim((string)preg_replace('/[^a-z0-9]+/', ' ', $s));
+    return (string)preg_replace('/^(the|de|het|o|a|os|as) /', '', $s);
+}
+/**
+ * every accepted spelling (key) => ISO code: codes, English/Dutch/Portuguese names and common abbreviations.
+ * @return array<string,string>
+ */
 function country_iso_map(): array
 {
-    static $map = [
-        'netherlands' => 'NL','the netherlands' => 'NL','nederland' => 'NL','países baixos' => 'NL','holanda' => 'NL',
-        'sweden' => 'SE','sverige' => 'SE','suécia' => 'SE','suecia' => 'SE',
-        'germany' => 'DE','deutschland' => 'DE','alemanha' => 'DE','belgium' => 'BE','belgië' => 'BE','belgique' => 'BE','bélgica' => 'BE',
-        'france' => 'FR','frança' => 'FR','portugal' => 'PT','spain' => 'ES','españa' => 'ES','espanha' => 'ES','italy' => 'IT','italia' => 'IT','itália' => 'IT',
-        'united kingdom' => 'GB','uk' => 'GB','ireland' => 'IE','poland' => 'PL','polska' => 'PL','czech republic' => 'CZ','slovakia' => 'SK',
-        'denmark' => 'DK','finland' => 'FI','norway' => 'NO','austria' => 'AT','switzerland' => 'CH','hungary' => 'HU','romania' => 'RO','bulgaria' => 'BG',
-        'greece' => 'GR','croatia' => 'HR','slovenia' => 'SI','estonia' => 'EE','latvia' => 'LV','lithuania' => 'LT','albania' => 'AL','armenia' => 'AM',
-        'belarus' => 'BY','bosnia and herzegovina' => 'BA','canada' => 'CA','china' => 'CN','cyprus' => 'CY','georgia' => 'GE','hong kong' => 'HK',
-        'iceland' => 'IS','japan' => 'JP','kazakhstan' => 'KZ','kyrgyzstan' => 'KG','macedonia' => 'MK','north macedonia' => 'MK','malta' => 'MT',
-        'moldova' => 'MD','morocco' => 'MA','russia' => 'RU','serbia' => 'RS','taiwan' => 'TW','tunisia' => 'TN','turkey' => 'TR','ukraine' => 'UA',
-        'united arab emirates' => 'AE','united states' => 'US'
-    ];
+    static $map = null;
+    if ($map === null) {
+        $map = [];
+        foreach (country_table() as $iso => [$name, $aliases]) {
+            foreach (array_merge([$iso, $name], $aliases) as $spelling) {
+                $key = country_key($spelling);
+                if ($key !== '' && !isset($map[$key])) {
+                    $map[$key] = $iso;
+                }
+            }
+        }
+    }
     return $map;
 }
+/**
+ * the ISO 3166-1 alpha-2 code of a country as typed ("NL", "Holanda", "Duitsland", "D", "UK" ...), or '' when the
+ * country is not known. Never guesses a code from the first letters.
+ */
 function country_iso(string $country): string
 {
-    $map = country_iso_map();
-    return $map[mb_strtolower(trim($country))] ?? strtoupper(substr(preg_text('/[^A-Za-z]/', '', $country), 0, 2));
+    return country_iso_map()[country_key($country)] ?? '';
+}
+/**
+ * the ISO code of a party's country: the typed text decides. The stored code is used only when no country text is
+ * stored: before 2.7.2 an unknown name got the code of its first two letters ("Kingdom of Spain" -> KI, Kiribati), so a
+ * code next to an unknown name is not trusted.
+ */
+function country_resolve(string $country, string $iso = ''): string
+{
+    if (trim($country) !== '') {
+        return country_iso($country);
+    }
+    $iso = strtoupper(trim($iso));
+    return isset(country_table()[$iso]) ? $iso : '';
+}
+/**
+ * the country of a party as it is saved: [full English name, ISO code] for a known country or abbreviation, else the
+ * text as typed with the given code (upper case).
+ * @return array{0:string,1:string}
+ */
+function country_canonical(string $country, string $iso = ''): array
+{
+    $code = country_resolve($country, $iso);
+    if ($code !== '') {
+        return [country_name_from_iso($code), $code];
+    }
+    return [trim($country), strtoupper(trim($iso))];
 }
 function country_name_from_iso(string $iso): string
 {
-    $iso = strtoupper(trim($iso));
-    if ($iso === '') {
-        return '';
-    }
-    foreach (country_iso_map() as $name => $code) {
-        if ($code === $iso) {
-            return ucwords($name);
-        }
-    }
-    return '';
+    return country_table()[strtoupper(trim($iso))][0] ?? '';
+}
+/**
+ * the country as stored and printed: the full English name for every known country or abbreviation
+ * ("NL" -> "The Netherlands", "D" -> "Germany"); unknown text is kept as typed (trimmed).
+ */
+function country_print_name(string $country, string $iso = ''): string
+{
+    $code = country_resolve($country, $iso);
+    return $code !== '' ? country_name_from_iso($code) : trim($country);
 }
 /**
  * a country as typed or stored ("Netherlands", "Nederland", "NL") shown in the user's language on screen
- * ("Países Baixos" in Portuguese). Only names the ISO map knows, or a two-letter code, are translated; anything else is
- * shown as stored. Printed documents (CMR, labels) keep the stored text. Needs the intl extension, else unchanged.
+ * ("Países Baixos" in Portuguese, "The Netherlands" in English). Only countries the table knows are translated; anything
+ * else is shown as stored. Printed documents (CMR, labels) always use country_print_name() (English). Without the intl
+ * extension the English name is shown.
  */
 function country_display_name(string $country, string $iso = ''): string
 {
     $country = trim($country);
-    $iso = strtoupper(trim($iso));
-    if ($iso === '' || !preg_match('/^[A-Z]{2}$/', $iso)) {
-        $key = mb_strtolower($country);
-        $map = country_iso_map();
-        if (isset($map[$key])) {
-            $iso = $map[$key];
-        } elseif (preg_match('/^[A-Za-z]{2}$/', $country)) {
-            $iso = strtoupper($country);
-        } else {
-            return $country;
-        }
+    $iso = country_resolve($country, $iso);
+    if ($iso === '') {
+        return $country;
     }
-    if (!class_exists('Locale')) {
-        return $country !== '' ? $country : $iso;
+    $lang = function_exists('current_lang') ? current_lang() : 'en';
+    // English screens show the same name as the printed documents ("The Netherlands")
+    if ($lang === 'en' || !class_exists('Locale')) {
+        return country_name_from_iso($iso);
     }
-    $locale = ['en' => 'en', 'pt' => 'pt_BR', 'nl' => 'nl'][function_exists('current_lang') ? current_lang() : 'en'] ?? 'en';
+    $locale = ['pt' => 'pt_BR', 'nl' => 'nl'][$lang] ?? 'en';
     $name = (string)Locale::getDisplayRegion('und_' . $iso, $locale);
-    return ($name === '' || $name === $iso || $name === 'Unknown Region') ? ($country !== '' ? $country : $iso) : $name;
+    return ($name === '' || $name === $iso || $name === 'Unknown Region') ? country_name_from_iso($iso) : $name;
 }
 function normalize_address_commas(string $value): string
 {

@@ -1,4 +1,18 @@
-# fnCtrl — upgrade an existing installation to 2.7.1
+# fnCtrl — upgrade an existing installation to 2.7.2
+
+**2.7.2** is a PATCH release on top of 2.7.1: countries are printed as the full English name from one country table
+("NL" → "The Netherlands"), CMR box 4 shows the sender country, and the SH number is printed in full unless its prefix
+is pre-printed on the form. PHP, JavaScript, language and data files. **No migration, no new permission.** Package
+`fnctrl-update-2.7.1-to-2.7.2`; it requires exactly **2.7.1**.
+
+- After the update, check Settings › Company › Sender country: it is box 4 of the CMR now.
+- Page setup › SH prefix pre-printed on the form shows "NL" (the old behaviour). Change it only if your forms carry
+  other letters, or none.
+- Optional: `php bin/fncontrol-country-check.php` lists stored countries that are abbreviations or another spelling;
+  `--apply` corrects customers, carriers and the sender country.
+- Maintenance mode as for every release.
+
+## 2.7.1
 
 **2.7.1** is a PATCH release on top of 2.7.0: the Licence page shows **Updates: Included / Not included**, and System
 update explains why no update is offered. PHP and language files only. **No migration, no new permission.** Package

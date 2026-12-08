@@ -163,6 +163,10 @@ function customer_snapshot(array $d): array
         'country' => trim((string)($d['country'] ?? '')),
         'country_iso' => strtoupper(trim((string)($d['country_iso'] ?? country_iso((string)($d['country'] ?? ''))))),
     ];
+    // 2.7.2: a known country or abbreviation ("NL", "Holanda", "D") is saved as its full English name and ISO code
+    if (function_exists('country_canonical')) {
+        [$raw['country'], $raw['country_iso']] = country_canonical($raw['country'], $raw['country_iso']);
+    }
     if (function_exists('customer_normalize') && setting('customer_auto_normalize', '1') === '1') {
         $raw = customer_normalize($raw)['data'];
     }

@@ -10,7 +10,7 @@ $changelog = (string)src_file($root.'/app/views/changelog.php');
 $data = require $root.'/app/data/changelog.php';
 $page = (string)src_file($root.'/app/views/page-setup.php');
 $checks = [
- 'ISO-to-English country name is derived from the existing country ISO map' => src_has($helper, 'function country_name_from_iso') && src_has($helper, 'foreach(country_iso_map() as $name=>$code)') && !str_contains($verify, "'NL'=>'Netherlands'"),
+ 'ISO-to-English country name is derived from the existing country ISO map' => src_has($helper, 'function country_name_from_iso') && src_has($helper, 'country_table()[strtoupper(trim($iso))][0]') && !str_contains($verify, "'NL'=>'Netherlands'"),
  'Nominatim requests local-language responses with English fallback (pl11)' => src_has($verify, "'accept-language'=>customer_osm_language(\$iso)") && src_has($verify, "return isset(\$map[\$iso])?\$map[\$iso].',en':'en';"),
  'OSM postcode-city output uses postcode - city' => src_has($verify, "return \$postcode.' - '.\$city"),
  'Verification comparisons normalize accents, whitespace, hyphens and commas' => src_has($verify, "iconv('UTF-8','ASCII//TRANSLIT//IGNORE'") && src_has($verify, "/\\s+-\\s+/u") && src_has($verify, "/\\s*,\\s*/u"),

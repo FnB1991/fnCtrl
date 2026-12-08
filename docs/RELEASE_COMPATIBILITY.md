@@ -31,7 +31,8 @@
 | 2.4.1 → 2.5.0 | Yes | MINOR, direct, no migration (New CMR customer check, letter case, background online check, bulk standardize). |
 | 2.5.0 → 2.6.0 | Yes | MINOR, direct, no migration, no new permission (engineering remediation: central CSRF, schema-scoped named locks with a 24-hour legacy window, route table, default goods setting). Applied to production 2026-12-08 |
 | 2.6.0 → 2.7.0 | Yes | MINOR, direct, no migration, no new permission (updates offered by the licence server: offer shown on System update, authenticated download, same validation as an upload). |
-| 2.7.0 → 2.7.1 | Yes | PATCH, direct, no migration, no new permission (Licence page shows whether updates are included; System update says why nothing is offered). Current `UPGRADE.md` |
+| 2.7.0 → 2.7.1 | Yes | PATCH, direct, no migration, no new permission (Licence page shows whether updates are included; System update says why nothing is offered). |
+| 2.7.1 → 2.7.2 | Yes | PATCH, direct, no migration, no new permission (country names in full English from one table, CMR box 4 from the sender country, full SH unless pre-printed). Current `UPGRADE.md` |
 | 2.3.0 → 2.4.1 | Yes | One package that also carries 2.4.0, for an installation that did not apply 2.4.0; same notes as 2.4.0 |
 | Skipping two or more MINOR versions in one package | Not built or tested | The update engine's `requires` check (exact-string match, see `VERSIONING_POLICY.md` §5) refuses this by construction; always apply the latest package for each intermediate version |
 
@@ -39,7 +40,7 @@
 
 | Version range | PHP | Database | Required PHP extensions |
 |---|---|---|---|
-| 1.6.0 – 2.7.1 | 8.3+ (CI on 8.3 and 8.5; production runs 8.5) | MariaDB 11.8 (production; CI integration test on 11.8) | `pdo_mysql`, `sodium`, `mbstring`, `gd`, `zlib`, `json`, `posix`, `zip`, `fileinfo` — enforced by `FN_INSTALL_EXTENSIONS` in `app/core/install.php` and by the update engine's extension preflight. Unchanged through 2.0.0, 2.1.0, 2.1.1, 2.1.2, 2.1.3 and 2.2.0 — none of those releases added a dependency on a PHP extension not already in this list. |
+| 1.6.0 – 2.7.2 | 8.3+ (CI on 8.3 and 8.5; production runs 8.5) | MariaDB 11.8 (production; CI integration test on 11.8) | `pdo_mysql`, `sodium`, `mbstring`, `gd`, `zlib`, `json`, `posix`, `zip`, `fileinfo` — enforced by `FN_INSTALL_EXTENSIONS` in `app/core/install.php` and by the update engine's extension preflight. Unchanged through 2.0.0, 2.1.0, 2.1.1, 2.1.2, 2.1.3 and 2.2.0 — none of those releases added a dependency on a PHP extension not already in this list. |
 
 **Branch status, as of this revision (2026-12-08):** `origin/main` carries everything up to 2.6.0 (PR #26, merge
 `e459925`). **2.6.0 is the version running in production** (applied 2026-12-08 with the 2.5.0 → 2.6.0 package, from
@@ -60,7 +61,7 @@ this repository** and confirm with the supplier first.
 ## Licence-protocol compatibility
 
 The licence-check protocol and the trusted key set (`product_update_public_keys()` in `app/core/product.php`)
-have not changed in any release covered by this document (1.6.0 through 2.7.1). The FNCTRL Analytics
+have not changed in any release covered by this document (1.6.0 through 2.7.2). The FNCTRL Analytics
 module (1.9.0) is gated through the existing `license_perm_allowed()` check, not a new protocol. 2.4.0 adds an
 optional `errors` summary to the check request (ignored by fnAdmin before 1.5.1). 2.7.0 reads the `update` offer that
 fnAdmin 1.5 and later already put in the signed status answer, and downloads offered packages from
@@ -92,6 +93,7 @@ flag (fnAdmin 1.5.4 and later); without it the Licence page shows no Updates row
 | 2.6.0 | None | No schema change, no new permission rows, no new settings row (the optional `cmr_default_goods` is written only when an administrator sets it). Still 30 migrations |
 | 2.7.0 | None | No schema change, no new permission rows. The licence check writes the setting `update_offer` (empty when nothing is offered). Still 30 migrations |
 | 2.7.1 | None | No schema change. The stored check details (`license_online_info`) may now hold `updates`. Still 30 migrations |
+| 2.7.2 | None | No schema change, no new permission rows. New optional setting `cmr_sh_preprinted_prefix` (missing = "NL", the old behaviour; new installations write ""). Still 30 migrations |
 
 **Process note (added 2026-11-25):** the line above was wrong for several commits because a later change added a
 migration to an already-labelled "1.8.0" branch without this file being revisited. Before any release is tagged

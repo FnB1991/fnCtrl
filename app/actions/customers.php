@@ -50,9 +50,9 @@ try {
         $postcodeCity = normalize_address_commas(clean_spaces((string)($_POST['postcode_city'] ?? '')));
         $country = clean_spaces((string)($_POST['country'] ?? ''));
         $iso = strtoupper(clean_spaces((string)($_POST['country_iso'] ?? '')));
-        if ($iso === '' && $country !== '') {
-            $iso = country_iso($country);
-        }$vat = strtoupper(preg_text('/\s+/', '', trim((string)($_POST['vat_number'] ?? ''))));
+        // 2.7.2: a known country or abbreviation is saved as its full English name with its ISO code
+        [$country, $iso] = country_canonical($country, $iso);
+        $vat = strtoupper(preg_text('/\s+/', '', trim((string)($_POST['vat_number'] ?? ''))));
         if ($company === '') {
             throw new RuntimeException(t('err_company_required'));
         }if ($iso !== '' && !preg_match('/^[A-Z]{2}$/', $iso)) {

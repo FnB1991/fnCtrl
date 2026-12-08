@@ -378,14 +378,18 @@ Key rules:
   taking over (4), "See details in attached Packing List" (5), summary ("This Order Contains: N Pallets",
   "Quantity: N Cartons"), references (+ PO for Amazon), goods (9), **gross weight in box 11**, net weight only when
   filled, instructions (13, first line + 3), carrier with its address (16), place and date of issue (21),
-  "Name: / TruckNr.: / Date:" (23), and the SH number beside the pre-printed prefix.
-- Known limitations in 2.3.0: the SH printout strips exactly two leading letters, and the country in box 4 is fixed
-  to "The Netherlands".
+  "Name: / TruckNr.: / Date:" (23), and the SH number.
+- SH number (2.7.2): Page Setup › "SH prefix pre-printed on the form" (`cmr_sh_preprinted_prefix`, 0–4 letters;
+  missing = "NL" for installations from before 2.7.2). A number that starts with exactly that prefix is printed without
+  it, beside the pre-printed letters; any other number is printed in full, 10.5 mm further left.
+- Countries (2.7.2): every country (boxes 1, 2, 3, 4, 16, 22) is the full English name from the country table
+  `app/data/countries.php` (`country_print_name()`); "NL", "Holanda" or "Netherlands" print as "The Netherlands".
+  Box 4 is the sender country from Company settings. Text the table does not know is printed as stored.
 
 ### 12.2 Pallet labels
 - 152 × 102 mm landscape, one page per pallet (1/N … N/N), for thermal label printers (e.g. Zebra ZP 450).
-- Layout: logo + company + address; SH; SHIP TO with large name (shrinks to fit), city, country and an ISO country
-  box; PALLET "n / N"; references (or PO for Amazon); bottom line CARRIER · CTN – TOTAL SHIPMENT · WEIGHT / PALLET
+- Layout: logo + company + address; SH; SHIP TO with large name (shrinks to fit), city, country (full English name,
+  2.7.2) and an ISO country box (code from the country table); PALLET "n / N"; references (or PO for Amazon); bottom line CARRIER · CTN – TOTAL SHIPMENT · WEIGHT / PALLET
   (AVG) · DATE dd-mm-yyyy; footer "Computer parts · Keep dry!" or the Amazon pallet-label notice; the pallet **QR
   code** (§6) with the readable code underneath. No text may be cut off.
 - Page Setup › Label prints a sample (first and last label).

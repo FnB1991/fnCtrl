@@ -1394,3 +1394,24 @@ document.addEventListener('DOMContentLoaded', () => {
     nav.scrollLeft = Math.max(0, offset - (nav.clientWidth - active.offsetWidth) / 2);
   });
 });
+
+// 2.7.2: a country typed as an abbreviation or in another language ("NL", "D", "Holanda") is replaced by its full
+// English name when the field is left; the server does the same on save.
+document.addEventListener('change', async (event) => {
+  const field = event.target;
+  if (!(field instanceof HTMLInputElement) || !field.hasAttribute('data-country-field')) return;
+  const typed = field.value.trim();
+  if (typed === '') return;
+  try {
+    const response = await fetch('index.php?p=country-iso&country=' + encodeURIComponent(typed), {
+      credentials: 'same-origin',
+      headers: { Accept: 'application/json' },
+    });
+    if (!response.ok) return;
+    const data = await response.json();
+    if (data.name && data.name !== field.value && field.value.trim() === typed) {
+      field.value = data.name;
+      field.dispatchEvent(new Event('input', { bubbles: true }));
+    }
+  } catch (_error) {}
+});
