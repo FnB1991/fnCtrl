@@ -28,6 +28,11 @@ rules:
       - pattern: app_url(...)
       - pattern: (int) $X
       - pattern: intval(...)
+      - pattern: to_int(...)
+      - pattern: to_int_or_null(...)
+      - pattern: to_int_list(...)
+      - pattern: to_float(...)
+      - pattern: to_float_or_null(...)
       - pattern: count(...)
     pattern-sinks:
       - pattern: echo ...;
@@ -49,6 +54,11 @@ rules:
     pattern-sanitizers:
       - pattern: (int) $X
       - pattern: intval(...)
+      - pattern: to_int(...)
+      - pattern: to_int_or_null(...)
+      - pattern: to_int_list(...)
+      - pattern: to_float(...)
+      - pattern: to_float_or_null(...)
       - pattern: count(...)
       - pattern: array_fill(...)
       - pattern: max(...)
