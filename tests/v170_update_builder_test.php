@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 /*
@@ -7,14 +8,21 @@ declare(strict_types=1);
  */
 
 if (!function_exists('t')) {
-    function t(string $key, array $params = []): string { return $key . ($params ? ' ' . json_encode($params) : ''); }
+    function t(string $key, array $params = []): string
+    {
+        return $key . ($params ? ' ' . json_encode($params) : '');
+    }
 }
 require_once dirname(__DIR__) . '/app/core/system_updates.php';
 
 $work = sys_get_temp_dir() . '/fn_build_' . bin2hex(random_bytes(4));
 $base = $work . '/base';
 $new = $work . '/new';
-foreach ([$base, $new] as $d) { mkdir($d . '/app', 0777, true); mkdir($d . '/sql/migrations', 0777, true); mkdir($d . '/storage', 0777, true); }
+foreach ([$base, $new] as $d) {
+    mkdir($d . '/app', 0777, true);
+    mkdir($d . '/sql/migrations', 0777, true);
+    mkdir($d . '/storage', 0777, true);
+}
 file_put_contents($base . '/VERSION', "1.7.0\n");
 file_put_contents($new . '/VERSION', "1.7.1\n");
 file_put_contents($base . '/app/keep.php', "<?php // same\n");
@@ -31,15 +39,21 @@ $out = $work . '/package.zip';
 $cmd = escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg(dirname(__DIR__) . '/bin/fncontrol-build-update.php') . ' '
     . escapeshellarg($base) . ' ' . escapeshellarg($new) . ' ' . escapeshellarg($out) . ' 2>&1';
 exec($cmd, $lines, $rc);
-if ($rc !== 0) { throw new RuntimeException("FAIL builder exited $rc: " . implode("\n", $lines)); }
+if ($rc !== 0) {
+    throw new RuntimeException("FAIL builder exited $rc: " . implode("\n", $lines));
+}
 
 $z = new ZipArchive();
-if ($z->open($out) !== true) { throw new RuntimeException('FAIL cannot open package'); }
+if ($z->open($out) !== true) {
+    throw new RuntimeException('FAIL cannot open package');
+}
 $manifest = json_decode((string)$z->getFromName('manifest.json'), true, 32, JSON_THROW_ON_ERROR);
 $z->close();
 
 $check = static function (bool $ok, string $label): void {
-    if (!$ok) { throw new RuntimeException("FAIL $label"); }
+    if (!$ok) {
+        throw new RuntimeException("FAIL $label");
+    }
     echo "ok $label\n";
 };
 $check(($manifest['format'] ?? 0) === 2, 'builder_format_2');
@@ -84,7 +98,9 @@ $mkRepo = static function (string $dir, string $version): string {
     file_put_contents($dir . '/VERSION', "$version\n");
     $run = static function (string $cmd) use ($dir): void {
         exec('cd ' . escapeshellarg($dir) . ' && ' . $cmd . ' 2>&1', $o, $rc);
-        if ($rc !== 0) { throw new RuntimeException('FAIL git setup: ' . $cmd . ' -> ' . implode("\n", $o)); }
+        if ($rc !== 0) {
+            throw new RuntimeException('FAIL git setup: ' . $cmd . ' -> ' . implode("\n", $o));
+        }
     };
     $run('git init -q');
     $run('git config user.email t@example.com');
@@ -100,9 +116,13 @@ $gitOut = $gitWork . '/package.zip';
 $gitCmd = escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg(dirname(__DIR__) . '/bin/fncontrol-build-update.php') . ' '
     . escapeshellarg($gitBase) . ' ' . escapeshellarg($gitNew) . ' ' . escapeshellarg($gitOut) . ' 2>&1';
 exec($gitCmd, $gitLines, $gitRc);
-if ($gitRc !== 0) { throw new RuntimeException("FAIL git builder exited $gitRc: " . implode("\n", $gitLines)); }
+if ($gitRc !== 0) {
+    throw new RuntimeException("FAIL git builder exited $gitRc: " . implode("\n", $gitLines));
+}
 $zg = new ZipArchive();
-if ($zg->open($gitOut) !== true) { throw new RuntimeException('FAIL cannot open git package'); }
+if ($zg->open($gitOut) !== true) {
+    throw new RuntimeException('FAIL cannot open git package');
+}
 $gitManifest = json_decode((string)$zg->getFromName('manifest.json'), true, 32, JSON_THROW_ON_ERROR);
 $zg->close();
 $check(($gitManifest['source']['base_commit'] ?? null) === $gitBaseCommit, 'builder_records_base_commit');
@@ -114,9 +134,19 @@ file_put_contents($new . '/VERSION', "1.7.0\n");
 exec($cmd, $lines2, $rc2);
 $check($rc2 !== 0, 'builder_refuses_non_increasing_version');
 
-foreach (glob($work . '/{,*/,*/*/,*/*/*/}*', GLOB_BRACE) ?: [] as $p) { if (is_file($p)) { unlink($p); } }
-foreach (array_reverse(glob($work . '/*/*/*', GLOB_ONLYDIR) ?: []) as $d) { @rmdir($d); }
-foreach (array_reverse(glob($work . '/*/*', GLOB_ONLYDIR) ?: []) as $d) { @rmdir($d); }
-foreach (array_reverse(glob($work . '/*', GLOB_ONLYDIR) ?: []) as $d) { @rmdir($d); }
+foreach (glob($work . '/{,*/,*/*/,*/*/*/}*', GLOB_BRACE) ?: [] as $p) {
+    if (is_file($p)) {
+        unlink($p);
+    }
+}
+foreach (array_reverse(glob($work . '/*/*/*', GLOB_ONLYDIR) ?: []) as $d) {
+    @rmdir($d);
+}
+foreach (array_reverse(glob($work . '/*/*', GLOB_ONLYDIR) ?: []) as $d) {
+    @rmdir($d);
+}
+foreach (array_reverse(glob($work . '/*', GLOB_ONLYDIR) ?: []) as $d) {
+    @rmdir($d);
+}
 @rmdir($work);
 echo "ok v170_update_builder\n";

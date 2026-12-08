@@ -37,7 +37,7 @@ run here, it says so.
 |---|---|---|
 | SQL | PDO prepared statements, `ATTR_EMULATE_PREPARES=false`, exceptions on error. Dynamic `WHERE` fragments are built only from fixed strings. | `app/core/db.php`, `app/views/search.php`, `app/core/auth.php` |
 | Output encoding | `h()` / `e()` on output, Content-Security-Policy without `script-src 'unsafe-inline'` or (since 1.7.1) `style-src 'unsafe-inline'` — `style-src` uses `'self'` plus a per-request nonce instead (F-14). | `app/core/helpers.php`, `app/core/bootstrap.php` |
-| CSRF | Every POST route checks a per-session token with `hash_equals`. Logout is POST-only. | `csrf_check()` in `app/core/helpers.php`; 17 POST handler files |
+| CSRF | Since 2.6.0 every POST through the front controller is checked once centrally, before any endpoint or view runs (SEC-01); each POST handler keeps its own check as a second line. Per-session token compared with `hash_equals`, rotated with the session id after the second factor (SEC-02). Logout is POST-only. | `public/index.php`, `csrf_check()` in `app/core/helpers.php`, POST handler files; `tests/front_controller_behaviour_test.php` |
 | Sessions | Name `__Host-fnc`, `Secure`, `HttpOnly`, `SameSite=Lax`, strict mode, `session_regenerate_id` at login and after the second factor. Idle timeout (5–480 min) and absolute timeout (1–24 h). Sessions are listed in `user_sessions` and can be revoked by a global version. | `app/core/bootstrap.php`, `app/core/auth.php` |
 | Passwords | `password_hash` / `password_verify` (PASSWORD_DEFAULT). Timing-equal dummy hash for unknown users. 10+ characters, letters and digits required, and (since 1.7.1) a common-weak-password blocklist checked after folding case/separators/leetspeak. | `app/core/auth.php`, `app/core/helpers.php` |
 | Login throttling | Per IP+login: 5 failures in 15 min blocks 15 min. Per IP: 20 failures in 15 min. Per login: delay after 30 failures. Per account across any source IP (since 1.7.1): hard 15-min block after 50 failures in 15 min, closing the distributed-credential-stuffing gap described under F-09. Failures logged. Since 2.1.1 (SEC-01), the per-IP+login failure counter is cleared only after a complete sign-in — password, and a valid second-factor code when 2FA is enabled — not after the password step alone, so a correct password no longer resets the throttle while 2FA guessing continues. | `app/core/auth.php` |
@@ -50,6 +50,7 @@ run here, it says so.
 | Storage | `storage/` is outside `public/`. `public/.htaccess` denies `.env`, `.ini`, `.log`, `.sql`, `.md`, `.csv`, `.zip`. | `public/.htaccess`, `docs/nginx-security-notes.md` |
 | Error display | Off by default since 1.6.1 (F-04), set independently on every entry point including `public/image.php` (A-11). Any uncaught error or fatal now ends in a generic 503 — never a stack trace or PHP's blank error page — with exception detail shown only when `app.debug` is explicitly on (A-04). | `app/core/bootstrap.php`, `app/core/error_handling.php`, `public/image.php` |
 | Database outage | A database failure anywhere (not only session checks) ends in a clean, translated 503 with `Retry-After`, never a leaked exception. | `app/core/error_handling.php` |
+| Named locks | Since 2.6.0 lock names carry the database name (`<schema>.<name>`, a hash when longer than 64 characters), so one installation cannot block another on a shared MariaDB server (DB-01). A lock that cannot be obtained refuses the operation; only obtained locks are released. | `app/core/locks.php`; `tests/mariadb_integration_test.php` |
 | Migrations | Pre-analysis of all pending SQL before any runs. Refuses `DELIMITER`, `BEGIN … END`, transaction control, `LOAD DATA`, `INTO OUTFILE`, and result-set statements. Named lock (F-02). Checksum per file. | `app/core/migrations.php`, `app/core/sql_statements.php` |
 | Audit trail | `history` table with triggers blocking UPDATE and DELETE. IP addresses are truncated (IPv4 /24, IPv6 /64) at write time, not scrubbed later by an UPDATE — the old 90-day cleanup silently failed against these same triggers (F-01, fixed). | `sql/schema.sql`, `app/core/helpers.php` |
 | Headers | CSP (enforced by default), `Permissions-Policy`, `Cross-Origin-Opener-Policy: same-origin`, `X-Robots-Tag`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: same-origin`. HSTS is sent by the web server (primary) and, as a second layer, by PHP itself whenever the request arrived over HTTPS (A-10). | `app/core/bootstrap.php` |
@@ -95,6 +96,44 @@ run here, it says so.
   with a database dump, decrypts every user's 2FA secret.
 - Update packages: the signing key is held by the supplier and is never on the server or in the repository.
 - The repository contains no credentials. Check with `git grep` before any release (CI does a package check).
+
+**Reviewed again at 2.6.0 (2026-12-07, engineering audit of 2.4.1/2.5.0):**
+- SEC-01 central CSRF check and SEC-02 token rotation after the second factor: see section 1.
+- SEC-03: page-setup values are range-checked server-side (`page_setup_cmr_values()`).
+- SEC-04: customer search escapes LIKE wildcards with `ESCAPE '!'` and is limited to 100 characters
+  (`sql_like_contains()`); the 2.5.0 endpoints `api-customer-match` and `api-customer-verify` are POST-only with CSRF,
+  need `shipments.create`, `shipments.correct` or `customers.edit`, and cap every field at 190 characters (checked by `tests/front_controller_behaviour_test.php`). Other
+  search pages (search, carriers) still pass `%`/`_` through as wildcards: within the caller's own permission, a wider search only.
+- SEC-05 (accepted, decision): `app_secret`, the HMAC key of pallet-label tokens, stays in the `settings` table.
+  Anyone with database read access could forge a label token; label tokens only prove that a printed label was
+  produced by this installation and grant no access. Backups are encrypted. Moving the secret to `storage/secrets`
+  would need a migration and a coordinated key change on every printed label; not done.
+- SEC-06 (accepted, by design): `public/image.php` serves logos and the CMR background from `storage/uploads` without
+  a session, with a name whitelist, `finfo` MIME check, and `Content-Security-Policy: sandbox` for SVG.
+- DB-02: `history` stays append-only (triggers); nothing in the application deletes it.
+
+**Release-readiness review of 2.6.0 (2026-12-07):**
+- SEC-05 reassessed, still accepted: the scan endpoints accept a pallet code with or without its token
+  (`app/core/scanning.php`, the token is checked only when present), and every scan needs a signed-in user with the
+  loading permission. A forged token therefore gives nothing that typing the pallet code does not already give. Risk
+  stays low; moving the key remains a later, coordinated change.
+- SEC-06 reassessed, still accepted: `image.php` serves only whitelisted names of the logo/background uploads, with
+  `X-Content-Type-Options: nosniff` and a sandbox CSP for SVG. No other file in `storage/` is reachable through it.
+- Static analysis in CI, blocking: Semgrep `p/php` + `p/javascript` + project rules `.semgrep/fnctrl.yml`
+  (request data echoed without `h()`, request data concatenated into SQL text, `include`/`require` built from request
+  data; rule tests in `.semgrep/fnctrl.php`). Five registry rules are excluded because they flag every value that
+  passes through a variable, including escaped output and bound parameters (`echoed-request`, `tainted-sql-string`,
+  `tainted-callable`, `tainted-filename`, `react-unsanitized-method` on vanilla JS); the project rules cover the same
+  sinks with fnCtrl's sanitizers (`h()`, `(int)`, the route whitelist). Every remaining registry finding was read:
+  three led to hardening (carriers CSV import builds its SQL from a fixed column list; shipment detail casts the
+  pallet position; `login.php` maps the language through `lang_code()` before including a language file), none was
+  exploitable.
+- Secret scanning in CI, blocking: gitleaks 8.30.0 (binary pinned by SHA-256) over the working tree and the full git
+  history. `.gitleaks.toml` allows only values containing "test" in files under `tests/` (the throw-away MariaDB
+  test password). No real credential was found.
+- PHPStan level 8 (clean) catches unchecked `false`/`null` returns, which removed several silent error paths
+  (`hash_file()`, `file()`, `gzcompress()`, `unpack()` failures).
+- The visual/accessibility review found no security-relevant issue.
 
 ## 4. Known risks that remain
 

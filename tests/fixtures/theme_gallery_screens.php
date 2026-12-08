@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 /**
  * 1.7.0 theme evidence (DM-1 + DM-2): local router + driver for the theme gallery.

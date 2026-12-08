@@ -1,5 +1,7 @@
 <?php
+
 declare(strict_types=1);
+require_once __DIR__ . '/typed.php';
 require_once __DIR__ . '/timezone.php';
 // v1.9.0 Fase 2: FNCTRL Analytics aggregation layer. Every indicator here is built only from data that
 // already exists and is already trusted (shipments.pallets, cmr_status/loading_status, printed_at/
@@ -21,7 +23,9 @@ const FN_REPORT_STATUSES = ['', 'Printed', 'Cancelled', 'Pending', 'Partial', 'L
 
 function report_date_column(string $dateField): string
 {
-    return match ($dateField) { 'loaded' => 'loaded_at', 'printed' => 'printed_at', default => 'cmr_date' };
+    return match ($dateField) {
+        'loaded' => 'loaded_at', 'printed' => 'printed_at', default => 'cmr_date'
+    };
 }
 
 /**
@@ -48,20 +52,27 @@ function report_carrier_expr(string $carrierField): string
  */
 function report_filters_normalize(array $raw): array
 {
-    $rawDateField = (string)($raw['date_field'] ?? ''); $rawGroupBy = (string)($raw['group_by'] ?? ''); $rawCarrierField = (string)($raw['carrier_field'] ?? ''); $rawStatus = (string)($raw['status'] ?? '');
+    $rawDateField = (string)($raw['date_field'] ?? '');
+    $rawGroupBy = (string)($raw['group_by'] ?? '');
+    $rawCarrierField = (string)($raw['carrier_field'] ?? '');
+    $rawStatus = (string)($raw['status'] ?? '');
     $dateField = in_array($rawDateField, FN_REPORT_DATE_FIELDS, true) ? $rawDateField : 'cmr';
     $groupBy = in_array($rawGroupBy, FN_REPORT_GROUP_BY, true) ? $rawGroupBy : '';
     $carrierField = in_array($rawCarrierField, FN_REPORT_CARRIER_FIELDS, true) ? $rawCarrierField : 'loaded';
     $status = in_array($rawStatus, FN_REPORT_STATUSES, true) ? $rawStatus : '';
     $tz = app_timezone();
     $today = new DateTimeImmutable('today', $tz);
-    $validDate = static fn($v): bool => is_string($v) && preg_match('/^\d{4}-\d{2}-\d{2}$/', $v) === 1;
+    $validDate = static fn ($v): bool => is_string($v) && preg_match('/^\d{4}-\d{2}-\d{2}$/', $v) === 1;
     $from = $validDate($raw['from'] ?? null) ? (string)$raw['from'] : $today->modify('-29 days')->format('Y-m-d');
     $to = $validDate($raw['to'] ?? null) ? (string)$raw['to'] : $today->format('Y-m-d');
-    if ($from > $to) { [$from, $to] = [$to, $from]; }
+    if ($from > $to) {
+        [$from, $to] = [$to, $from];
+    }
     $customerId = isset($raw['customer_id']) && ctype_digit((string)$raw['customer_id']) && (int)$raw['customer_id'] > 0 ? (int)$raw['customer_id'] : null;
     $carrier = trim((string)($raw['carrier'] ?? ''));
-    if ($carrier === '' || mb_strlen($carrier) > 150) $carrier = null;
+    if ($carrier === '' || mb_strlen($carrier) > 150) {
+        $carrier = null;
+    }
     return ['date_field' => $dateField, 'from' => $from, 'to' => $to, 'customer_id' => $customerId, 'carrier' => $carrier, 'carrier_field' => $carrierField, 'status' => $status, 'group_by' => $groupBy];
 }
 
@@ -76,17 +87,36 @@ function report_filters_normalize(array $raw): array
 function report_where(array $f, string $from, string $to): array
 {
     $col = report_date_column($f['date_field']);
-    $tz = app_timezone(); $utc = new DateTimeZone('UTC');
+    $tz = app_timezone();
+    $utc = new DateTimeZone('UTC');
     $fromLocal = new DateTimeImmutable($from . ' 00:00:00', $tz);
     $toLocalExclusive = (new DateTimeImmutable($to . ' 00:00:00', $tz))->modify('+1 day');
-    if ($f['date_field'] === 'cmr') { $fromArg = $from; $toArg = $toLocalExclusive->setTimezone($tz)->format('Y-m-d'); }
-    else { $fromArg = $fromLocal->setTimezone($utc)->format('Y-m-d H:i:s'); $toArg = $toLocalExclusive->setTimezone($utc)->format('Y-m-d H:i:s'); }
-    $sql = "$col IS NOT NULL AND $col>=? AND $col<?"; $args = [$fromArg, $toArg];
-    if ($f['customer_id'] !== null) { $sql .= ' AND customer_id=?'; $args[] = $f['customer_id']; }
-    if ($f['carrier'] !== null) { $carrierExpr = report_carrier_expr($f['carrier_field']); $sql .= " AND $carrierExpr=?"; $args[] = $f['carrier']; }
+    if ($f['date_field'] === 'cmr') {
+        $fromArg = $from;
+        $toArg = $toLocalExclusive->setTimezone($tz)->format('Y-m-d');
+    } else {
+        $fromArg = $fromLocal->setTimezone($utc)->format('Y-m-d H:i:s');
+        $toArg = $toLocalExclusive->setTimezone($utc)->format('Y-m-d H:i:s');
+    }
+    $sql = "$col IS NOT NULL AND $col>=? AND $col<?";
+    $args = [$fromArg, $toArg];
+    if ($f['customer_id'] !== null) {
+        $sql .= ' AND customer_id=?';
+        $args[] = $f['customer_id'];
+    }
+    if ($f['carrier'] !== null) {
+        $carrierExpr = report_carrier_expr($f['carrier_field']);
+        $sql .= " AND $carrierExpr=?";
+        $args[] = $f['carrier'];
+    }
     if ($f['status'] !== '') {
-        if (in_array($f['status'], ['Printed', 'Cancelled'], true)) { $sql .= ' AND cmr_status=?'; $args[] = $f['status']; }
-        else { $sql .= ' AND cmr_status=\'Printed\' AND loading_status=?'; $args[] = $f['status']; }
+        if (in_array($f['status'], ['Printed', 'Cancelled'], true)) {
+            $sql .= ' AND cmr_status=?';
+            $args[] = $f['status'];
+        } else {
+            $sql .= ' AND cmr_status=\'Printed\' AND loading_status=?';
+            $args[] = $f['status'];
+        }
     }
     return [$sql, $args];
 }
@@ -104,28 +134,42 @@ function report_period_summary(array $f, string $from, string $to): array
     $pdo = db();
     [$where, $args] = report_where($f, $from, $to);
     $totals = $pdo->prepare("SELECT COUNT(*) n, COALESCE(SUM(pallets),0) pallets FROM shipments WHERE $where");
-    $totals->execute($args); $t = $totals->fetch(PDO::FETCH_ASSOC) ?: ['n' => 0, 'pallets' => 0];
+    $totals->execute($args);
+    $t = $totals->fetch(PDO::FETCH_ASSOC) ?: ['n' => 0, 'pallets' => 0];
     $statusQ = $pdo->prepare("SELECT cmr_status,loading_status,COUNT(*) n FROM shipments WHERE $where GROUP BY cmr_status,loading_status");
     $statusQ->execute($args);
     $byStatus = ['Printed' => 0, 'Cancelled' => 0, 'Pending' => 0, 'Partial' => 0, 'Loaded' => 0];
     foreach ($statusQ->fetchAll(PDO::FETCH_ASSOC) as $r) {
-        if ($r['cmr_status'] === 'Cancelled') { $byStatus['Cancelled'] += (int)$r['n']; continue; }
+        if ($r['cmr_status'] === 'Cancelled') {
+            $byStatus['Cancelled'] += (int)$r['n'];
+            continue;
+        }
         $byStatus['Printed'] += (int)$r['n'];
-        if (isset($byStatus[$r['loading_status']])) $byStatus[$r['loading_status']] += (int)$r['n'];
+        if (isset($byStatus[$r['loading_status']])) {
+            $byStatus[$r['loading_status']] += (int)$r['n'];
+        }
     }
     $groups = [];
     if ($f['group_by'] === 'customer') {
         $q = $pdo->prepare("SELECT customer_id, company, COUNT(*) n, COALESCE(SUM(pallets),0) pallets FROM shipments WHERE $where GROUP BY customer_id, company ORDER BY n DESC, pallets DESC, company LIMIT 200");
-        $q->execute($args); $groups = $q->fetchAll(PDO::FETCH_ASSOC);
-        foreach ($groups as &$g) { $g['label'] = (string)$g['company']; } unset($g);
+        $q->execute($args);
+        $groups = $q->fetchAll(PDO::FETCH_ASSOC);
+        foreach ($groups as &$g) {
+            $g['label'] = (string)$g['company'];
+        } unset($g);
     } elseif ($f['group_by'] === 'carrier') {
         $carrierExpr = report_carrier_expr($f['carrier_field']);
         $q = $pdo->prepare("SELECT $carrierExpr AS carrier_label, COUNT(*) n, COALESCE(SUM(pallets),0) pallets FROM shipments WHERE $where AND $carrierExpr IS NOT NULL GROUP BY carrier_label ORDER BY n DESC, pallets DESC, carrier_label LIMIT 200");
-        $q->execute($args); $groups = $q->fetchAll(PDO::FETCH_ASSOC);
-        foreach ($groups as &$g) { $g['label'] = (string)$g['carrier_label']; } unset($g);
+        $q->execute($args);
+        $groups = $q->fetchAll(PDO::FETCH_ASSOC);
+        foreach ($groups as &$g) {
+            $g['label'] = (string)$g['carrier_label'];
+        } unset($g);
     }
     $totalN = max(1, (int)$t['n']);
-    foreach ($groups as &$g) { $g['share_pct'] = round(100 * (int)$g['n'] / $totalN, 1); } unset($g);
+    foreach ($groups as &$g) {
+        $g['share_pct'] = round(100 * (int)$g['n'] / $totalN, 1);
+    } unset($g);
     return ['shipments' => (int)$t['n'], 'pallets' => (int)$t['pallets'], 'by_status' => $byStatus, 'groups' => $groups];
 }
 
@@ -144,19 +188,29 @@ function report_lead_time(array $f): array
     $m = array_map('intval', $q->fetchAll(PDO::FETCH_COLUMN));
     sort($m);
     $n = count($m);
-    if ($n === 0) return ['n' => 0, 'avg' => null, 'median' => null, 'within_24h_pct' => null];
+    if ($n === 0) {
+        return ['n' => 0, 'avg' => null, 'median' => null, 'within_24h_pct' => null];
+    }
     $median = $n % 2 ? $m[intdiv($n, 2)] : intdiv($m[$n / 2 - 1] + $m[$n / 2], 2);
-    $within = count(array_filter($m, static fn(int $x): bool => $x <= 1440));
+    $within = count(array_filter($m, static fn (int $x): bool => $x <= 1440));
     return ['n' => $n, 'avg' => (int)round(array_sum($m) / $n), 'median' => $median, 'within_24h_pct' => round(100 * $within / $n, 1)];
 }
 
 /** "2 d 3 h", "5 h 20 min" or "45 min" for a number of minutes, in the user's language. */
 function report_duration_label(?int $minutes): string
 {
-    if ($minutes === null) return '—';
-    $d = intdiv($minutes, 1440); $h = intdiv($minutes % 1440, 60); $min = $minutes % 60;
-    if ($d > 0) return t('duration_days_hours', ['d' => (string)$d, 'h' => (string)$h]);
-    if ($h > 0) return t('duration_hours_minutes', ['h' => (string)$h, 'm' => (string)$min]);
+    if ($minutes === null) {
+        return '—';
+    }
+    $d = intdiv($minutes, 1440);
+    $h = intdiv($minutes % 1440, 60);
+    $min = $minutes % 60;
+    if ($d > 0) {
+        return t('duration_days_hours', ['d' => (string)$d, 'h' => (string)$h]);
+    }
+    if ($h > 0) {
+        return t('duration_hours_minutes', ['h' => (string)$h, 'm' => (string)$min]);
+    }
     return t('duration_minutes', ['m' => (string)$min]);
 }
 
@@ -170,10 +224,12 @@ function report_duration_label(?int $minutes): string
 function report_compare(array $f): array
 {
     $tz = app_timezone();
-    $from = new DateTimeImmutable($f['from'], $tz); $to = new DateTimeImmutable($f['to'], $tz);
+    $from = new DateTimeImmutable($f['from'], $tz);
+    $to = new DateTimeImmutable($f['to'], $tz);
     $days = (int)$from->diff($to)->days + 1;
     $current = report_period_summary($f, $f['from'], $f['to']);
-    $prevTo = $from->modify('-1 day'); $prevFrom = $prevTo->modify('-' . ($days - 1) . ' days');
+    $prevTo = $from->modify('-1 day');
+    $prevFrom = $prevTo->modify('-' . ($days - 1) . ' days');
     $previous = report_period_summary($f, $prevFrom->format('Y-m-d'), $prevTo->format('Y-m-d'));
     $delta = static function (int $cur, int $prev): array {
         $diff = $cur - $prev;
@@ -197,12 +253,16 @@ function report_compare(array $f): array
  */
 function report_pct_label(?float $pct, int $current): string
 {
-    if ($pct === null) return $current > 0 ? '+' . t('report_new') : '—';
+    if ($pct === null) {
+        return $current > 0 ? '+' . t('report_new') : '—';
+    }
     return ($pct > 0 ? '+' : '') . number_format($pct, 1, '.', ',') . '%';
 }
 function report_pct_class(?float $pct): string
 {
-    if ($pct === null || $pct === 0.0) return 'muted';
+    if ($pct === null || $pct === 0.0) {
+        return 'muted';
+    }
     return $pct > 0 ? 'ok' : 'warn';
 }
 
@@ -213,26 +273,37 @@ function report_pct_class(?float $pct): string
 function report_saved_filters(int $userId): array
 {
     $st = db()->prepare('SELECT id,name,filters,created_at FROM saved_filters WHERE user_id=? ORDER BY name');
-    $st->execute([$userId]); return $st->fetchAll(PDO::FETCH_ASSOC);
+    $st->execute([$userId]);
+    return $st->fetchAll(PDO::FETCH_ASSOC);
 }
 /** @return array<mixed> */
 function report_saved_filter_get(int $userId, int $id): ?array
 {
     $st = db()->prepare('SELECT id,name,filters FROM saved_filters WHERE user_id=? AND id=?');
-    $st->execute([$userId, $id]); $r = $st->fetch(PDO::FETCH_ASSOC); return $r ?: null;
+    $st->execute([$userId, $id]);
+    $r = $st->fetch(PDO::FETCH_ASSOC);
+    return $r ?: null;
 }
 /** @param array<mixed> $filters */
 function report_saved_filter_save(int $userId, string $name, array $filters): void
 {
     $name = trim($name);
-    if ($name === '' || mb_strlen($name) > 80) throw new RuntimeException(t('err_report_filter_name'));
+    if ($name === '' || mb_strlen($name) > 80) {
+        throw new RuntimeException(t('err_report_filter_name'));
+    }
     $json = json_encode($filters, JSON_UNESCAPED_UNICODE);
-    if ($json === false) throw new RuntimeException(t('err_report_filter_name'));
+    if ($json === false) {
+        throw new RuntimeException(t('err_report_filter_name'));
+    }
     $pdo = db();
-    $st = $pdo->prepare('SELECT id FROM saved_filters WHERE user_id=? AND name=?'); $st->execute([$userId, $name]);
+    $st = $pdo->prepare('SELECT id FROM saved_filters WHERE user_id=? AND name=?');
+    $st->execute([$userId, $name]);
     $existing = $st->fetchColumn();
-    if ($existing) $pdo->prepare('UPDATE saved_filters SET filters=? WHERE id=? AND user_id=?')->execute([$json, $existing, $userId]);
-    else $pdo->prepare('INSERT INTO saved_filters(user_id,name,filters,created_at) VALUES(?,?,?,UTC_TIMESTAMP())')->execute([$userId, $name, $json]);
+    if ($existing) {
+        $pdo->prepare('UPDATE saved_filters SET filters=? WHERE id=? AND user_id=?')->execute([$json, $existing, $userId]);
+    } else {
+        $pdo->prepare('INSERT INTO saved_filters(user_id,name,filters,created_at) VALUES(?,?,?,UTC_TIMESTAMP())')->execute([$userId, $name, $json]);
+    }
 }
 function report_saved_filter_delete(int $userId, int $id): void
 {
@@ -246,21 +317,27 @@ function report_saved_filter_delete(int $userId, int $id): void
  */
 function report_csv_export(array $f, array $compare): void
 {
-    header('Content-Type:text/csv; charset=utf-8'); header('Content-Disposition:attachment; filename="fnctrl-analytics-export.csv"');
-    $out = fopen('php://output', 'w');
-    $guard = static function ($v) { $v = (string)$v; if (preg_match('/^[\x00-\x20]*[=+@\-]/u', $v)) $v = "'" . $v; return $v; };
-    $row = static function (array $cells) use ($out, $guard) { fputcsv($out, array_map($guard, $cells)); };
+    header('Content-Type:text/csv; charset=utf-8');
+    header('Content-Disposition:attachment; filename="fnctrl-analytics-export.csv"');
+    $out = output_stream();
+    $row = static function (array $cells) use ($out) {
+        fputcsv($out, array_map('csv_safe_cell', $cells));
+    };
     $row([t('report_period'), $f['from'] . ' - ' . $f['to']]);
     $row([t('report_previous_period'), $compare['previous_period']['from'] . ' - ' . $compare['previous_period']['to']]);
     $row([t('report_total_shipments'), $compare['shipments']['current'], $compare['shipments']['previous']]);
     $row([t('report_total_pallets'), $compare['pallets']['current'], $compare['pallets']['previous']]);
     $row([]);
     $row([t('status'), t('dashboard_shipments')]);
-    foreach ($compare['current']['by_status'] as $status => $n) $row([t('status_' . strtolower($status)), $n]);
+    foreach ($compare['current']['by_status'] as $status => $n) {
+        $row([t('status_' . strtolower($status)), $n]);
+    }
     if ($f['group_by'] !== '') {
         $row([]);
         $row([$f['group_by'] === 'customer' ? t('th_customer') : t('loading_carrier'), t('dashboard_shipments'), t('th_pallets'), t('report_share')]);
-        foreach ($compare['current']['groups'] as $g) $row([$g['label'], $g['n'], $g['pallets'], $g['share_pct'] . '%']);
+        foreach ($compare['current']['groups'] as $g) {
+            $row([$g['label'], $g['n'], $g['pallets'], $g['share_pct'] . '%']);
+        }
     }
     exit;
 }

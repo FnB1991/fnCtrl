@@ -1,5 +1,7 @@
 <?php
+
 declare(strict_types=1);
+require_once __DIR__ . '/_source_match.php';
 /*
  * 2026-11-25: regression test for the critical idempotency race identified in the release-readiness
  * audit of commit c334de5 ("fix(shipments): trust syntactically valid create_token without session
@@ -36,13 +38,30 @@ declare(strict_types=1);
  *     (connection ids, shipment counts, ledger state). A PASS on scenarios 1-8 below is not evidence
  *     of concurrent-connection correctness; only MDB-1's own run, against a real database, is.
  */
-$root = dirname(__DIR__); $fail = 0;
-function check(string $name, bool $ok): void { global $fail; echo ($ok ? 'PASS' : 'FAIL') . " $name\n"; if (!$ok) $fail++; }
-if (!extension_loaded('pdo_sqlite')) { echo "SKIP v180_token_consumption_regression (pdo_sqlite not available)\n"; exit(0); }
+$root = dirname(__DIR__);
+$fail = 0;
+function check(string $name, bool $ok): void
+{
+    global $fail;
+    echo ($ok ? 'PASS' : 'FAIL') . " $name\n";
+    if (!$ok) {
+        $fail++;
+    }
+}
+if (!extension_loaded('pdo_sqlite')) {
+    echo "SKIP v180_token_consumption_regression (pdo_sqlite not available)\n";
+    exit(0);
+}
 
 require $root . '/tests/_fn_shipment_sqlite_shim.php';
-function current_user(): ?array { return $GLOBALS['FN_TEST_ACTOR'] ?? ['login' => 'joao', 'role' => 'operator']; }
-function db(): PDO { return $GLOBALS['pdo']; }
+function current_user(): ?array
+{
+    return $GLOBALS['FN_TEST_ACTOR'] ?? ['login' => 'joao', 'role' => 'operator'];
+}
+function db(): PDO
+{
+    return $GLOBALS['pdo'];
+}
 $T = require $root . '/lang/en.php';
 require $root . '/app/core/helpers.php';
 require $root . '/app/core/customer_quality.php';
@@ -55,14 +74,15 @@ require $root . '/app/core/shipments.php';
 // currently does to $_SESSION, including any session mutation after save_shipment() -- rather than
 // drifting into a hand-written reimplementation that could silently stop matching production.
 // ---------------------------------------------------------------------------------------------------
-$viewCode = (string)file_get_contents($root . '/app/views/new.php');
-check('0. (static) session-ownership (provenance) check is still present in new.php', str_contains($viewCode, "isset(\$_SESSION['_shipment_create_tokens'][\$postedToken])"));
+$viewCode = (string)src_file($root . '/app/views/new.php');
+check('0. (static) session-ownership (provenance) check is still present in new.php', src_has($viewCode, "isset(\$_SESSION['_shipment_create_tokens'][\$postedToken])"));
 if (!preg_match(
-    '/\$postedToken=\(string\)\(\$_POST\[.create_token.\]\?\?.{2}\);'
-    . '\s*\n\s*\$sessionToken=\(\$edit===.{2}&&isset\(\$_SESSION\[._shipment_create_tokens.\]\[\$postedToken\]\)\)\?\$postedToken:null;'
-    . '\s*\n\s*\$sh=save_shipment\(\$_POST,\$edit!==.{2}\?\$edit:null,\$sessionToken\);'
-    . '(\s*\n\s*if\(\$sessionToken!==null\)unset\(\$_SESSION\[._shipment_create_tokens.\]\[\$sessionToken\]\);[^\n]*)?/',
-    $viewCode, $m
+    '/' . src_code_regex('$postedToken=(string)($_POST[\'create_token\']??\'\');')
+    . '\s*' . src_code_regex('$sessionToken=($edit===\'\'&&isset($_SESSION[\'_shipment_create_tokens\'][$postedToken]))?$postedToken:null;')
+    . '\s*' . src_code_regex('$sh=save_shipment($_POST,$edit!==\'\'?$edit:null,$sessionToken);')
+    . '(\s*' . src_code_regex('if($sessionToken!==null)unset($_SESSION[\'_shipment_create_tokens\'][$sessionToken]);') . '[^\n]*)?/',
+    $viewCode,
+    $m
 )) {
     echo "FAIL could not extract the token-resolution-and-submission block from app/views/new.php -- aborting\n";
     exit(1);
@@ -79,23 +99,35 @@ check('0. (static) the destructive consume-on-use unset() is gone from new.php',
  * production code, not a reimplementation: if that code is ever rewritten to reintroduce the old
  * consume-on-use bug (or any other session mutation), this harness reintroduces it too.
  */
-function fn_run_create_submission(string $exprSrc, array &$session, array $post, string $edit): array {
-    $prevSession = $_SESSION ?? null; $prevPost = $_POST ?? null;
-    $_SESSION = $session; $_POST = $post;
+function fn_run_create_submission(string $exprSrc, array &$session, array $post, string $edit): array
+{
+    $prevSession = $_SESSION ?? null;
+    $prevPost = $_POST ?? null;
+    $_SESSION = $session;
+    $_POST = $post;
     try {
         $fn = eval('return function(string $edit) { ' . $exprSrc . ' return [$sessionToken, $sh]; };');
         [$sessionToken, $sh] = $fn($edit);
         return ['sessionToken' => $sessionToken, 'sh' => $sh];
     } finally {
         $session = $_SESSION; // propagate whatever the real code did to the session back to the caller,
-                               // even on a thrown exception (a real request's session write still happens)
-        if ($prevSession === null) unset($_SESSION); else $_SESSION = $prevSession;
-        if ($prevPost === null) unset($_POST); else $_POST = $prevPost;
+        // even on a thrown exception (a real request's session write still happens)
+        if ($prevSession === null) {
+            unset($_SESSION);
+        } else {
+            $_SESSION = $prevSession;
+        }
+        if ($prevPost === null) {
+            unset($_POST);
+        } else {
+            $_POST = $prevPost;
+        }
     }
 }
 
 /** Minimal valid new-shipment payload. */
-function fn_base_payload(array $overrides = []): array {
+function fn_base_payload(array $overrides = []): array
+{
     return array_merge([
         'company' => 'Acme Logistics BV', 'street' => 'Teststraat 1', 'postcode_city' => '1234 AB - Eindhoven',
         'country' => 'Netherlands', 'country_iso' => 'NL', 'pallets' => '2', 'ctn' => '10', 'gross_kg' => '100.00',
@@ -166,7 +198,11 @@ $tokenFail = bin2hex(random_bytes(16));
 $sessionFail = ['_shipment_create_tokens' => [$tokenFail => time()]];
 $postFail = fn_base_payload(['crn' => [1 => '2611NNR380111'], 'create_token' => $tokenFail]); // same CRN as sh1 above -> conflict
 $threw = null;
-try { fn_run_create_submission($submitExprSrc, $sessionFail, $postFail, ''); } catch (Throwable $e) { $threw = $e; }
+try {
+    fn_run_create_submission($submitExprSrc, $sessionFail, $postFail, '');
+} catch (Throwable $e) {
+    $threw = $e;
+}
 check('failure before commit: throws, no new shipment created', $threw !== null && fn_count($GLOBALS['pdo'], 'shipments') === 2);
 $rowFail = $GLOBALS['pdo']->query("SELECT status FROM shipment_create_attempts WHERE token='$tokenFail'")->fetch();
 check('failure before commit: no completed (done) record left behind for this token', $rowFail && $rowFail['status'] === 'failed');
@@ -216,22 +252,36 @@ try {
 }
 PHP;
     $tokenMdb = bin2hex(random_bytes(16));
-    $tmpA = $root . '/tests/_fn_v180_mdb1_a.php'; $tmpB = $root . '/tests/_fn_v180_mdb1_b.php';
+    $tmpA = $root . '/tests/_fn_v180_mdb1_a.php';
+    $tmpB = $root . '/tests/_fn_v180_mdb1_b.php';
     file_put_contents($tmpA, sprintf($workerSrc, var_export($root, true), var_export($tokenMdb, true), var_export('MDB1REG0001', true)));
     file_put_contents($tmpB, sprintf($workerSrc, var_export($root, true), var_export($tokenMdb, true), var_export('MDB1REG0002', true)));
     $descriptors = [1 => ['pipe', 'w'], 2 => ['pipe', 'w']];
     $procA = proc_open(PHP_BINARY . ' ' . escapeshellarg($tmpA), $descriptors, $pipesA);
     $procB = proc_open(PHP_BINARY . ' ' . escapeshellarg($tmpB), $descriptors, $pipesB);
-    $outA = stream_get_contents($pipesA[1]); $errA = stream_get_contents($pipesA[2]);
-    $outB = stream_get_contents($pipesB[1]); $errB = stream_get_contents($pipesB[2]);
-    foreach ($pipesA as $p) fclose($p); foreach ($pipesB as $p) fclose($p);
-    proc_close($procA); proc_close($procB);
-    @unlink($tmpA); @unlink($tmpB);
+    $outA = stream_get_contents($pipesA[1]);
+    $errA = stream_get_contents($pipesA[2]);
+    $outB = stream_get_contents($pipesB[1]);
+    $errB = stream_get_contents($pipesB[2]);
+    foreach ($pipesA as $p) {
+        fclose($p);
+    } foreach ($pipesB as $p) {
+        fclose($p);
+    }
+    proc_close($procA);
+    proc_close($procB);
+    @unlink($tmpA);
+    @unlink($tmpB);
     echo "MDB-1 worker A: $outA";
-    if ($errA !== '') echo "MDB-1 worker A STDERR: $errA";
+    if ($errA !== '') {
+        echo "MDB-1 worker A STDERR: $errA";
+    }
     echo "MDB-1 worker B: $outB";
-    if ($errB !== '') echo "MDB-1 worker B STDERR: $errB";
-    preg_match('/CONN:(\d+)/', $outA, $connA); preg_match('/CONN:(\d+)/', $outB, $connB);
+    if ($errB !== '') {
+        echo "MDB-1 worker B STDERR: $errB";
+    }
+    preg_match('/CONN:(\d+)/', $outA, $connA);
+    preg_match('/CONN:(\d+)/', $outB, $connB);
     check('MDB-1. the two workers used two DIFFERENT MariaDB connection ids (genuine independent connections)', isset($connA[1], $connB[1]) && $connA[1] !== $connB[1]);
     // Build this check's own MariaDB connection directly from config.php's returned array, WITHOUT
     // requiring app/core/db.php: this process already defined its own db() above (the SQLite shim
@@ -241,7 +291,8 @@ PHP;
     $c = $realDbConfig['db'];
     $pdoCheck = new PDO(
         sprintf('mysql:host=%s;port=%d;dbname=%s;charset=%s', $c['host'], (int)$c['port'], $c['name'], $c['charset'] ?? 'utf8mb4'),
-        $c['user'], $c['pass'],
+        $c['user'],
+        $c['pass'],
         [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC]
     );
     $n = (int)$pdoCheck->query("SELECT COUNT(*) FROM shipments WHERE company='MDB1 Regression BV'")->fetchColumn();

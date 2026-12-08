@@ -1,5 +1,139 @@
 # Changelog
 
+## 2.6.0
+
+MINOR release. Package: `2.5.0 → 2.6.0`. **No migration, no new permission.** Engineering remediation from the
+2026-12-07 audit, plus one new optional setting (the reason this is MINOR and not PATCH, `docs/VERSIONING_POLICY.md`
+§2 question 1). The update changes no stored data and writes no new settings row.
+
+Version: stays **2.6.0** after the readiness work. 2.6.0 was never published (no tag, not merged), so further
+changes accumulate under it (`docs/VERSIONING_POLICY.md` §2a). Nothing in it is MAJOR: no migration, no removed
+feature that was reachable, no change to the update package format, signing or licence protocol (§9–§10); the
+response change for a sessionless POST (D-2) is compatible for browsers and for the app's own scripts.
+
+New setting
+- Page setup: **Default goods description** (`cmr_default_goods`, max 200 characters) used when a New CMR leaves the
+  goods empty. Without the setting the previous text "Computer Parts" is kept, so existing printouts do not change.
+
+Security
+- SEC-01: one central CSRF check for every POST through `public/index.php` (before any endpoint or view runs); the
+  per-view checks stay as a second line.
+- SEC-02: the CSRF token is rotated after the second factor (`totp_complete_login()`), together with the session id.
+- SEC-03: page-setup values are range-checked (`page_setup_cmr_values()`: copies 1–4, scale 0.5–2.0, offsets
+  ±50 mm, place of issue ≤ 80 characters); a bad value is refused with a message.
+- SEC-04: customer search escapes `%`/`_` (`sql_like_contains()`, `ESCAPE '!'`, independent of `sql_mode`) and is
+  limited to 100 characters; the same helper is used by the History user filter.
+- SEC-05 (decision, no change): `app_secret` stays in the database; moving it is not worth the migration risk
+  while backups are encrypted. SEC-06 (decision, no change): `public/image.php` stays public, with its SVG sandbox.
+  See `release/production/SECURITY.md`.
+
+Database and locking
+- DB-01: named locks (`GET_LOCK`) are scoped to the database (`<schema>.<name>`, a 16-character hash when longer than
+  64 characters), so two installations on one MariaDB server no longer wait on each other. `db_named_lock()` /
+  `db_named_unlock()` (`app/core/locks.php`) release only what was actually obtained and report a failure instead of
+  proceeding. **Rolling update:** while the newest file change time (ctime) of `VERSION` and `app/core/*.php` is less
+  than 24 hours old, the old unscoped name is taken as well, so a request still running 2.5.0 code and one running
+  2.6.0 do not write at the same time. The window follows the files, not a database row, so a rollback followed by a
+  re-upgrade, however much later, opens it again (readiness finding D-1).
+- DB-02 (decision): no history retention. `history` stays append-only (its triggers refuse `DELETE`, verified on
+  MariaDB by the integration test); growth is handled by index-friendly date ranges and pagination. A retention period
+  would need a migration that changes the triggers and an owner decision (`docs/ARCHITECTURE.md`).
+- DB-03 (decision): history keeps the login text; no `user_id` migration.
+
+Fixes
+- BUG-01: the avatar initial of a name starting with an accented letter showed "�" (byte cut); now the first
+  character.
+- BUG-02: the History date filter used UTC days; it now uses local days (`local_day_range_utc()`, DST-safe) with
+  an index-friendly range instead of `DATE(ts)`. Invalid dates are ignored.
+- BUG-03: the carriers CSV import stopped silently at the first row with a wrong column count; such rows are now
+  skipped and listed by line number.
+- OBS-01: errors caught by the page handler and by `user_error_message()` are recorded in the error summary sent to
+  fnAdmin.
+- CQ-03/CQ-04: the history text of a correction is in English ("Customer updated (correction of SH …)"); older
+  entries are still shown as stored.
+
+Requests and performance (fewer queries per request; no timing claims were measured)
+- RX-01 session/licence gates run once per request; RX-02 session limits read through `setting()`; RX-03 language
+  file loaded once; RX-04 login-attempt cleanup only in the daily housekeeping; RX-05 CSV export writes rows as fetched and
+  skips the page count; RX-06 dashboard counts in two queries; RX-07 roles and role permissions cached per
+  request; RX-08 licence online check returns before verifying when its TTL has not passed; RX-09 customer lookup
+  on the New CMR is debounced and aborts the previous request.
+
+Code structure (no framework)
+- ARC-04/DUP-07: one route table (`app/core/routes.php`) used by the front controller and the navigation;
+  endpoints moved to `app/core/endpoints.php`; `public/index.php` reduced to dispatch.
+- ARC-01: domain functions check permissions with `domain_require()` (exception, no redirect), so they also work
+  from CLI and tests. ARC-03: `shipment_save()` returns `sh`, `customer_created`, `correction_kind`
+  (`save_shipment()` remains as a wrapper). CQ-02: the save is split into smaller functions and reads the current
+  shipment once.
+- DUP-01..10: one locked-transaction helper (`shipment_write_locked()`), one loading-request parser, one session
+  registration, one raw history insert, one CSV formula guard (`csv_safe_cell()`), one session-limit function, one
+  JS HTML escape (`window.fnEscapeHtml`), one default-goods function.
+- Dead code removed: unreachable legacy print renderers and stale routes in `index.php`, `history_display_details()`,
+  `sh_from_crn()`, `customer_csv_safe()`/`customer_csv_unescape()`, three unused Inter font weights (516 KB), 53
+  unused translation keys (16 of them defined twice).
+
+Tests and tooling
+- `tests/front_controller_behaviour_test.php` drives `public/index.php` through PHP's built-in server
+  (`tests/support/probe_router.php`): routing, permissions, CSRF and every endpoint. Source-text checks replaced by
+  behavioural checks where the behaviour is now tested (`tests/engineering_remediation*_test.php`).
+- `tests/mariadb_integration_test.php` (TST-02) runs against a real MariaDB with one process per connection: lock
+  exclusion and release, other schema independent, rolling-update window, create, parallel same-token
+  idempotency, parallel numbering, rollback, correction, scanning replay, loading, revert, batch, cancel, migration
+  idempotency, append-only history and housekeeping. CI starts a MariaDB 11.8 service and requires the test (`FN_REQUIRE_TOOLS=phpstan,mariadb`).
+- `tests/static_resources_test.php`: translation keys exist, en/pt/nl parity and placeholders, CSS classes styled.
+- CQ-01: the whole tree is formatted with PHP-CS-Fixer (PSR-12, `.php-cs-fixer.dist.php`) and Prettier (own
+  JavaScript and JSON; CSS excluded, its layout is pinned by the theme fixtures). The CI `format` job is **blocking**.
+  The formatting commit is listed in `.git-blame-ignore-revs`.
+- TST-01: source-text checks no longer depend on code layout (`tests/_source_match.php`: `src_has()`, `src_pos()`,
+  `src_function()`, `src_code_regex()`); several checks became behavioural (loaded language arrays, the reference
+  inference run in Node). No test was deleted.
+- PHPStan **level 8**, clean (`phpstan.neon`, paths include `app/pages` and `app/actions`). Calls that can return
+  `false`/`null` go through typed wrappers in `app/core/typed.php`. Level 9 (~2,200 findings, mostly `mixed`) is not
+  planned.
+- Security tooling in CI, both blocking: Semgrep (`p/php`, `p/javascript` and the project rules in
+  `.semgrep/fnctrl.yml`, with a rule test fixture) and gitleaks 8.30.0 (pinned by SHA-256; working tree and full git
+  history; `.gitleaks.toml` allows only test-only credentials under `tests/`).
+
+Readiness fixes (independent readiness review of this release, 2026-12-07)
+- D-1: the rolling-update lock window follows file change time (see DB-01), no longer a settings row that a rollback
+  left behind.
+- D-2: a POST without a signed-in session goes to the sign-in page (browser) or gets `401` JSON (fetch), instead of
+  `419`; a signed-in user with a missing or wrong token still gets `419`.
+- D-3: the CSV export comment and documentation no longer claim unbuffered streaming (pdo_mysql buffers results).
+- D-4: `UPGRADE.md` no longer claims the update is safe with requests running; maintenance mode is required.
+- A file rollback now restores the integrity baseline of the restored version (`CHECKSUMS-<from>.sha256`), so the
+  Integrity page does not report every file as modified after a rollback.
+
+Page structure and CSS
+- ARC-02: page POST handling moved out of the views. A page route can have `app/pages/<route>.php` (shared setup),
+  `app/actions/<route>.php` (POST handler, ends the request) and `app/views/<route>.php` (rendering);
+  `fn_page_files()` returns the files to run for a method. 16 routes split.
+- DC-06: 60 unused CSS rules and the two colour tokens only they used removed; the theme reference fixture is
+  regenerated by `tests/tools/regenerate_theme_reference.php`. Screenshot comparison before/after: no visible change.
+
+Accessibility (axe-core 4.14, WCAG 2.2 A/AA rules, 23 pages × 3 widths × light/dark: 0 violations after the fixes)
+- The language menu's accessible name includes its visible text; Page setup tabs are links in a labelled `nav` with
+  `aria-current`; every Customers review row checkbox has a name; the update history table scrolls with the keyboard;
+  the "Pending" pill on the shipment detail meets 4.5:1; links inside notices and the calibration steps are
+  underlined.
+
+UI/UX audit (33 pages × 390/430/768/1024/1280/1440 px × light/dark = 396 renders; axe-core 0 violations;
+keyboard and interaction checks; no redesign, same palette, type and components)
+- Tables (Customers, Carriers, Users, History, Check customers) no longer scroll inside their card at 1024–1280 px,
+  which hid the Actions column: the shared `.grid` minimum width is now `min(980px, 100%)`. Column widths adjusted
+  so the Customers status pill, Users actions and Shipments quantity/date stay inside their cells.
+- Outbound: the Start button wraps instead of being cut at 1280 px; carrier names wrap instead of an ellipsis at
+  900–1279 px; the search field uses the full width on phones.
+- Check customers: the "Customer ID" header no longer overlaps "Type"; merge buttons wrap inside the column;
+  phone cards show field labels.
+- Settings tabs on phones scroll as one line and the active tab is scrolled into view.
+- Collapsed sidebar (900–1100 px): the avatar keeps its round shape; main navigation links have an accessible name.
+- Tablet (761–899 px) dark theme: the product name in the top bar is visible again.
+- Escape and a tap outside close the phone "More" sheet and the language menu; focus returns to their button.
+- Language links are named "EN – English" (visible text first); the "← Settings" link on References is a button
+  with a 24 px+ target; "＋" shows only on "Add" panel titles, not on "Edit"; search quotes are consistent.
+
 ## 2.5.0
 
 MINOR release. Package: `2.4.1 → 2.5.0`. **No migration, no new permission.** A new customer check on the New CMR,

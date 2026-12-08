@@ -1,21 +1,64 @@
 <?php
+
 declare(strict_types=1);
 // FnInternalError (also in errors.php); declared here so the updater runs on its own, without other core files
-if (!class_exists('FnInternalError', false)) { class FnInternalError extends RuntimeException {} }
+if (!class_exists('FnInternalError', false)) {
+    class FnInternalError extends RuntimeException
+    {
+    }
+}
 
-class UpdateMigrationFailure extends RuntimeException {}
+class UpdateMigrationFailure extends RuntimeException
+{
+}
 /** 1C.2: the files were restored and verified, but the history entry could not be persisted (maintenance stays on). */
-final class UpdateRollbackHistoryFailure extends RuntimeException {}
+final class UpdateRollbackHistoryFailure extends RuntimeException
+{
+}
 /** 1C.3a: files deployed and migrations done, but the "applied" entry could not be persisted (maintenance stays on). */
-final class UpdateAppliedHistoryFailure extends RuntimeException {}
-function update_root(): string { return dirname(__DIR__,2); }
-function update_storage(string $part=''): string { $base=update_root().'/storage/updates'; return $part===''?$base:$base.'/'.$part; }
-function update_dirs(): void { foreach(['incoming','staging','backup','history'] as $d){$p=update_storage($d);if(!is_dir($p)&&!mkdir($p,0750,true)&&!is_dir($p))throw new RuntimeException(t('err_update_dir_create',['dir'=>$d]));if(!is_writable($p))throw new RuntimeException(t('err_update_dir_write',['dir'=>$d]));} $deny=update_storage('.htaccess');if(!is_file($deny))file_put_contents($deny,"Require all denied\nOptions -Indexes\n"); }
-function update_safe_path(string $path): bool {
- if($path===''||str_contains($path,"\0")||preg_match('/[\x00-\x1F\x7F]/',$path)||str_contains($path,'\\')||str_starts_with($path,'/')||preg_match('/^[A-Za-z]:/',$path))return false;
- $parts=explode('/',$path);foreach($parts as $part)if($part===''||$part==='.'||$part==='..')return false;
- foreach($parts as $part)if($part==='storage'||$part==='install.lock'||$part==='config.php')return false;
- return true;
+final class UpdateAppliedHistoryFailure extends RuntimeException
+{
+}
+function update_root(): string
+{
+    return dirname(__DIR__, 2);
+}
+function update_storage(string $part = ''): string
+{
+    $base = update_root().'/storage/updates';
+    return $part === '' ? $base : $base.'/'.$part;
+}
+function update_dirs(): void
+{
+    foreach (['incoming','staging','backup','history'] as $d) {
+        $p = update_storage($d);
+        if (!is_dir($p) && !mkdir($p, 0750, true) && !is_dir($p)) {
+            throw new RuntimeException(t('err_update_dir_create', ['dir' => $d]));
+        }if (!is_writable($p)) {
+            throw new RuntimeException(t('err_update_dir_write', ['dir' => $d]));
+        }
+    } $deny = update_storage('.htaccess');
+    if (!is_file($deny)) {
+        file_put_contents($deny, "Require all denied\nOptions -Indexes\n");
+    }
+}
+function update_safe_path(string $path): bool
+{
+    if ($path === '' || str_contains($path, "\0") || preg_match('/[\x00-\x1F\x7F]/', $path) || str_contains($path, '\\') || str_starts_with($path, '/') || preg_match('/^[A-Za-z]:/', $path)) {
+        return false;
+    }
+    $parts = explode('/', $path);
+    foreach ($parts as $part) {
+        if ($part === '' || $part === '.' || $part === '..') {
+            return false;
+        }
+    }
+    foreach ($parts as $part) {
+        if ($part === 'storage' || $part === 'install.lock' || $part === 'config.php') {
+            return false;
+        }
+    }
+    return true;
 }
 /**
  * signed updates. the author's update keys are fixed in app/core/product.php. As soon as
@@ -23,51 +66,159 @@ function update_safe_path(string $path): bool {
  * which holds the SHA-256 of every file, so the signature covers the whole package), and config.php can no longer
  * name a key (otherwise anyone could sign their own packages). The config.php key is only used while the fixed list
  * is still empty (installations before the author's keys existed). No key at all = packages install as before.
- * @return list<string> raw public keys
+ * @return list<non-empty-string> raw public keys
  */
-function update_signing_public_keys(): array {
- $fixed=product_update_public_keys();
- $list=$fixed!==[]?array_values($fixed):[];
- if($list===[]){$b64=trim((string)($GLOBALS['CONFIG']['updates']['public_key']??''));if($b64!=='')$list=[$b64];}
- if($list===[])return [];
- if(!function_exists('sodium_crypto_sign_verify_detached'))throw new RuntimeException(t('err_update_signature_unavailable'));
- $keys=[];foreach($list as $b64){$key=base64_decode(trim((string)$b64),true);if($key===false||strlen($key)!==SODIUM_CRYPTO_SIGN_PUBLICKEYBYTES)throw new RuntimeException(t('err_update_signature_key'));$keys[]=$key;}
- return $keys;
+function update_signing_public_keys(): array
+{
+    $fixed = product_update_public_keys();
+    $list = $fixed !== [] ? array_values($fixed) : [];
+    if ($list === []) {
+        $b64 = trim((string)($GLOBALS['CONFIG']['updates']['public_key'] ?? ''));
+        if ($b64 !== '') {
+            $list = [$b64];
+        }
+    }
+    if ($list === []) {
+        return [];
+    }
+    if (!function_exists('sodium_crypto_sign_verify_detached')) {
+        throw new RuntimeException(t('err_update_signature_unavailable'));
+    }
+    $keys = [];
+    foreach ($list as $b64) {
+        $key = base64_decode(trim((string)$b64), true);
+        if ($key === false || strlen($key) !== SODIUM_CRYPTO_SIGN_PUBLICKEYBYTES) {
+            throw new RuntimeException(t('err_update_signature_key'));
+        }$keys[] = $key;
+    }
+    return $keys;
 }
-function update_signing_enabled(): bool { try { return update_signing_public_keys()!==[]; } catch(Throwable $e) { return true; } }
-function update_verify_signature(string $manifestRaw, string|false $signature): void {
- $keys=update_signing_public_keys();
- if($keys===[])return;
- if($signature===false||trim($signature)==='')throw new RuntimeException(t('err_update_unsigned'));
- $sig=base64_decode(trim($signature),true);
- if($sig===false||strlen($sig)!==SODIUM_CRYPTO_SIGN_BYTES)throw new RuntimeException(t('err_update_signature_invalid'));
- foreach($keys as $key)if(sodium_crypto_sign_verify_detached($sig,$manifestRaw,$key))return;
- throw new RuntimeException(t('err_update_signature_invalid'));
+function update_signing_enabled(): bool
+{
+    try {
+        return update_signing_public_keys() !== [];
+    } catch (Throwable $e) {
+        return true;
+    }
+}
+function update_verify_signature(string $manifestRaw, string|false $signature): void
+{
+    $keys = update_signing_public_keys();
+    if ($keys === []) {
+        return;
+    }
+    if ($signature === false || trim($signature) === '') {
+        throw new RuntimeException(t('err_update_unsigned'));
+    }
+    $sig = base64_decode(trim($signature), true);
+    if ($sig === false || strlen($sig) !== SODIUM_CRYPTO_SIGN_BYTES) {
+        throw new RuntimeException(t('err_update_signature_invalid'));
+    }
+    foreach ($keys as $key) {
+        if (sodium_crypto_sign_verify_detached($sig, $manifestRaw, $key)) {
+            return;
+        }
+    }
+    throw new RuntimeException(t('err_update_signature_invalid'));
 }
 /** @return array<mixed> */
-function update_manifest(string $zipPath): array {
- if(!class_exists(ZipArchive::class))throw new RuntimeException(t('err_zip_required'));
- $z=new ZipArchive();if($z->open($zipPath)!==true)throw new RuntimeException(t('err_zip_corrupt'));
- try {
-  // the manifest is read only when its declared size is sane, so a crafted ZIP cannot exhaust
-  // memory before the signature is checked. A real manifest of a full release is well under 1 MB.
-  $mst=$z->statName('manifest.json');if($mst===false)throw new RuntimeException(t('err_manifest_missing'));if((int)$mst['size']>1048576)throw new RuntimeException(t('err_manifest_structure'));
-  $raw=$z->getFromName('manifest.json');if($raw===false)throw new RuntimeException(t('err_manifest_missing'));
-  update_verify_signature($raw,$z->getFromName('manifest.sig'));
-  $m=json_decode($raw,true,32,JSON_THROW_ON_ERROR);
-  if(is_array($m)){ if(!array_key_exists('delete',$m))$m['delete']=[]; if(!array_key_exists('migrations',$m))$m['migrations']=[]; }
-  if(!is_array($m)||($m['app']??'')!=='fnControl'||!preg_match('/^\d+\.\d+\.\d+(?:-[A-Za-z0-9.-]+)?$/',(string)($m['version']??''))||!preg_match('/^\d+\.\d+\.\d+(?:-[A-Za-z0-9.-]+)?$/',(string)($m['requires']??''))||!is_array($m['files']??null)||!is_array($m['delete'])||!is_array($m['migrations']))throw new RuntimeException(t('err_manifest_structure'));
-  // 2.0 (A-03): only format 2 packages are accepted. They declare the SHA-256 that every replaced or deleted file must have.
-  if(($m['format']??0)!==2||!is_array($m['base']??null))throw new RuntimeException(t('err_manifest_format'));
-  foreach($m['base'] as $bpath=>$bsha){if(!is_string($bpath)||!update_safe_path($bpath)||!is_string($bsha)||!preg_match('/^[a-f0-9]{64}$/',$bsha))throw new RuntimeException(t('err_manifest_base'));}
-  $listed=[];$all=['manifest.json'];
-  for($i=0;$i<$z->numFiles;$i++){$st=$z->statIndex($i);$name=(string)$st['name'];$all[]=$name;$checkedName=rtrim($name,'/');if($checkedName!==''&&!update_safe_path($checkedName))throw new RuntimeException(t('err_zip_path',['path'=>$name]));$opsys=0;$attr=0;if($z->getExternalAttributesIndex($i,$opsys,$attr) && $opsys===ZipArchive::OPSYS_UNIX && (($attr>>16)&0170000)===0120000)throw new RuntimeException(t('err_zip_symlink',['path'=>$name]));if(str_ends_with($name,'/'))continue;if($name!=='manifest.json'&&!update_safe_path($name))throw new RuntimeException(t('err_zip_path',['path'=>$name]));}
-  foreach($m['files'] as $f){if(!is_array($f)||!update_safe_path((string)($f['path']??''))||!preg_match('/^[a-f0-9]{64}$/',(string)($f['sha256']??'')))throw new RuntimeException(t('err_manifest_file'));$path=$f['path'];if(isset($listed[$path]))throw new RuntimeException(t('err_manifest_duplicate',['path'=>$path]));$listed[$path]=$f['sha256'];$data=$z->getFromName($path);if($data===false)throw new RuntimeException(t('err_manifest_missing_file',['path'=>$path]));if(!hash_equals($f['sha256'],hash('sha256',$data)))throw new RuntimeException(t('err_manifest_hash',['path'=>$path]));}
-  foreach($m['delete'] as $path)if(!is_string($path)||!update_safe_path($path)||isset($listed[$path]))throw new RuntimeException(t('err_manifest_delete'));
-  foreach($m['migrations'] as $migration)if(!is_string($migration)||!preg_match('/^\d{3}_[A-Za-z0-9_-]+\.sql$/',$migration)||!isset($listed['sql/migrations/'.$migration]))throw new RuntimeException(t('err_manifest_migration',['migration'=>(string)$migration]));
-  foreach($all as $name)if(!str_ends_with($name,'/')&&!in_array($name,['manifest.json','manifest.sig'],true)&&!isset($listed[$name]))throw new RuntimeException(t('err_zip_undeclared',['path'=>$name]));
-  return $m;
- } finally {$z->close();}
+function update_manifest(string $zipPath): array
+{
+    if (!class_exists(ZipArchive::class)) {
+        throw new RuntimeException(t('err_zip_required'));
+    }
+    $z = new ZipArchive();
+    if ($z->open($zipPath) !== true) {
+        throw new RuntimeException(t('err_zip_corrupt'));
+    }
+    try {
+        // the manifest is read only when its declared size is sane, so a crafted ZIP cannot exhaust
+        // memory before the signature is checked. A real manifest of a full release is well under 1 MB.
+        $mst = $z->statName('manifest.json');
+        if ($mst === false) {
+            throw new RuntimeException(t('err_manifest_missing'));
+        }if ((int)$mst['size'] > 1048576) {
+            throw new RuntimeException(t('err_manifest_structure'));
+        }
+        $raw = $z->getFromName('manifest.json');
+        if ($raw === false) {
+            throw new RuntimeException(t('err_manifest_missing'));
+        }
+        update_verify_signature($raw, $z->getFromName('manifest.sig'));
+        $m = json_decode($raw, true, 32, JSON_THROW_ON_ERROR);
+        if (is_array($m)) {
+            if (!array_key_exists('delete', $m)) {
+                $m['delete'] = [];
+            } if (!array_key_exists('migrations', $m)) {
+                $m['migrations'] = [];
+            }
+        }
+        if (!is_array($m) || ($m['app'] ?? '') !== 'fnControl' || !preg_match('/^\d+\.\d+\.\d+(?:-[A-Za-z0-9.-]+)?$/', (string)($m['version'] ?? '')) || !preg_match('/^\d+\.\d+\.\d+(?:-[A-Za-z0-9.-]+)?$/', (string)($m['requires'] ?? '')) || !is_array($m['files'] ?? null) || !is_array($m['delete']) || !is_array($m['migrations'])) {
+            throw new RuntimeException(t('err_manifest_structure'));
+        }
+        // 2.0 (A-03): only format 2 packages are accepted. They declare the SHA-256 that every replaced or deleted file must have.
+        if (($m['format'] ?? 0) !== 2 || !is_array($m['base'] ?? null)) {
+            throw new RuntimeException(t('err_manifest_format'));
+        }
+        foreach ($m['base'] as $bpath => $bsha) {
+            if (!is_string($bpath) || !update_safe_path($bpath) || !is_string($bsha) || !preg_match('/^[a-f0-9]{64}$/', $bsha)) {
+                throw new RuntimeException(t('err_manifest_base'));
+            }
+        }
+        $listed = [];
+        $all = ['manifest.json'];
+        for ($i = 0;$i < $z->numFiles;$i++) {
+            $st = $z->statIndex($i);
+            if ($st === false) {
+                throw new RuntimeException(t('err_zip_path', ['path' => '#'.$i]));
+            }$name = $st['name'];
+            $all[] = $name;
+            $checkedName = rtrim($name, '/');
+            if ($checkedName !== '' && !update_safe_path($checkedName)) {
+                throw new RuntimeException(t('err_zip_path', ['path' => $name]));
+            }$opsys = 0;
+            $attr = 0;
+            if ($z->getExternalAttributesIndex($i, $opsys, $attr) && $opsys === ZipArchive::OPSYS_UNIX && (($attr >> 16) & 0170000) === 0120000) {
+                throw new RuntimeException(t('err_zip_symlink', ['path' => $name]));
+            }if (str_ends_with($name, '/')) {
+                continue;
+            }if ($name !== 'manifest.json' && !update_safe_path($name)) {
+                throw new RuntimeException(t('err_zip_path', ['path' => $name]));
+            }
+        }
+        foreach ($m['files'] as $f) {
+            if (!is_array($f) || !update_safe_path((string)($f['path'] ?? '')) || !preg_match('/^[a-f0-9]{64}$/', (string)($f['sha256'] ?? ''))) {
+                throw new RuntimeException(t('err_manifest_file'));
+            }$path = $f['path'];
+            if (isset($listed[$path])) {
+                throw new RuntimeException(t('err_manifest_duplicate', ['path' => $path]));
+            }$listed[$path] = $f['sha256'];
+            $data = $z->getFromName($path);
+            if ($data === false) {
+                throw new RuntimeException(t('err_manifest_missing_file', ['path' => $path]));
+            }if (!hash_equals($f['sha256'], hash('sha256', $data))) {
+                throw new RuntimeException(t('err_manifest_hash', ['path' => $path]));
+            }
+        }
+        foreach ($m['delete'] as $path) {
+            if (!is_string($path) || !update_safe_path($path) || isset($listed[$path])) {
+                throw new RuntimeException(t('err_manifest_delete'));
+            }
+        }
+        foreach ($m['migrations'] as $migration) {
+            if (!is_string($migration) || !preg_match('/^\d{3}_[A-Za-z0-9_-]+\.sql$/', $migration) || !isset($listed['sql/migrations/'.$migration])) {
+                throw new RuntimeException(t('err_manifest_migration', ['migration' => (string)$migration]));
+            }
+        }
+        foreach ($all as $name) {
+            if (!str_ends_with($name, '/') && !in_array($name, ['manifest.json','manifest.sig'], true) && !isset($listed[$name])) {
+                throw new RuntimeException(t('err_zip_undeclared', ['path' => $name]));
+            }
+        }
+        return $m;
+    } finally {
+        $z->close();
+    }
 }
 /* A-12: same extension list the installer checks (install.php's FN_INSTALL_EXTENSIONS), kept here as its own
  * local copy rather than a require_once of install.php -- test harnesses and some deployment layouts stage
@@ -78,23 +229,102 @@ function update_manifest(string $zipPath): array {
  * touched, with a clear message instead of an opaque fatal error (e.g. "Class ZipArchive not found")
  * surfacing from deep inside the update code. */
 const FN_UPDATE_REQUIRED_EXTENSIONS = ['pdo_mysql', 'sodium', 'mbstring', 'gd', 'zlib', 'json', 'posix', 'zip', 'fileinfo'];
-function update_extension_preflight(): void {
+function update_extension_preflight(): void
+{
     $missing = [];
-    foreach (FN_UPDATE_REQUIRED_EXTENSIONS as $ext) { if (!extension_loaded($ext)) $missing[] = $ext; }
-    if ($missing !== []) throw new RuntimeException(t('err_update_extensions_missing', ['extensions' => implode(', ', $missing)]));
+    foreach (FN_UPDATE_REQUIRED_EXTENSIONS as $ext) {
+        if (!extension_loaded($ext)) {
+            $missing[] = $ext;
+        }
+    }
+    if ($missing !== []) {
+        throw new RuntimeException(t('err_update_extensions_missing', ['extensions' => implode(', ', $missing)]));
+    }
 }
 /** @return array<mixed> */
-function update_validate(string $zipPath): array {
- update_dirs();if(PHP_VERSION_ID<80300)throw new RuntimeException(t('err_php_required'));update_extension_preflight();if(!is_file($zipPath)||filesize($zipPath)>min(ini_bytes('upload_max_filesize'),ini_bytes('post_max_size')))throw new RuntimeException(t('err_zip_size'));$m=update_manifest($zipPath);$current=trim((string)file_get_contents(update_root().'/VERSION'));if(($m['requires']??'')!==$current)throw new RuntimeException(t('err_version_requires',['requires'=>$m['requires'],'current'=>$current]));if(version_compare($m['version'],$current,'<=') && $m['version']!==$current.'-test')throw new RuntimeException(t('err_version_higher'));
- update_check_base($m,update_root());
- $needed=0;foreach($m['files'] as $f){$dest=update_root().'/'.$f['path'];$needed+=strlen((string)file_get_contents_from_zip($zipPath,$f['path']));$dir=dirname($dest);while(!is_dir($dir)&&$dir!==update_root())$dir=dirname($dir);if(!is_writable($dir))throw new RuntimeException(t('err_dest_write',['path'=>dirname($f['path'])]));}foreach($m['delete'] as $f){$dest=update_root().'/'.$f;if(is_file($dest))$needed+=filesize($dest);}
- if(disk_free_space(update_root())<$needed*3+5*1024*1024)throw new RuntimeException(t('err_disk_space'));return $m;
+function update_validate(string $zipPath): array
+{
+    update_dirs();
+    if (PHP_VERSION_ID < 80300) {
+        throw new RuntimeException(t('err_php_required'));
+    }update_extension_preflight();
+    if (!is_file($zipPath) || filesize($zipPath) > min(ini_bytes('upload_max_filesize'), ini_bytes('post_max_size'))) {
+        throw new RuntimeException(t('err_zip_size'));
+    }$m = update_manifest($zipPath);
+    $current = trim((string)file_get_contents(update_root().'/VERSION'));
+    if (($m['requires'] ?? '') !== $current) {
+        throw new RuntimeException(t('err_version_requires', ['requires' => $m['requires'],'current' => $current]));
+    }if (version_compare($m['version'], $current, '<=') && $m['version'] !== $current.'-test') {
+        throw new RuntimeException(t('err_version_higher'));
+    }
+    update_check_base($m, update_root());
+    $needed = 0;
+    foreach ($m['files'] as $f) {
+        $dest = update_root().'/'.$f['path'];
+        $needed += strlen((string)file_get_contents_from_zip($zipPath, $f['path']));
+        $dir = dirname($dest);
+        while (!is_dir($dir) && $dir !== update_root()) {
+            $dir = dirname($dir);
+        }if (!is_writable($dir)) {
+            throw new RuntimeException(t('err_dest_write', ['path' => dirname($f['path'])]));
+        }
+    }foreach ($m['delete'] as $f) {
+        $dest = update_root().'/'.$f;
+        if (is_file($dest)) {
+            $needed += filesize($dest);
+        }
+    }
+    if (disk_free_space(update_root()) < $needed * 3 + 5 * 1024 * 1024) {
+        throw new RuntimeException(t('err_disk_space'));
+    }return $m;
 }
-function file_get_contents_from_zip(string $zipPath,string $entry): string { $z=new ZipArchive();if($z->open($zipPath)!==true)throw new RuntimeException(t('err_zip_read'));try{$v=$z->getFromName($entry);if($v===false)throw new RuntimeException(t('err_zip_entry'));return $v;}finally{$z->close();} }
-function update_lock_path(): string { return update_storage('update.lock'); }
-function update_history_file(): string { return update_storage('history/updates.json'); }
-function update_history_add(string $status,string $from,string $to,string $detail='',string $updateId=''): bool { $detail=app_relative_path_text($detail);$f=update_history_file();$a=is_file($f)?json_decode((string)file_get_contents($f),true):[];if(!is_array($a))$a=[];$u=current_user();array_unshift($a,['at'=>date('c'),'status'=>$status,'from'=>$from,'to'=>$to,'user'=>$u['login']??'system','detail'=>$detail]+($updateId!==''?['update_id'=>$updateId]:[]));$a=array_slice($a,0,100);$json=json_encode($a,JSON_PRETTY_PRINT|JSON_UNESCAPED_SLASHES);if($json===false)return false;/* 1C.2: never truncate the history on an encoding failure */$written=@file_put_contents($f,$json,LOCK_EX)===strlen($json);@chmod($f,0640);try{add_history(null,'System update '.$status,null,['from'=>$from,'to'=>$to,'detail'=>$detail]+($updateId!==''?['update_id'=>$updateId]:[]));}catch(Throwable $e){}return $written;/* 1C.2: false when the entry was not persisted */}
-function integrity_ignored(string $path): bool { $path=str_replace('\\','/',ltrim($path,'/')); return str_starts_with($path,'app/Lib/QR/cache/'); }
+function file_get_contents_from_zip(string $zipPath, string $entry): string
+{
+    $z = new ZipArchive();
+    if ($z->open($zipPath) !== true) {
+        throw new RuntimeException(t('err_zip_read'));
+    }try {
+        $v = $z->getFromName($entry);
+        if ($v === false) {
+            throw new RuntimeException(t('err_zip_entry'));
+        }return $v;
+    } finally {
+        $z->close();
+    }
+}
+function update_lock_path(): string
+{
+    return update_storage('update.lock');
+}
+function update_history_file(): string
+{
+    return update_storage('history/updates.json');
+}
+function update_history_add(string $status, string $from, string $to, string $detail = '', string $updateId = ''): bool
+{
+    $detail = app_relative_path_text($detail);
+    $f = update_history_file();
+    $a = is_file($f) ? json_decode((string)file_get_contents($f), true) : [];
+    if (!is_array($a)) {
+        $a = [];
+    }$u = current_user();
+    array_unshift($a, ['at' => date('c'),'status' => $status,'from' => $from,'to' => $to,'user' => $u['login'] ?? 'system','detail' => $detail] + ($updateId !== '' ? ['update_id' => $updateId] : []));
+    $a = array_slice($a, 0, 100);
+    $json = json_encode($a, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES);
+    if ($json === false) {
+        return false;
+    }/* 1C.2: never truncate the history on an encoding failure */$written = @file_put_contents($f, $json, LOCK_EX) === strlen($json);
+    @chmod($f, 0640);
+    try {
+        add_history(null, 'System update '.$status, null, ['from' => $from,'to' => $to,'detail' => $detail] + ($updateId !== '' ? ['update_id' => $updateId] : []));
+    } catch (Throwable $e) {
+    }return $written;/* 1C.2: false when the entry was not persisted */
+}
+function integrity_ignored(string $path): bool
+{
+    $path = str_replace('\\', '/', ltrim($path, '/'));
+    return str_starts_with($path, 'app/Lib/QR/cache/');
+}
 /**
  * Writes the integrity baseline (CHECKSUMS-<version>.sha256 and CHECKSUMS.sha256). 1C.3a review: each file is written
  * through a temporary file with fsync and an atomic rename, so a failed or partial write leaves the previous file
@@ -144,7 +374,20 @@ function update_integrity_baseline(string $version): array
     return $problems;
 }
 /** @return array<mixed> */
-function update_make_plan(string $zipPath): array { $m=update_validate($zipPath);$create=[];$replace=[];foreach($m['files'] as $f){$p=update_root().'/'.$f['path'];if(is_file($p))$replace[]=$f['path'];else$create[]=$f['path'];}return ['manifest'=>$m,'create'=>$create,'replace'=>$replace,'delete'=>$m['delete']]; }
+function update_make_plan(string $zipPath): array
+{
+    $m = update_validate($zipPath);
+    $create = [];
+    $replace = [];
+    foreach ($m['files'] as $f) {
+        $p = update_root().'/'.$f['path'];
+        if (is_file($p)) {
+            $replace[] = $f['path'];
+        } else {
+            $create[] = $f['path'];
+        }
+    }return ['manifest' => $m,'create' => $create,'replace' => $replace,'delete' => $m['delete']];
+}
 /**
  * state of one update_apply() run, passed between its steps (Entrega 1A refactor).
  * Entrega 1C.1: file inventory. A path the package replaces or deletes is only in $existing once its backup copy has
@@ -434,7 +677,8 @@ function update_verify_deployed(UpdateApplyContext $ctx, array $m): void
 {
     foreach ($m['files'] as $f) {
         $p = $ctx->root . '/' . $f['path'];
-        if (!is_file($p) || !hash_equals($f['sha256'], hash_file('sha256', $p))) {
+        $actual = is_file($p) ? hash_file('sha256', $p) : false;
+        if ($actual === false || !hash_equals($f['sha256'], $actual)) {
             throw new RuntimeException(t('err_post_integrity', ['path' => $f['path']]));
         }
     }
@@ -775,6 +1019,7 @@ function update_rollback_conclude(array $run, string $from, string $to, string $
             update_rollback_keep_maintenance($flag, $updateId);
             throw new UpdateRollbackHistoryFailure(t('err_rollback_history_write'));
         }
+        update_restore_integrity_baseline($from, $to);
         if (is_file($flag)) {
             @unlink($flag); // if this fails, the Updates page keeps showing "update maintenance active" (1C.5)
         }
@@ -783,6 +1028,30 @@ function update_rollback_conclude(array $run, string $from, string $to, string $
     $kept = update_rollback_keep_maintenance($flag, $updateId);
     update_history_add('rollback_incomplete', $from, $to, $detail . '; ' . $run['summary'] . ($kept ? '; maintenance mode stays on' : '; WARNING: maintenance.flag could not be written'), $updateId);
     return false;
+}
+
+/**
+ * After a verified rollback the Integrity page must compare the files with the RESTORED version, not with the
+ * baseline the rolled-back update wrote. The restored version's own baseline (CHECKSUMS-<from>.sha256, written when it
+ * was installed by an update) becomes current again; without one, a current baseline that belongs to the rolled-back
+ * version is removed (the page then says that no baseline exists instead of listing every restored file as modified).
+ * Informational only: a failure here never changes the rollback result.
+ */
+function update_restore_integrity_baseline(string $from, string $to): void
+{
+    $current = update_storage('CHECKSUMS.sha256');
+    $restored = update_storage('CHECKSUMS-' . $from . '.sha256');
+    $rolledBack = update_storage('CHECKSUMS-' . $to . '.sha256');
+    if (preg_match('/^[0-9A-Za-z.+-]+$/', $from) === 1 && is_file($restored) && !is_link($restored)) {
+        $data = @file_get_contents($restored);
+        if ($data !== false && $data !== '' && @file_put_contents($current . '.tmp', $data, LOCK_EX) !== false && @rename($current . '.tmp', $current)) {
+            @chmod($current, 0640);
+        }
+        return;
+    }
+    if (is_file($current) && is_file($rolledBack) && @hash_file('sha256', $current) === @hash_file('sha256', $rolledBack)) {
+        @unlink($current);
+    }
 }
 
 /**
@@ -820,9 +1089,12 @@ function update_rollback_files(UpdateApplyContext $ctx, Throwable $e): void
  * A new file of the package must not already exist. Any other state changes nothing.
  * @param array<mixed> $m
  */
-function update_check_base(array $m, string $root): void {
+function update_check_base(array $m, string $root): void
+{
     $base = $m['base'] ?? null;
-    if (!is_array($base)) throw new RuntimeException(t('err_manifest_format'));
+    if (!is_array($base)) {
+        throw new RuntimeException(t('err_manifest_format'));
+    }
     foreach ($base as $path => $sha) {
         $file = $root . '/' . $path;
         if (!is_file($file) || !hash_equals((string)$sha, (string)hash_file('sha256', $file))) {
@@ -836,7 +1108,9 @@ function update_check_base(array $m, string $root): void {
         }
     }
     foreach ($m['delete'] as $p) {
-        if (!array_key_exists((string)$p, $base)) throw new RuntimeException(t('err_base_missing', ['path' => (string)$p]));
+        if (!array_key_exists((string)$p, $base)) {
+            throw new RuntimeException(t('err_base_missing', ['path' => (string)$p]));
+        }
     }
 }
 /** @param array<mixed> $m */
@@ -1041,8 +1315,15 @@ function update_revert_latest_locked(): string
 }
 
 /** Manual Revert: admin password check, then update_revert_latest_files() (1C.2). */
-function update_rollback_latest(string $password): void {
- $u=require_perm('admin.updates');$q=db()->prepare('SELECT password_hash FROM users WHERE id=?');$q->execute([$u['id']]);if(!password_verify($password,(string)$q->fetchColumn()))throw new RuntimeException(t('err_admin_password'));update_revert_latest_files(); }
+function update_rollback_latest(string $password): void
+{
+    $u = require_perm('admin.updates');
+    $q = db()->prepare('SELECT password_hash FROM users WHERE id=?');
+    $q->execute([$u['id']]);
+    if (!password_verify($password, (string)$q->fetchColumn())) {
+        throw new RuntimeException(t('err_admin_password'));
+    }update_revert_latest_files();
+}
 /**
  * 1C.2: true when a backup folder must be kept as evidence by the cleanup: its latest rollback report (in the folder or
  * the history/ fallback, matched by update_id) is not verified or unreadable, or the history shows that the latest
@@ -1100,8 +1381,47 @@ function update_backup_has_incomplete_rollback(string $dir): bool
     }
     return false;
 }
-function update_cleanup_old_backups(): int { $n=0;foreach(glob(update_storage('backup/*'),GLOB_ONLYDIR)?:[] as $d)if(filemtime($d)<time()-90*86400&&!update_backup_has_incomplete_rollback($d)){$it=new RecursiveIteratorIterator(new RecursiveDirectoryIterator($d,FilesystemIterator::SKIP_DOTS),RecursiveIteratorIterator::CHILD_FIRST);foreach($it as $f){$f->isDir()?@rmdir($f->getPathname()):@unlink($f->getPathname());}@rmdir($d);$n++;}return $n; }
+function update_cleanup_old_backups(): int
+{
+    $n = 0;
+    foreach (glob(update_storage('backup/*'), GLOB_ONLYDIR) ?: [] as $d) {
+        if (filemtime($d) < time() - 90 * 86400 && !update_backup_has_incomplete_rollback($d)) {
+            $it = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($d, FilesystemIterator::SKIP_DOTS), RecursiveIteratorIterator::CHILD_FIRST);
+            foreach ($it as $f) {
+                $f->isDir() ? @rmdir($f->getPathname()) : @unlink($f->getPathname());
+            }@rmdir($d);
+            $n++;
+        }
+    }return $n;
+}
 
-function update_remove_incoming(string $zipPath): void { $base=realpath(update_storage('incoming'));$real=realpath($zipPath);if($base&&$real&&str_starts_with($real,$base.DIRECTORY_SEPARATOR)&&is_file($real))@unlink($real); }
-function update_cleanup_incoming(): int { $n=0;foreach(glob(update_storage('incoming').'/*.zip')?:[] as $f)if(is_file($f)&&filemtime($f)<time()-86400){@unlink($f);$n++;}return $n; }
-function update_exit_maintenance(string $password): void { $u=require_perm('admin.updates');$q=db()->prepare('SELECT password_hash FROM users WHERE id=?');$q->execute([$u['id']]);if(!password_verify($password,(string)$q->fetchColumn()))throw new RuntimeException(t('err_admin_password'));$f=update_storage('maintenance.flag');if(is_file($f))@unlink($f);update_history_add('maintenance_disabled',trim((string)@file_get_contents(update_root().'/VERSION')),trim((string)@file_get_contents(update_root().'/VERSION')),'Maintenance mode manually disabled by Admin.'); }
+function update_remove_incoming(string $zipPath): void
+{
+    $base = realpath(update_storage('incoming'));
+    $real = realpath($zipPath);
+    if ($base && $real && str_starts_with($real, $base.DIRECTORY_SEPARATOR) && is_file($real)) {
+        @unlink($real);
+    }
+}
+function update_cleanup_incoming(): int
+{
+    $n = 0;
+    foreach (glob(update_storage('incoming').'/*.zip') ?: [] as $f) {
+        if (is_file($f) && filemtime($f) < time() - 86400) {
+            @unlink($f);
+            $n++;
+        }
+    }return $n;
+}
+function update_exit_maintenance(string $password): void
+{
+    $u = require_perm('admin.updates');
+    $q = db()->prepare('SELECT password_hash FROM users WHERE id=?');
+    $q->execute([$u['id']]);
+    if (!password_verify($password, (string)$q->fetchColumn())) {
+        throw new RuntimeException(t('err_admin_password'));
+    }$f = update_storage('maintenance.flag');
+    if (is_file($f)) {
+        @unlink($f);
+    }update_history_add('maintenance_disabled', trim((string)@file_get_contents(update_root().'/VERSION')), trim((string)@file_get_contents(update_root().'/VERSION')), 'Maintenance mode manually disabled by Admin.');
+}

@@ -1,0 +1,11 @@
+# Secret scanning (CI job "secrets", gitleaks 8.30.0): the default rules, plus one reviewed exception.
+[extend]
+useDefault = true
+
+# Throw-away credentials of the disposable test installations and databases created by the test suite. Only
+# under tests/, and only values that say they are test values; any other secret-looking value there still fails.
+[[allowlists]]
+description = "test-only credentials under tests/"
+condition = "AND"
+paths = ['''^tests/''']
+regexes = ['''(?i)test''']

@@ -1,0 +1,10 @@
+# CQ-01: Prettier covers fnCtrl's own JavaScript and JSON. CSS is left as written: app.css is pinned byte for byte by
+# the theme fixtures (tests/fixtures/theme_gallery_reference.css) and its layout is checked by the visual tests.
+*
+!public/
+!public/assets/
+!public/assets/*.js
+public/assets/*.min.*
+!composer.json
+!third_party.json
+!.prettierrc.json

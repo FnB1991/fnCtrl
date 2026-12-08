@@ -1,104 +1,415 @@
 /* v1.3.0-pl1: pallet scanning on the loading dock (phone camera via jsQR, or typed pallet number). */
-(function(){
- 'use strict';
- const page=document.getElementById('scan-page');if(!page)return;
- const d=page.dataset;let csrf=page.querySelector('input[name="_csrf"]')?.value||document.body.dataset.sessionCsrf||'';
- const video=document.getElementById('scan-video'),canvas=document.getElementById('scan-canvas'),ctx=canvas.getContext('2d',{willReadFrequently:true});
- const startBtn=document.getElementById('scan-start'),stopBtn=document.getElementById('scan-stop'),status=document.getElementById('scan-status');
- const list=document.getElementById('scan-pallets'),confirmBox=document.getElementById('scan-confirm');
- let stream=null,timer=null,starting=false,complete=false,lastCode='',lastAt=0,audio=null;
- // Every scan/typed value is queued and sent in order; the queue is kept in sessionStorage so a reload does not lose it.
- // Queue key: unambiguous per shipment AND per user.
- const qKey='fnc-scan-queue-'+encodeURIComponent(JSON.stringify([d.sh,d.user]));
- let queue=[],foreign=[];
- try{const all=JSON.parse(sessionStorage.getItem(qKey)||'[]');if(Array.isArray(all)){queue=all.filter(i=>i&&i.user===d.user);foreign=all.filter(i=>!(i&&i.user===d.user));}}catch(e){queue=[];foreign=[];}
- // Items that are not this user's are never sent and never deleted: they are written back untouched.
- const saveQueue=()=>{try{sessionStorage.setItem(qKey,JSON.stringify(foreign.concat(queue)));}catch(e){}};let sending=false,cancelling=false,inflight=null;
- async function renewToken(){try{const r=await fetch(d.tokenUrl,{credentials:'same-origin',cache:'no-store',headers:{'Accept':'application/json'}});const j=await r.json();if(j&&j.ok&&j.token){if(j.login!==d.user){say(d.msgOtherUser,'error');return false;}csrf=j.token;page.querySelectorAll('input[name="_csrf"]').forEach(i=>i.value=j.token);return true;}}catch(e){}return false;}
- const uuid=()=>(crypto.randomUUID?crypto.randomUUID():'10000000-1000-4000-8000-100000000000'.replace(/[018]/g,c=>(c^crypto.getRandomValues(new Uint8Array(1))[0]&15>>c/4).toString(16)));
- function beep(ok){try{audio=audio||new (window.AudioContext||window.webkitAudioContext)();const o=audio.createOscillator(),g=audio.createGain();o.frequency.value=ok?880:220;g.gain.value=.12;o.connect(g);g.connect(audio.destination);o.start();o.stop(audio.currentTime+(ok?.12:.35));}catch(e){}}
- const flashBox=document.getElementById('scan-flash'),live=document.getElementById('scan-live');let flashTimer=null;
- // v1.3.0-pl3: big coloured overlay on the camera (iPhone has no vibration) + the status line at the top.
- function flash(kind,text){if(!flashBox)return;flashBox.className='scan-flash show scan-'+kind;flashBox.querySelector('b').textContent=kind==='ok'?'✓':(kind==='warn'?'!':'✗');flashBox.querySelector('span').textContent=text;clearTimeout(flashTimer);flashTimer=setTimeout(()=>{flashBox.className='scan-flash';},kind==='ok'?1200:2600);}
- function say(text,kind){status.textContent=text;status.className='scan-status scan-'+kind;}
- function fill(t,v){return String(t||'').replace(/\{(\w+)\}/g,(m,k)=>v[k]!==undefined?v[k]:m);}
- function render(r){page.querySelector('[data-scan-count]').textContent=r.scanned;page.querySelector('[data-scan-total]').textContent=r.total;
-  // 2026-11-24 (issue #3, Camada 2): a combined session's response items carry their own 'sh' (a single-shipment
-  // session's items do not -- there is only one shipment, d.sh), so data-scan-key disambiguates "pallet 1 of A" from
-  // "pallet 1 of B" when both are on screen together; data-pallet-no alone would match the first one it found.
-  (r.pallets||[]).forEach(p=>{const key=(p.sh||d.sh)+'|'+p.no;const li=list.querySelector('[data-scan-key="'+CSS.escape(key)+'"]')||list.querySelector('[data-pallet-no="'+p.no+'"]');if(!li)return;li.classList.toggle('scanned',!!p.scanned);const st=li.querySelector('.scan-pallet-state');if(st)st.textContent=p.scanned?d.stateDone:d.stateMissing;});
-  // Complete whatever the result of this particular scan (e.g. a retried last scan answers "duplicate"): stop the camera.
-  const inc=document.getElementById('scan-incomplete');
-  if(inc){const missing=Math.max(0,r.total-r.scanned);const cb=inc.querySelector('input');inc.hidden=missing===0;cb.disabled=missing===0;cb.required=missing>0;const t=inc.querySelector('[data-incomplete-text]');if(t)t.textContent=fill(d.msgIncomplete,{missing});}
-  // A combined session has no "load anyway" -- keep the confirm button disabled until the whole group is scanned.
-  if(confirmBox.dataset.group==='1'){const submitBtn=document.querySelector('#scan-confirm-form button[type="submit"]');if(submitBtn)submitBtn.disabled=!(r.total>0&&r.scanned>=r.total);}
-  if(r.total>0&&r.scanned>=r.total&&!complete){complete=true;stop();confirmBox.scrollIntoView({behavior:'smooth',block:'start'});}}
- function enqueue(code,source){if(cancelling)return;if(source==='camera'&&queue.some(q=>q.code===code))return;queue.push({code,source,id:uuid(),user:d.user});saveQueue();pump();}
- async function pump(){
-  if(sending||cancelling)return;sending=true;
-  try{while(queue.length&&!cancelling){const item=queue[0];inflight=send(item);const done=await inflight;inflight=null;if(done){queue.shift();saveQueue();}else break;}}
-  finally{sending=false;}
- }
- // Returns true when the item is finished (answered by the server), false to keep it for a retry.
- async function send(item){
-  try{
-   if(item.user!==d.user){foreign.push(queue.shift());saveQueue();return false;} // defensive: park it, never send or drop it
-   const body=new URLSearchParams({_csrf:csrf,sh:d.sh,code:item.code,source:item.source,client_event_id:item.id,expected_user:d.user});
-   const res=await fetch(d.api,{method:'POST',credentials:'same-origin',headers:{'Accept':'application/json','Content-Type':'application/x-www-form-urlencoded'},body});
-   // CSRF token changed (e.g. signed in again in another tab): renew it and resend the SAME item (same id).
-   if(res.status===419){if(await renewToken()){setTimeout(pump,200);}else{say(d.msgSession,'error');setTimeout(pump,5000);}return false;}
-   if(res.status===409){say(d.msgOtherUser,'error');beep(false);setTimeout(async()=>{await renewToken();pump();},10000);return false;} // other user signed in: keep, wait for the right one
-   const r=await res.json().catch(()=>null);
-   // Not JSON = the session ended and we were sent to the sign-in page: keep the queue, ask to sign in, keep retrying.
-   if(!r){say(d.msgSession,'error');beep(false);setTimeout(async()=>{await renewToken();pump();},5000);return false;}
-   if(!res.ok||!r.ok){say(r.error||d.msgNetwork,'error');beep(false);const final=res.status>=400&&res.status<500;if(!final)setTimeout(pump,3000);return final;}
-   const v={n:r.pallet_no??'',sh:r.sh_found??'',scanned:r.scanned,total:r.total};
-   const map={ok:[d.msgOk,'ok'],duplicate:[d.msgDuplicate,'warn'],wrong_shipment:[d.msgWrong,'error'],invalid:[d.msgInvalid,'error'],invalid_token:[d.msgInvalidToken,'error'],unknown:[d.msgUnknown,'error'],void:[d.msgVoid,'error'],not_pending:[d.msgNotPending,'error']};
-   const [msg,kind]=map[r.result]||[d.msgInvalid,'error'];
-   say(fill(msg,v)+(r.total>0&&r.scanned>=r.total?' '+d.msgComplete:''),kind);flash(kind,fill(msg,v));beep(kind==='ok');
-   if(navigator.vibrate)navigator.vibrate(kind==='ok'?60:[120,60,120]);
-   render(r);return true;
-  }catch(e){say(d.msgNetwork,'error');beep(false);setTimeout(pump,3000);return false;} // network down: keep it queued, same id, retry
- }
- function tick(){
-  if(!stream||video.readyState<2)return;
-  const w=Math.min(640,video.videoWidth),h=Math.round(video.videoHeight*(w/video.videoWidth));if(!w||!h)return;
-  canvas.width=w;canvas.height=h;ctx.drawImage(video,0,0,w,h);
-  const img=ctx.getImageData(0,0,w,h);const code=window.jsQR?window.jsQR(img.data,w,h,{inversionAttempts:'dontInvert'}):null;
-  if(code&&code.data){const now=Date.now();if(code.data===lastCode&&now-lastAt<2500)return;lastCode=code.data;lastAt=now;enqueue(code.data,'camera');}
- }
- async function start(){
-  if(starting||stream||complete)return;
-  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia||!window.jsQR){say(d.msgCameraUnavailable,'error');return;}
-  starting=true;startBtn.disabled=true;let s=null;
-  try{s=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'}},audio:false});}
-  catch(e){say(e&&e.name==='NotAllowedError'?d.msgCameraDenied:d.msgCameraUnavailable,'error');}
-  finally{starting=false;startBtn.disabled=false;}
-  if(!s)return;
-  // The page may have been hidden, the scan completed or stop pressed while the permission prompt was open.
-  if(document.hidden||complete){s.getTracks().forEach(t=>t.stop());return;}
-  stream=s;video.srcObject=stream;video.hidden=false;await video.play().catch(()=>{});startBtn.hidden=true;stopBtn.hidden=false;if(live)live.hidden=false;timer=setInterval(tick,180);
-  try{audio=audio||new (window.AudioContext||window.webkitAudioContext)();if(audio.state==='suspended')audio.resume();}catch(e){} // iOS: sound only after a tap
- }
- function stop(){if(timer){clearInterval(timer);timer=null;}if(stream){stream.getTracks().forEach(t=>t.stop());stream=null;}video.srcObject=null;video.hidden=true;startBtn.hidden=complete;stopBtn.hidden=true;if(live)live.hidden=true;}
- startBtn.addEventListener('click',start);stopBtn.addEventListener('click',stop);
- document.addEventListener('visibilitychange',()=>{if(document.hidden)stop();});
- document.getElementById('scan-manual')?.addEventListener('submit',e=>{e.preventDefault();const i=e.target.elements.code;const v=i.value.trim();if(v){enqueue(v,'manual');i.value='';i.focus();}});
- const form=document.getElementById('scan-confirm-form'),err=document.getElementById('scan-confirm-error');
- const sel=form.elements.carrier_choice,otherWrap=form.querySelector('[data-other-carrier]'),other=form.elements.other_carrier;
- sel.addEventListener('change',()=>{const o=sel.value==='__other__';otherWrap.hidden=!o;other.disabled=!o;other.required=o;});
- form.addEventListener('submit',async e=>{e.preventDefault();err.hidden=true;if(!form.reportValidity())return;
-  try{const res=await fetch(d.save,{method:'POST',credentials:'same-origin',headers:{'Accept':'application/json'},body:new FormData(form)});const r=await res.json().catch(()=>null);
-   if(res.ok&&r&&r.ok){window.location.href=d.back;return;}err.textContent=(r&&r.error)||d.msgNetwork;err.hidden=false;}
-  catch(x){err.textContent=d.msgNetwork;err.hidden=false;}});
- if(confirmBox.dataset.complete==='1')complete=true;
- // v1.3.0-pl3: cancel the scan session (pallets back to "not scanned") and return to the Loading list.
- const cancelBtn=document.getElementById('scan-cancel'),cancelDlg=document.getElementById('scan-cancel-dialog');
- if(cancelBtn&&cancelDlg){cancelBtn.addEventListener('click',()=>{if(cancelDlg.showModal)cancelDlg.showModal();});
-  cancelDlg.addEventListener('close',async()=>{if(cancelDlg.returnValue!=='yes')return;
-   // Block new scans, stop the camera and WAIT for the request already on its way, so it cannot re-mark a pallet after the reset.
-   cancelling=true;stop();if(inflight){try{await inflight;}catch(e){}}queue.length=0;saveQueue();
-   try{const res=await fetch(d.reset,{method:'POST',credentials:'same-origin',headers:{'Accept':'application/json','Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams({_csrf:csrf,sh:d.sh})});const r=await res.json().catch(()=>null);
-    if(res.ok&&r&&r.ok){window.location.href=d.back;return;}say((r&&r.error)||d.msgNetwork,'error');}catch(e){say(d.msgNetwork,'error');}cancelling=false;});}
- if(queue.length)pump(); // resend anything left from before a reload
+(function () {
+  'use strict';
+  const page = document.getElementById('scan-page');
+  if (!page) return;
+  const d = page.dataset;
+  let csrf = page.querySelector('input[name="_csrf"]')?.value || document.body.dataset.sessionCsrf || '';
+  const video = document.getElementById('scan-video'),
+    canvas = document.getElementById('scan-canvas'),
+    ctx = canvas.getContext('2d', { willReadFrequently: true });
+  const startBtn = document.getElementById('scan-start'),
+    stopBtn = document.getElementById('scan-stop'),
+    status = document.getElementById('scan-status');
+  const list = document.getElementById('scan-pallets'),
+    confirmBox = document.getElementById('scan-confirm');
+  let stream = null,
+    timer = null,
+    starting = false,
+    complete = false,
+    lastCode = '',
+    lastAt = 0,
+    audio = null;
+  // Every scan/typed value is queued and sent in order; the queue is kept in sessionStorage so a reload does not lose it.
+  // Queue key: unambiguous per shipment AND per user.
+  const qKey = 'fnc-scan-queue-' + encodeURIComponent(JSON.stringify([d.sh, d.user]));
+  let queue = [],
+    foreign = [];
+  try {
+    const all = JSON.parse(sessionStorage.getItem(qKey) || '[]');
+    if (Array.isArray(all)) {
+      queue = all.filter((i) => i && i.user === d.user);
+      foreign = all.filter((i) => !(i && i.user === d.user));
+    }
+  } catch (e) {
+    queue = [];
+    foreign = [];
+  }
+  // Items that are not this user's are never sent and never deleted: they are written back untouched.
+  const saveQueue = () => {
+    try {
+      sessionStorage.setItem(qKey, JSON.stringify(foreign.concat(queue)));
+    } catch (e) {}
+  };
+  let sending = false,
+    cancelling = false,
+    inflight = null;
+  async function renewToken() {
+    try {
+      const r = await fetch(d.tokenUrl, {
+        credentials: 'same-origin',
+        cache: 'no-store',
+        headers: { Accept: 'application/json' },
+      });
+      const j = await r.json();
+      if (j && j.ok && j.token) {
+        if (j.login !== d.user) {
+          say(d.msgOtherUser, 'error');
+          return false;
+        }
+        csrf = j.token;
+        page.querySelectorAll('input[name="_csrf"]').forEach((i) => (i.value = j.token));
+        return true;
+      }
+    } catch (e) {}
+    return false;
+  }
+  const uuid = () =>
+    crypto.randomUUID
+      ? crypto.randomUUID()
+      : '10000000-1000-4000-8000-100000000000'.replace(/[018]/g, (c) =>
+          (c ^ (crypto.getRandomValues(new Uint8Array(1))[0] & (15 >> (c / 4)))).toString(16)
+        );
+  function beep(ok) {
+    try {
+      audio = audio || new (window.AudioContext || window.webkitAudioContext)();
+      const o = audio.createOscillator(),
+        g = audio.createGain();
+      o.frequency.value = ok ? 880 : 220;
+      g.gain.value = 0.12;
+      o.connect(g);
+      g.connect(audio.destination);
+      o.start();
+      o.stop(audio.currentTime + (ok ? 0.12 : 0.35));
+    } catch (e) {}
+  }
+  const flashBox = document.getElementById('scan-flash'),
+    live = document.getElementById('scan-live');
+  let flashTimer = null;
+  // v1.3.0-pl3: big coloured overlay on the camera (iPhone has no vibration) + the status line at the top.
+  function flash(kind, text) {
+    if (!flashBox) return;
+    flashBox.className = 'scan-flash show scan-' + kind;
+    flashBox.querySelector('b').textContent = kind === 'ok' ? '✓' : kind === 'warn' ? '!' : '✗';
+    flashBox.querySelector('span').textContent = text;
+    clearTimeout(flashTimer);
+    flashTimer = setTimeout(
+      () => {
+        flashBox.className = 'scan-flash';
+      },
+      kind === 'ok' ? 1200 : 2600
+    );
+  }
+  function say(text, kind) {
+    status.textContent = text;
+    status.className = 'scan-status scan-' + kind;
+  }
+  function fill(t, v) {
+    return String(t || '').replace(/\{(\w+)\}/g, (m, k) => (v[k] !== undefined ? v[k] : m));
+  }
+  function render(r) {
+    page.querySelector('[data-scan-count]').textContent = r.scanned;
+    page.querySelector('[data-scan-total]').textContent = r.total;
+    // 2026-11-24 (issue #3, Camada 2): a combined session's response items carry their own 'sh' (a single-shipment
+    // session's items do not -- there is only one shipment, d.sh), so data-scan-key disambiguates "pallet 1 of A" from
+    // "pallet 1 of B" when both are on screen together; data-pallet-no alone would match the first one it found.
+    (r.pallets || []).forEach((p) => {
+      const key = (p.sh || d.sh) + '|' + p.no;
+      const li =
+        list.querySelector('[data-scan-key="' + CSS.escape(key) + '"]') ||
+        list.querySelector('[data-pallet-no="' + p.no + '"]');
+      if (!li) return;
+      li.classList.toggle('scanned', !!p.scanned);
+      const st = li.querySelector('.scan-pallet-state');
+      if (st) st.textContent = p.scanned ? d.stateDone : d.stateMissing;
+    });
+    // Complete whatever the result of this particular scan (e.g. a retried last scan answers "duplicate"): stop the camera.
+    const inc = document.getElementById('scan-incomplete');
+    if (inc) {
+      const missing = Math.max(0, r.total - r.scanned);
+      const cb = inc.querySelector('input');
+      inc.hidden = missing === 0;
+      cb.disabled = missing === 0;
+      cb.required = missing > 0;
+      const t = inc.querySelector('[data-incomplete-text]');
+      if (t) t.textContent = fill(d.msgIncomplete, { missing });
+    }
+    // A combined session has no "load anyway" -- keep the confirm button disabled until the whole group is scanned.
+    if (confirmBox.dataset.group === '1') {
+      const submitBtn = document.querySelector('#scan-confirm-form button[type="submit"]');
+      if (submitBtn) submitBtn.disabled = !(r.total > 0 && r.scanned >= r.total);
+    }
+    if (r.total > 0 && r.scanned >= r.total && !complete) {
+      complete = true;
+      stop();
+      confirmBox.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  }
+  function enqueue(code, source) {
+    if (cancelling) return;
+    if (source === 'camera' && queue.some((q) => q.code === code)) return;
+    queue.push({ code, source, id: uuid(), user: d.user });
+    saveQueue();
+    pump();
+  }
+  async function pump() {
+    if (sending || cancelling) return;
+    sending = true;
+    try {
+      while (queue.length && !cancelling) {
+        const item = queue[0];
+        inflight = send(item);
+        const done = await inflight;
+        inflight = null;
+        if (done) {
+          queue.shift();
+          saveQueue();
+        } else break;
+      }
+    } finally {
+      sending = false;
+    }
+  }
+  // Returns true when the item is finished (answered by the server), false to keep it for a retry.
+  async function send(item) {
+    try {
+      if (item.user !== d.user) {
+        foreign.push(queue.shift());
+        saveQueue();
+        return false;
+      } // defensive: park it, never send or drop it
+      const body = new URLSearchParams({
+        _csrf: csrf,
+        sh: d.sh,
+        code: item.code,
+        source: item.source,
+        client_event_id: item.id,
+        expected_user: d.user,
+      });
+      const res = await fetch(d.api, {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: { Accept: 'application/json', 'Content-Type': 'application/x-www-form-urlencoded' },
+        body,
+      });
+      // CSRF token changed (e.g. signed in again in another tab): renew it and resend the SAME item (same id).
+      if (res.status === 419) {
+        if (await renewToken()) {
+          setTimeout(pump, 200);
+        } else {
+          say(d.msgSession, 'error');
+          setTimeout(pump, 5000);
+        }
+        return false;
+      }
+      if (res.status === 409) {
+        say(d.msgOtherUser, 'error');
+        beep(false);
+        setTimeout(async () => {
+          await renewToken();
+          pump();
+        }, 10000);
+        return false;
+      } // other user signed in: keep, wait for the right one
+      const r = await res.json().catch(() => null);
+      // Not JSON = the session ended and we were sent to the sign-in page: keep the queue, ask to sign in, keep retrying.
+      if (!r) {
+        say(d.msgSession, 'error');
+        beep(false);
+        setTimeout(async () => {
+          await renewToken();
+          pump();
+        }, 5000);
+        return false;
+      }
+      if (!res.ok || !r.ok) {
+        say(r.error || d.msgNetwork, 'error');
+        beep(false);
+        const final = res.status >= 400 && res.status < 500;
+        if (!final) setTimeout(pump, 3000);
+        return final;
+      }
+      const v = { n: r.pallet_no ?? '', sh: r.sh_found ?? '', scanned: r.scanned, total: r.total };
+      const map = {
+        ok: [d.msgOk, 'ok'],
+        duplicate: [d.msgDuplicate, 'warn'],
+        wrong_shipment: [d.msgWrong, 'error'],
+        invalid: [d.msgInvalid, 'error'],
+        invalid_token: [d.msgInvalidToken, 'error'],
+        unknown: [d.msgUnknown, 'error'],
+        void: [d.msgVoid, 'error'],
+        not_pending: [d.msgNotPending, 'error'],
+      };
+      const [msg, kind] = map[r.result] || [d.msgInvalid, 'error'];
+      say(fill(msg, v) + (r.total > 0 && r.scanned >= r.total ? ' ' + d.msgComplete : ''), kind);
+      flash(kind, fill(msg, v));
+      beep(kind === 'ok');
+      if (navigator.vibrate) navigator.vibrate(kind === 'ok' ? 60 : [120, 60, 120]);
+      render(r);
+      return true;
+    } catch (e) {
+      say(d.msgNetwork, 'error');
+      beep(false);
+      setTimeout(pump, 3000);
+      return false;
+    } // network down: keep it queued, same id, retry
+  }
+  function tick() {
+    if (!stream || video.readyState < 2) return;
+    const w = Math.min(640, video.videoWidth),
+      h = Math.round(video.videoHeight * (w / video.videoWidth));
+    if (!w || !h) return;
+    canvas.width = w;
+    canvas.height = h;
+    ctx.drawImage(video, 0, 0, w, h);
+    const img = ctx.getImageData(0, 0, w, h);
+    const code = window.jsQR ? window.jsQR(img.data, w, h, { inversionAttempts: 'dontInvert' }) : null;
+    if (code && code.data) {
+      const now = Date.now();
+      if (code.data === lastCode && now - lastAt < 2500) return;
+      lastCode = code.data;
+      lastAt = now;
+      enqueue(code.data, 'camera');
+    }
+  }
+  async function start() {
+    if (starting || stream || complete) return;
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || !window.jsQR) {
+      say(d.msgCameraUnavailable, 'error');
+      return;
+    }
+    starting = true;
+    startBtn.disabled = true;
+    let s = null;
+    try {
+      s = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' } }, audio: false });
+    } catch (e) {
+      say(e && e.name === 'NotAllowedError' ? d.msgCameraDenied : d.msgCameraUnavailable, 'error');
+    } finally {
+      starting = false;
+      startBtn.disabled = false;
+    }
+    if (!s) return;
+    // The page may have been hidden, the scan completed or stop pressed while the permission prompt was open.
+    if (document.hidden || complete) {
+      s.getTracks().forEach((t) => t.stop());
+      return;
+    }
+    stream = s;
+    video.srcObject = stream;
+    video.hidden = false;
+    await video.play().catch(() => {});
+    startBtn.hidden = true;
+    stopBtn.hidden = false;
+    if (live) live.hidden = false;
+    timer = setInterval(tick, 180);
+    try {
+      audio = audio || new (window.AudioContext || window.webkitAudioContext)();
+      if (audio.state === 'suspended') audio.resume();
+    } catch (e) {} // iOS: sound only after a tap
+  }
+  function stop() {
+    if (timer) {
+      clearInterval(timer);
+      timer = null;
+    }
+    if (stream) {
+      stream.getTracks().forEach((t) => t.stop());
+      stream = null;
+    }
+    video.srcObject = null;
+    video.hidden = true;
+    startBtn.hidden = complete;
+    stopBtn.hidden = true;
+    if (live) live.hidden = true;
+  }
+  startBtn.addEventListener('click', start);
+  stopBtn.addEventListener('click', stop);
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) stop();
+  });
+  document.getElementById('scan-manual')?.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const i = e.target.elements.code;
+    const v = i.value.trim();
+    if (v) {
+      enqueue(v, 'manual');
+      i.value = '';
+      i.focus();
+    }
+  });
+  const form = document.getElementById('scan-confirm-form'),
+    err = document.getElementById('scan-confirm-error');
+  const sel = form.elements.carrier_choice,
+    otherWrap = form.querySelector('[data-other-carrier]'),
+    other = form.elements.other_carrier;
+  sel.addEventListener('change', () => {
+    const o = sel.value === '__other__';
+    otherWrap.hidden = !o;
+    other.disabled = !o;
+    other.required = o;
+  });
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    err.hidden = true;
+    if (!form.reportValidity()) return;
+    try {
+      const res = await fetch(d.save, {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: { Accept: 'application/json' },
+        body: new FormData(form),
+      });
+      const r = await res.json().catch(() => null);
+      if (res.ok && r && r.ok) {
+        window.location.href = d.back;
+        return;
+      }
+      err.textContent = (r && r.error) || d.msgNetwork;
+      err.hidden = false;
+    } catch (x) {
+      err.textContent = d.msgNetwork;
+      err.hidden = false;
+    }
+  });
+  if (confirmBox.dataset.complete === '1') complete = true;
+  // v1.3.0-pl3: cancel the scan session (pallets back to "not scanned") and return to the Loading list.
+  const cancelBtn = document.getElementById('scan-cancel'),
+    cancelDlg = document.getElementById('scan-cancel-dialog');
+  if (cancelBtn && cancelDlg) {
+    cancelBtn.addEventListener('click', () => {
+      if (cancelDlg.showModal) cancelDlg.showModal();
+    });
+    cancelDlg.addEventListener('close', async () => {
+      if (cancelDlg.returnValue !== 'yes') return;
+      // Block new scans, stop the camera and WAIT for the request already on its way, so it cannot re-mark a pallet after the reset.
+      cancelling = true;
+      stop();
+      if (inflight) {
+        try {
+          await inflight;
+        } catch (e) {}
+      }
+      queue.length = 0;
+      saveQueue();
+      try {
+        const res = await fetch(d.reset, {
+          method: 'POST',
+          credentials: 'same-origin',
+          headers: { Accept: 'application/json', 'Content-Type': 'application/x-www-form-urlencoded' },
+          body: new URLSearchParams({ _csrf: csrf, sh: d.sh }),
+        });
+        const r = await res.json().catch(() => null);
+        if (res.ok && r && r.ok) {
+          window.location.href = d.back;
+          return;
+        }
+        say((r && r.error) || d.msgNetwork, 'error');
+      } catch (e) {
+        say(d.msgNetwork, 'error');
+      }
+      cancelling = false;
+    });
+  }
+  if (queue.length) pump(); // resend anything left from before a reload
 })();

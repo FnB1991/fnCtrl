@@ -1,5 +1,7 @@
 <?php
+
 declare(strict_types=1);
+require_once __DIR__ . '/typed.php';
 require_once __DIR__ . '/timezone.php';
 
 require_once __DIR__ . '/sql_statements.php';
@@ -52,7 +54,11 @@ function install_preflight(string $root, ?string $phpVersion = null, ?array $loa
 /** @param list<array{key:string,ok:bool,detail:string}> $checks */
 function install_preflight_ok(array $checks): bool
 {
-    foreach ($checks as $c) if (!$c['ok']) return false;
+    foreach ($checks as $c) {
+        if (!$c['ok']) {
+            return false;
+        }
+    }
     return true;
 }
 
@@ -65,29 +71,61 @@ function install_preflight_ok(array $checks): bool
 function install_validate(array $in): array
 {
     $e = [];
-    if (!preg_match('/^[A-Za-z0-9._-]{1,253}$/', (string)($in['db_host'] ?? ''))) $e[] = 'install_err_db_host';
-    $port = filter_var($in['db_port'] ?? 3306, FILTER_VALIDATE_INT);
-    if ($port === false || $port < 1 || $port > 65535) $e[] = 'install_err_db_port';
-    if (!preg_match('/^[A-Za-z0-9_]{1,64}$/', (string)($in['db_name'] ?? ''))) $e[] = 'install_err_db_name';
-    if (!preg_match('/^[A-Za-z0-9_.-]{1,80}$/', (string)($in['db_user'] ?? ''))) $e[] = 'install_err_db_user';
-    $url = (string)($in['base_url'] ?? '');
-    if (!preg_match('#^https://[a-z0-9.-]+(:\d{2,5})?(/[A-Za-z0-9._~/-]*)?$#i', $url)) $e[] = 'install_err_base_url';
-    if (!in_array((string)($in['timezone'] ?? ''), timezone_identifiers_list(), true)) $e[] = 'install_err_timezone';
-    if (!in_array((string)($in['lang'] ?? ''), ['en', 'pt', 'nl'], true)) $e[] = 'install_err_lang';
-    if (!preg_match('/^[a-z0-9._-]{2,64}$/', (string)($in['admin_login'] ?? ''))) $e[] = 'install_err_admin_login';
-    $name = trim((string)($in['admin_name'] ?? ''));
-    if ($name === '' || mb_strlen($name) > 120) $e[] = 'install_err_admin_name';
-    $mail = trim((string)($in['admin_email'] ?? ''));
-    if ($mail !== '' && filter_var($mail, FILTER_VALIDATE_EMAIL) === false) $e[] = 'install_err_admin_email';
-    // optional answers that only an answers file (--answers) can give
-    if (isset($in['admin_password']) && (!is_string($in['admin_password']) || password_problem($in['admin_password']) !== null)) $e[] = 'install_err_admin_password';
-    if (isset($in['install_id']) && (!is_string($in['install_id']) || !preg_match(FN_INSTALL_ID_RE, $in['install_id']))) $e[] = 'install_err_install_id';
-    if (isset($in['sh_prefix']) && (!is_string($in['sh_prefix']) || !preg_match('/^[A-Z]{1,4}$/', $in['sh_prefix']))) $e[] = 'install_err_sh_prefix';
-    foreach (FN_INSTALL_COMPANY_FIELDS as $k => $max) {
-        if (!isset($in[$k])) continue;
-        if (!is_string($in[$k]) || mb_strlen(trim($in[$k])) > $max || preg_match('/[\x00-\x1F\x7F]/', $in[$k])) $e[] = 'install_err_company';
+    if (!preg_match('/^[A-Za-z0-9._-]{1,253}$/', (string)($in['db_host'] ?? ''))) {
+        $e[] = 'install_err_db_host';
     }
-    if (isset($in['place_city']) && trim((string)$in['place_city']) !== '' && !isset($in['sender_name'])) $e[] = 'install_err_company';
+    $port = filter_var($in['db_port'] ?? 3306, FILTER_VALIDATE_INT);
+    if ($port === false || $port < 1 || $port > 65535) {
+        $e[] = 'install_err_db_port';
+    }
+    if (!preg_match('/^[A-Za-z0-9_]{1,64}$/', (string)($in['db_name'] ?? ''))) {
+        $e[] = 'install_err_db_name';
+    }
+    if (!preg_match('/^[A-Za-z0-9_.-]{1,80}$/', (string)($in['db_user'] ?? ''))) {
+        $e[] = 'install_err_db_user';
+    }
+    $url = (string)($in['base_url'] ?? '');
+    if (!preg_match('#^https://[a-z0-9.-]+(:\d{2,5})?(/[A-Za-z0-9._~/-]*)?$#i', $url)) {
+        $e[] = 'install_err_base_url';
+    }
+    if (!in_array((string)($in['timezone'] ?? ''), timezone_identifiers_list(), true)) {
+        $e[] = 'install_err_timezone';
+    }
+    if (!in_array((string)($in['lang'] ?? ''), ['en', 'pt', 'nl'], true)) {
+        $e[] = 'install_err_lang';
+    }
+    if (!preg_match('/^[a-z0-9._-]{2,64}$/', (string)($in['admin_login'] ?? ''))) {
+        $e[] = 'install_err_admin_login';
+    }
+    $name = trim((string)($in['admin_name'] ?? ''));
+    if ($name === '' || mb_strlen($name) > 120) {
+        $e[] = 'install_err_admin_name';
+    }
+    $mail = trim((string)($in['admin_email'] ?? ''));
+    if ($mail !== '' && filter_var($mail, FILTER_VALIDATE_EMAIL) === false) {
+        $e[] = 'install_err_admin_email';
+    }
+    // optional answers that only an answers file (--answers) can give
+    if (isset($in['admin_password']) && (!is_string($in['admin_password']) || password_problem($in['admin_password']) !== null)) {
+        $e[] = 'install_err_admin_password';
+    }
+    if (isset($in['install_id']) && (!is_string($in['install_id']) || !preg_match(FN_INSTALL_ID_RE, $in['install_id']))) {
+        $e[] = 'install_err_install_id';
+    }
+    if (isset($in['sh_prefix']) && (!is_string($in['sh_prefix']) || !preg_match('/^[A-Z]{1,4}$/', $in['sh_prefix']))) {
+        $e[] = 'install_err_sh_prefix';
+    }
+    foreach (FN_INSTALL_COMPANY_FIELDS as $k => $max) {
+        if (!isset($in[$k])) {
+            continue;
+        }
+        if (!is_string($in[$k]) || mb_strlen(trim($in[$k])) > $max || preg_match('/[\x00-\x1F\x7F]/', $in[$k])) {
+            $e[] = 'install_err_company';
+        }
+    }
+    if (isset($in['place_city']) && trim((string)$in['place_city']) !== '' && !isset($in['sender_name'])) {
+        $e[] = 'install_err_company';
+    }
     return array_values(array_unique($e));
 }
 
@@ -106,23 +144,35 @@ function install_validate(array $in): array
 function install_read_answers(string $path): array
 {
     clearstatcache(true, $path);
-    if (is_link($path) || !is_file($path)) throw new RuntimeException(t('install_err_answers_file'));
+    if (is_link($path) || !is_file($path)) {
+        throw new RuntimeException(t('install_err_answers_file'));
+    }
     try {
         $st = @stat($path);
-        if ($st === false) throw new RuntimeException(t('install_err_answers_file'));
-        if (($st['mode'] & 0077) !== 0) throw new RuntimeException(t('install_err_answers_mode'));
-        if (function_exists('posix_geteuid') && $st['uid'] !== posix_geteuid()) throw new RuntimeException(t('install_err_answers_owner'));
-        if ($st['size'] > 65536) throw new RuntimeException(t('install_err_answers_file'));
+        if ($st === false) {
+            throw new RuntimeException(t('install_err_answers_file'));
+        }
+        if (($st['mode'] & 0077) !== 0) {
+            throw new RuntimeException(t('install_err_answers_mode'));
+        }
+        if (function_exists('posix_geteuid') && $st['uid'] !== posix_geteuid()) {
+            throw new RuntimeException(t('install_err_answers_owner'));
+        }
+        if ($st['size'] > 65536) {
+            throw new RuntimeException(t('install_err_answers_file'));
+        }
         $raw = @file_get_contents($path);
     } finally {
         @unlink($path);
     }
     $j = is_string($raw) ? json_decode($raw, true) : null;
-    if (!is_array($j) || ($j['format'] ?? '') !== 'fnctrl-install-answers' || ($j['v'] ?? null) !== 1) throw new RuntimeException(t('install_err_answers_format'));
+    if (!is_array($j) || ($j['format'] ?? '') !== 'fnctrl-install-answers' || ($j['v'] ?? null) !== 1) {
+        throw new RuntimeException(t('install_err_answers_format'));
+    }
     $db = is_array($j['db'] ?? null) ? $j['db'] : [];
     $admin = is_array($j['admin'] ?? null) ? $j['admin'] : [];
     $company = is_array($j['company'] ?? null) ? $j['company'] : [];
-    $str = static fn($v): string => is_scalar($v) ? (string)$v : '';
+    $str = static fn ($v): string => is_scalar($v) ? (string)$v : '';
     $in = [
         'db_host' => $str($db['host'] ?? '127.0.0.1'), 'db_port' => $str($db['port'] ?? '3306'),
         'db_name' => $str($db['name'] ?? ''), 'db_user' => $str($db['user'] ?? ''),
@@ -132,10 +182,20 @@ function install_read_answers(string $path): array
         'admin_must_change' => ($admin['must_change_password'] ?? true) !== false,
         'admin_2fa_required' => ($j['admin_2fa_required'] ?? true) !== false,
     ];
-    if (isset($admin['password']) && $admin['password'] !== '') $in['admin_password'] = $admin['password'];
-    if (isset($j['install_id']) && $j['install_id'] !== '') $in['install_id'] = is_string($j['install_id']) ? strtoupper(trim($j['install_id'])) : $j['install_id'];
-    if (isset($company['sh_prefix']) && $company['sh_prefix'] !== '') $in['sh_prefix'] = is_string($company['sh_prefix']) ? strtoupper(trim($company['sh_prefix'])) : $company['sh_prefix'];
-    foreach (array_keys(FN_INSTALL_COMPANY_FIELDS) as $k) if (isset($company[$k]) && $company[$k] !== '') $in[$k] = $company[$k];
+    if (isset($admin['password']) && $admin['password'] !== '') {
+        $in['admin_password'] = $admin['password'];
+    }
+    if (isset($j['install_id']) && $j['install_id'] !== '') {
+        $in['install_id'] = is_string($j['install_id']) ? strtoupper(trim($j['install_id'])) : $j['install_id'];
+    }
+    if (isset($company['sh_prefix']) && $company['sh_prefix'] !== '') {
+        $in['sh_prefix'] = is_string($company['sh_prefix']) ? strtoupper(trim($company['sh_prefix'])) : $company['sh_prefix'];
+    }
+    foreach (array_keys(FN_INSTALL_COMPANY_FIELDS) as $k) {
+        if (isset($company[$k]) && $company[$k] !== '') {
+            $in[$k] = $company[$k];
+        }
+    }
     $lic = $j['license_text'] ?? '';
     return ['in' => $in, 'db_pass' => $str($db['pass'] ?? ''), 'license_text' => is_string($lic) ? trim($lic) : '', 'demo' => ($j['demo'] ?? false) === true];
 }
@@ -148,7 +208,9 @@ function install_temporary_password(int $length = 16): string
     $all = $letters . $digits;
     do {
         $p = '';
-        for ($i = 0; $i < $length; $i++) $p .= $all[random_int(0, strlen($all) - 1)];
+        for ($i = 0; $i < $length; $i++) {
+            $p .= $all[random_int(0, strlen($all) - 1)];
+        }
     } while (!preg_match('/[a-z]/', $p) || !preg_match('/[A-Z]/', $p) || !preg_match('/\d/', $p));
     return $p;
 }
@@ -217,7 +279,7 @@ function install_sql_statements(string $sql, string $sqlMode = ''): array
 /** @return list<string> */
 function install_existing_tables(PDO $pdo): array
 {
-    return array_map('strval', $pdo->query('SHOW TABLES')->fetchAll(PDO::FETCH_COLUMN));
+    return array_values(array_map('strval', pdo_query($pdo, 'SHOW TABLES')->fetchAll(PDO::FETCH_COLUMN)));
 }
 
 /**
@@ -228,13 +290,21 @@ function install_prepare_storage(string $root): array
 {
     $created = [];
     $base = $root . '/storage';
-    if (is_link($base)) throw new RuntimeException('storage/ is a symbolic link');
-    if (!is_dir($base) && !mkdir($base, 0750, true) && !is_dir($base)) throw new RuntimeException('cannot create storage/');
+    if (is_link($base)) {
+        throw new RuntimeException('storage/ is a symbolic link');
+    }
+    if (!is_dir($base) && !mkdir($base, 0750, true) && !is_dir($base)) {
+        throw new RuntimeException('cannot create storage/');
+    }
     foreach (FN_INSTALL_STORAGE as $d) {
         $p = $base . '/' . $d;
-        if (is_link($p)) throw new RuntimeException('storage/' . $d . ' is a symbolic link');
+        if (is_link($p)) {
+            throw new RuntimeException('storage/' . $d . ' is a symbolic link');
+        }
         if (!is_dir($p)) {
-            if (!mkdir($p, $d === 'secrets' ? 0700 : 0750, true) && !is_dir($p)) throw new RuntimeException('cannot create storage/' . $d);
+            if (!mkdir($p, $d === 'secrets' ? 0700 : 0750, true) && !is_dir($p)) {
+                throw new RuntimeException('cannot create storage/' . $d);
+            }
             $created[] = 'storage/' . $d;
         }
         @chmod($p, $d === 'secrets' ? 0700 : 0750);
@@ -253,9 +323,13 @@ function install_prepare_storage(string $root): array
 function install_run(string $root, array $in, callable $log, bool $demo = false): array
 {
     // dates written by the installer use the timezone chosen for this installation
-    if (in_array((string)($in['timezone'] ?? ''), timezone_identifiers_list(), true)) date_default_timezone_set((string)$in['timezone']);
+    if (in_array((string)($in['timezone'] ?? ''), timezone_identifiers_list(), true)) {
+        date_default_timezone_set((string)$in['timezone']);
+    }
     $pdo = db();
-    if (install_existing_tables($pdo) !== []) throw new RuntimeException(t('install_err_db_not_empty'));
+    if (install_existing_tables($pdo) !== []) {
+        throw new RuntimeException(t('install_err_db_not_empty'));
+    }
 
     $log('install_step_storage');
     install_prepare_storage($root);
@@ -270,20 +344,26 @@ function install_run(string $root, array $in, callable $log, bool $demo = false)
     }
 
     $log('install_step_tables');
-    foreach ($schemaStatements as $st) $pdo->exec($st);
+    foreach ($schemaStatements as $st) {
+        $pdo->exec($st);
+    }
 
     $log('install_step_cmr');
     import_cmr_fields();
     // ... plus the data of 001..009 that is not in schema.sql or the CSV (009: the "Carton(s)" unit g_u2 and the g_v2
     // position), so a new installation has exactly the CMR fields of an updated one
     foreach ($dataStatements as $statements) {
-        foreach ($statements as $st) $pdo->exec($st);
+        foreach ($statements as $st) {
+            $pdo->exec($st);
+        }
     }
 
     // schema.sql consolidates migrations 001..009 (same as the original web installer did): record them as applied
     migration_table_ready();
     $mark = $pdo->prepare('INSERT IGNORE INTO schema_migrations(version,checksum) VALUES(?,?)');
-    foreach (glob($root . '/sql/migrations/00[1-9]_*.sql') ?: [] as $f) $mark->execute([basename($f), (string)hash_file('sha256', $f)]);
+    foreach (glob($root . '/sql/migrations/00[1-9]_*.sql') ?: [] as $f) {
+        $mark->execute([basename($f), (string)hash_file('sha256', $f)]);
+    }
 
     $log('install_step_migrations');
     $applied = run_pending_migrations();
@@ -291,12 +371,22 @@ function install_run(string $root, array $in, callable $log, bool $demo = false)
     $log('install_step_settings');
     unset($GLOBALS['_settings_cache']); // migrations inserted default settings: read them fresh
     // an installation code given by the installer panel is stored first, so a licence issued for it beforehand fits
-    if (isset($in['install_id'])) save_setting('install_id', (string)$in['install_id']);
+    if (isset($in['install_id'])) {
+        save_setting('install_id', (string)$in['install_id']);
+    }
     // company details from an answers file; with sender and place of issue known, the first-access wizard is not needed
     $companyDone = false;
-    foreach (array_keys(FN_INSTALL_COMPANY_FIELDS) as $k) if (isset($in[$k])) save_setting($k, trim((string)$in[$k]));
-    if (isset($in['sh_prefix'])) save_setting('sh_prefix', (string)$in['sh_prefix']);
-    if (trim((string)($in['sender_name'] ?? '')) !== '' && trim((string)($in['place_city'] ?? '')) !== '') $companyDone = true;
+    foreach (array_keys(FN_INSTALL_COMPANY_FIELDS) as $k) {
+        if (isset($in[$k])) {
+            save_setting($k, trim((string)$in[$k]));
+        }
+    }
+    if (isset($in['sh_prefix'])) {
+        save_setting('sh_prefix', (string)$in['sh_prefix']);
+    }
+    if (trim((string)($in['sender_name'] ?? '')) !== '' && trim((string)($in['place_city'] ?? '')) !== '') {
+        $companyDone = true;
+    }
     save_setting('setup_wizard_pending', $companyDone ? '0' : '1');
     save_setting('installed_at', gmdate('Y-m-d H:i:s'));
     save_setting('installed_version', install_app_version());
@@ -341,26 +431,40 @@ function install_run(string $root, array $in, callable $log, bool $demo = false)
 function install_write_config(string $root, string $content): void
 {
     $path = $root . '/config.php';
-    if (file_exists($path) || is_link($path)) throw new RuntimeException(t('install_err_config_exists'));
+    if (file_exists($path) || is_link($path)) {
+        throw new RuntimeException(t('install_err_config_exists'));
+    }
     $tmp = $root . '/.config.php.' . bin2hex(random_bytes(6)) . '.tmp';
     $old = umask(0027);
     try {
         $fp = fopen($tmp, 'xb');
-        if ($fp === false) throw new RuntimeException('cannot write config.php');
+        if ($fp === false) {
+            throw new RuntimeException('cannot write config.php');
+        }
         $written = fwrite($fp, $content);
         fflush($fp);
-        if (function_exists('fsync')) fsync($fp);
+        if (function_exists('fsync')) {
+            fsync($fp);
+        }
         fclose($fp);
-        if ($written !== strlen($content)) throw new RuntimeException('cannot write config.php');
+        if ($written !== strlen($content)) {
+            throw new RuntimeException('cannot write config.php');
+        }
         @chmod($tmp, 0640);
-        if (@link($tmp, $path)) return;
+        if (@link($tmp, $path)) {
+            return;
+        }
         clearstatcache(true, $path);
-        if (file_exists($path) || is_link($path)) throw new RuntimeException(t('install_err_config_exists'));
+        if (file_exists($path) || is_link($path)) {
+            throw new RuntimeException(t('install_err_config_exists'));
+        }
         // no hard links on this filesystem: refuse instead of publishing a config.php that is visible before it is complete
         throw new RuntimeException(t('install_err_config_link'));
     } finally {
         umask($old);
-        if (is_file($tmp) || is_link($tmp)) @unlink($tmp);
+        if (is_file($tmp) || is_link($tmp)) {
+            @unlink($tmp);
+        }
     }
 }
 
@@ -373,15 +477,15 @@ function install_verify(string $root, int $adminId, bool $expectMustChange = tru
     $pdo = db();
     $out = [];
     $files = array_map('basename', migration_files());
-    $done = array_map('strval', $pdo->query('SELECT version FROM schema_migrations')->fetchAll(PDO::FETCH_COLUMN));
+    $done = array_map('strval', pdo_query($pdo, 'SELECT version FROM schema_migrations')->fetchAll(PDO::FETCH_COLUMN));
     $missing = array_values(array_diff($files, $done));
     $out[] = ['key' => 'verify_migrations', 'ok' => $missing === [], 'detail' => count($done) . '/' . count($files)];
     $st = $pdo->prepare('SELECT role,must_change_pw FROM users WHERE id=?');
     $st->execute([$adminId]);
     $a = $st->fetch(PDO::FETCH_ASSOC);
     $out[] = ['key' => $expectMustChange ? 'verify_admin' : 'verify_admin_ready', 'ok' => is_array($a) && $a['role'] === 'admin' && (int)$a['must_change_pw'] === ($expectMustChange ? 1 : 0), 'detail' => ''];
-    $out[] = ['key' => 'verify_cmr', 'ok' => (int)$pdo->query('SELECT COUNT(*) FROM cmr_fields')->fetchColumn() > 0, 'detail' => ''];
-    $out[] = ['key' => 'verify_roles', 'ok' => (int)$pdo->query("SELECT COUNT(*) FROM roles WHERE `key` IN ('admin','operator','viewer')")->fetchColumn() === 3, 'detail' => ''];
+    $out[] = ['key' => 'verify_cmr', 'ok' => (int)pdo_query($pdo, 'SELECT COUNT(*) FROM cmr_fields')->fetchColumn() > 0, 'detail' => ''];
+    $out[] = ['key' => 'verify_roles', 'ok' => (int)pdo_query($pdo, "SELECT COUNT(*) FROM roles WHERE `key` IN ('admin','operator','viewer')")->fetchColumn() === 3, 'detail' => ''];
     $key = $root . '/storage/secrets/totp.key';
     $out[] = ['key' => 'verify_2fa_key', 'ok' => is_file($key) && !is_link($key) && (fileperms($key) & 0777) === 0600, 'detail' => ''];
     $cfg = $root . '/config.php';
@@ -403,7 +507,9 @@ function install_demo_data(int $adminId): void
         'place_city' => 'Rotterdam',
         'setup_wizard_pending' => '0',
         'demo_mode' => '1',
-    ] as $k => $v) save_setting($k, $v);
+    ] as $k => $v) {
+        save_setting($k, $v);
+    }
 
     $carriers = [
         ['Demo Freight B.V.', 'Transportweg 10', '3045 AB Rotterdam', 'The Netherlands'],
@@ -411,7 +517,9 @@ function install_demo_data(int $adminId): void
         ['Sample Cargo SRL', 'Strada Exemplu 3', '010011 Bucureşti', 'Romania'],
     ];
     $c = $pdo->prepare('INSERT INTO carriers(name,street,postcode_city,country) VALUES(?,?,?,?)');
-    foreach ($carriers as $r) $c->execute($r);
+    foreach ($carriers as $r) {
+        $c->execute($r);
+    }
 
     $customers = [
         ['Example Retail B.V.', 'Marktplein 12', '1012 AB - Amsterdam', 'Netherlands', 'NL'],
@@ -422,13 +530,17 @@ function install_demo_data(int $adminId): void
         ['Voorbeeld Groothandel B.V.', 'Industrieweg 40', '5611 AA - Eindhoven', 'Netherlands', 'NL'],
     ];
     $cu = $pdo->prepare('INSERT INTO customers(company,street,postcode_city,country,country_iso) VALUES(?,?,?,?,?)');
-    foreach ($customers as $r) $cu->execute($r);
+    foreach ($customers as $r) {
+        $cu->execute($r);
+    }
 
     // Reference format of the demo: "DEMO" + number, learned like the wizard does; shipments numbered sequentially
     if (function_exists('ref_infer')) {
         $demoRefs = ['DEMO-1001', 'DEMO-1002', 'DEMO-1003'];
         $inf = ref_infer($demoRefs);
-        if ($inf['ok']) save_setting('ref_config', (string)json_encode(['mode' => 'sequential', 'segments' => $inf['segments'], 'extra' => true, 'examples' => $demoRefs]));
+        if ($inf['ok']) {
+            save_setting('ref_config', (string)json_encode(['mode' => 'sequential', 'segments' => $inf['segments'], 'extra' => true, 'examples' => $demoRefs]));
+        }
     }
     // A few shipments through the real code path
     $_SESSION['uid'] = $adminId;

@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 /*
  * Error summary for the author's fnAdmin panel.
@@ -16,7 +17,9 @@ const FN_ERROR_REPORT_MAX_TEXT = 160;
 
 function error_report_file(): string
 {
-    if (defined('FNCONTROL_TEST_BOOTSTRAP') && is_string(getenv('FN_TEST_ERROR_REPORT_FILE')) && getenv('FN_TEST_ERROR_REPORT_FILE') !== '') return (string)getenv('FN_TEST_ERROR_REPORT_FILE');
+    if (defined('FNCONTROL_TEST_BOOTSTRAP') && is_string(getenv('FN_TEST_ERROR_REPORT_FILE')) && getenv('FN_TEST_ERROR_REPORT_FILE') !== '') {
+        return (string)getenv('FN_TEST_ERROR_REPORT_FILE');
+    }
     return dirname(__DIR__, 2) . '/storage/logs/error-summary.json';
 }
 
@@ -41,9 +44,13 @@ function error_report_summary(): array
 {
     $empty = ['total' => 0, 'last_at' => 0, 'last' => ''];
     $file = error_report_file();
-    if (!is_file($file)) return $empty;
+    if (!is_file($file)) {
+        return $empty;
+    }
     $j = json_decode((string)@file_get_contents($file, false, null, 0, 4096), true);
-    if (!is_array($j)) return $empty;
+    if (!is_array($j)) {
+        return $empty;
+    }
     return ['total' => max(0, (int)($j['total'] ?? 0)), 'last_at' => max(0, (int)($j['last_at'] ?? 0)), 'last' => mb_substr((string)($j['last'] ?? ''), 0, FN_ERROR_REPORT_MAX_TEXT)];
 }
 
@@ -53,18 +60,28 @@ function error_report_record(Throwable $e, string $context): void
     try {
         $file = error_report_file();
         $dir = dirname($file);
-        if (!is_dir($dir) && !@mkdir($dir, 0750, true) && !is_dir($dir)) return;
+        if (!is_dir($dir) && !@mkdir($dir, 0750, true) && !is_dir($dir)) {
+            return;
+        }
         $fh = @fopen($file, 'c+');
-        if ($fh === false) return;
+        if ($fh === false) {
+            return;
+        }
         try {
-            if (!flock($fh, LOCK_EX)) return;
+            if (!flock($fh, LOCK_EX)) {
+                return;
+            }
             $j = json_decode((string)stream_get_contents($fh, 4096), true);
             $total = is_array($j) ? max(0, (int)($j['total'] ?? 0)) : 0;
             $data = ['total' => $total + 1, 'last_at' => time(), 'last' => error_report_scrub($context, get_class($e), $e->getMessage())];
-            ftruncate($fh, 0); rewind($fh);
+            ftruncate($fh, 0);
+            rewind($fh);
             fwrite($fh, (string)json_encode($data, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE));
-            fflush($fh); flock($fh, LOCK_UN);
-        } finally { fclose($fh); }
+            fflush($fh);
+            flock($fh, LOCK_UN);
+        } finally {
+            fclose($fh);
+        }
     } catch (Throwable $ignored) {
     }
 }

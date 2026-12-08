@@ -1,5 +1,8 @@
 <?php
+
 declare(strict_types=1);
+require_once __DIR__ . '/typed.php';
+require_once __DIR__ . '/locks.php';
 require_once __DIR__ . '/errors.php';
 require_once __DIR__ . '/timezone.php';
 /*
@@ -31,28 +34,51 @@ const FN_LICENSE_HOST_MISMATCH = '!host-mismatch';
 const FN_LICENSE_DOMAIN_RE = '/^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$/';
 
 /** Text that is signed: a fixed prefix keeps a licence signature from ever being valid for anything else. */
-function license_signed_message(string $payloadRaw): string { return "fncontrol-license-v1\n" . $payloadRaw; }
+function license_signed_message(string $payloadRaw): string
+{
+    return "fncontrol-license-v1\n" . $payloadRaw;
+}
 
 /** Installation code shown on the Licence page, e.g. FNC-7K2P-9XQM-4TDA-H3WN. Created once, never changes. */
 function license_install_code(): string
 {
     $code = setting('install_id', '');
-    if (preg_match('/^FNC(-[0-9A-HJKMNP-TV-Z]{4}){4}$/', $code)) return $code;
+    if (preg_match('/^FNC(-[0-9A-HJKMNP-TV-Z]{4}){4}$/', $code)) {
+        return $code;
+    }
     $alphabet = '0123456789ABCDEFGHJKMNPQRSTVWXYZ'; // Crockford base32: no I, L, O, U
-    $bytes = random_bytes(10); $bits = ''; foreach (str_split($bytes) as $c) $bits .= str_pad(decbin(ord($c)), 8, '0', STR_PAD_LEFT);
-    $chars = ''; foreach (str_split($bits, 5) as $chunk) $chars .= $alphabet[bindec($chunk)];
+    $bytes = random_bytes(10);
+    $bits = '';
+    foreach (str_split($bytes) as $c) {
+        $bits .= str_pad(decbin(ord($c)), 8, '0', STR_PAD_LEFT);
+    }
+    $chars = '';
+    foreach (str_split($bits, 5) as $chunk) {
+        $chars .= alphabet_char($alphabet, bits_to_int($chunk));
+    }
     $new = 'FNC-' . implode('-', str_split($chars, 4));
     db()->prepare('INSERT IGNORE INTO settings(setting_key,setting_value) VALUES(?,?)')->execute(['install_id', $new]);
-    $st = db()->prepare('SELECT setting_value FROM settings WHERE setting_key=?'); $st->execute(['install_id']);
+    $st = db()->prepare('SELECT setting_value FROM settings WHERE setting_key=?');
+    $st->execute(['install_id']);
     $stored = (string)$st->fetchColumn();
-    if (!preg_match('/^FNC(-[0-9A-HJKMNP-TV-Z]{4}){4}$/', $stored)) throw new FnInternalError('installation code unavailable');
+    if (!preg_match('/^FNC(-[0-9A-HJKMNP-TV-Z]{4}){4}$/', $stored)) {
+        throw new FnInternalError('installation code unavailable');
+    }
     $GLOBALS['_settings_cache']['install_id'] = $stored;
     return $stored;
 }
-function license_install_hash(string $code): string { return hash('sha256', 'fncontrol-install-v1:' . strtoupper(trim($code))); }
+function license_install_hash(string $code): string
+{
+    return hash('sha256', 'fncontrol-install-v1:' . strtoupper(trim($code)));
+}
 
 /** Lower-case host without port or trailing dot. */
-function license_normalize_host(string $h): string { $h = strtolower(trim($h)); $h = (string)preg_replace('/:\d+$/', '', $h); return rtrim($h, '.'); }
+function license_normalize_host(string $h): string
+{
+    $h = strtolower(trim($h));
+    $h = (string)preg_replace('/:\d+$/', '', $h);
+    return rtrim($h, '.');
+}
 
 /**
  * Domain this installation runs on, from a trusted source: the canonical base URL in config.php (written by the
@@ -75,14 +101,23 @@ function license_current_host(): ?string
 function license_resolve_host(string $baseUrl, ?string $requestHost): ?string
 {
     $canonical = license_normalize_host((string)parse_url($baseUrl, PHP_URL_HOST));
-    if ($requestHost === null) return $canonical !== '' ? $canonical : null;
+    if ($requestHost === null) {
+        return $canonical !== '' ? $canonical : null;
+    }
     $request = license_normalize_host($requestHost);
-    if ($request === '' || !preg_match(FN_LICENSE_DOMAIN_RE, $request)) return FN_LICENSE_HOST_MISMATCH;
+    if ($request === '' || !preg_match(FN_LICENSE_DOMAIN_RE, $request)) {
+        return FN_LICENSE_HOST_MISMATCH;
+    }
     // without a canonical base URL the Host header proves nothing: no licensed domain on the web (the trial still works)
-    if ($canonical === '') return FN_LICENSE_HOST_MISMATCH;
+    if ($canonical === '') {
+        return FN_LICENSE_HOST_MISMATCH;
+    }
     return $request === $canonical ? $canonical : FN_LICENSE_HOST_MISMATCH;
 }
-function license_base_url_configured(): bool { return license_normalize_host((string)parse_url((string)($GLOBALS['CONFIG']['app']['base_url'] ?? ''), PHP_URL_HOST)) !== ''; }
+function license_base_url_configured(): bool
+{
+    return license_normalize_host((string)parse_url((string)($GLOBALS['CONFIG']['app']['base_url'] ?? ''), PHP_URL_HOST)) !== '';
+}
 
 /**
  * Check a licence text against the given public keys. Pure function (no database), used by the page and the tests.
@@ -91,27 +126,56 @@ function license_base_url_configured(): bool { return license_normalize_host((st
  */
 function license_verify_text(string $text, array $keys, string $installCode, ?string $host): array
 {
-    $fail = static fn(string $e): array => ['ok' => false, 'error' => $e, 'data' => []];
-    if (!function_exists('sodium_crypto_sign_verify_detached')) return $fail('license_err_sodium');
+    $fail = static fn (string $e): array => ['ok' => false, 'error' => $e, 'data' => []];
+    if (!function_exists('sodium_crypto_sign_verify_detached')) {
+        return $fail('license_err_sodium');
+    }
     $env = json_decode(trim($text), true);
-    if (!is_array($env) || ($env['format'] ?? '') !== 'fncontrol-license' || ($env['v'] ?? null) !== 1) return $fail('license_err_format');
-    $kid = (string)($env['kid'] ?? ''); $payloadB64 = (string)($env['payload'] ?? ''); $sigB64 = (string)($env['sig'] ?? '');
-    if (!isset($keys[$kid])) return $fail('license_err_key');
-    $pub = base64_decode($keys[$kid], true); $payloadRaw = base64_decode($payloadB64, true); $sig = base64_decode($sigB64, true);
-    if ($pub === false || strlen($pub) !== SODIUM_CRYPTO_SIGN_PUBLICKEYBYTES || $payloadRaw === false || $sig === false || strlen($sig) !== SODIUM_CRYPTO_SIGN_BYTES) return $fail('license_err_format');
-    if (!sodium_crypto_sign_verify_detached($sig, license_signed_message($payloadRaw), $pub)) return $fail('license_err_signature');
+    if (!is_array($env) || ($env['format'] ?? '') !== 'fncontrol-license' || ($env['v'] ?? null) !== 1) {
+        return $fail('license_err_format');
+    }
+    $kid = (string)($env['kid'] ?? '');
+    $payloadB64 = (string)($env['payload'] ?? '');
+    $sigB64 = (string)($env['sig'] ?? '');
+    if (!isset($keys[$kid])) {
+        return $fail('license_err_key');
+    }
+    $pub = base64_decode($keys[$kid], true);
+    $payloadRaw = base64_decode($payloadB64, true);
+    $sig = base64_decode($sigB64, true);
+    if ($pub === false || strlen($pub) !== SODIUM_CRYPTO_SIGN_PUBLICKEYBYTES || $payloadRaw === false || $sig === false || strlen($sig) !== SODIUM_CRYPTO_SIGN_BYTES) {
+        return $fail('license_err_format');
+    }
+    if (!sodium_crypto_sign_verify_detached($sig, license_signed_message($payloadRaw), $pub)) {
+        return $fail('license_err_signature');
+    }
     $p = json_decode($payloadRaw, true);
-    if (!is_array($p)) return $fail('license_err_format');
-    $date = static fn($v): bool => is_string($v) && preg_match('/^\d{4}-\d{2}-\d{2}$/', $v) && checkdate((int)substr($v, 5, 2), (int)substr($v, 8, 2), (int)substr($v, 0, 4));
-    $modules = $p['modules'] ?? null; $domains = $p['domains'] ?? null;
+    if (!is_array($p)) {
+        return $fail('license_err_format');
+    }
+    $date = static fn ($v): bool => is_string($v) && preg_match('/^\d{4}-\d{2}-\d{2}$/', $v) && checkdate((int)substr($v, 5, 2), (int)substr($v, 8, 2), (int)substr($v, 0, 4));
+    $modules = $p['modules'] ?? null;
+    $domains = $p['domains'] ?? null;
     if (!is_string($p['lic'] ?? null) || $p['lic'] === '' || !is_string($p['customer'] ?? null) || !in_array($p['plan'] ?? null, FN_LICENSE_PLANS, true)
         || !is_array($modules) || array_diff($modules, FN_LICENSE_MODULES) !== [] || !is_int($p['users'] ?? null) || $p['users'] < 1 || $p['users'] > 100000
-        || !$date($p['issued'] ?? null) || !$date($p['until'] ?? null) || !is_array($domains) || $domains === [] || !is_string($p['install'] ?? null)) return $fail('license_err_format');
-    if (in_array('dock', $modules, true) && $p['plan'] !== 'cmr_labels') return $fail('license_err_format');
-    if (!hash_equals((string)$p['install'], license_install_hash($installCode))) return $fail('license_err_install');
-    $domains = array_values(array_map(static fn($d): string => strtolower(trim((string)$d)), $domains));
-    foreach ($domains as $d) if (!preg_match(FN_LICENSE_DOMAIN_RE, $d)) return $fail('license_err_format');
-    if ($host !== null && !in_array($host, $domains, true)) return $fail('license_err_domain');
+        || !$date($p['issued'] ?? null) || !$date($p['until'] ?? null) || !is_array($domains) || $domains === [] || !is_string($p['install'] ?? null)) {
+        return $fail('license_err_format');
+    }
+    if (in_array('dock', $modules, true) && $p['plan'] !== 'cmr_labels') {
+        return $fail('license_err_format');
+    }
+    if (!hash_equals((string)$p['install'], license_install_hash($installCode))) {
+        return $fail('license_err_install');
+    }
+    $domains = array_values(array_map(static fn ($d): string => strtolower(trim((string)$d)), $domains));
+    foreach ($domains as $d) {
+        if (!preg_match(FN_LICENSE_DOMAIN_RE, $d)) {
+            return $fail('license_err_format');
+        }
+    }
+    if ($host !== null && !in_array($host, $domains, true)) {
+        return $fail('license_err_domain');
+    }
     return ['ok' => true, 'error' => '', 'data' => ['lic' => $p['lic'], 'customer' => $p['customer'], 'plan' => $p['plan'], 'modules' => array_values($modules),
         'users' => $p['users'], 'issued' => $p['issued'], 'until' => $p['until'], 'domains' => $domains]];
 }
@@ -143,22 +207,38 @@ function license_compute_state(?array $lic, int $trialStart, int $now, string $t
  */
 function license_state(): array
 {
-    if (isset($GLOBALS['_license_state'])) return $GLOBALS['_license_state'];
+    if (isset($GLOBALS['_license_state'])) {
+        return $GLOBALS['_license_state'];
+    }
     try {
         $code = license_install_code();
-        $lic = null; $error = '';
+        $lic = null;
+        $error = '';
         $text = setting('license_text', '');
-        if ($text !== '') { $r = license_verify_text($text, product_license_public_keys(), $code, license_current_host()); if ($r['ok']) $lic = $r['data']; else $error = $r['error']; }
+        if ($text !== '') {
+            $r = license_verify_text($text, product_license_public_keys(), $code, license_current_host());
+            if ($r['ok']) {
+                $lic = $r['data'];
+            } else {
+                $error = $r['error'];
+            }
+        }
         $start = (int)setting('license_trial_started', '0');
         if ($start <= 0) {
             db()->prepare('INSERT IGNORE INTO settings(setting_key,setting_value) VALUES(?,?)')->execute(['license_trial_started', (string)time()]);
-            $st = db()->prepare('SELECT setting_value FROM settings WHERE setting_key=?'); $st->execute(['license_trial_started']);
-            $start = (int)$st->fetchColumn(); $GLOBALS['_settings_cache']['license_trial_started'] = (string)$start;
-            if ($start <= 0) throw new FnInternalError('trial start unavailable');
+            $st = db()->prepare('SELECT setting_value FROM settings WHERE setting_key=?');
+            $st->execute(['license_trial_started']);
+            $start = (int)$st->fetchColumn();
+            $GLOBALS['_settings_cache']['license_trial_started'] = (string)$start;
+            if ($start <= 0) {
+                throw new FnInternalError('trial start unavailable');
+            }
         }
         $today = (new DateTimeImmutable('now', app_timezone()))->format('Y-m-d');
         $state = license_compute_state($lic, $start, time(), $today) + ['install_code' => $code, 'error' => $error];
-        if ($lic !== null) $state = license_apply_online($state, license_online_stored(), time()); // v1.5.0
+        if ($lic !== null) {
+            $state = license_apply_online($state, license_online_stored(), time());
+        } // v1.5.0
     } catch (Throwable $e) {
         // A-09 (owner decision: block immediately on licence-check failure). Only one failure here is
         // legitimate and harmless: the settings table itself does not exist yet because the installer
@@ -182,38 +262,60 @@ function license_state(): array
     }
     return $GLOBALS['_license_state'] = $state;
 }
-function license_reset_cache(): void { unset($GLOBALS['_license_state']); }
+function license_reset_cache(): void
+{
+    unset($GLOBALS['_license_state']);
+}
 // Guarded (unlike most functions in this file) so a test harness that has no real database can define
 // its own license_feature()/license_writable() before requiring a file that pulls this one in, and
 // exercise that file's logic without going through the real DB-backed license_state() at all.
 // Production never pre-declares these, so the real implementations always load there.
 if (!function_exists('license_feature')) {
-    function license_feature(string $feature): bool { return (bool)(license_state()['features'][$feature] ?? false); }
+    function license_feature(string $feature): bool
+    {
+        return (bool)(license_state()['features'][$feature] ?? false);
+    }
 }
 if (!function_exists('license_writable')) {
-    function license_writable(): bool { return (bool)license_state()['writable']; }
+    function license_writable(): bool
+    {
+        return (bool)license_state()['writable'];
+    }
 }
 
 /** Called by can(): the licence can only take permissions away, never add them. */
 function license_perm_allowed(string $perm): bool
 {
     $s = license_state();
-    if (!$s['writable'] && in_array($perm, FN_LICENSE_WRITE_PERMS, true)) return false;
-    if (str_starts_with($perm, 'loading.') && empty($s['features']['dock'])) return false;
+    if (!$s['writable'] && in_array($perm, FN_LICENSE_WRITE_PERMS, true)) {
+        return false;
+    }
+    if (str_starts_with($perm, 'loading.') && empty($s['features']['dock'])) {
+        return false;
+    }
     // FNCTRL Analytics is its own licensed module, same mechanism as 'dock' above -- this runs
     // before any role/user permission is consulted (see can()), so no permission override, admin included,
     // can bypass the absence of the licence.
-    if (str_starts_with($perm, 'reports.') && empty($s['features']['analytics'])) return false;
+    if (str_starts_with($perm, 'reports.') && empty($s['features']['analytics'])) {
+        return false;
+    }
     return true;
 }
 
 /** Active users (admins included) against the licence limit. */
-function license_active_users(PDO $pdo): int { return (int)$pdo->query('SELECT COUNT(*) FROM users WHERE active=1 AND deleted_at IS NULL')->fetchColumn(); }
+function license_active_users(PDO $pdo): int
+{
+    return (int)pdo_query($pdo, 'SELECT COUNT(*) FROM users WHERE active=1 AND deleted_at IS NULL')->fetchColumn();
+}
 function license_assert_user_slot(PDO $pdo): void
 {
     $s = license_state();
-    if (!$s['writable']) throw new RuntimeException(t('license_readonly_action'));
-    if (license_active_users($pdo) >= (int)$s['max_users']) throw new RuntimeException(t('license_user_limit', ['max' => (string)$s['max_users']]));
+    if (!$s['writable']) {
+        throw new RuntimeException(t('license_readonly_action'));
+    }
+    if (license_active_users($pdo) >= (int)$s['max_users']) {
+        throw new RuntimeException(t('license_user_limit', ['max' => (string)$s['max_users']]));
+    }
 }
 
 /**
@@ -222,32 +324,49 @@ function license_assert_user_slot(PDO $pdo): void
  */
 function license_user_lock(PDO $pdo): void
 {
-    $got = false;
-    try { $got = (int)$pdo->query("SELECT GET_LOCK('fncontrol_user_slot',10)")->fetchColumn() === 1; } catch (Throwable $e) {}
-    if (!$got) throw new RuntimeException(t('license_busy'));
+    // DB-01: schema-scoped name (see db_named_lock()); the old unscoped name is also taken during the update grace period
+    if (!db_named_lock($pdo, 'fncontrol_user_slot', 10, 'fncontrol_user_slot')) {
+        throw new RuntimeException(t('license_busy'));
+    }
 }
-function license_user_unlock(PDO $pdo): void { try { $pdo->query("SELECT RELEASE_LOCK('fncontrol_user_slot')"); } catch (Throwable $e) {} }
+function license_user_unlock(PDO $pdo): void
+{
+    db_named_unlock($pdo, 'fncontrol_user_slot');
+}
 /** Run $create while holding the seat lock, only when a seat is free. */
 function license_with_user_slot(PDO $pdo, callable $create): void
 {
     license_user_lock($pdo);
-    try { license_assert_user_slot($pdo); $create(); }
-    finally { license_user_unlock($pdo); }
+    try {
+        license_assert_user_slot($pdo);
+        $create();
+    } finally {
+        license_user_unlock($pdo);
+    }
 }
 
 /** Save a licence after checking it; returns the error key or '' when installed. */
 function license_install(string $text): string
 {
     $text = trim($text);
-    if ($text === '' || strlen($text) > 20000) return 'license_err_format';
-    if (!license_base_url_configured()) return 'license_err_base_url';
+    if ($text === '' || strlen($text) > 20000) {
+        return 'license_err_format';
+    }
+    if (!license_base_url_configured()) {
+        return 'license_err_base_url';
+    }
     $r = license_verify_text($text, product_license_public_keys(), license_install_code(), license_current_host());
-    if (!$r['ok']) return $r['error'];
+    if (!$r['ok']) {
+        return $r['error'];
+    }
     save_setting('license_text', $text);
     // a new licence starts with a fresh online answer (a revocation of the old one does not stick to it)
-    save_setting('license_online_status', ''); save_setting('license_online_lic', '');
+    save_setting('license_online_status', '');
+    save_setting('license_online_lic', '');
     license_reset_cache();
-    if (function_exists('license_online_check') && PHP_SAPI !== 'cli') license_online_check(true);
+    if (function_exists('license_online_check') && PHP_SAPI !== 'cli') {
+        license_online_check(true);
+    }
     add_history(null, 'License installed', null, $r['data']['lic'], null, $r['data']['customer'] . ' · ' . $r['data']['plan'] . ' · ' . implode('+', $r['data']['modules']) . ' · ' . $r['data']['users'] . ' users · until ' . $r['data']['until'], 'web');
     return '';
 }
@@ -258,10 +377,15 @@ function license_install(string $text): string
  */
 function license_banner_html(?array $u): string
 {
-    if ($u === null) return '';
-    $s = license_state(); $admin = ($u['role'] ?? '') === 'admin';
+    if ($u === null) {
+        return '';
+    }
+    $s = license_state();
+    $admin = ($u['role'] ?? '') === 'admin';
     $link = $admin ? ' <a href="' . h(app_url('license')) . '">' . h(t('license_open_page')) . '</a>' : '';
-    if ($admin && !empty($s['online']['warn'])) return '<div class="alert warn license-banner" role="status">' . h(t('license_banner_offline', ['days' => (string)$s['online']['offline_days'], 'max' => (string)FN_LICENSE_ONLINE_BLOCK_DAYS])) . $link . '</div>';
+    if ($admin && !empty($s['online']['warn'])) {
+        return '<div class="alert warn license-banner" role="status">' . h(t('license_banner_offline', ['days' => (string)$s['online']['offline_days'], 'max' => (string)FN_LICENSE_ONLINE_BLOCK_DAYS])) . $link . '</div>';
+    }
     return match ($s['status']) {
         'blocked' => '<div class="alert error license-banner" role="alert">' . h(t('license_blocked_' . ($s['block_reason'] ?? 'revoked'))) . $link . '</div>',
         'readonly' => '<div class="alert error license-banner" role="alert">' . h(t($s['licensed'] ? 'license_banner_readonly' : 'license_banner_trial_over')) . $link . '</div>',
@@ -277,9 +401,19 @@ function license_module_denied(string $feature): never
 {
     http_response_code(403);
     $msg = t('license_module_missing', ['module' => t('license_module_' . $feature)]);
-    if (str_contains((string)($_SERVER['HTTP_ACCEPT'] ?? ''), 'application/json') || !empty($_SERVER['HTTP_X_REQUESTED_WITH'])) { header('Content-Type: application/json; charset=utf-8'); echo json_encode(['ok' => false, 'error' => $msg]); exit; }
-    page_header(t('forbidden')); echo '<div class="alert error">' . h($msg) . '</div>'; page_footer(); exit;
+    if (str_contains((string)($_SERVER['HTTP_ACCEPT'] ?? ''), 'application/json') || !empty($_SERVER['HTTP_X_REQUESTED_WITH'])) {
+        header('Content-Type: application/json; charset=utf-8');
+        echo json_encode(['ok' => false, 'error' => $msg]);
+        exit;
+    }
+    page_header(t('forbidden'));
+    echo '<div class="alert error">' . h($msg) . '</div>';
+    page_footer();
+    exit;
 }
 
 /** Online customer verification runs only when the setting is on AND the licence includes the module. */
-function customer_online_verification_enabled(): bool { return setting('verify_customers_online', '1') === '1' && license_feature('verification'); }
+function customer_online_verification_enabled(): bool
+{
+    return setting('verify_customers_online', '1') === '1' && license_feature('verification');
+}

@@ -1,7 +1,10 @@
 <?php
+
 declare(strict_types=1);
-$root=dirname(__DIR__);$read=static fn(string $p):string=>(string)file_get_contents($root.'/'.$p);
-$checks=[
+require_once __DIR__ . '/_source_match.php';
+$root = dirname(__DIR__);
+$read = static fn (string $p): string => (string)src_file($root.'/'.$p);
+$checks = [
  ['app/core/helpers.php','function db_column_exists','optional columns are detected safely'],
  ['app/core/helpers.php','function resolve_shipment_responsible','server-side responsible resolver exists'],
  ['app/core/helpers.php', <<<'NEEDLE'
@@ -31,10 +34,7 @@ NEEDLE
 resolve_shipment_responsible($d,$actor,'shipments.assign_responsible')
 NEEDLE
  ,'CMR creation resolves the responsible user against shipments.assign_responsible (v2.2.2)'],
- ['public/index.php', <<<'NEEDLE'
-'responsible'=>(string)($_POST['responsible']??'')
-NEEDLE
- ,'loading endpoint passes responsible to validated core flow'],
+ // TST-01: the loading endpoint passing 'responsible' to mark_loaded() is checked by request in tests/front_controller_behaviour_test.php
  ['app/views/shipments.php', <<<'NEEDLE'
 $r['loading_status']!=='Loaded'
 NEEDLE
@@ -45,4 +45,10 @@ NEEDLE
  ,'Loaded shipments do not show Correct in detail'],
  ['app/views/new.php',"t('err_loaded_correct')",'direct correction request reports the loaded-specific message'],
 ];
-foreach($checks as [$file,$needle,$label]){$ok=str_contains($read($file),trim($needle));echo ($ok?'PASS ':'FAIL ').$label."\n";if(!$ok)exit(1);}
+foreach ($checks as [$file,$needle,$label]) {
+    $ok = src_has($read($file), trim($needle));
+    echo ($ok ? 'PASS ' : 'FAIL ').$label."\n";
+    if (!$ok) {
+        exit(1);
+    }
+}

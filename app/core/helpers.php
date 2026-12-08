@@ -1,17 +1,28 @@
 <?php
+
 declare(strict_types=1);
+require_once __DIR__ . '/typed.php';
+require_once __DIR__ . '/settings_values.php';
 require_once __DIR__ . '/timezone.php';
 require_once __DIR__ . '/product.php';
 require_once __DIR__ . '/license.php'; // v1.4.0-pl6
 
-function h(mixed $v): string { return htmlspecialchars((string)$v, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'); }
+function h(mixed $v): string
+{
+    return htmlspecialchars((string)$v, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+}
 
 /** Check an optional schema column without assuming a migration has completed. */
-function db_column_exists(string $table, string $column): bool {
+function db_column_exists(string $table, string $column): bool
+{
     static $cache = [];
-    if (!preg_match('/^[A-Za-z0-9_]+$/', $table) || !preg_match('/^[A-Za-z0-9_]+$/', $column)) return false;
+    if (!preg_match('/^[A-Za-z0-9_]+$/', $table) || !preg_match('/^[A-Za-z0-9_]+$/', $column)) {
+        return false;
+    }
     $key = $table.'.'.$column;
-    if (array_key_exists($key, $cache)) return $cache[$key];
+    if (array_key_exists($key, $cache)) {
+        return $cache[$key];
+    }
     try {
         $q = db()->prepare('SELECT 1 FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND COLUMN_NAME = ? LIMIT 1');
         $q->execute([$table, $column]);
@@ -26,8 +37,9 @@ function db_column_exists(string $table, string $column): bool {
  * Active users available to someone allowed to assign shipment responsibility.
  * @return array<mixed>
  */
-function active_responsibility_users(): array {
-    return db()->query("SELECT login,display_name FROM users WHERE active=1 AND deleted_at IS NULL ORDER BY display_name,login")->fetchAll(PDO::FETCH_ASSOC);
+function active_responsibility_users(): array
+{
+    return pdo_query(db(), "SELECT login,display_name FROM users WHERE active=1 AND deleted_at IS NULL ORDER BY display_name,login")->fetchAll(PDO::FETCH_ASSOC);
 }
 
 /**
@@ -36,8 +48,11 @@ function active_responsibility_users(): array {
  * any other role only with the permission (role matrix or per-user override, see can()).
  * @param array<mixed> $actor
  */
-function actor_may_assign_responsible(array $actor, string $perm): bool {
-    if (($actor['role'] ?? '') === 'admin') return true;
+function actor_may_assign_responsible(array $actor, string $perm): bool
+{
+    if (($actor['role'] ?? '') === 'admin') {
+        return true;
+    }
     return function_exists('can') && can($perm);
 }
 
@@ -46,42 +61,30 @@ function actor_may_assign_responsible(array $actor, string $perm): bool {
  * @param array<mixed> $data
  * @param array<mixed> $actor
  */
-function resolve_shipment_responsible(array $data, array $actor, string $perm = 'shipments.assign_responsible'): string {
+function resolve_shipment_responsible(array $data, array $actor, string $perm = 'shipments.assign_responsible'): string
+{
     $login = (string)($actor['login'] ?? '');
     if (actor_may_assign_responsible($actor, $perm)) {
         $requested = trim((string)($data['responsible'] ?? $login));
-        if ($requested === '') $requested = $login;
+        if ($requested === '') {
+            $requested = $login;
+        }
         $q = db()->prepare('SELECT login FROM users WHERE login=? AND active=1 AND deleted_at IS NULL LIMIT 1 FOR UPDATE');
         $q->execute([$requested]);
         $active = $q->fetchColumn();
-        if (!$active) throw new RuntimeException(t('err_responsible_invalid'));
+        if (!$active) {
+            throw new RuntimeException(t('err_responsible_invalid'));
+        }
         return (string)$active;
     }
     return $login;
 }
 
 
-function history_display_details(string $details): string {
-    // the full translation catalogue lives in history_text.php; this stays for callers loaded without it
-    if (function_exists('history_detail_text')) return history_detail_text(['details' => $details]);
-    $annotation = '';
-    if (preg_match('/\[responsibility:([a-z0-9._-]+)\|recorded:([a-z0-9._-]+)\]/i', $details, $m)) {
-        $annotation = t('history_responsibility_detail', ['responsible'=>$m[1], 'recorded_by'=>$m[2]]);
-        $details = trim(str_replace($m[0], '', $details), '; ');
-    }
-    if ($details === 'Loading registered' || str_starts_with($details, 'Loading registered;')) {
-        $details = t('history_loading_registered');
-    }
-    // "Customer reused" is stored in English (2.2.2 and older wrote it in Portuguese); both show in the UI language
-    if (preg_match('/^(?:Existing customer reused|cliente existente reutilizado) \(#(\d+)\)$/i', $details, $m)) {
-        $details = t('customer_existing_reused', ['id'=>$m[1]]);
-    }
-    if ($annotation !== '') $details = $details !== '' ? $details.' · '.$annotation : $annotation;
-    return $details;
-}
 
 /** Render absolute paths inside the application as paths relative to its root. */
-function app_relative_path_text(string $value): string {
+function app_relative_path_text(string $value): string
+{
     $lexicalRoot = dirname(__DIR__, 2);
     $realRoot = realpath($lexicalRoot) ?: $lexicalRoot;
     $roots = array_unique([$lexicalRoot, $realRoot]);
@@ -99,16 +102,23 @@ function app_relative_path_text(string $value): string {
 }
 
 /** Version a local public asset by its own modification time for reliable browser cache invalidation. */
-function asset_url(string $path): string {
+function asset_url(string $path): string
+{
     $path = ltrim(str_replace('\\', '/', trim($path)), '/');
-    if ($path === '' || str_contains($path, '..') || preg_match('~^(?:https?:)?//~i', $path)) return $path;
+    if ($path === '' || str_contains($path, '..') || preg_match('~^(?:https?:)?//~i', $path)) {
+        return $path;
+    }
     $publicRoot = dirname(__DIR__, 2) . '/public/';
     $file = $publicRoot . $path;
     $version = is_file($file) ? (string)filemtime($file) : '1';
     return $path . (str_contains($path, '?') ? '&' : '?') . 'v=' . rawurlencode($version);
 }
-function clean_spaces(string $value): string { return trim((string)preg_replace('/\\s+/u', ' ', trim($value))); }
-function qty_label(int $n, ?string $lang = null): string {
+function clean_spaces(string $value): string
+{
+    return trim((string)preg_replace('/\\s+/u', ' ', trim($value)));
+}
+function qty_label(int $n, ?string $lang = null): string
+{
     $lang = $lang ?? current_lang();
     $n = max(0, $n);
     $key = $n === 1 ? 'qty_one' : 'qty_other';
@@ -124,27 +134,89 @@ function qty_label(int $n, ?string $lang = null): string {
     }
     return str_replace('{n}', (string)$n, $template);
 }
-function redirect(string $url): never { header('Location: ' . $url); exit; }
-function uuidv4(): string {
-    $d = random_bytes(16); $d[6] = chr((ord($d[6]) & 0x0f) | 0x40); $d[8] = chr((ord($d[8]) & 0x3f) | 0x80);
+function redirect(string $url): never
+{
+    header('Location: ' . $url);
+    exit;
+}
+function uuidv4(): string
+{
+    $d = random_bytes(16);
+    $d[6] = chr((ord($d[6]) & 0x0f) | 0x40);
+    $d[8] = chr((ord($d[8]) & 0x3f) | 0x80);
     return vsprintf('%s%s-%s-%s-%s-%s%s%s', str_split(bin2hex($d), 4));
 }
-function csrf_token(): string { if (empty($_SESSION['_csrf'])) $_SESSION['_csrf'] = bin2hex(random_bytes(32)); return $_SESSION['_csrf']; }
-function csrf_field(): string { return '<input type="hidden" name="_csrf" value="'.h(csrf_token()).'">'; }
-function csrf_check(): void {
+function csrf_token(): string
+{
+    if (empty($_SESSION['_csrf'])) {
+        $_SESSION['_csrf'] = bin2hex(random_bytes(32));
+    } return $_SESSION['_csrf'];
+}
+function csrf_field(): string
+{
+    return '<input type="hidden" name="_csrf" value="'.h(csrf_token()).'">';
+}
+/** A request made by the app's own JavaScript (fetch/XHR), which expects JSON rather than a page or a redirect. */
+function request_wants_json(): bool
+{
+    return str_contains((string)($_SERVER['HTTP_ACCEPT'] ?? ''), 'application/json') || !empty($_SERVER['HTTP_X_REQUESTED_WITH']);
+}
+/**
+ * D-2: a POST that reaches the front controller without a signed-in user. A browser form goes to the sign-in page (and
+ * back to this page afterwards), the app's own fetch/XHR calls get a machine-readable 401, as for an expired session.
+ * Runs before the CSRF check, so a lost session is reported as such instead of as an expired form.
+ */
+function reject_post_without_session(): never
+{
+    if (request_wants_json()) {
+        http_response_code(401);
+        header('Content-Type: application/json; charset=utf-8');
+        echo json_encode(['ok' => false, 'expired' => true, 'login' => true, 'error' => t('session_expired_login')]);
+        exit;
+    }
+    $next = function_exists('login_return_param') ? login_return_param() : '';
+    redirect('login.php' . ($next !== '' ? '?' . ltrim($next, '&') : ''));
+}
+function csrf_check(): void
+{
     if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $t = (string)($_POST['_csrf'] ?? '');
-        if (!hash_equals(csrf_token(), $t)) { http_response_code(419); header('Content-Type: text/plain; charset=utf-8'); exit(function_exists('t') && isset($GLOBALS['T']) ? t('err_csrf_invalid') : 'Invalid CSRF token. Reload and try again.'); }
+        if (!hash_equals(csrf_token(), $t)) {
+            http_response_code(419);
+            $message = function_exists('t') && isset($GLOBALS['T']) ? t('err_csrf_invalid') : 'Invalid CSRF token. Reload and try again.';
+            if (request_wants_json()) {
+                header('Content-Type: application/json; charset=utf-8');
+                exit((string)json_encode(['ok' => false, 'csrf' => true, 'error' => $message]));
+            }
+            header('Content-Type: text/plain; charset=utf-8');
+            exit($message);
+        }
     }
 }
-function flash(string $type, string $message): void { $_SESSION['_flash'][] = [$type, $message]; }
+function flash(string $type, string $message): void
+{
+    $_SESSION['_flash'][] = [$type, $message];
+}
 /** @return array<mixed> */
-function flashes(): array { $x = $_SESSION['_flash'] ?? []; unset($_SESSION['_flash']); return $x; }
-function setting(string $key, string $default = ''): string {
-    if (!isset($GLOBALS['_settings_cache'])) { $GLOBALS['_settings_cache'] = []; foreach (db()->query('SELECT setting_key, setting_value FROM settings') as $r) $GLOBALS['_settings_cache'][$r['setting_key']] = $r['setting_value']; }
+function flashes(): array
+{
+    $x = $_SESSION['_flash'] ?? [];
+    unset($_SESSION['_flash']);
+    return $x;
+}
+function setting(string $key, string $default = ''): string
+{
+    // the cache is kept only once the whole table was read: a failed read is not remembered as "no settings"
+    if (!isset($GLOBALS['_settings_cache'])) {
+        $all = [];
+        foreach (pdo_query(db(), 'SELECT setting_key, setting_value FROM settings') as $r) {
+            $all[$r['setting_key']] = $r['setting_value'];
+        } $GLOBALS['_settings_cache'] = $all;
+    }
     return (string)($GLOBALS['_settings_cache'][$key] ?? $default);
 }
-function save_setting(string $key, string $value): void {
+function save_setting(string $key, string $value): void
+{
     db()->prepare('INSERT INTO settings(setting_key,setting_value) VALUES(?,?) ON DUPLICATE KEY UPDATE setting_value=VALUES(setting_value)')->execute([$key, $value]);
     $GLOBALS['_settings_cache'][$key] = $value;
 }
@@ -153,56 +225,78 @@ function save_setting(string $key, string $value): void {
  * Logins protected from changes by other users. Managed only by the CLI tool.
  * @return array<mixed>
  */
-function protected_user_logins(): array {
+function protected_user_logins(): array
+{
     $raw = setting('protected_user_logins', '[]');
     $decoded = json_decode($raw, true);
-    if (!is_array($decoded)) return [];
+    if (!is_array($decoded)) {
+        return [];
+    }
     $logins = [];
     foreach ($decoded as $login) {
-        if (!is_string($login)) continue;
+        if (!is_string($login)) {
+            continue;
+        }
         $login = mb_strtolower(trim($login));
-        if ($login !== '' && preg_match('/^[a-z0-9._-]{2,64}$/', $login)) $logins[$login] = $login;
+        if ($login !== '' && preg_match('/^[a-z0-9._-]{2,64}$/', $login)) {
+            $logins[$login] = $login;
+        }
     }
     return array_values($logins);
 }
-function is_protected_user_login(string $login): bool {
+function is_protected_user_login(string $login): bool
+{
     return in_array(mb_strtolower(trim($login)), protected_user_logins(), true);
 }
 /** @param array<mixed> $protectedLogins */
-function assert_protected_user_target_access(string $actorLogin, string $targetLogin, ?array $protectedLogins = null): void {
+function assert_protected_user_target_access(string $actorLogin, string $targetLogin, ?array $protectedLogins = null): void
+{
     $protectedLogins = $protectedLogins ?? protected_user_logins();
-    $protected = array_map(static fn($v) => mb_strtolower(trim((string)$v)), $protectedLogins);
+    $protected = array_map(static fn ($v) => mb_strtolower(trim((string)$v)), $protectedLogins);
     if (in_array(mb_strtolower(trim($targetLogin)), $protected, true) && mb_strtolower(trim($actorLogin)) !== mb_strtolower(trim($targetLogin))) {
         throw new RuntimeException(t('protected_user_locked'));
     }
 }
 /** @param array<mixed> $logins */
-function save_protected_user_logins(array $logins): void {
+function save_protected_user_logins(array $logins): void
+{
     $clean = [];
     foreach ($logins as $login) {
-        if (!is_string($login)) continue;
+        if (!is_string($login)) {
+            continue;
+        }
         $login = mb_strtolower(trim($login));
-        if ($login !== '' && preg_match('/^[a-z0-9._-]{2,64}$/', $login)) $clean[$login] = $login;
+        if ($login !== '' && preg_match('/^[a-z0-9._-]{2,64}$/', $login)) {
+            $clean[$login] = $login;
+        }
     }
     $clean = array_values($clean);
     sort($clean, SORT_STRING);
-    save_setting('protected_user_logins', json_encode($clean, JSON_UNESCAPED_SLASHES));
+    save_setting('protected_user_logins', json_text($clean, JSON_UNESCAPED_SLASHES));
 }
-function replace_protected_user_login(string $oldLogin, string $newLogin): void {
-    if (!is_protected_user_login($oldLogin)) return;
-    $logins = array_values(array_filter(protected_user_logins(), static fn($login) => $login !== mb_strtolower(trim($oldLogin))));
+function replace_protected_user_login(string $oldLogin, string $newLogin): void
+{
+    if (!is_protected_user_login($oldLogin)) {
+        return;
+    }
+    $logins = array_values(array_filter(protected_user_logins(), static fn ($login) => $login !== mb_strtolower(trim($oldLogin))));
     $logins[] = $newLogin;
     save_protected_user_logins($logins);
 }
-function current_lang(): string {
+function current_lang(): string
+{
     $allowed = ['en','pt','nl'];
     $expiredLogin = isset($_GET['expired']) && (string)$_GET['expired'] === '1';
     if (!$expiredLogin && !empty($_GET['lang']) && in_array($_GET['lang'], $allowed, true)) {
         $user = current_user();
-        if ($user) db()->prepare('UPDATE users SET language=? WHERE id=?')->execute([$_GET['lang'], $user['id']]);
+        if ($user) {
+            db()->prepare('UPDATE users SET language=? WHERE id=?')->execute([$_GET['lang'], $user['id']]);
+        }
         $_SESSION['lang'] = $_GET['lang'];
     }
-    if (!empty($_SESSION['lang']) && in_array($_SESSION['lang'], $allowed, true)) return $_SESSION['lang'];
+    if (!empty($_SESSION['lang']) && in_array($_SESSION['lang'], $allowed, true)) {
+        return $_SESSION['lang'];
+    }
     return 'en';
 }
 /**
@@ -212,57 +306,100 @@ function current_lang(): string {
  * server log with a reference, and the user sees a generic message with that reference.
  */
 require_once __DIR__ . '/errors.php'; // FnInternalError
-function user_error_message(Throwable $e, string $context = 'app'): string {
+function user_error_message(Throwable $e, string $context = 'app'): string
+{
     // only domain errors are shown, and those carry translated text (t()). Internal errors (FnInternalError,
     // InvalidArgumentException from programming checks, PDOException) are logged with a reference instead.
-    if (!($e instanceof PDOException) && !($e instanceof FnInternalError) && $e instanceof RuntimeException) return $e->getMessage();
+    if (!($e instanceof PDOException) && !($e instanceof FnInternalError) && $e instanceof RuntimeException) {
+        return $e->getMessage();
+    }
     $ref = bin2hex(random_bytes(6));
     error_log('[fnControl][' . $context . '][' . $ref . '] ' . get_class($e) . ': ' . $e->getMessage() . ' @ ' . basename($e->getFile()) . ':' . $e->getLine());
+    // OBS-01: an internal error shown as "unexpected error (reference …)" is counted for the fnAdmin error notice too
+    if (function_exists('error_report_record')) {
+        try {
+            error_report_record($e, $context);
+        } catch (Throwable $ignored) {
+        }
+    }
     return t('err_unexpected', ['ref' => $ref]);
 }
 /**
  * stores a new upload path in a setting and deletes the file it replaces, so a replaced logo or
  * CMR background is no longer reachable through public/image.php (which serves storage/uploads without a session).
  */
-function upload_setting_replace(string $key, string $newRelative): void {
+function upload_setting_replace(string $key, string $newRelative): void
+{
     $old = setting($key, '');
     save_setting($key, $newRelative);
-    if ($old === '' || $old === $newRelative || !str_starts_with($old, 'storage/uploads/') || basename($old) !== substr($old, 16)) return;
+    if ($old === '' || $old === $newRelative || !str_starts_with($old, 'storage/uploads/') || basename($old) !== substr($old, 16)) {
+        return;
+    }
     $path = dirname(__DIR__, 2) . '/' . $old;
-    if (is_file($path) && !is_link($path)) @unlink($path);
+    if (is_file($path) && !is_link($path)) {
+        @unlink($path);
+    }
 }
 /** a count of exactly 1 uses the singular "<key>_one" when the catalogue has one
  * @param array<mixed> $vars
  */
-function t(string $key, array $vars = []): string { global $T; $n=$vars['count']??$vars['n']??null; if($n!==null&&(string)$n==='1'&&isset($T[$key.'_one']))$key.='_one'; $value=(string)($T[$key] ?? $key); foreach($vars as $k=>$v){$value=str_replace('{'.$k.'}',(string)$v,$value);} return $value; }
+function t(string $key, array $vars = []): string
+{
+    global $T;
+    $n = $vars['count'] ?? $vars['n'] ?? null;
+    if ($n !== null && (string)$n === '1' && isset($T[$key.'_one'])) {
+        $key .= '_one';
+    } $value = (string)($T[$key] ?? $key);
+    foreach ($vars as $k => $v) {
+        $value = str_replace('{'.$k.'}', (string)$v, $value);
+    } return $value;
+}
 /** @param array<mixed> $params */
-function app_url(string $page = 'dashboard', array $params = []): string { return 'index.php?' . http_build_query(['p'=>$page] + $params); }
-function require_post(): void { if ($_SERVER['REQUEST_METHOD'] !== 'POST') { http_response_code(405); exit(isset($GLOBALS['T']) ? t('err_method_not_allowed') : 'Method not allowed'); } }
+function app_url(string $page = 'dashboard', array $params = []): string
+{
+    return 'index.php?' . http_build_query(['p' => $page] + $params);
+}
+function require_post(): void
+{
+    if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+        http_response_code(405);
+        exit(isset($GLOBALS['T']) ? t('err_method_not_allowed') : 'Method not allowed');
+    }
+}
 /** @return array<mixed> */
-function country_iso_map(): array {
+function country_iso_map(): array
+{
     static $map = [
-        'netherlands'=>'NL','the netherlands'=>'NL','nederland'=>'NL','países baixos'=>'NL','holanda'=>'NL',
-        'sweden'=>'SE','sverige'=>'SE','suécia'=>'SE','suecia'=>'SE',
-        'germany'=>'DE','deutschland'=>'DE','alemanha'=>'DE','belgium'=>'BE','belgië'=>'BE','belgique'=>'BE','bélgica'=>'BE',
-        'france'=>'FR','frança'=>'FR','portugal'=>'PT','spain'=>'ES','españa'=>'ES','espanha'=>'ES','italy'=>'IT','italia'=>'IT','itália'=>'IT',
-        'united kingdom'=>'GB','uk'=>'GB','ireland'=>'IE','poland'=>'PL','polska'=>'PL','czech republic'=>'CZ','slovakia'=>'SK',
-        'denmark'=>'DK','finland'=>'FI','norway'=>'NO','austria'=>'AT','switzerland'=>'CH','hungary'=>'HU','romania'=>'RO','bulgaria'=>'BG',
-        'greece'=>'GR','croatia'=>'HR','slovenia'=>'SI','estonia'=>'EE','latvia'=>'LV','lithuania'=>'LT','albania'=>'AL','armenia'=>'AM',
-        'belarus'=>'BY','bosnia and herzegovina'=>'BA','canada'=>'CA','china'=>'CN','cyprus'=>'CY','georgia'=>'GE','hong kong'=>'HK',
-        'iceland'=>'IS','japan'=>'JP','kazakhstan'=>'KZ','kyrgyzstan'=>'KG','macedonia'=>'MK','north macedonia'=>'MK','malta'=>'MT',
-        'moldova'=>'MD','morocco'=>'MA','russia'=>'RU','serbia'=>'RS','taiwan'=>'TW','tunisia'=>'TN','turkey'=>'TR','ukraine'=>'UA',
-        'united arab emirates'=>'AE','united states'=>'US'
+        'netherlands' => 'NL','the netherlands' => 'NL','nederland' => 'NL','países baixos' => 'NL','holanda' => 'NL',
+        'sweden' => 'SE','sverige' => 'SE','suécia' => 'SE','suecia' => 'SE',
+        'germany' => 'DE','deutschland' => 'DE','alemanha' => 'DE','belgium' => 'BE','belgië' => 'BE','belgique' => 'BE','bélgica' => 'BE',
+        'france' => 'FR','frança' => 'FR','portugal' => 'PT','spain' => 'ES','españa' => 'ES','espanha' => 'ES','italy' => 'IT','italia' => 'IT','itália' => 'IT',
+        'united kingdom' => 'GB','uk' => 'GB','ireland' => 'IE','poland' => 'PL','polska' => 'PL','czech republic' => 'CZ','slovakia' => 'SK',
+        'denmark' => 'DK','finland' => 'FI','norway' => 'NO','austria' => 'AT','switzerland' => 'CH','hungary' => 'HU','romania' => 'RO','bulgaria' => 'BG',
+        'greece' => 'GR','croatia' => 'HR','slovenia' => 'SI','estonia' => 'EE','latvia' => 'LV','lithuania' => 'LT','albania' => 'AL','armenia' => 'AM',
+        'belarus' => 'BY','bosnia and herzegovina' => 'BA','canada' => 'CA','china' => 'CN','cyprus' => 'CY','georgia' => 'GE','hong kong' => 'HK',
+        'iceland' => 'IS','japan' => 'JP','kazakhstan' => 'KZ','kyrgyzstan' => 'KG','macedonia' => 'MK','north macedonia' => 'MK','malta' => 'MT',
+        'moldova' => 'MD','morocco' => 'MA','russia' => 'RU','serbia' => 'RS','taiwan' => 'TW','tunisia' => 'TN','turkey' => 'TR','ukraine' => 'UA',
+        'united arab emirates' => 'AE','united states' => 'US'
     ];
     return $map;
 }
-function country_iso(string $country): string {
-    $map=country_iso_map();
-    return $map[mb_strtolower(trim($country))] ?? strtoupper(substr(preg_replace('/[^A-Za-z]/','',$country),0,2));
+function country_iso(string $country): string
+{
+    $map = country_iso_map();
+    return $map[mb_strtolower(trim($country))] ?? strtoupper(substr(preg_text('/[^A-Za-z]/', '', $country), 0, 2));
 }
-function country_name_from_iso(string $iso): string {
-    $iso=strtoupper(trim($iso));
-    if($iso==='')return '';
-    foreach(country_iso_map() as $name=>$code) if($code===$iso) return ucwords($name);
+function country_name_from_iso(string $iso): string
+{
+    $iso = strtoupper(trim($iso));
+    if ($iso === '') {
+        return '';
+    }
+    foreach (country_iso_map() as $name => $code) {
+        if ($code === $iso) {
+            return ucwords($name);
+        }
+    }
     return '';
 }
 /**
@@ -270,23 +407,34 @@ function country_name_from_iso(string $iso): string {
  * ("Países Baixos" in Portuguese). Only names the ISO map knows, or a two-letter code, are translated; anything else is
  * shown as stored. Printed documents (CMR, labels) keep the stored text. Needs the intl extension, else unchanged.
  */
-function country_display_name(string $country, string $iso = ''): string {
-    $country = trim($country); $iso = strtoupper(trim($iso));
+function country_display_name(string $country, string $iso = ''): string
+{
+    $country = trim($country);
+    $iso = strtoupper(trim($iso));
     if ($iso === '' || !preg_match('/^[A-Z]{2}$/', $iso)) {
         $key = mb_strtolower($country);
         $map = country_iso_map();
-        if (isset($map[$key])) $iso = $map[$key];
-        elseif (preg_match('/^[A-Za-z]{2}$/', $country)) $iso = strtoupper($country);
-        else return $country;
+        if (isset($map[$key])) {
+            $iso = $map[$key];
+        } elseif (preg_match('/^[A-Za-z]{2}$/', $country)) {
+            $iso = strtoupper($country);
+        } else {
+            return $country;
+        }
     }
-    if (!class_exists('Locale')) return $country !== '' ? $country : $iso;
+    if (!class_exists('Locale')) {
+        return $country !== '' ? $country : $iso;
+    }
     $locale = ['en' => 'en', 'pt' => 'pt_BR', 'nl' => 'nl'][function_exists('current_lang') ? current_lang() : 'en'] ?? 'en';
     $name = (string)Locale::getDisplayRegion('und_' . $iso, $locale);
     return ($name === '' || $name === $iso || $name === 'Unknown Region') ? ($country !== '' ? $country : $iso) : $name;
 }
-function normalize_address_commas(string $value): string {
+function normalize_address_commas(string $value): string
+{
     $characters = preg_split('//u', $value, -1, PREG_SPLIT_NO_EMPTY);
-    if ($characters === false) return $value;
+    if ($characters === false) {
+        return $value;
+    }
     $result = '';
     $count = count($characters);
     for ($i = 0; $i < $count; $i++) {
@@ -304,32 +452,41 @@ function normalize_address_commas(string $value): string {
     return $result;
 }
 
-function normalize_crn(string $crn): string {
+function normalize_crn(string $crn): string
+{
     return strtoupper((string)preg_replace('/[\s\-_\.\/]+/u', '', trim($crn)));
-}
-function sh_from_crn(string $crn, ?string $prefix = null): string {
-    // the installation's own format only (references.php); no reference format is written in the code
-    return sh_from_reference($crn, ref_config(), $prefix ?? setting('sh_prefix','NL'));
 }
 /**
  * the product name is fixed by the author. It is not a setting: no admin, no settings page and no database
  * value can change it (a stored "app_name" is ignored). Changing it means changing this code.
  */
 /** Installed version (VERSION file), e.g. "1.4.0-pl5". */
-function is_amazon_name(string $name): bool { return (bool)preg_match('/amazon|amzn|amz/i', $name); }
-function fmt_local(?string $utc): string {
-    if(!$utc)return '—';
-    try{return (new DateTimeImmutable($utc,new DateTimeZone('UTC')))->setTimezone(app_timezone())->format('d-m-Y H:i');}
-    catch(Throwable){return $utc;}
+function is_amazon_name(string $name): bool
+{
+    return (bool)preg_match('/amazon|amzn|amz/i', $name);
+}
+function fmt_local(?string $utc): string
+{
+    if (!$utc) {
+        return '—';
+    }
+    try {
+        return (new DateTimeImmutable($utc, new DateTimeZone('UTC')))->setTimezone(app_timezone())->format('d-m-Y H:i');
+    } catch (Throwable) {
+        return $utc;
+    }
 }
 /** @return array<mixed> */
-function trusted_proxy_list(?string $configured = null): array {
+function trusted_proxy_list(?string $configured = null): array
+{
     $configured = $configured ?? setting('trusted_proxies', '127.0.0.1,::1,10.97.0.1');
     $items = preg_split('/[,\s]+/', trim($configured)) ?: [];
     $valid = [];
     foreach ($items as $item) {
         $ip = trim($item);
-        if ($ip !== '' && filter_var($ip, FILTER_VALIDATE_IP) !== false) $valid[] = strtolower($ip);
+        if ($ip !== '' && filter_var($ip, FILTER_VALIDATE_IP) !== false) {
+            $valid[] = strtolower($ip);
+        }
     }
     return array_values(array_unique($valid));
 }
@@ -339,18 +496,27 @@ function trusted_proxy_list(?string $configured = null): array {
  * proxy. New installations default to the direct connection address; migration 029 keeps the previous behaviour for
  * existing installations, so nobody's lockouts or audit addresses change on upgrade.
  */
-function client_ip_header_mode(): string { $m = function_exists('setting') ? setting('client_ip_header', '') : ''; return $m === 'cf-connecting-ip' ? $m : ''; }
+function client_ip_header_mode(): string
+{
+    $m = function_exists('setting') ? setting('client_ip_header', '') : '';
+    return $m === 'cf-connecting-ip' ? $m : '';
+}
 /**
  * @param array<mixed> $server
  * @param array<mixed> $trustedProxies
  */
-function client_ip_from_server(array $server, array $trustedProxies, ?string $headerMode = null): ?string {
+function client_ip_from_server(array $server, array $trustedProxies, ?string $headerMode = null): ?string
+{
     $remote = trim((string)($server['REMOTE_ADDR'] ?? ''));
-    if ($remote === '' || filter_var($remote, FILTER_VALIDATE_IP) === false) return null;
+    if ($remote === '' || filter_var($remote, FILTER_VALIDATE_IP) === false) {
+        return null;
+    }
     $trusted = array_map('strtolower', $trustedProxies);
     if (($headerMode ?? client_ip_header_mode()) === 'cf-connecting-ip' && in_array(strtolower($remote), $trusted, true)) {
         $forwarded = trim((string)($server['HTTP_CF_CONNECTING_IP'] ?? ''));
-        if ($forwarded !== '' && filter_var($forwarded, FILTER_VALIDATE_IP) !== false) return $forwarded;
+        if ($forwarded !== '' && filter_var($forwarded, FILTER_VALIDATE_IP) !== false) {
+            return $forwarded;
+        }
     }
     return $remote;
 }
@@ -358,7 +524,8 @@ function client_ip_from_server(array $server, array $trustedProxies, ?string $he
  * @param array<mixed> $server
  * @return array<mixed>
  */
-function client_ip_info(?array $server = null): array {
+function client_ip_info(?array $server = null): array
+{
     $server ??= $_SERVER;
     $remote = trim((string)($server['REMOTE_ADDR'] ?? ''));
     $trusted = trusted_proxy_list();
@@ -371,7 +538,8 @@ function client_ip_info(?array $server = null): array {
  * @param array<mixed> $server
  * @param array<mixed> $trustedProxies
  */
-function client_ip(?array $server = null, ?array $trustedProxies = null, ?string $headerMode = null): ?string {
+function client_ip(?array $server = null, ?array $trustedProxies = null, ?string $headerMode = null): ?string
+{
     $server ??= $_SERVER;
     $trustedProxies ??= trusted_proxy_list();
     return client_ip_from_server($server, $trustedProxies, $headerMode);
@@ -388,14 +556,21 @@ function client_ip(?array $server = null, ?array $trustedProxies = null, ?string
  * after the fact. privacy_housekeeping() keeps the other time-based deletes (login_attempts,
  * trusted_devices), which are ordinary mutable tables, not append-only ones.
  */
-function history_ip_for_storage(?string $ip): ?string {
-    if ($ip === null || $ip === '') return null;
+function history_ip_for_storage(?string $ip): ?string
+{
+    if ($ip === null || $ip === '') {
+        return null;
+    }
     $bin = @inet_pton($ip);
-    if ($bin === false) return null;
+    if ($bin === false) {
+        return null;
+    }
     if (strlen($bin) === 4) { // IPv4: zero the last octet (keep /24)
         $bin[3] = "\0";
     } else { // IPv6: keep only the first 64 bits (/64), zero the rest
-        for ($i = 8; $i < 16; $i++) $bin[$i] = "\0";
+        for ($i = 8; $i < 16; $i++) {
+            $bin[$i] = "\0";
+        }
     }
     $truncated = @inet_ntop($bin);
     return $truncated === false ? null : $truncated;
@@ -403,33 +578,55 @@ function history_ip_for_storage(?string $ip): ?string {
 /** All retention rules in one place: login attempts 30 days, expired trusted devices. History IPs are
  *  truncated at write time (history_ip_for_storage()) and need no later cleanup; see the note above. */
 /** days after which a printed, not loaded shipment counts as overdue (Settings, 1-60, default 2). */
-function stale_pending_days(): int {
-    $d=(int)setting('stale_pending_days','2');
-    return max(1,min(60,$d?:2));
+function stale_pending_days(): int
+{
+    $d = (int)setting('stale_pending_days', '2');
+    return max(1, min(60, $d ?: 2));
 }
-function privacy_housekeeping(): void {
-    try { db()->exec("DELETE FROM login_attempts WHERE created_at < UTC_TIMESTAMP() - INTERVAL 30 DAY"); } catch (Throwable $e) {}
-    try { db()->exec("DELETE FROM trusted_devices WHERE expires_at < UTC_TIMESTAMP()"); } catch (Throwable $e) { /* migration 015 may not have run yet */ }
+function privacy_housekeeping(): void
+{
+    try {
+        db()->exec("DELETE FROM login_attempts WHERE created_at < UTC_TIMESTAMP() - INTERVAL 30 DAY");
+    } catch (Throwable $e) {
+    }
+    try {
+        db()->exec("DELETE FROM trusted_devices WHERE expires_at < UTC_TIMESTAMP()");
+    } catch (Throwable $e) { /* migration 015 may not have run yet */
+    }
     // sessions nobody used for 2 days are past every session limit (at most 24 hours) and are removed
-    try { db()->exec("DELETE FROM user_sessions WHERE last_seen_at < UTC_TIMESTAMP() - INTERVAL 2 DAY"); } catch (Throwable $e) {}
+    try {
+        db()->exec("DELETE FROM user_sessions WHERE last_seen_at < UTC_TIMESTAMP() - INTERVAL 2 DAY");
+    } catch (Throwable $e) {
+    }
+    // DB-02: history is append-only and is never pruned here (see settings_values.php)
     // backups past their retention are removed even when no new backup is made
-    try { require_once __DIR__ . '/backup_crypto.php'; backup_prune(dirname(__DIR__, 2) . '/storage/backups', backup_retention_days()); } catch (Throwable $e) {}
+    try {
+        require_once __DIR__ . '/backup_crypto.php';
+        backup_prune(dirname(__DIR__, 2) . '/storage/backups', backup_retention_days());
+    } catch (Throwable $e) {
+    }
 }
 /** Runs privacy_housekeeping() at most once a day from normal traffic; bin/fncontrol-housekeeping.php covers idle days via cron. */
-function privacy_housekeeping_daily(): void {
+function privacy_housekeeping_daily(): void
+{
     try {
-        $last=(int)setting('privacy_housekeeping_at','0');
-        if($last>time()-86400)return;
-        save_setting('privacy_housekeeping_at',(string)time());
+        $last = (int)setting('privacy_housekeeping_at', '0');
+        if ($last > time() - 86400) {
+            return;
+        }
+        save_setting('privacy_housekeeping_at', (string)time());
         privacy_housekeeping();
-    } catch (Throwable $e) { /* housekeeping never blocks a page */ }
+    } catch (Throwable $e) { /* housekeeping never blocks a page */
+    }
 }
-function add_history(?string $sh, string $type, mixed $before = null, mixed $after = null, ?int $rev = null, string $details = '', string $source = 'web', ?string $eventId = null): string {
-    $u = current_user(); $eventId = $eventId ?? uuidv4();
+function add_history(?string $sh, string $type, mixed $before = null, mixed $after = null, ?int $rev = null, string $details = '', string $source = 'web', ?string $eventId = null): string
+{
+    $u = current_user();
+    $eventId = $eventId ?? uuidv4();
     db()->prepare('INSERT INTO history(event_id,ts,user_login,sh,event_type,previous_value,new_value,revision,source,details,ip_address) VALUES(?,?,?,?,?,?,?,?,?,?,?)')
         ->execute([$eventId, gmdate('Y-m-d H:i:s'), $u['login'] ?? 'system', $sh, $type,
-            is_scalar($before) ? (string)$before : ($before === null ? null : json_encode($before,JSON_UNESCAPED_UNICODE)),
-            is_scalar($after) ? (string)$after : ($after === null ? null : json_encode($after,JSON_UNESCAPED_UNICODE)),
+            is_scalar($before) ? (string)$before : ($before === null ? null : json_encode($before, JSON_UNESCAPED_UNICODE)),
+            is_scalar($after) ? (string)$after : ($after === null ? null : json_encode($after, JSON_UNESCAPED_UNICODE)),
             $rev, $source, $details, history_ip_for_storage(client_ip())]);
     return $eventId;
 }
@@ -439,20 +636,34 @@ function add_history(?string $sh, string $type, mixed $before = null, mixed $aft
  * @param array<mixed> $before
  * @param array<mixed> $after
  */
-function audit_party_change(string $kind, int $id, ?array $before, ?array $after, string $event, ?string $sh=null, string $context='', string $source='web'): void {
+function audit_party_change(string $kind, int $id, ?array $before, ?array $after, string $event, ?string $sh = null, string $context = '', string $source = 'web'): void
+{
     $fields = $kind === 'customer'
         ? ['company','street','postcode_city','country','country_iso','vat_number','active']
         : ['name','contact','phone','email','notes','active'];
-    $pick = static function(?array $row) use ($fields): ?array {
-        if ($row === null) return null;
-        $out=[]; foreach($fields as $field) $out[$field] = array_key_exists($field,$row) ? $row[$field] : null;
-        if ($out['active'] !== null) $out['active']=(int)$out['active'];
+    $pick = static function (?array $row) use ($fields): ?array {
+        if ($row === null) {
+            return null;
+        }
+        $out = [];
+        foreach ($fields as $field) {
+            $out[$field] = array_key_exists($field, $row) ? $row[$field] : null;
+        }
+        if ($out['active'] !== null) {
+            $out['active'] = (int)$out['active'];
+        }
         return $out;
     };
-    $b=$pick($before); $a=$pick($after); $changed=[];
-    foreach($fields as $field) if(($b[$field]??null)!==($a[$field]??null)) $changed[]=$field;
-    $details=$kind.' #'.$id.($context!==''?'; '.$context:'').'; changed: '.($changed ? implode(', ',$changed) : 'none');
-    add_history($sh,$event,$b,$a,null,$details,$source);
+    $b = $pick($before);
+    $a = $pick($after);
+    $changed = [];
+    foreach ($fields as $field) {
+        if (($b[$field] ?? null) !== ($a[$field] ?? null)) {
+            $changed[] = $field;
+        }
+    }
+    $details = $kind.' #'.$id.($context !== '' ? '; '.$context : '').'; changed: '.($changed ? implode(', ', $changed) : 'none');
+    add_history($sh, $event, $b, $a, null, $details, $source);
 }
 
 /* F-09: a short blocklist of the most common weak passwords that would otherwise still pass the length/letters-
@@ -466,74 +677,151 @@ const FN_WEAK_PASSWORDS = [
 ];
 /** Lowercases, strips common separators, and folds a handful of leet substitutions, so "P@ssw0rd_123" and
  * "password123" compare equal against FN_WEAK_PASSWORDS. Applied to both sides of the comparison. */
-function password_fold_for_weak_check(string $pw): string {
-    $folded = strtolower(str_replace(['_','-','.',' '],'',$pw));
-    return strtr($folded, ['0'=>'o','1'=>'i','3'=>'e','4'=>'a','5'=>'s','7'=>'t','@'=>'a','$'=>'s']);
+function password_fold_for_weak_check(string $pw): string
+{
+    $folded = strtolower(str_replace(['_','-','.',' '], '', $pw));
+    return strtr($folded, ['0' => 'o','1' => 'i','3' => 'e','4' => 'a','5' => 's','7' => 't','@' => 'a','$' => 's']);
 }
 require_once __DIR__ . '/passwords.php'; // fn_password_hash() and friends
-function password_problem(string $pw): ?string {
-    if (strlen($pw) < 10) return t('password_too_short');
-    if (strlen($pw) > FN_PASSWORD_MAX_LENGTH) return t('password_too_long', ['max' => FN_PASSWORD_MAX_LENGTH]);
-    if (!preg_match('/[A-Za-z]/',$pw) || !preg_match('/[0-9]/',$pw)) return t('password_letters_numbers');
+function password_problem(string $pw): ?string
+{
+    if (strlen($pw) < 10) {
+        return t('password_too_short');
+    }
+    if (strlen($pw) > FN_PASSWORD_MAX_LENGTH) {
+        return t('password_too_long', ['max' => FN_PASSWORD_MAX_LENGTH]);
+    }
+    if (!preg_match('/[A-Za-z]/', $pw) || !preg_match('/[0-9]/', $pw)) {
+        return t('password_letters_numbers');
+    }
     $folded = password_fold_for_weak_check($pw);
-    foreach (FN_WEAK_PASSWORDS as $weak) { if ($folded === password_fold_for_weak_check($weak)) return t('password_too_common'); }
+    foreach (FN_WEAK_PASSWORDS as $weak) {
+        if ($folded === password_fold_for_weak_check($weak)) {
+            return t('password_too_common');
+        }
+    }
     return null;
 }
 /** @return array<mixed> */
-function parse_csv_rows(string $file): array {
-    $rows=[]; $fh=fopen($file,'rb'); if (!$fh) return $rows;
-    $headers=fgetcsv($fh); if (!$headers) { fclose($fh); return $rows; }
-    $headers=array_map(fn($x)=>trim(preg_replace('/^\xEF\xBB\xBF/','',(string)$x)), $headers);
-    while (($r=fgetcsv($fh)) !== false) { if (count($r)===count($headers)) $rows[]=array_combine($headers,$r); }
-    fclose($fh); return $rows;
+function parse_csv_rows(string $file): array
+{
+    $rows = [];
+    $fh = fopen($file, 'rb');
+    if (!$fh) {
+        return $rows;
+    }
+    $headers = fgetcsv($fh);
+    if (!$headers) {
+        fclose($fh);
+        return $rows;
+    }
+    $headers = array_map(fn ($x) => trim(preg_text('/^\xEF\xBB\xBF/', '', (string)$x)), $headers);
+    while (($r = fgetcsv($fh)) !== false) {
+        if (count($r) === count($headers)) {
+            $rows[] = array_combine($headers, $r);
+        }
+    }
+    fclose($fh);
+    return $rows;
 }
 
-function pallet_token(string $code): string {
-    $cfg=$GLOBALS['CONFIG']['app']['app_secret'] ?? '';
-    if (!is_string($cfg) || strlen($cfg)<32) throw new RuntimeException(t('err_secret_missing'));
-    $raw=hash_hmac('sha256',$code,$cfg,true);
-    $alphabet='ABCDEFGHIJKLMNOPQRSTUVWXYZ234567'; $bits='';
-    foreach(str_split($raw) as $byte){$bits.=str_pad(decbin(ord($byte)),8,'0',STR_PAD_LEFT);}
-    $out=''; foreach(str_split($bits,5) as $chunk){if(strlen($chunk)===5){$out.=$alphabet[bindec($chunk)]; if(strlen($out)===6)break;}}
+function pallet_token(string $code): string
+{
+    $cfg = $GLOBALS['CONFIG']['app']['app_secret'] ?? '';
+    if (!is_string($cfg) || strlen($cfg) < 32) {
+        throw new RuntimeException(t('err_secret_missing'));
+    }
+    $raw = hash_hmac('sha256', $code, $cfg, true);
+    $alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
+    $bits = '';
+    foreach (str_split($raw) as $byte) {
+        $bits .= str_pad(decbin(ord($byte)), 8, '0', STR_PAD_LEFT);
+    }
+    $out = '';
+    foreach (str_split($bits, 5) as $chunk) {
+        if (strlen($chunk) === 5) {
+            $out .= alphabet_char($alphabet, bits_to_int($chunk));
+            if (strlen($out) === 6) {
+                break;
+            }
+        }
+    }
     return $out;
 }
 /**
  * Next manual SH number. runs INSIDE the caller's shipment transaction (after GET_LOCK), so the counter
  * row lock and the shipment insert commit or roll back together and a failed save no longer burns a number.
  */
-function sh_manual_next(PDO $pdo): string {
-    if(!$pdo->inTransaction())throw new LogicException('sh_manual_next() must run inside the shipment transaction');
-    $period=(new DateTimeImmutable('now',app_timezone()))->format('ym');
-    $prefix=setting('sh_prefix','NL');
+function sh_manual_next(PDO $pdo): string
+{
+    if (!$pdo->inTransaction()) {
+        throw new LogicException('sh_manual_next() must run inside the shipment transaction');
+    }
+    $period = (new DateTimeImmutable('now', app_timezone()))->format('ym');
+    $prefix = setting('sh_prefix', 'NL');
     $pdo->prepare('INSERT IGNORE INTO sh_counters(period,last_no) VALUES(?,0)')->execute([$period]);
-    $q=$pdo->prepare('SELECT last_no FROM sh_counters WHERE period=? FOR UPDATE');$q->execute([$period]);$n=(int)$q->fetchColumn()+1;
+    $q = $pdo->prepare('SELECT last_no FROM sh_counters WHERE period=? FOR UPDATE');
+    $q->execute([$period]);
+    $n = (int)$q->fetchColumn() + 1;
     $pdo->prepare('UPDATE sh_counters SET last_no=? WHERE period=?')->execute([$n,$period]);
-    return $prefix.$period.'M'.str_pad((string)$n,4,'0',STR_PAD_LEFT);
+    return $prefix.$period.'M'.str_pad((string)$n, 4, '0', STR_PAD_LEFT);
 }
 
-function add_print_history_once(string $sh,string $eventType): void { $u=current_user();$q=db()->prepare('SELECT id FROM history WHERE sh=? AND event_type=? AND user_login=? AND ts>=UTC_TIMESTAMP()-INTERVAL 10 MINUTE LIMIT 1');$q->execute([$sh,$eventType,$u['login']??'']);if(!$q->fetchColumn())add_history($sh,$eventType); }
+function add_print_history_once(string $sh, string $eventType): void
+{
+    $u = current_user();
+    $q = db()->prepare('SELECT id FROM history WHERE sh=? AND event_type=? AND user_login=? AND ts>=UTC_TIMESTAMP()-INTERVAL 10 MINUTE LIMIT 1');
+    $q->execute([$sh,$eventType,$u['login'] ?? '']);
+    if (!$q->fetchColumn()) {
+        add_history($sh, $eventType);
+    }
+}
 
-function ini_bytes(string $key): int { $value=trim((string)ini_get($key)); if($value==='')return PHP_INT_MAX; $unit=strtolower(substr($value,-1)); $number=(float)$value; return (int)match($unit){'g'=>(int)($number*1024*1024*1024),'m'=>(int)($number*1024*1024),'k'=>(int)($number*1024),default=>(int)$number}; }
+function ini_bytes(string $key): int
+{
+    $value = trim((string)ini_get($key));
+    if ($value === '') {
+        return PHP_INT_MAX;
+    } $unit = strtolower(substr($value, -1));
+    $number = (float)$value;
+    return (int)match($unit) {
+        'g' => (int)($number * 1024 * 1024 * 1024),'m' => (int)($number * 1024 * 1024),'k' => (int)($number * 1024),default => (int)$number
+    };
+}
 
 
 /** weight for a KPI card: thousands separator, decimals only when there are any ("3,645 kg", "1,250.5 kg"; PT/NL "3.645 kg"). */
-function format_weight_compact(mixed $value): string {
-    $en = current_lang()==='en';
+function format_weight_compact(mixed $value): string
+{
+    $en = current_lang() === 'en';
     $v = round((float)$value, 2);
     $decimals = abs($v - round($v)) < 0.005 ? 0 : (abs($v * 10 - round($v * 10)) < 0.05 ? 1 : 2);
     return number_format($v, $decimals, $en ? '.' : ',', $en ? ',' : '.').' kg';
 }
-function format_weight(mixed $value, bool $unit = true): string {
-    $decimal = current_lang()==='en' ? '.' : ',';
+function format_weight(mixed $value, bool $unit = true): string
+{
+    $decimal = current_lang() === 'en' ? '.' : ',';
     $formatted = number_format((float)$value, 2, $decimal, '');
     return $unit ? $formatted.' kg' : $formatted;
 }
 
 /** @return array<mixed> */
-function display_user_identity(string $login): array {
-    static $cache=[];if(isset($cache[$login]))return $cache[$login];
-    try{$q=db()->prepare('SELECT display_name,login FROM users WHERE login=? LIMIT 1');$q->execute([$login]);$r=$q->fetch(PDO::FETCH_ASSOC);if($r)return $cache[$login]=['name'=>(string)$r['display_name'],'login'=>(string)$r['login']];}catch(Throwable){}
-    return $cache[$login]=['name'=>$login,'login'=>$login];
+function display_user_identity(string $login): array
+{
+    static $cache = [];
+    if (isset($cache[$login])) {
+        return $cache[$login];
+    }
+    try {
+        $q = db()->prepare('SELECT display_name,login FROM users WHERE login=? LIMIT 1');
+        $q->execute([$login]);
+        $r = $q->fetch(PDO::FETCH_ASSOC);
+        if ($r) {
+            return $cache[$login] = ['name' => (string)$r['display_name'],'login' => (string)$r['login']];
+        }
+    } catch (Throwable) {
+    }
+    return $cache[$login] = ['name' => $login,'login' => $login];
 }
 
 /**
@@ -544,31 +832,70 @@ function display_user_identity(string $login): array {
  * @param list<string> $head
  * @param iterable<array<int,string|null>> $rows
  */
+/**
+ * SEC-04: a LIKE pattern that matches $text literally anywhere, for use with ESCAPE '!'. The escape character is '!'
+ * rather than a backslash, so the SQL means the same whatever the server's sql_mode (NO_BACKSLASH_ESCAPES) is.
+ */
+function sql_like_contains(string $text): string
+{
+    return '%' . str_replace(['!', '%', '_'], ['!!', '!%', '!_'], $text) . '%';
+}
+
+/** DUP-05: the CSV formula-injection guard of every export: a cell starting with = + @ - (after spaces) gets a leading apostrophe. */
+function csv_safe_cell(mixed $value): string
+{
+    $value = (string)$value;
+    return preg_match('/^[\x00-\x20]*[=+@\-]/u', $value) ? "'".$value : $value;
+}
 /** undo the export's formula guard (a leading apostrophe before = + @ -) on import. */
-function csv_unescape_cell(?string $value): string { $value=(string)$value; return preg_replace("/^(\\s*)'(?=\\s*[=+@-])/u",'$1',$value,1) ?? $value; }
+function csv_unescape_cell(?string $value): string
+{
+    $value = (string)$value;
+    return preg_replace("/^(\\s*)'(?=\\s*[=+@-])/u", '$1', $value, 1) ?? $value;
+}
 /**
  * @param array<mixed> $head
  * @param iterable<mixed> $rows
+ * @param list<int>|null $skippedLines receives the file line numbers of skipped rows
+ * @param-out list<int> $skippedLines
  */
-function carrier_csv_import(PDO $pdo,array $head,iterable $rows,bool $hasAddrColumns,?callable $onRow=null):int{
-    $head=array_map(fn($x)=>trim((string)preg_replace('/^\xEF\xBB\xBF/','',(string)$x)),$head);
-    $addrLen=['street'=>150,'postcode_city'=>150,'country'=>80];
-    $addrCols=$hasAddrColumns?array_values(array_filter(array_keys($addrLen),fn(string $c)=>in_array($c,$head,true))):[];
-    $cols=array_merge(['name','contact','phone','email','notes'],$addrCols);
-    $update=array_map(fn(string $c)=>$c.'=VALUES('.$c.')',array_slice($cols,1));
-    $st=$pdo->prepare('INSERT INTO carriers('.implode(',',$cols).') VALUES('.implode(',',array_fill(0,count($cols),'?')).') ON DUPLICATE KEY UPDATE '.implode(',',$update));
-    $find=$pdo->prepare('SELECT * FROM carriers WHERE name=? LIMIT 1');$byId=$pdo->prepare('SELECT * FROM carriers WHERE id=?');
-    $n=0;
-    foreach($rows as $r){
-        if(count($r)!==count($head))break;
-        $x=array_combine($head,$r);
-        $v=[trim((string)($x['name']??'')),trim((string)($x['contact']??'')),trim((string)($x['phone']??'')),trim((string)($x['email']??'')),trim((string)($x['notes']??''))];
-        foreach($addrCols as $c)$v[]=mb_substr(trim((string)($x[$c]??'')),0,$addrLen[$c]);
-        $find->execute([$v[0]]);$before=$find->fetch(PDO::FETCH_ASSOC)?:null;$find->closeCursor();
+function carrier_csv_import(PDO $pdo, array $head, iterable $rows, bool $hasAddrColumns, ?callable $onRow = null, ?array &$skippedLines = null): int
+{
+    // BUG-03: a row with the wrong number of columns is skipped and reported (file line number), like the customers
+    // import; before, the import stopped silently at the first such row.
+    $skippedLines = [];
+    $line = 1;
+    $head = array_map(fn ($x) => trim((string)preg_replace('/^\xEF\xBB\xBF/', '', (string)$x)), $head);
+    $addrLen = ['street' => 150,'postcode_city' => 150,'country' => 80];
+    $addrCols = $hasAddrColumns ? array_values(array_filter(array_keys($addrLen), fn (string $c) => in_array($c, $head, true))) : [];
+    $cols = array_merge(['name','contact','phone','email','notes'], $addrCols);
+    $update = array_map(fn (string $c) => $c.'=VALUES('.$c.')', array_slice($cols, 1));
+    $st = $pdo->prepare('INSERT INTO carriers('.implode(',', $cols).') VALUES('.implode(',', array_fill(0, count($cols), '?')).') ON DUPLICATE KEY UPDATE '.implode(',', $update));
+    $find = $pdo->prepare('SELECT * FROM carriers WHERE name=? LIMIT 1');
+    $byId = $pdo->prepare('SELECT * FROM carriers WHERE id=?');
+    $n = 0;
+    foreach ($rows as $r) {
+        $line++;
+        if (count($r) !== count($head)) {
+            $skippedLines[] = $line;
+            continue;
+        }
+        $x = array_combine($head, $r);
+        $v = [trim((string)($x['name'] ?? '')),trim((string)($x['contact'] ?? '')),trim((string)($x['phone'] ?? '')),trim((string)($x['email'] ?? '')),trim((string)($x['notes'] ?? ''))];
+        foreach ($addrCols as $c) {
+            $v[] = mb_substr(trim((string)($x[$c] ?? '')), 0, $addrLen[$c]);
+        }
+        $find->execute([$v[0]]);
+        $before = $find->fetch(PDO::FETCH_ASSOC) ?: null;
+        $find->closeCursor();
         $st->execute($v);
-        $id=$before?(int)$before['id']:(int)$pdo->lastInsertId();
-        $byId->execute([$id]);$after=$byId->fetch(PDO::FETCH_ASSOC)?:null;$byId->closeCursor();
-        if($onRow)$onRow($id,$before,$after);
+        $id = $before ? (int)$before['id'] : (int)$pdo->lastInsertId();
+        $byId->execute([$id]);
+        $after = $byId->fetch(PDO::FETCH_ASSOC) ?: null;
+        $byId->closeCursor();
+        if ($onRow) {
+            $onRow($id, $before, $after);
+        }
         $n++;
     }
     return $n;

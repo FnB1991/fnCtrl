@@ -3,7 +3,8 @@ import os  # 2.3.0 (C2): CHROMIUM_PATH picks the browser; empty uses Playwright'
 from pathlib import Path
 from playwright.sync_api import sync_playwright
 ROOT=Path(__file__).resolve().parents[1]
-VIEW=(ROOT/'app/views/customers.php').read_text()
+# ARC-02: the Customers page is setup (app/pages) + POST action (app/actions) + view (app/views)
+VIEW=''.join((ROOT/f'app/{part}/customers.php').read_text() for part in ('pages','actions','views'))
 JS=(ROOT/'public/assets/customers.js').read_text()
 RETURN=(ROOT/'public/assets/return-highlight.js').read_text()
 assert 'action="index.php?p=customers" class="customer-verify-form"' in VIEW

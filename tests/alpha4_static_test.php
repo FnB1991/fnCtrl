@@ -1,35 +1,54 @@
 <?php
+
 declare(strict_types=1);
-$root=dirname(__DIR__);
-$loading=file_get_contents($root.'/app/views/loading.php');
-$index=file_get_contents($root.'/public/index.php');
-$users=file_get_contents($root.'/app/views/users.php');
-$userDialog=file_get_contents($root.'/app/views/user-dialog.php');
-$adminUsersJs=file_get_contents($root.'/public/assets/admin-users.js');
-$dashboard=file_get_contents($root.'/app/views/dashboard.php');
-$css=file_get_contents($root.'/public/assets/app.css');
-$js=file_get_contents($root.'/public/assets/app.js');
-$render=file_get_contents($root.'/app/core/render.php');
-$checks=[
- 'loading table has six requested headers'=>str_contains($loading,"<th>SH</th>")&&str_contains($loading,"t('th_customer')")&&str_contains($loading,"<th>CRN</th>")&&str_contains($loading,"t('th_pallets')")&&str_contains($loading,"t('qty')")&&str_contains($loading,"t('loading_carrier')"),
- 'loading list has no row forms'=>!str_contains(substr($loading,strpos($loading,'foreach($rows as $r)'),strpos($loading,'<?php endforeach;?>')-strpos($loading,'foreach($rows as $r)')),'<form'),
+require_once __DIR__ . '/_source_match.php';
+$root = dirname(__DIR__);
+$loading = src_file($root.'/app/views/loading.php');
+$index = src_file($root.'/public/index.php');
+$users = src_file($root.'/app/views/users.php');
+$userDialog = src_file($root.'/app/views/user-dialog.php');
+$adminUsersJs = src_file($root.'/public/assets/admin-users.js');
+$dashboard = src_file($root.'/app/views/dashboard.php');
+$css = src_file($root.'/public/assets/app.css');
+$js = src_file($root.'/public/assets/app.js');
+$render = src_file($root.'/app/core/render.php');
+$checks = [
+ 'loading table has six requested headers' => src_has($loading, "<th>SH</th>") && src_has($loading, "t('th_customer')") && src_has($loading, "<th>CRN</th>") && src_has($loading, "t('th_pallets')") && src_has($loading, "t('qty')") && src_has($loading, "t('loading_carrier')"),
+ 'loading list has no row forms' => !str_contains(substr($loading, src_pos($loading, 'foreach($rows as $r)'), src_pos($loading, '<?php endforeach;?>') - src_pos($loading, 'foreach($rows as $r)')), '<form'),
  // 2026-11-24 (issue #3): a second native <dialog> (#loading-batch-dialog) was added for the batch-confirm feature,
  // alongside the original single-shipment #loading-dialog -- both still each appear exactly once.
- 'loading dialogs: the single-shipment one and the new batch-confirm one, each exactly once'=>substr_count($loading,'<dialog')===2&&substr_count($loading,'id="loading-dialog"')===1&&substr_count($loading,'id="loading-batch-dialog"')===1,
- 'active carrier list and Other option'=>str_contains($loading,"SELECT name FROM carriers WHERE active=1")&&str_contains($loading,'value="__other__"'),
- 'free text carrier and remaining mark-loaded fields'=>str_contains($loading,'name="other_carrier"')&&str_contains($loading,'name="truck_plate"')&&str_contains($loading,'name="load_notes"'),
- 'loading save endpoint is POST, permission and CSRF protected'=>str_contains($index,"\$p==='loading-save'")&&str_contains($index,"require_post(); require_perm('loading.confirm'); csrf_check();"),
- 'server validates active carrier or Other text'=>str_contains($index,"SELECT name FROM carriers WHERE active=1 AND name=?")&&str_contains($index,"\$choice==='__other__'"),
- 'success uses flash and client reload'=>str_contains($index,"flash('ok',t('shipment_marked_loaded'))")&&str_contains($js,'close();location.reload();'),
- 'validation remains visible in dialog'=>str_contains($js,'showError(err.message')&&str_contains($js,'loading-error'),
- 'refresh pauses while dialog open before and after fetch'=>substr_count($js,"getElementById('loading-dialog')?.open")>=2,
- 'role defaults moved into the edit modal'=>str_contains($userDialog,'data-restore-defaults')&&str_contains($userDialog,'restore_user_permissions')&&!str_contains($users,'<details>'),
- 'role defaults handled by delegated modal form submission'=>str_contains($adminUsersJs,"document.addEventListener('submit'")&&str_contains($adminUsersJs,'e.submitter.value'),
- 'dashboard integer Y ticks'=>str_contains($dashboard,'$step=(int)ceil(max(1,$max)/4);$top=$step*4')&&str_contains($dashboard,'$v<=$top;$v+=$step'),
- 'mobile form font size is 16px'=>str_contains($css,'@media(max-width:899px){input,select,textarea{font-size:16px}}')&&str_contains($css,'.global-search input,.searchbar .search-field input{font-size:16px}'),
- 'live refresh labels use translated Qty and Carrier'=>str_contains($render,"t('qty')")&&str_contains($render,"t('loading_carrier')"),
- 'dashboard carrier ranking uses actual loaded carrier'=>str_contains(file_get_contents($root.'/app/views/dashboard.php'),"WHEN loading_status='Loaded' THEN NULLIF(TRIM(loaded_carrier),'') ELSE NULLIF(TRIM(planned_carrier),'')"),
+ 'loading dialogs: the single-shipment one and the new batch-confirm one, each exactly once' => src_count($loading, '<dialog') === 2 && src_count($loading, 'id="loading-dialog"') === 1 && src_count($loading, 'id="loading-batch-dialog"') === 1,
+ 'active carrier list and Other option' => src_has($loading, "SELECT name FROM carriers WHERE active=1") && src_has($loading, 'value="__other__"'),
+ 'free text carrier and remaining mark-loaded fields' => src_has($loading, 'name="other_carrier"') && src_has($loading, 'name="truck_plate"') && src_has($loading, 'name="load_notes"'),
+ // TST-01: loading-save POST/permission/CSRF is checked by request in tests/front_controller_behaviour_test.php
+ // TST-01: active carrier or Other text is checked by request in tests/front_controller_behaviour_test.php
+ 'success uses client reload' => src_has($js, 'close();location.reload();'), // the flash message itself: tests/front_controller_behaviour_test.php
+ 'validation remains visible in dialog' => src_has($js, 'showError(err.message') && src_has($js, 'loading-error'),
+ 'refresh pauses while dialog open before and after fetch' => src_count($js, "getElementById('loading-dialog')?.open") >= 2,
+ 'role defaults moved into the edit modal' => src_has($userDialog, 'data-restore-defaults') && src_has($userDialog, 'restore_user_permissions') && !str_contains($users, '<details>'),
+ 'role defaults handled by delegated modal form submission' => src_has($adminUsersJs, "document.addEventListener('submit'") && src_has($adminUsersJs, 'e.submitter.value'),
+ 'dashboard integer Y ticks' => src_has($dashboard, '$step=(int)ceil(max(1,$max)/4);$top=$step*4') && src_has($dashboard, '$v<=$top;$v+=$step'),
+ 'mobile form font size is 16px' => src_has($css, '@media(max-width:899px){input,select,textarea{font-size:16px}}') && src_has($css, '.global-search input,.searchbar .search-field input{font-size:16px}'),
+ 'live refresh labels use translated Qty and Carrier' => src_has($render, "t('qty')") && src_has($render, "t('loading_carrier')"),
+ 'dashboard carrier ranking uses actual loaded carrier' => src_has(src_file($root.'/app/views/dashboard.php'), "WHEN loading_status='Loaded' THEN NULLIF(TRIM(loaded_carrier),'') ELSE NULLIF(TRIM(planned_carrier),'')"),
 ];
-$failed=[];foreach($checks as $name=>$ok){echo ($ok?'PASS':'FAIL')." $name\n";if(!$ok)$failed[]=$name;}
-foreach(['en','pt','nl'] as $lang){$T=require $root.'/lang/'.$lang.'.php';foreach(['select_carrier','other','other_carrier','confirm_loading_summary','review','confirm','close','qty','loading_carrier','err_carrier_too_long','load_shipment'] as $key){$ok=isset($T[$key]);echo ($ok?'PASS':'FAIL')." $lang translation $key\n";if(!$ok)$failed[]="$lang:$key";}}
-if($failed)exit(1);echo 'PASS '.(count($checks)+30).' alpha4 static checks'.PHP_EOL;
+$failed = [];
+foreach ($checks as $name => $ok) {
+    echo ($ok ? 'PASS' : 'FAIL')." $name\n";
+    if (!$ok) {
+        $failed[] = $name;
+    }
+}
+foreach (['en','pt','nl'] as $lang) {
+    $T = require $root.'/lang/'.$lang.'.php';
+    foreach (['select_carrier','other','other_carrier','confirm_loading_summary','review','confirm','close','qty','loading_carrier','err_carrier_too_long','load_shipment'] as $key) {
+        $ok = isset($T[$key]);
+        echo ($ok ? 'PASS' : 'FAIL')." $lang translation $key\n";
+        if (!$ok) {
+            $failed[] = "$lang:$key";
+        }
+    }
+}
+if ($failed) {
+    exit(1);
+}echo 'PASS '.(count($checks) + 30).' alpha4 static checks'.PHP_EOL;

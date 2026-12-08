@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+require_once __DIR__ . '/_source_match.php';
 /*
  * v1.6.1 (Entrega 1C.3b) — shared SQL splitter (app/core/sql_statements.php) and its use by the migration runner.
  *
@@ -40,7 +41,7 @@ register_shutdown_function(static function () use ($tmp): void {
     }
     @rmdir($tmp);
 });
-foreach (['sql_statements.php', 'migrations.php'] as $f) {
+foreach (['sql_statements.php', 'migrations.php', 'locks.php', 'typed.php'] as $f) {
     copy($repo . '/app/core/' . $f, $tmp . '/app/core/' . $f);
     sp_check("copied {$f} is byte-identical to the project file", hash_file('sha256', $repo . '/app/core/' . $f) === hash_file('sha256', $tmp . '/app/core/' . $f));
 }
@@ -68,7 +69,9 @@ final class SpRecordingPdo extends PDO
     {
         $this->log[] = 'query:' . $query;
         $value = $query === 'SELECT @@SESSION.sql_mode' ? $this->sqlMode : false;
-        if (str_starts_with($query, 'SELECT GET_LOCK(') || str_starts_with($query, 'SELECT RELEASE_LOCK(')) { $value = 1; } /* v1.6.1: named migration lock is free */
+        if (str_starts_with($query, 'SELECT GET_LOCK(') || str_starts_with($query, 'SELECT RELEASE_LOCK(')) {
+            $value = 1;
+        } /* v1.6.1: named migration lock is free */
         $rows = str_starts_with($query, 'SELECT version FROM schema_migrations') ? $this->done : [];
         return new class ($value, $rows) extends PDOStatement {
             public function __construct(private mixed $value, private array $rows)
@@ -90,7 +93,7 @@ final class SpRecordingPdo extends PDO
     public function prepare(string $query, array $options = []): PDOStatement|false
     {
         $this->log[] = 'prepare:' . $query;
-        return new class extends PDOStatement {
+        return new class () extends PDOStatement {
             public function __construct()
             {
             }
@@ -265,7 +268,7 @@ foreach ($cases as [$label, $sql, $mode, $expected]) {
     $got = sp_split($sql, $mode);
     if (is_string($expected)) {
         $want = substr($expected, strlen('EXCEPTION:'));
-        sp_check('adversarial: ' . $label, is_string($got) && str_contains($got, $want), json_encode($got));
+        sp_check('adversarial: ' . $label, is_string($got) && src_has($got, $want), json_encode($got));
     } else {
         sp_check('adversarial: ' . $label, $got === $expected, json_encode($got));
     }
@@ -296,10 +299,10 @@ $run = static function (array $files, mixed $sqlMode = 'STRICT_TRANS_TABLES') us
 };
 $onlyInfra = static function (array $log): bool {
     foreach ($log as $entry) {
-        if (str_starts_with($entry, 'query:SELECT GET_LOCK(') || str_starts_with($entry, 'query:SELECT RELEASE_LOCK(')) {
-            continue; // v1.6.1: the named migration lock is infrastructure, not a migration statement
+        if (str_starts_with($entry, 'query:SELECT GET_LOCK(') || str_starts_with($entry, 'query:SELECT RELEASE_LOCK(') || $entry === 'query:SELECT DATABASE()') {
+            continue; // v1.6.1: the named migration lock (and DB-01: the schema name it is scoped to) is infrastructure, not a migration statement
         }
-        if (str_starts_with($entry, 'exec:') && !str_contains($entry, 'CREATE TABLE IF NOT EXISTS schema_migrations')) {
+        if (str_starts_with($entry, 'exec:') && !src_has($entry, 'CREATE TABLE IF NOT EXISTS schema_migrations')) {
             return false; // a migration statement
         }
         if (str_starts_with($entry, 'prepare:') || (str_starts_with($entry, 'query:') && !in_array(substr($entry, 6), ['SELECT @@SESSION.sql_mode', 'SELECT version FROM schema_migrations'], true))) {
@@ -310,12 +313,12 @@ $onlyInfra = static function (array $log): bool {
 };
 $valid005 = "ALTER TABLE x ADD COLUMN IF NOT EXISTS y INT;\nDO 1;";
 [$res, $err, $log] = $run(['005_pallets.sql' => $valid005, '006_bad.sql' => "DO 1;\nDELIMITER //\n"]);
-sp_check('pre-analysis: unsupported SQL in the 2nd pending file stops the run', $err !== null && str_contains($err, 'MigrationSyntaxException') && str_contains($err, '006_bad.sql line 2'), (string)$err);
+sp_check('pre-analysis: unsupported SQL in the 2nd pending file stops the run', $err !== null && src_has($err, 'MigrationSyntaxException') && src_has($err, '006_bad.sql line 2'), (string)$err);
 sp_check('pre-analysis: no statement of the VALID 1st migration was executed and its hook (005) did not run', $onlyInfra($log), json_encode($log));
 [$res, $err, $log] = $run(['005_pallets.sql' => $valid005, '006_dir.sql' => null]);
-sp_check('pre-analysis: an unreadable pending file stops the run before any migration SQL', $err !== null && str_contains($err, '006_dir.sql: the migration file could not be read') && $onlyInfra($log), (string)$err);
+sp_check('pre-analysis: an unreadable pending file stops the run before any migration SQL', $err !== null && src_has($err, '006_dir.sql: the migration file could not be read') && $onlyInfra($log), (string)$err);
 [$res, $err, $log] = $run(['005_pallets.sql' => $valid005], false);
-sp_check('sql_mode that cannot be read: nothing executed at all', $err !== null && str_contains($err, 'sql_mode could not be read') && array_filter($log, static fn (string $l): bool => str_starts_with($l, 'exec:')) === [], (string)$err);
+sp_check('sql_mode that cannot be read: nothing executed at all', $err !== null && src_has($err, 'sql_mode could not be read') && array_filter($log, static fn (string $l): bool => str_starts_with($l, 'exec:')) === [], (string)$err);
 [$res, $err, $log] = $run(['007_a.sql' => "DO \"x\\\";\nDO 1;"], 'ANSI_QUOTES');
 sp_check('the sql_mode of the executing connection is used (ANSI_QUOTES: 2 statements)', $err === null && $res === ['007_a.sql'] && in_array('exec:DO "x\\"', $log, true), json_encode([$err, $log]));
 sp_check('the sql_mode is read before anything else', ($log[0] ?? '') === 'query:SELECT @@SESSION.sql_mode');

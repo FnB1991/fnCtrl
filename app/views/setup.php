@@ -1,63 +1,12 @@
 <?php
+
 declare(strict_types=1);
-/*
- * first-access wizard. Shown to admins while setting setup_wizard_pending=1 (set by the installer).
- * Four steps: 1 sender (box 1 and label header), 2 reference format (v1.4.0-pl4), 3 place of issue (box 21) + CMR
- * printer, 4 label printer.
- * Skipping is allowed: the New CMR warnings stay until sender and place of issue are filled in.
- * Existing installations never had the setting, so they never see the wizard.
+
+require_once dirname(__DIR__) . '/pages/setup.php';
+/**
+ * Set up by app/pages/setup.php (shared request setup, same scope):
+ * @var int $step
  */
-$u = require_perm('admin.settings');
-$step = max(1, min(4, (int)($_GET['step'] ?? 1)));
-$refState = null;
-$finish = static function (string $how): void {
-    save_setting('setup_wizard_pending', '0');
-    add_history(null, 'Setup wizard ' . $how, null, null, null, 'First-access wizard', 'web');
-};
-if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    csrf_check();
-    $action = (string)($_POST['action'] ?? 'next');
-    try {
-        if ($action === 'skip') {
-            $finish('skipped');
-            flash('ok', t('setup_skipped'));
-            redirect(app_url('dashboard'));
-        }
-        if ($step === 1) {
-            $name = trim((string)($_POST['sender_name'] ?? ''));
-            if ($name === '' || mb_strlen($name) > 190) throw new RuntimeException(t('setup_err_sender_name'));
-            $prefix = strtoupper(trim((string)($_POST['sh_prefix'] ?? 'NL')));
-            if (!preg_match('/^[A-Z]{1,4}$/', $prefix)) throw new RuntimeException(t('setup_err_sh_prefix'));
-            $before = [];
-            foreach (['sender_name', 'sender_street', 'sender_postcode_city', 'sender_country', 'sh_prefix'] as $k) $before[$k] = setting($k, '');
-            save_setting('sender_name', $name);
-            foreach (['sender_street' => 190, 'sender_postcode_city' => 190, 'sender_country' => 100] as $k => $max) save_setting($k, mb_substr(trim((string)($_POST[$k] ?? '')), 0, $max));
-            save_setting('sh_prefix', $prefix);
-            add_history(null, 'Settings changed', $before, ['sender_name' => $name, 'sh_prefix' => $prefix], null, 'First-access wizard: sender', 'web');
-            redirect(app_url('setup', ['step' => 2]));
-        }
-        if ($step === 2) {
-            // reference format from 3 examples (analyze shows the pattern; save/free continue)
-            $res = ref_setup_handle_post($_POST);
-            if ($res['saved']) redirect(app_url('setup', ['step' => 3]));
-            $refState = $res['state']; // only analysed: show the pattern on the same step
-        } elseif ($step === 3) {
-            $city = trim((string)($_POST['place_city'] ?? ''));
-            if ($city === '' || mb_strlen($city) > 80) throw new RuntimeException(t('setup_err_place_city'));
-            $old = setting('place_city', '');
-            save_setting('place_city', $city);
-            add_history(null, 'Settings changed', $old, $city, null, 'First-access wizard: place of issue', 'web');
-            redirect(app_url('setup', ['step' => 4]));
-        } else {
-            $finish('completed');
-            flash('ok', t('setup_done'));
-            redirect(app_url('dashboard'));
-        }
-    } catch (Throwable $e) {
-        flash('error', user_error_message($e,'setup'));
-        redirect(app_url('setup', ['step' => $step]));
-    }
-}
 page_header(t('setup_title'));
 $steps = [1 => t('setup_step1'), 2 => t('ref_step'), 3 => t('setup_step2'), 4 => t('setup_step3')];
 ?>

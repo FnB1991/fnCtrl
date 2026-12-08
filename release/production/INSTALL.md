@@ -13,6 +13,7 @@ Read `SECURITY.md` for the configuration checklist and the known risks.
 | PHP | 8.3 or newer (installer minimum: 8.3.0) |
 | PHP extensions | `pdo_mysql`, `sodium`, `mbstring`, `gd`, `zlib`, `json`, `posix`, `zip`, `fileinfo` |
 | Database | **MariaDB 11.8** (the version the project targets). MySQL is not supported: the migrations use MariaDB-only syntax. |
+| Shared database server | Several installations may share one MariaDB server, each with its own database: since 2.6.0 their write locks carry the database name and do not block each other. |
 | Web server | Nginx (or Apache) with PHP-FPM. The document root must be the project's `public/` folder. See `nginx-example.conf`. |
 | TLS | HTTPS only. Users log in with passwords and TOTP codes; the session cookie is `Secure`. |
 | Outbound network | HTTPS to `licence.fnsolutions.online` (licence check, every minute). See `SECURITY.md`. |

@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 /*
  * encrypted, pruned database backups.
@@ -30,7 +31,9 @@ function backup_crypto_available(): bool
 function backup_public_key(?string $configured = null): ?string
 {
     $b64 = trim($configured ?? (function_exists('setting') ? setting('backup_public_key', '') : ''));
-    if ($b64 === '') return null;
+    if ($b64 === '') {
+        return null;
+    }
     $raw = base64_decode($b64, true);
     return ($raw !== false && strlen($raw) === 32) ? $raw : null;
 }
@@ -43,9 +46,14 @@ function backup_public_key_valid(string $b64): bool
 /** Encrypts $src into $dst for the holder of the secret key that matches $publicKey. */
 function backup_encrypt_file(string $src, string $dst, string $publicKey): void
 {
-    if (!backup_crypto_available()) throw new FnInternalError('sodium is not available for backup encryption');
-    $in = fopen($src, 'rb'); $out = fopen($dst, 'xb');
-    if (!$in || !$out) throw new FnInternalError('backup encryption: cannot open files');
+    if (!backup_crypto_available()) {
+        throw new FnInternalError('sodium is not available for backup encryption');
+    }
+    $in = fopen($src, 'rb');
+    $out = fopen($dst, 'xb');
+    if (!$in || !$out) {
+        throw new FnInternalError('backup encryption: cannot open files');
+    }
     try {
         $key = sodium_crypto_secretstream_xchacha20poly1305_keygen();
         [$state, $header] = sodium_crypto_secretstream_xchacha20poly1305_init_push($key);
@@ -57,43 +65,79 @@ function backup_encrypt_file(string $src, string $dst, string $publicKey): void
             $last = $next === '' && feof($in);
             $c = sodium_crypto_secretstream_xchacha20poly1305_push($state, (string)$chunk, '', $last ? SODIUM_CRYPTO_SECRETSTREAM_XCHACHA20POLY1305_TAG_FINAL : SODIUM_CRYPTO_SECRETSTREAM_XCHACHA20POLY1305_TAG_MESSAGE);
             fwrite($out, pack('N', strlen($c)) . $c);
-            if ($last) break;
+            if ($last) {
+                break;
+            }
             $chunk = $next;
         }
-    } finally { fclose($in); fclose($out); }
+    } finally {
+        fclose($in);
+        fclose($out);
+    }
 }
 
 /** Decrypts a .fncb file with the 64-byte X25519 key pair (secret key + public key). */
 function backup_decrypt_file(string $src, string $dst, string $keyPair): void
 {
-    if (!backup_crypto_available()) throw new FnInternalError('sodium is not available for backup decryption');
+    if (!backup_crypto_available()) {
+        throw new FnInternalError('sodium is not available for backup decryption');
+    }
     $in = fopen($src, 'rb');
-    if (!$in) throw new FnInternalError('backup decryption: cannot open ' . $src);
+    if (!$in) {
+        throw new FnInternalError('backup decryption: cannot open ' . $src);
+    }
     $out = null;
     try {
-        if (fread($in, 5) !== FN_BACKUP_MAGIC) throw new FnInternalError('not an fnCtrl encrypted backup');
+        if (fread($in, 5) !== FN_BACKUP_MAGIC) {
+            throw new FnInternalError('not an fnCtrl encrypted backup');
+        }
         $key = sodium_crypto_box_seal_open((string)fread($in, 32 + SODIUM_CRYPTO_BOX_SEALBYTES), $keyPair);
-        if ($key === false) throw new FnInternalError('this key does not open the backup');
+        if ($key === false) {
+            throw new FnInternalError('this key does not open the backup');
+        }
         $state = sodium_crypto_secretstream_xchacha20poly1305_init_pull((string)fread($in, SODIUM_CRYPTO_SECRETSTREAM_XCHACHA20POLY1305_HEADERBYTES), $key);
         $out = fopen($dst, 'xb');
-        if (!$out) throw new FnInternalError('backup decryption: cannot create ' . $dst);
+        if (!$out) {
+            throw new FnInternalError('backup decryption: cannot create ' . $dst);
+        }
         $final = false;
         while (!$final) {
             $len = fread($in, 4);
-            if ($len === false || strlen($len) !== 4) throw new FnInternalError('backup is truncated');
-            $n = unpack('N', $len)[1];
-            if ($n < 17 || $n > FN_BACKUP_CHUNK + 17) throw new FnInternalError('backup is damaged');
+            if ($len === false || strlen($len) !== 4) {
+                throw new FnInternalError('backup is truncated');
+            }
+            $header = unpack('N', $len);
+            if ($header === false) {
+                throw new FnInternalError('backup is damaged');
+            }
+            $n = (int)$header[1];
+            if ($n < 17 || $n > FN_BACKUP_CHUNK + 17) {
+                throw new FnInternalError('backup is damaged');
+            }
             $res = sodium_crypto_secretstream_xchacha20poly1305_pull($state, (string)fread($in, $n));
-            if ($res === false) throw new FnInternalError('backup is damaged or was changed');
+            if ($res === false) {
+                throw new FnInternalError('backup is damaged or was changed');
+            }
             [$plain, $tag] = $res;
             fwrite($out, $plain);
             $final = $tag === SODIUM_CRYPTO_SECRETSTREAM_XCHACHA20POLY1305_TAG_FINAL;
         }
-        if (fread($in, 1) !== '') throw new FnInternalError('backup has data after its end');
+        if (fread($in, 1) !== '') {
+            throw new FnInternalError('backup has data after its end');
+        }
     } catch (Throwable $e) {
-        if ($out) { fclose($out); $out = null; @unlink($dst); }
+        if ($out) {
+            fclose($out);
+            $out = null;
+            @unlink($dst);
+        }
         throw $e;
-    } finally { fclose($in); if ($out) fclose($out); }
+    } finally {
+        fclose($in);
+        if ($out) {
+            fclose($out);
+        }
+    }
 }
 
 /** Removes backups older than $days, always keeping the newest FN_BACKUP_KEEP_NEWEST. Returns how many were removed. */
@@ -102,13 +146,20 @@ function backup_prune(string $dir, int $days, ?int $now = null): int
     $now ??= time();
     $files = [];
     foreach (glob(rtrim($dir, '/') . '/cmr-*') ?: [] as $f) {
-        if (is_file($f) && preg_match(FN_BACKUP_NAME_RE, basename($f))) $files[$f] = (int)filemtime($f);
+        if (is_file($f) && preg_match(FN_BACKUP_NAME_RE, basename($f))) {
+            $files[$f] = (int)filemtime($f);
+        }
     }
     arsort($files);
-    $removed = 0; $i = 0;
+    $removed = 0;
+    $i = 0;
     foreach ($files as $f => $mtime) {
-        if ($i++ < FN_BACKUP_KEEP_NEWEST) continue;
-        if ($mtime < $now - max(1, $days) * 86400 && @unlink($f)) $removed++;
+        if ($i++ < FN_BACKUP_KEEP_NEWEST) {
+            continue;
+        }
+        if ($mtime < $now - max(1, $days) * 86400 && @unlink($f)) {
+            $removed++;
+        }
     }
     return $removed;
 }

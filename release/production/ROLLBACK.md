@@ -2,6 +2,20 @@
 
 Rollback is never automatic against production data. Every step below is run by a person, after reading it.
 
+## 2.6.0 → 2.5.0
+
+Files only: 2.6.0 has no migration. Use "rollback latest files" on the System update page (section 1). What stays
+behind is harmless to 2.5.0:
+- the settings row `cmr_default_goods`, if an administrator set it (2.5.0 ignores it);
+- the three removed font files (`Inter-Thin`, `Inter-ExtraLight`, `Inter-Light`) are restored by the file rollback;
+  2.5.0 never loaded them.
+Lock names after a rollback: 2.5.0 uses the unscoped names again. The rollback rewrites the files, so their change
+time is new: a 2.6.0 request still finishing also takes the unscoped names during that time. Upgrading again later
+opens the 24-hour window again for the same reason. With OPcache `validate_timestamps=0`, reload PHP-FPM after the
+rollback.
+Integrity baseline: the rollback restores `CHECKSUMS-2.5.0.sha256` as the active baseline, so the Integrity page
+compares against 2.5.0 again.
+
 ## What can be rolled back, and how
 
 | Layer | Rollback available in 2.2.0 | How |

@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 /*
  * Shared SQLite shim for the shipment-idempotency tests (tests/v180_shipment_create_idempotency_test.php).
@@ -15,10 +16,12 @@ declare(strict_types=1);
  * single-connection test process, never a real race), DATABASE() (used by the information_schema.*
  * existence-check queries), and ON DUPLICATE KEY UPDATE (used by the pallets upsert).
  */
-final class FnShipmentSqlitePdo extends PDO {
+final class FnShipmentSqlitePdo extends PDO
+{
     /** table => comma-separated conflict-target columns, for translating "ON DUPLICATE KEY UPDATE" to SQLite's "ON CONFLICT(...) DO UPDATE SET". */
     private const CONFLICT_TARGETS = ['pallets' => 'sh,pallet_no', 'settings' => 'setting_key', 'shipment_create_attempts' => 'token'];
-    public static function tr(string $sql): string {
+    public static function tr(string $sql): string
+    {
         $sql = str_replace('INSERT IGNORE', 'INSERT OR IGNORE', $sql);
         $sql = (string)preg_replace('/\s+FOR UPDATE\b/i', '', $sql);
         $sql = str_replace('UTC_TIMESTAMP()', "datetime('now')", $sql);
@@ -26,7 +29,8 @@ final class FnShipmentSqlitePdo extends PDO {
         $sql = (string)preg_replace('/GET_LOCK\([^)]*\)/i', '1', $sql);
         $sql = (string)preg_replace('/RELEASE_LOCK\([^)]*\)/i', '1', $sql);
         if (preg_match('/^(INSERT (?:OR IGNORE )?INTO\s+(\w+)\s*\(.*?\)\s*VALUES\s*\(.*?\))\s*ON DUPLICATE KEY UPDATE\s+(.+)$/is', $sql, $m)) {
-            $table = $m[2]; $target = self::CONFLICT_TARGETS[$table] ?? null;
+            $table = $m[2];
+            $target = self::CONFLICT_TARGETS[$table] ?? null;
             if ($target !== null) {
                 $setClause = (string)preg_replace('/VALUES\((\w+)\)/i', 'excluded.$1', $m[3]);
                 $sql = $m[1] . " ON CONFLICT($target) DO UPDATE SET " . $setClause;
@@ -34,12 +38,22 @@ final class FnShipmentSqlitePdo extends PDO {
         }
         return $sql;
     }
-    public function prepare(string $query, array $options = []): PDOStatement|false { return parent::prepare(self::tr($query), $options); }
-    public function exec(string $statement): int|false { return parent::exec(self::tr($statement)); }
-    public function query(string $query, ?int $fetchMode = null, mixed ...$fetchModeArgs): PDOStatement|false { return parent::query(self::tr($query)); }
+    public function prepare(string $query, array $options = []): PDOStatement|false
+    {
+        return parent::prepare(self::tr($query), $options);
+    }
+    public function exec(string $statement): int|false
+    {
+        return parent::exec(self::tr($statement));
+    }
+    public function query(string $query, ?int $fetchMode = null, mixed ...$fetchModeArgs): PDOStatement|false
+    {
+        return parent::query(self::tr($query));
+    }
 }
 
-function fn_build_test_db(bool $withAttemptsTable): PDO {
+function fn_build_test_db(bool $withAttemptsTable): PDO
+{
     $pdo = new FnShipmentSqlitePdo('sqlite::memory:', null, null, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC]);
     $pdo->exec('CREATE TABLE settings(setting_key TEXT PRIMARY KEY, setting_value TEXT, description TEXT)');
     $pdo->exec('CREATE TABLE sh_counters(period TEXT PRIMARY KEY, last_no INTEGER NOT NULL DEFAULT 0)');
@@ -61,11 +75,16 @@ function fn_build_test_db(bool $withAttemptsTable): PDO {
         $tables[] = 'shipment_create_attempts';
     }
     $ins = $pdo->prepare('INSERT INTO information_schema.TABLES(TABLE_SCHEMA,TABLE_NAME) VALUES(?,?)');
-    foreach ($tables as $t) $ins->execute(['main', $t]);
+    foreach ($tables as $t) {
+        $ins->execute(['main', $t]);
+    }
     return $pdo;
 }
 
-function fn_count(PDO $pdo, string $table): int { return (int)$pdo->query("SELECT COUNT(*) FROM $table")->fetchColumn(); }
+function fn_count(PDO $pdo, string $table): int
+{
+    return (int)$pdo->query("SELECT COUNT(*) FROM $table")->fetchColumn();
+}
 
 // bin/run-tests.php globs and runs every tests/*.php as its own test (a leading "_" does not exempt this
 // file from that). Run alone -- not merely required by v180_shipment_create_idempotency_test.php -- this
@@ -73,7 +92,14 @@ function fn_count(PDO $pdo, string $table): int { return (int)$pdo->query("SELEC
 // silently reporting a vacuous pass.
 if (realpath($_SERVER['SCRIPT_FILENAME'] ?? '') === __FILE__) {
     $fail = 0;
-    function check(string $name, bool $ok): void { global $fail; echo ($ok ? 'PASS' : 'FAIL') . " $name\n"; if (!$ok) $fail++; }
+    function check(string $name, bool $ok): void
+    {
+        global $fail;
+        echo ($ok ? 'PASS' : 'FAIL') . " $name\n";
+        if (!$ok) {
+            $fail++;
+        }
+    }
     $pdo = fn_build_test_db(true);
     $pdo->exec("INSERT INTO pallets(sh,pallet_no,code,status) VALUES('X',1,'X-P01','active') ON DUPLICATE KEY UPDATE status='active'");
     $pdo->exec("INSERT INTO pallets(sh,pallet_no,code,status) VALUES('X',1,'X-P01-DUP','void') ON DUPLICATE KEY UPDATE status='active'");

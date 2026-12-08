@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """PL4 topbar search, keyboard shortcut and responsive browser regression."""
 from pathlib import Path
-import os, shutil, subprocess, tempfile
+import os, re, shutil, subprocess, tempfile
 from playwright.sync_api import sync_playwright
 root=Path(__file__).resolve().parents[1]
 subprocess.run(['php',str(root/'tests/pl4_topbar_render_test.php')],check=True)
@@ -14,7 +14,8 @@ for folder in ['app','public']:
     for source in (root/folder).rglob('*'):
         if source.is_file() and source.suffix in {'.php','.css','.js'}:
             assert 'kbd' not in source.read_text(errors='ignore').lower(), source
-assert "e.key.toLowerCase()==='k'" in js and '(e.ctrlKey||e.metaKey)' in js
+compact_js=re.sub(r'\s+','',js)  # layout-independent (the JS is Prettier-formatted)
+assert "e.key.toLowerCase()==='k'" in compact_js and '(e.ctrlKey||e.metaKey)' in compact_js
 chromium=os.environ.get('CHROMIUM_PATH') or shutil.which('chromium') or shutil.which('chromium-browser') or shutil.which('google-chrome')
 with sync_playwright() as p:
     launch={'headless':True,'args':['--no-sandbox']}

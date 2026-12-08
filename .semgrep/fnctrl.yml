@@ -1,0 +1,85 @@
+# fnCtrl's own Semgrep rules (run in CI next to the p/php and p/javascript registry rulesets).
+#
+# Three registry rules are excluded in CI because they cannot see fnCtrl's escaping and allow-listing helpers, and
+# every one of their findings was reviewed (docs/SECURITY.md, "Static analysis"):
+#   php.lang.security.injection.echoed-request.echoed-request   output goes through h() or json_encode()
+#   php.lang.security.injection.tainted-sql-string.tainted-sql-string / tainted-callable
+#                                                                SQL fragments are code constants, values are bound
+#   php.lang.security.injection.tainted-filename.tainted-filename  page routes come from an allow-list
+# The rules below are the same checks taught those helpers, so a real case still fails the build.
+rules:
+  - id: fnctrl-echoed-request-data
+    mode: taint
+    languages: [php]
+    severity: ERROR
+    message: >-
+      Request data reaches the page without escaping. Wrap it in h() for HTML (or return it through json_encode()
+      in a JSON response).
+    pattern-sources:
+      - pattern: $_GET
+      - pattern: $_POST
+      - pattern: $_REQUEST
+      - pattern: $_COOKIE
+      - pattern: $_FILES
+    pattern-sanitizers:
+      - pattern: h(...)
+      - pattern: htmlspecialchars(...)
+      - pattern: json_encode(...)
+      - pattern: app_url(...)
+      - pattern: (int) $X
+      - pattern: intval(...)
+      - pattern: count(...)
+    pattern-sinks:
+      - pattern: echo ...;
+      - pattern: print(...);
+      - pattern: printf(...);
+
+  - id: fnctrl-request-data-in-sql-text
+    mode: taint
+    languages: [php]
+    severity: ERROR
+    message: >-
+      Request data is concatenated into SQL text. Pass it as a bound parameter (?) instead; only code constants may
+      become part of the SQL string.
+    pattern-sources:
+      - pattern: $_GET
+      - pattern: $_POST
+      - pattern: $_REQUEST
+      - pattern: $_COOKIE
+    pattern-sanitizers:
+      - pattern: (int) $X
+      - pattern: intval(...)
+      - pattern: count(...)
+      - pattern: array_fill(...)
+      - pattern: max(...)
+      - pattern: min(...)
+    pattern-sinks:
+      - patterns:
+          - pattern-either:
+              - pattern: $DB->prepare($SQL, ...)
+              - pattern: $DB->query($SQL, ...)
+              - pattern: $DB->exec($SQL)
+              - pattern: pdo_query($DB, $SQL)
+          - focus-metavariable: $SQL
+
+  - id: fnctrl-include-from-request
+    mode: taint
+    languages: [php]
+    severity: ERROR
+    message: A file path built from request data is included. Map the request value through an allow-list first.
+    pattern-sources:
+      - pattern: $_GET
+      - pattern: $_POST
+      - pattern: $_REQUEST
+      - pattern: $_COOKIE
+    pattern-sanitizers:
+      - patterns:
+          - pattern-inside: if (in_array($X, [...], true)) { ... }
+          - pattern: $X
+      - pattern: fn_route_aliases()[$X] ?? $X
+      - pattern: lang_code(...)
+    pattern-sinks:
+      - pattern: require $F;
+      - pattern: require_once $F;
+      - pattern: include $F;
+      - pattern: include_once $F;
