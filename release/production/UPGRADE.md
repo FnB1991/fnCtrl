@@ -1,4 +1,29 @@
-# fnCtrl — upgrade an existing installation to 2.7.2
+# fnCtrl — upgrade an existing installation to 2.8.0
+
+**2.8.0** is a MINOR release on top of 2.7.2: outgoing e-mail through the company's own SMTP server (password reset
+link, invitation of new users, Email CMR as a PDF with the full form) and an integration API with tokens, an Incoming
+orders queue and a signed webhook (`docs/API.md`). **One migration (`030_email_and_api.sql`) and one new permission
+(`shipments.email`, "Email CMR", denied for every role except Admin).** Package `fnctrl-update-2.7.2-to-2.8.0`; it
+requires exactly **2.7.2**.
+
+Before installing:
+- Maintenance mode as for every release. Take the CloudPanel backup first: the migration adds two columns and five
+  tables (all additive; nothing is changed or removed).
+- After the files, run the database update (General Settings › Database), as for 2.2.0 and 2.3.0.
+
+After installing:
+- Nothing changes for users until an administrator switches something on. E-mail: General Settings › **Email** (server,
+  sender, then tick the features and send a test message). API: General Settings › **API**.
+- Users need an e-mail address (Users › edit) for the "Forgot password?" link. Customers can get one for Email CMR.
+- Give "Email CMR" to other roles in Users › Roles if they should send CMRs.
+- Webhook retries: add a second cron line when the webhook is used,
+  `0-59/5 * * * * php <site>/bin/fncontrol-housekeeping.php --webhooks`. The daily housekeeping run also cleans the new
+  tables.
+- The API answers at `https://<site>/api/v1/…`. The example nginx configuration already sends unknown paths to
+  `index.php`; on a server that does not, use `https://<site>/api.php?path=/v1/…`.
+- The API is not yet tied to a licence module; it is off by default on every installation.
+
+## 2.7.2
 
 **2.7.2** is a PATCH release on top of 2.7.1: countries are printed as the full English name from one country table
 ("NL" → "The Netherlands"), CMR box 4 shows the sender country, and the SH number is printed in full unless its prefix

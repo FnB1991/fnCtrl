@@ -14,6 +14,16 @@ try {
     } elseif (($_POST['action'] ?? '') === 'cancel') {
         require_perm('shipments.cancel');
         cancel_shipment($postSh, (string)($_POST['reason'] ?? ''));
+    } elseif (($_POST['action'] ?? '') === 'email_cmr') {
+        require_perm('shipments.email');
+        $emailTo = (string)($_POST['email_to'] ?? '');
+        if (!empty($_POST['email_carrier'])) {
+            $emailShipment = get_shipment($postSh);
+            $emailTo .= ', ' . ($emailShipment ? cmr_email_defaults($emailShipment)['carrier'] : '');
+        }
+        cmr_email_send($postSh, $emailTo, (string)($_POST['email_note'] ?? ''));
+        flash('ok', t('email_cmr_sent'));
+        redirect(app_url('detail', ['sh' => $postSh]));
     } elseif (($_POST['action'] ?? '') === 'revert') {
         require_perm('loading.confirm');
         revert_loaded($postSh, (string)($_POST['reason'] ?? ''));

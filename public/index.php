@@ -10,6 +10,11 @@ declare(strict_types=1);
  * 4. JSON/file endpoints (endpoints.php), then pages (routes.php: permission first, then app/views/<route>.php).
  */
 if (!defined('FNCONTROL_TEST_BOOTSTRAP')) {
+    // 2.8.0: /api/v1/... is the integration API (public/api.php): token authentication, no session
+    if (preg_match('#/api/v\d+(/|$)#', (string)(parse_url((string)($_SERVER['REQUEST_URI'] ?? '/'), PHP_URL_PATH) ?? '')) === 1) {
+        require __DIR__ . '/api.php';
+        return;
+    }
     require dirname(__DIR__) . '/app/core/bootstrap.php';
 }
 require_once dirname(__DIR__) . '/app/core/routes.php';

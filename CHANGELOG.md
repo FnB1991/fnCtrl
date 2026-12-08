@@ -1,5 +1,38 @@
 # Changelog
 
+## 2.8.0
+
+MINOR release. Package: `2.7.2 → 2.8.0`. **One migration (`030_email_and_api.sql`), one new permission
+(`shipments.email`).** Outgoing e-mail and the integration API. Both are off until an administrator switches them on.
+
+New
+- General Settings › **Email**: SMTP server (STARTTLS, SSL/TLS or none; AUTH PLAIN or LOGIN), sender, reply-to, a test
+  message, and one switch per feature. The SMTP password is stored encrypted and never shown again.
+- **Forgot password?** on the sign-in page (when switched on): a one-time link by e-mail, valid 30 minutes. At most 3
+  requests per user and 10 per IP address per hour; the answer never says whether an account exists. Setting the
+  password signs out the user's other sessions and forgets their trusted devices.
+- Users: an **e-mail address** per user, and **invitation by e-mail** for new users (they set their own password with a
+  link valid 72 hours).
+- Shipment detail: **Email CMR** sends the CMR as a PDF with the full form (ready for plain paper) to up to 5
+  addresses, suggesting the customer's e-mail and, on request, the carrier's. Optional blind copy to the sender.
+  Recorded in History. New permission `shipments.email` (depends on `shipments.print`), denied for every role except
+  Admin.
+- Customers: optional **e-mail address**.
+- **Integration API** (`docs/API.md`): `POST /api/v1/shipments` (with `Idempotency-Key`), `GET` one or a list
+  (`updated_since`), `cancel`, `cmr.pdf` and `ping`. Bearer tokens with scopes `shipments:write` and `shipments:read`,
+  created in General Settings › **API**, shown once and stored as SHA-256; expiry and revocation. HTTPS only, 60
+  requests per minute per token, errors as RFC 9457 problem details.
+- **Incoming orders**: shipments sent by the API wait there until an operator opens them in New CMR ("Check and
+  print") and saves; that creates the shipment and links the order. "Reject" sends a reason back.
+- **Webhook**: signed (HMAC-SHA256) status updates for received, printed, corrected, loaded, loading undone, cancelled
+  and rejected, with retries for about a day; `bin/fncontrol-housekeeping.php --webhooks` sends the retries.
+- `MiniPDF::bytes()` and `cmr_pdf_bytes()`: the CMR as a string, with the full form drawn (`cmr_pdf_document()`).
+
+Notes
+- The API shows only shipments that came in through it, and sends webhooks only for those.
+- The webhook address must be a public HTTPS server; private and reserved networks are refused.
+- The API is not yet a separate licence module.
+
 ## 2.7.2
 
 PATCH release. Package: `2.7.1 → 2.7.2`. **No migration, no new permission.** Country names and the SH number on the

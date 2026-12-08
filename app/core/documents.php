@@ -15,6 +15,27 @@ function cmr_pdf(string $sh): never
     }if (strtotime($s['printed_at'].' UTC') < time() - (int)setting('reprint_search_days', '90') * 86400) {
         throw new RuntimeException(t('err_reprint_window'));
     }
+    cmr_pdf_document($s, false)->output('CMR-'.$sh.'.pdf');
+}
+/**
+ * 2.8.0: the CMR of a shipment as PDF bytes. With $withForm the consignment-note form itself (frame, box numbers and
+ * titles) is drawn under the text, for e-mail and the API: the recipient has no pre-printed paper. One copy, no
+ * printer calibration. Null when the shipment does not exist.
+ */
+function cmr_pdf_bytes(string $sh, bool $withForm = true): ?string
+{
+    $s = get_shipment($sh);
+    if (!$s) {
+        return null;
+    }
+    return cmr_pdf_document($s, $withForm)->bytes();
+}
+/**
+ * the CMR text layer (and, with $withForm, the drawn form) of a loaded shipment.
+ * @param array<mixed> $s get_shipment() row with refs
+ */
+function cmr_pdf_document(array $s, bool $withForm): MiniPDF
+{
     $cfg = setting('cmr_position_file', 'app/data/cmr_field_positions_mm.csv');
     $path = dirname(__DIR__, 2).'/'.$cfg;
     $rows = parse_csv_rows($path);
@@ -23,12 +44,15 @@ function cmr_pdf(string $sh): never
         $pos[$r['field']] = $r;
     }
     $pdf = new MiniPDF(210, 297);
+    if ($withForm) {
+        cmr_draw_form($pdf);
+    }
     // 2.7.2: every country on the CMR is the full English name ("NL" -> "The Netherlands"); box 4 is the sender's country
     $senderCountry = country_print_name(setting('sender_country', ''));
     $sender = ['s_name' => setting('sender_name', ''),'s_str' => setting('sender_street'),'s_city' => setting('sender_postcode_city', ''),'s_cty' => $senderCountry,
       'x_name' => setting('sender_name', ''),'x_str' => setting('sender_street'),'x_city' => setting('sender_postcode_city', ''),'x_cty' => $senderCountry];
     $consigneeCountry = country_print_name((string)$s['country'], (string)($s['country_iso'] ?? ''));
-    [$shText, $shShift] = cmr_sh_print((string)$s['sh']);
+    [$shText, $shShift] = $withForm ? [(string)$s['sh'], CMR_SH_FULL_SHIFT_MM] : cmr_sh_print((string)$s['sh']);
     $data = $sender + [
       'sh' => $shText,
       'c_name' => $s['company'],'c_str' => $s['street'],'c_city' => $s['postcode_city'],'c_cty' => $consigneeCountry,
@@ -62,7 +86,8 @@ function cmr_pdf(string $sh): never
         $data['ref'.$n] = $r['crn_display'] ?: ($r['ref_value'] ?? $r['crn']);
         $data['po'.$n] = $s['is_amazon'] ? $r['po'] : '';
     }
-    $cal = cmr_print_transform();
+    // a drawn form needs no printer calibration
+    $cal = $withForm ? ['sx' => 1.0,'sy' => 1.02,'ox' => 0.0,'oy' => 0.0] : cmr_print_transform();
     foreach ($pos as $key => $r) {
         if (!array_key_exists($key, $data) || $data[$key] === '') {
             continue;
@@ -77,11 +102,37 @@ function cmr_pdf(string $sh): never
         $align = str_contains(strtolower($font), 'right aligned') ? 'right' : (str_contains(strtolower($font), 'centred') ? 'center' : 'left');
         $pdf->text($x, $y + $height * 0.73, (string)$data[$key], $size, $bold, $align, $width);
     }
-    $copies = max(1, min(4, (int)setting('cmr_copies', '1')));
+    $copies = $withForm ? 1 : max(1, min(4, (int)setting('cmr_copies', '1')));
     if ($copies > 1) {
         $pdf->repeatCurrentPage($copies);
     }
-    $pdf->output('CMR-'.$sh.'.pdf');
+    return $pdf;
+}
+/**
+ * 2.8.0: the frame of an international consignment note (CMR) with its box numbers and English titles, for a CMR sent
+ * by e-mail or downloaded through the API. Positions match app/data/cmr_field_positions_mm.csv. The SH number is printed
+ * in full on a drawn form (there is no pre-printed prefix).
+ */
+function cmr_draw_form(MiniPDF $pdf): void
+{
+    $boxes = [
+        [18, 10, 92, 24, '1  Sender (name, address, country)'], [110, 10, 90, 24, 'CMR  International consignment note'],
+        [18, 36, 92, 26, '2  Consignee (name, address, country)'], [110, 36, 90, 26, '16  Carrier (name, address, country)'],
+        [18, 63, 92, 16, '3  Place of delivery of the goods'], [110, 63, 90, 16, '17  Successive carriers'],
+        [18, 80, 92, 16, '4  Place and date of taking over the goods'], [110, 80, 90, 30, "18  Carrier's reservations and observations"],
+        [18, 97, 92, 13, '5  Documents attached'], [18, 113, 182, 72, '6-12  Marks and numbers, packages, nature of the goods, gross weight, volume'],
+        [18, 186, 182, 5, ''], [18, 192, 92, 24, "13  Sender's instructions"], [110, 192, 90, 24, '19  Special agreements'],
+        [18, 217, 92, 22, '14  Cash on delivery / 15  Payment instructions'], [110, 217, 90, 22, '20  To be paid by'],
+        [18, 240, 92, 14, '21  Established in / on'], [110, 240, 90, 14, ''],
+        [18, 257, 62, 28, '22  Signature and stamp of the sender'], [81, 257, 60, 28, '23  Signature and stamp of the carrier'],
+        [142, 257, 58, 28, '24  Goods received'],
+    ];
+    foreach ($boxes as [$x, $y, $w, $h, $label]) {
+        $pdf->rect($x, $y, $w, $h, 0.3);
+        if ($label !== '') {
+            $pdf->text($x + 1, $y + 2.6, $label, 5.5);
+        }
+    }
 }
 function label_pdf_text(FPDF $pdf, float $x, float $y, string $text, float $size = 7, bool $bold = false, string $align = 'L', float $width = 0): void
 {

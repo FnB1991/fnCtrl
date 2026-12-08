@@ -23,6 +23,12 @@ try {
         if (!preg_match('/^[a-z0-9._-]{2,64}$/', $login) || $name === '' || !user_role_exists($role)) {
             throw new RuntimeException(t('invalid_user_details'));
         }
+        // 2.8.0: e-mail address (password reset, invitation); with an invitation the user chooses the password
+        $email = user_email_input((string)($_POST['email'] ?? ''));
+        $invite = !empty($_POST['send_invite']) && $email !== '' && mail_feature('invite');
+        if ($invite) {
+            $pw = bin2hex(random_bytes(24));
+        }
         user_role_assign_guard($me, $role);
         user_display_name_guard($name);
         user_login_available_guard($pdo, $login);
@@ -32,11 +38,23 @@ try {
             throw new RuntimeException($x);
         }
         // licence user limit (admins included); the lock keeps two parallel creations from both passing
-        license_with_user_slot($pdo, static function () use ($pdo, $login, $name, $pw, $role, $lang): void {
-            $pdo->prepare('INSERT INTO users(login,display_name,password_hash,role,language,must_change_pw) VALUES(?,?,?,?,?,1)')->execute([$login,$name,fn_password_hash($pw),$role,$lang]);
+        license_with_user_slot($pdo, static function () use ($pdo, $login, $name, $pw, $role, $lang, $email, $invite): void {
+            if (db_column_exists('users', 'email')) {
+                $pdo->prepare('INSERT INTO users(login,display_name,password_hash,role,language,must_change_pw,email) VALUES(?,?,?,?,?,?,?)')->execute([$login,$name,fn_password_hash($pw),$role,$lang,$invite ? 0 : 1,$email]);
+            } else {
+                $pdo->prepare('INSERT INTO users(login,display_name,password_hash,role,language,must_change_pw) VALUES(?,?,?,?,?,1)')->execute([$login,$name,fn_password_hash($pw),$role,$lang]);
+            }
         });
         add_history(null, 'User created', null, $login, null, $name);
-        flash('ok', t('action_completed'));
+        if ($invite) {
+            $q = $pdo->prepare('SELECT id FROM users WHERE login=? AND deleted_at IS NULL');
+            $q->execute([$login]);
+            $sent = password_invite_send((int)$q->fetchColumn());
+            // not sent: the account exists with an unknown password; "Generate temporary password" still works
+            flash($sent ? 'ok' : 'error', $sent ? t('user_invite_sent', ['email' => $email]) : t('user_invite_failed'));
+        } else {
+            flash('ok', t('action_completed'));
+        }
     } elseif ($action === 'edit_user') {
         $id = (int)($_POST['id'] ?? 0);
         if ($id < 1) {
@@ -90,6 +108,9 @@ try {
                     $active = $newActive;
                 }
                 $pdo->prepare('UPDATE users SET login=?,display_name=?,language=?,role=?,active=? WHERE id=?')->execute([$login,$name,$lang,$role,$active,$id]);
+                if (array_key_exists('email', $_POST) && db_column_exists('users', 'email')) {
+                    $pdo->prepare('UPDATE users SET email=? WHERE id=?')->execute([user_email_input((string)$_POST['email']), $id]);
+                }
                 if (mb_strtolower((string)$target['login']) === mb_strtolower((string)($me['login'] ?? '')) && mb_strtolower((string)$target['login']) !== mb_strtolower($login)) {
                     replace_protected_user_login((string)$target['login'], $login);
                 }

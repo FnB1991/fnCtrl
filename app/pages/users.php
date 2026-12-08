@@ -59,6 +59,15 @@ function user_login_available_guard(PDO $pdo, string $login, int $exceptId = 0):
         throw new RuntimeException(t('login_reserved'));
     }
 }
+/** 2.8.0: an optional e-mail address of a user (empty allowed) */
+function user_email_input(string $email): string
+{
+    $email = trim($email);
+    if ($email !== '' && !mail_valid_address($email)) {
+        throw new RuntimeException(t('mail_err_address', ['address' => mb_substr($email, 0, 80)]));
+    }
+    return $email;
+}
 function user_display_name_guard(string $name): void
 {
     if (mb_strlen($name, 'UTF-8') > 120) {

@@ -64,7 +64,7 @@ function page_header(string $title): void
         // (Company/Reference Format/System live inside settings.php itself; Licence/Updates/Database/Integrity
         // are their own routes reached as tabs -- see admin_fnctrl_tabs()). It shows if the user can reach ANY
         // of those routes, and stays highlighted "active" on all of them, not just on ?p=settings itself.
-        $fnctrlRoutes = ['settings','license','update-database','system-update','integrity','system-health'];
+        $fnctrlRoutes = ['settings','license','email-settings','api-settings','update-database','system-update','integrity','system-health'];
         $admPerms = ['users' => 'admin.users','settings' => can('admin.settings') || can('admin.database') || can('admin.updates') || can('admin.integrity'),'page-setup' => 'admin.page_setup','history' => 'history.view'];
         foreach ($admin as $p => $key) {
             $permOrBool = $admPerms[$p];
@@ -80,7 +80,7 @@ function page_header(string $title): void
         // this is now the ONE place for user identity + account actions (change password, logout) --
         // the topbar no longer has its own separate "name ▾" dropdown duplicating it (see top-actions below).
         echo '</nav><div class="sideuser"><span class="avatar">'.h(avatar_initial((string)$u['display_name'])).'</span><span><b>'.h($u['display_name']).'</b><small>'.h(role_label((string)$u['role'])).'</small></span><a class="sideuser-pw" href="'.h(app_url('password')).'" title="'.h(t('change_password')).'" aria-label="'.h(t('change_password')).'">'.nav_icon('key').'</a><form method="post" action="logout.php">'.csrf_field().'<button class="logout-button" title="'.h(t('logout')).'" aria-label="'.h(t('logout')).'">'.nav_icon('logout').'</button></form></div></aside>';
-        echo '<div class="app-shell"><header class="topbar"><a class="mobile-brand" href="'.h(app_url($homeRoute)).'"><img src="'.h($brandSrc).'" alt=""><b>fnCtrl</b></a>'.((can('shipments.view') || can('customers.view') || can('carriers.view')) ? '<form class="global-search" method="get" action="index.php" autocomplete="off"><input type="hidden" name="p" value="search"><span aria-hidden="true">⌕</span><input id="global-search-input" name="q" placeholder="'.h(t('global_search')).'" aria-label="'.h(t('global_search')).'"><div class="global-search-recent" id="global-search-recent" role="group" aria-label="'.h(t('search_recent')).'" hidden></div></form>' : '').'<div class="top-actions"><div class="theme-switch topbar-theme" id="theme-switch" role="group" aria-label="'.h(t('theme_label')).'" title="'.h(t('theme_help')).'"><button type="button" class="theme-option" data-theme-choice="light" aria-pressed="false" aria-label="'.h(t('theme_light')).'" title="'.h(t('theme_light')).'">'.nav_icon('sun').'</button><button type="button" class="theme-option" data-theme-choice="dark" aria-pressed="false" aria-label="'.h(t('theme_dark')).'" title="'.h(t('theme_dark')).'">'.nav_icon('moon').'</button><button type="button" class="theme-option" data-theme-choice="auto" aria-pressed="false" aria-label="'.h(t('theme_auto')).'" title="'.h(t('theme_auto')).'">'.nav_icon('monitor').'</button></div><details class="profile-menu"><summary class="profile-link"><span class="sr-only">'.h(t('language')).': </span>'.h(strtoupper($lang)).'<span aria-hidden="true"> ▾</span></summary><nav class="langs profile-dropdown" aria-label="'.h(t('language')).'">'.implode('', array_map(static fn ($code) => '<a class="'.($lang === $code ? 'active' : '').'"'.lang_link_attrs($code, $lang).' href="?p='.h($_GET['p'] ?? 'dashboard').'&lang='.$code.'">'.strtoupper($code).'</a>', ['en','pt','nl'])).'</nav></details></div></header><main id="main"><div class="page-heading"><h1>'.h($title).'</h1>'.((($_GET['p'] ?? 'dashboard') === 'shipments') && can('shipments.create') ? '<a class="btn primary" href="'.h(app_url('new')).'">＋ '.h(t('new_cmr')).'</a>' : '').'</div>';
+        echo '<div class="app-shell"><header class="topbar"><a class="mobile-brand" href="'.h(app_url($homeRoute)).'"><img src="'.h($brandSrc).'" alt=""><b>fnCtrl</b></a>'.((can('shipments.view') || can('customers.view') || can('carriers.view')) ? '<form class="global-search" method="get" action="index.php" autocomplete="off"><input type="hidden" name="p" value="search"><span aria-hidden="true">⌕</span><input id="global-search-input" name="q" placeholder="'.h(t('global_search')).'" aria-label="'.h(t('global_search')).'"><div class="global-search-recent" id="global-search-recent" role="group" aria-label="'.h(t('search_recent')).'" hidden></div></form>' : '').'<div class="top-actions"><div class="theme-switch topbar-theme" id="theme-switch" role="group" aria-label="'.h(t('theme_label')).'" title="'.h(t('theme_help')).'"><button type="button" class="theme-option" data-theme-choice="light" aria-pressed="false" aria-label="'.h(t('theme_light')).'" title="'.h(t('theme_light')).'">'.nav_icon('sun').'</button><button type="button" class="theme-option" data-theme-choice="dark" aria-pressed="false" aria-label="'.h(t('theme_dark')).'" title="'.h(t('theme_dark')).'">'.nav_icon('moon').'</button><button type="button" class="theme-option" data-theme-choice="auto" aria-pressed="false" aria-label="'.h(t('theme_auto')).'" title="'.h(t('theme_auto')).'">'.nav_icon('monitor').'</button></div><details class="profile-menu"><summary class="profile-link"><span class="sr-only">'.h(t('language')).': </span>'.h(strtoupper($lang)).'<span aria-hidden="true"> ▾</span></summary><nav class="langs profile-dropdown" aria-label="'.h(t('language')).'">'.implode('', array_map(static fn ($code) => '<a class="'.($lang === $code ? 'active' : '').'"'.lang_link_attrs($code, $lang).' href="?p='.h($_GET['p'] ?? 'dashboard').'&lang='.$code.'">'.strtoupper($code).'</a>', ['en','pt','nl'])).'</nav></details></div></header><main id="main"><div class="page-heading"><h1>'.h($title).'</h1>'.((($_GET['p'] ?? 'dashboard') === 'shipments') && can('shipments.create') ? '<div class="page-heading-actions">'.incoming_orders_link().'<a class="btn primary" href="'.h(app_url('new')).'">＋ '.h(t('new_cmr')).'</a></div>' : '').'</div>';
     } else {
         echo '<main id="main" class="standalone"><h1>'.h($title).'</h1>';
     }
@@ -88,6 +88,19 @@ function page_header(string $title): void
     foreach ($messages as [$type,$msg]) {
         echo '<div class="alert '.h($type).'" role="'.($type === 'error' ? 'alert' : 'status').'">'.h($msg).'</div>';
     }
+}
+/** 2.8.0: the "Incoming orders" button on the Shipments page, when the API is on or orders are waiting */
+function incoming_orders_link(): string
+{
+    try {
+        $n = api_inbound_count_open();
+        if ($n === 0 && !api_enabled()) {
+            return '';
+        }
+    } catch (Throwable $e) {
+        return '';
+    }
+    return '<a class="btn btn-secondary" href="'.h(app_url('incoming-orders')).'">'.h(t('incoming_orders')).($n > 0 ? ' <span class="badge-count">'.$n.'</span>' : '').'</a>';
 }
 function nav_icon(string $name): string
 {
@@ -122,6 +135,8 @@ function admin_fnctrl_tabs(string $active): void
         'reference' => ['label' => 'settings_tab_reference','href' => app_url('settings').'#references','perm' => 'admin.settings'],
         'system' => ['label' => 'settings_tab_system','href' => app_url('settings').'#system','perm' => 'admin.settings'],
         'license' => ['label' => 'admin_license','href' => app_url('license'),'perm' => 'admin.settings'],
+        'email-settings' => ['label' => 'settings_tab_email','href' => app_url('email-settings'),'perm' => 'admin.settings'],
+        'api-settings' => ['label' => 'settings_tab_api','href' => app_url('api-settings'),'perm' => 'admin.settings'],
         'system-update' => ['label' => 'admin_updates','href' => app_url('system-update'),'perm' => 'admin.updates'],
         'update-database' => ['label' => 'admin_database','href' => app_url('update-database'),'perm' => 'admin.database'],
         'integrity' => ['label' => 'admin_integrity','href' => app_url('integrity'),'perm' => 'admin.integrity'],

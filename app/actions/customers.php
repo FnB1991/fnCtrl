@@ -60,6 +60,14 @@ try {
         }
         $active = ($_POST['active'] ?? '1') === '0' ? 0 : 1;
         $data = compact('company', 'street', 'postcodeCity', 'country', 'iso', 'vat', 'active');
+        // 2.8.0: the address the CMR is e-mailed to (optional)
+        $email = trim((string)($_POST['email'] ?? ''));
+        if ($email !== '' && !mail_valid_address($email)) {
+            throw new RuntimeException(t('mail_err_address', ['address' => mb_substr($email, 0, 80)]));
+        }
+        if (array_key_exists('email', $_POST)) {
+            $data['email'] = $email;
+        }
         $inputBefore = ['company' => $company,'street' => $street,'postcode_city' => $postcodeCity,'country' => $country,'country_iso' => $iso,'vat_number' => $vat,'active' => $active];
         $quality = customer_quality_apply(['company' => $company,'street' => $street,'postcode_city' => $postcodeCity,'country' => $country,'country_iso' => $iso,'vat_number' => $vat,'active' => $active], $id);
         $qd = $quality['data'];
@@ -71,6 +79,14 @@ try {
         $vat = (string)($qd['vat_number'] ?? $vat);
         $active = (int)($qd['active'] ?? $active);
         $data = compact('company', 'street', 'postcodeCity', 'country', 'iso', 'vat', 'active');
+        // 2.8.0: the address the CMR is e-mailed to (optional)
+        $email = trim((string)($_POST['email'] ?? ''));
+        if ($email !== '' && !mail_valid_address($email)) {
+            throw new RuntimeException(t('mail_err_address', ['address' => mb_substr($email, 0, 80)]));
+        }
+        if (array_key_exists('email', $_POST)) {
+            $data['email'] = $email;
+        }
         foreach ($quality['warnings'] as $warning) {
             if ($id > 0) {
                 customer_review_enqueue($id, $warning, $quality['data'], []);
@@ -125,6 +141,10 @@ try {
             if (db_column_exists('customers', 'vat_number')) {
                 $cols[] = 'vat_number';
                 $vals[] = $data['vat'];
+            }
+            if (isset($data['email']) && db_column_exists('customers', 'email')) {
+                $cols[] = 'email';
+                $vals[] = $data['email'];
             }
             if (db_column_exists('customers', 'identity_key')) {
                 $cols[] = 'identity_key';

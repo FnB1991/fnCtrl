@@ -7,6 +7,7 @@ declare(strict_types=1);
  * @var string $edit
  * @var bool $partial
  * @var array<mixed> $values
+ * @var int $inboundId
  */
 
 // ARC-02: POST handling for the 'new' page. Runs from public/index.php after the route permission and the central
@@ -63,6 +64,8 @@ try {
     // second same-session submission carrying the same (still-registered) token now correctly
     // replays the first result instead of creating a second shipment, whether the two requests are
     // truly concurrent or simply a user resubmitting after success.
+    // 2.8.0: inbound_id (an incoming API order opened in this form) was checked by app/pages/new.php
+    $_POST['inbound_id'] = $inboundId;
     $postedToken = (string)($_POST['create_token'] ?? '');
     $sessionToken = ($edit === '' && isset($_SESSION['_shipment_create_tokens'][$postedToken])) ? $postedToken : null;
     $sh = save_shipment($_POST, $edit !== '' ? $edit : null, $sessionToken);
