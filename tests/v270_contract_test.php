@@ -47,6 +47,12 @@ check('fnAdmin licence refused with the product key (not signed by it)', license
 $st = license_online_verify(trim($c('status-v1.json')), ['L1' => $keys['L1']], 'FN2612NL000001', license_install_hash($code), str_repeat('ab', 16), 1796688000);
 check('fnAdmin status answer accepted', $st['ok'] && $st['data']['status'] === 'active' && $st['data']['current'] === 'FN2612NL000001');
 check('fnAdmin display info read', ($st['data']['info']['plan'] ?? '') === 'fnCtrl Dispatch Plus' && ($st['data']['info']['customer']['company'] ?? '') === 'Client B.V.');
+check('fnAdmin reports whether updates are included (2.7.1)', ($st['data']['info']['updates'] ?? null) === true);
+check('updates flag: only true/false kept, missing = unknown', license_online_clean_info(['updates' => false])['updates'] === false && license_online_clean_info(['updates' => 1])['updates'] === null && license_online_clean_info([])['updates'] === null);
+check('updates flag applies only to the installed licence', update_online_entitlement(['licence' => 'FN1', 'updates' => false], 'FN1') === false && update_online_entitlement(['licence' => 'FN1', 'updates' => true], 'FN1') === true
+    && update_online_entitlement(['licence' => 'FN0', 'updates' => true], 'FN1') === null && update_online_entitlement(['licence' => 'FN1', 'updates' => null], 'FN1') === null && update_online_entitlement(['licence' => '', 'updates' => true], '') === null);
+$licView = (string)file_get_contents($root . '/app/views/license.php');
+check('Licence page shows the updates row', str_contains($licView, "t('license_updates')") && str_contains($licView, "'license_updates_included'") && str_contains($licView, "'license_updates_not_included'"));
 $offer = $st['data']['update'] ?? null;
 check('fnAdmin update offer read', is_array($offer) && $offer['version'] === '2.7.0' && $offer['requires'] === '2.6.0' && $offer['signed_update_id'] === 7 && $offer['sha256'] === hash('sha256', 'contract package') && str_contains($offer['notes'], 'Contract fixture'));
 check('fnAdmin status answer refused with another nonce', license_online_verify(trim($c('status-v1.json')), ['L1' => $keys['L1']], 'FN2612NL000001', license_install_hash($code), str_repeat('cd', 16), 1796688000)['error'] === 'mismatch');

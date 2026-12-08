@@ -568,6 +568,11 @@ function update_online_offer(): ?array
 {
     return $GLOBALS['admin_update_offer'] ?? null;
 }
+/** 2.7.1: updates entitlement reported by the licence check (unknown unless a case sets it) */
+function update_online_entitlement(): ?bool
+{
+    return $GLOBALS['admin_update_entitled'] ?? null;
+}
 function fn_request_path_is_front_controller(string $uri, string $script): bool
 {
     return true;
@@ -920,6 +925,13 @@ function run_case(string $case): void
                     }
                 } catch (AdminTestRedirect $e) {
                 }break;
+            case 'system_update_view_latest':
+            case 'system_update_view_not_entitled':$GLOBALS['admin_settings']['license_text'] = 'stored licence';
+                $GLOBALS['admin_update_entitled'] = $case === 'system_update_view_latest';
+                foreach (fn_page_files('system-update', (string)$_SERVER['REQUEST_METHOD']) as $pageFile) {
+                    require $pageFile;
+                }
+                break;
             case 'system_update_view':foreach (fn_page_files('system-update', (string)$_SERVER['REQUEST_METHOD']) as $pageFile) {
                 require $pageFile;
             }
@@ -1101,6 +1113,10 @@ function run_case(string $case): void
             break;
         case 'system_update_view_offer':$assert(src_has($out, 'update-offer-card') && src_has($out, '→ 9.9.0') && src_has($out, 'name="action" value="download_offer"') && src_has($out, 'Line &lt;b&gt;1&lt;/b&gt;<br>') && !src_has($out, 'Line <b>1'), 'offered update shown with escaped notes and the download form');
             break;
+        case 'system_update_view_latest':$assert(src_has($out, 'update-offer-none') && src_has($out, 'Your licence includes updates.') && !src_has($out, 'does not include updates'), 'entitled installation told it is on the latest version');
+            break;
+        case 'system_update_view_not_entitled':$assert(src_has($out, 'update-offer-none') && src_has($out, 'Your licence does not include updates') && !src_has($out, 'update-offer-card'), 'installation without updates told why nothing is offered');
+            break;
         case 'system_update_view':$assert(src_has($out, 'manual-maintenance-card') && src_has($out, 'Disabled'), 'maintenance card rendered');
             break;
         case 'maintenance_enable':$assert(setting('maintenance_mode') === '1' && setting('maintenance_session_version') === '2' && is_file(update_storage('maintenance.flag')), 'maintenance enabled, epoch incremented and shared flag created; settings='.json_encode($GLOBALS['admin_settings']).'; flash='.json_encode($GLOBALS['admin_flash']));
@@ -1123,7 +1139,7 @@ function run_case(string $case): void
 }
 
 if ($case === 'all') {
-    $cases = ['users_view','protected_user_list_ui','users_view_operator','users_view_attempts','matrix_view','user_dialog_create','user_dialog_edit','user_dialog_delete','user_dialog_admin_denied','edit_self_role_denied','edit_admin_as_operator_denied','self_permissions_denied','nonadmin_admin_permission_exception','custom_role_assignment','edit_user','protected_user_edit_post','protected_user_permissions_post','protected_user_restore_permissions_post','protected_user_temp_password_post','protected_user_delete_post','protected_user_dialog_direct','save_user_permissions','restore_user_permissions','temporary_password','delete_user','delete_self','last_admin','save_matrix','save_matrix_admin_perm_denied','operator_create_role_denied','operator_rename_role_denied','operator_delete_role_denied','create_role','create_role_long_name','rename_role','delete_role_used','delete_role_unused','database_view','database_view_pending','database_backup','database_migrate','system_update_view','system_update_view_offer','maintenance_enable','maintenance_disable','index_user_dialog_route','history_view_user_deleted','login_maintenance','login_admin_form','login_admin_post'];
+    $cases = ['users_view','protected_user_list_ui','users_view_operator','users_view_attempts','matrix_view','user_dialog_create','user_dialog_edit','user_dialog_delete','user_dialog_admin_denied','edit_self_role_denied','edit_admin_as_operator_denied','self_permissions_denied','nonadmin_admin_permission_exception','custom_role_assignment','edit_user','protected_user_edit_post','protected_user_permissions_post','protected_user_restore_permissions_post','protected_user_temp_password_post','protected_user_delete_post','protected_user_dialog_direct','save_user_permissions','restore_user_permissions','temporary_password','delete_user','delete_self','last_admin','save_matrix','save_matrix_admin_perm_denied','operator_create_role_denied','operator_rename_role_denied','operator_delete_role_denied','create_role','create_role_long_name','rename_role','delete_role_used','delete_role_unused','database_view','database_view_pending','database_backup','database_migrate','system_update_view','system_update_view_offer','system_update_view_latest','system_update_view_not_entitled','maintenance_enable','maintenance_disable','index_user_dialog_route','history_view_user_deleted','login_maintenance','login_admin_form','login_admin_post'];
     $fails = [];
     foreach ($cases as $c) {
         $cmd = escapeshellarg(PHP_BINARY).' '.escapeshellarg(__FILE__).' '.escapeshellarg($c);

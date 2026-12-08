@@ -40,6 +40,23 @@ function update_online_offer(?string $stored = null, ?string $current = null): ?
     return $offer !== null && $offer['requires'] === ($current ?? product_version()) ? $offer : null;
 }
 
+/**
+ * 2.7.1: whether the current licence includes updates, as the last licence check reported it (fnAdmin 1.5.4+).
+ * Null when unknown: no check answer yet, an older licence server, or details that belong to another licence.
+ * Pure when both arguments are given (tests); otherwise reads the stored check answer and the installed licence.
+ * @param array<mixed>|null $info cleaned check information (license_online_info())
+ */
+function update_online_entitlement(?array $info = null, ?string $lic = null): ?bool
+{
+    $info ??= license_online_info();
+    if ($lic === null) {
+        $data = license_state()['data'] ?? null;
+        $lic = is_array($data) ? (string)($data['lic'] ?? '') : '';
+    }
+    $v = $info['updates'] ?? null;
+    return is_bool($v) && $lic !== '' && ($info['licence'] ?? '') === $lic ? $v : null;
+}
+
 /** Translation key for a download failure, from the HTTP code fnAdmin answered (0 = no connection). Pure function. */
 function update_online_http_error(int $http): string
 {

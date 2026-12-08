@@ -4,6 +4,9 @@ declare(strict_types=1);
 // What's new — one entry per version (patch levels grouped inside). Only changes that everyday users notice;
 // admin-only screens and technical fixes are intentionally left out. Dates come from the updater history.
 return [
+ ['version' => '2.7.1','date' => null,'items' => [
+  ['type' => 'improved','audience' => 'admin','en' => 'Licence: the page now shows whether your licence includes updates, and System update explains why no update is offered (you are on the latest version, or updates are not included).','pt' => 'Licença: a página agora mostra se a sua licença inclui atualizações, e a Atualização do sistema explica por que nenhuma atualização é oferecida (você já está na versão mais recente, ou as atualizações não estão incluídas).','nl' => 'Licentie: de pagina toont nu of uw licentie updates omvat, en Systeemupdate legt uit waarom er geen update wordt aangeboden (u hebt de nieuwste versie, of updates zijn niet inbegrepen).'],
+ ]],
  ['version' => '2.7.0','date' => null,'items' => [
   ['type' => 'new','audience' => 'admin','en' => 'System update: updates offered by your supplier appear automatically with their release notes and can be downloaded and checked in one click. They are applied only after you confirm, as before.','pt' => 'Atualização do sistema: as atualizações oferecidas pelo seu fornecedor aparecem automaticamente com as notas da versão e podem ser baixadas e verificadas com um clique. Elas só são aplicadas depois da sua confirmação, como antes.','nl' => 'Systeemupdate: updates die uw leverancier aanbiedt, verschijnen automatisch met hun release-opmerkingen en kunnen met één klik worden gedownload en gecontroleerd. Ze worden pas toegepast nadat u bevestigt, zoals voorheen.'],
  ]],
