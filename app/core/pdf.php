@@ -76,8 +76,19 @@ final class MiniPDF
     }
     public function output(string $filename = 'document.pdf'): never
     {
+        $pdf = $this->bytes();
+        header('Content-Type: application/pdf');
+        header('Content-Disposition: inline; filename="'.basename($filename).'"');
+        header('Content-Length: '.strlen($pdf));
+        echo $pdf;
+        exit;
+    }
+    /** 2.8.0: the finished document as bytes (e-mail attachment, API download) */
+    public function bytes(): string
+    {
         if ($this->content !== '') {
             $this->pages[] = $this->content;
+            $this->content = '';
         }
         $objs = [];
         $add = function (string $s) use (&$objs): int {
@@ -114,10 +125,6 @@ final class MiniPDF
             $pdf .= sprintf("%010d 00000 n \n", $offsets[$i]);
         }
         $pdf .= "trailer\n<< /Size ".(count($objs) + 1)." /Root ".$catalog." 0 R >>\nstartxref\n".$xref."\n%%EOF";
-        header('Content-Type: application/pdf');
-        header('Content-Disposition: inline; filename="'.basename($filename).'"');
-        header('Content-Length: '.strlen($pdf));
-        echo $pdf;
-        exit;
+        return $pdf;
     }
 }

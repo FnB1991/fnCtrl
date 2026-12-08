@@ -1,0 +1,347 @@
+<?php
+
+declare(strict_types=1);
+
+/*
+ * 2.8.0: outgoing e-mail through the customer's own SMTP server (Settings > Email).
+ *
+ * A small SMTP client: STARTTLS (587), implicit TLS (465) or plain (25, for a relay on the same network only), with
+ * AUTH PLAIN/LOGIN. Certificates are always verified. The SMTP password is stored encrypted with the server key in
+ * storage/secrets (the same key as the two-step verification secrets, see totp_encrypt_secret()).
+ * Nothing is sent unless an administrator switched the feature on.
+ */
+
+const FN_MAIL_SETTINGS = ['smtp_host', 'smtp_port', 'smtp_encryption', 'smtp_username', 'mail_from', 'mail_from_name', 'mail_reply_to'];
+const FN_MAIL_FEATURES = ['mail_feature_reset', 'mail_feature_invite', 'mail_feature_cmr'];
+const FN_MAIL_TIMEOUT = 15;
+
+/** the SMTP server is set up (host and sender address) */
+function mail_configured(): bool
+{
+    return trim(setting('smtp_host', '')) !== '' && mail_valid_address(setting('mail_from', ''));
+}
+/** one use of e-mail is switched on and the server is set up: 'reset', 'invite' or 'cmr' */
+function mail_feature(string $feature): bool
+{
+    return mail_configured() && setting('mail_feature_' . $feature, '0') === '1';
+}
+function mail_valid_address(string $address): bool
+{
+    $address = trim($address);
+    return $address !== '' && strlen($address) <= 190 && filter_var($address, FILTER_VALIDATE_EMAIL) !== false
+        && !preg_match('/[\r\n,;<>"]/', $address);
+}
+/**
+ * a list typed by a person ("a@x.com, b@y.com"): every address valid, at most $max, duplicates removed.
+ * @return list<string>
+ */
+function mail_parse_list(string $list, int $max = 10): array
+{
+    $out = [];
+    foreach (preg_split('/[,;\s]+/', trim($list)) ?: [] as $a) {
+        $a = trim($a);
+        if ($a === '') {
+            continue;
+        }
+        if (!mail_valid_address($a)) {
+            throw new RuntimeException(t('mail_err_address', ['address' => mb_substr($a, 0, 80)]));
+        }
+        $out[strtolower($a)] ??= $a;
+    }
+    if (count($out) > $max) {
+        throw new RuntimeException(t('mail_err_too_many', ['max' => (string)$max]));
+    }
+    return array_values($out);
+}
+/**
+ * validates and saves the Settings > Email form. An empty password field keeps the saved password.
+ * @param array<mixed> $post
+ * @return array<string,string> the saved values (password excluded), for History
+ */
+function mail_settings_save(array $post): array
+{
+    $host = strtolower(trim((string)($post['smtp_host'] ?? '')));
+    if ($host !== '' && !preg_match('/^[a-z0-9]([a-z0-9.-]{0,251}[a-z0-9])?$/', $host)) {
+        throw new RuntimeException(t('mail_err_host'));
+    }
+    $port = trim((string)($post['smtp_port'] ?? '587'));
+    if (!ctype_digit($port) || (int)$port < 1 || (int)$port > 65535) {
+        throw new RuntimeException(t('mail_err_port'));
+    }
+    $enc = (string)($post['smtp_encryption'] ?? 'starttls');
+    if (!in_array($enc, ['starttls', 'ssl', 'none'], true)) {
+        throw new RuntimeException(t('mail_err_port'));
+    }
+    $from = trim((string)($post['mail_from'] ?? ''));
+    if ($host !== '' && !mail_valid_address($from)) {
+        throw new RuntimeException(t('mail_err_address', ['address' => $from]));
+    }
+    $replyTo = trim((string)($post['mail_reply_to'] ?? ''));
+    if ($replyTo !== '' && !mail_valid_address($replyTo)) {
+        throw new RuntimeException(t('mail_err_address', ['address' => $replyTo]));
+    }
+    $name = trim(str_replace(["\r", "\n"], ' ', (string)($post['mail_from_name'] ?? '')));
+    $user = trim(str_replace(["\r", "\n"], '', (string)($post['smtp_username'] ?? '')));
+    $values = ['smtp_host' => $host, 'smtp_port' => (string)(int)$port, 'smtp_encryption' => $enc, 'smtp_username' => mb_substr($user, 0, 190),
+        'mail_from' => $from, 'mail_from_name' => mb_substr($name, 0, 120), 'mail_reply_to' => $replyTo];
+    foreach (FN_MAIL_FEATURES as $f) {
+        $values[$f] = !empty($post[$f]) ? '1' : '0';
+    }
+    $values['mail_cmr_bcc'] = !empty($post['mail_cmr_bcc']) ? '1' : '0';
+    foreach ($values as $k => $v) {
+        save_setting($k, $v);
+    }
+    $password = (string)($post['smtp_password'] ?? '');
+    if ($password !== '') {
+        save_setting('smtp_password_enc', totp_encrypt_secret($password));
+    } elseif (!empty($post['smtp_password_clear'])) {
+        save_setting('smtp_password_enc', '');
+    }
+    return $values;
+}
+function mail_password(): string
+{
+    $enc = setting('smtp_password_enc', '');
+    return $enc === '' ? '' : totp_decrypt_secret($enc);
+}
+/** RFC 2047 for a header with non-ASCII text */
+function mail_header_text(string $text): string
+{
+    $text = trim(str_replace(["\r", "\n"], ' ', $text));
+    return preg_match('/[^\x20-\x7e]/', $text) ? '=?UTF-8?B?' . base64_encode($text) . '?=' : $text;
+}
+function mail_address_header(string $address, string $name = ''): string
+{
+    $name = trim($name);
+    if ($name === '') {
+        return '<' . $address . '>';
+    }
+    $quoted = preg_match('/[^\x20-\x7e]/', $name) ? mail_header_text($name) : '"' . addcslashes($name, '"\\') . '"';
+    return $quoted . ' <' . $address . '>';
+}
+/**
+ * builds the MIME message. $m: to (list), bcc (list), subject, text, attachments (list of [filename, mime, bytes]).
+ * @param array{to:list<string>,bcc?:list<string>,subject:string,text:string,attachments?:list<array{0:string,1:string,2:string}>} $m
+ */
+function mail_build(array $m, string $messageId): string
+{
+    $from = setting('mail_from', '');
+    $h = [
+        'Date: ' . date(DATE_RFC2822),
+        'From: ' . mail_address_header($from, setting('mail_from_name', '')),
+        'To: ' . implode(', ', array_map(static fn ($a) => '<' . $a . '>', $m['to'])),
+        'Subject: ' . mail_header_text($m['subject']),
+        'Message-ID: <' . $messageId . '@' . (substr(strrchr($from, '@') ?: '@fnctrl.local', 1)) . '>',
+        'MIME-Version: 1.0',
+        'Auto-Submitted: auto-generated',
+        'X-Mailer: fnCtrl',
+    ];
+    $reply = setting('mail_reply_to', '');
+    if (mail_valid_address($reply)) {
+        $h[] = 'Reply-To: <' . $reply . '>';
+    }
+    $text = chunk_split(base64_encode(str_replace(["\r\n", "\r", "\n"], "\r\n", $m['text'])), 76, "\r\n");
+    if (empty($m['attachments'])) {
+        $h[] = 'Content-Type: text/plain; charset=UTF-8';
+        $h[] = 'Content-Transfer-Encoding: base64';
+        return implode("\r\n", $h) . "\r\n\r\n" . $text;
+    }
+    $b = 'fnctrl-' . bin2hex(random_bytes(12));
+    $h[] = 'Content-Type: multipart/mixed; boundary="' . $b . '"';
+    $body = '--' . $b . "\r\nContent-Type: text/plain; charset=UTF-8\r\nContent-Transfer-Encoding: base64\r\n\r\n" . $text;
+    foreach ($m['attachments'] as [$name, $mime, $bytes]) {
+        $name = preg_replace('/[^A-Za-z0-9._-]/', '_', $name) ?: 'attachment';
+        $body .= '--' . $b . "\r\nContent-Type: " . $mime . '; name="' . $name . "\"\r\nContent-Transfer-Encoding: base64\r\n"
+            . 'Content-Disposition: attachment; filename="' . $name . "\"\r\n\r\n" . chunk_split(base64_encode($bytes), 76, "\r\n");
+    }
+    return implode("\r\n", $h) . "\r\n\r\n" . $body . '--' . $b . "--\r\n";
+}
+/**
+ * sends one message through the configured SMTP server. Throws RuntimeException with a short reason on failure.
+ * $transport (tests only) replaces the network: it receives the envelope and the message.
+ * @param array{to:list<string>,bcc?:list<string>,subject:string,text:string,attachments?:list<array{0:string,1:string,2:string}>} $m
+ */
+function mail_send(array $m, ?callable $transport = null): void
+{
+    if (!mail_configured()) {
+        throw new RuntimeException(t('mail_err_not_configured'));
+    }
+    $to = array_values(array_filter($m['to'], 'mail_valid_address'));
+    $bcc = array_values(array_filter($m['bcc'] ?? [], 'mail_valid_address'));
+    if ($to === [] || count($to) !== count($m['to'])) {
+        throw new RuntimeException(t('mail_err_address', ['address' => implode(', ', $m['to'])]));
+    }
+    $message = mail_build($m, bin2hex(random_bytes(16)));
+    $rcpt = array_values(array_unique(array_merge($to, $bcc)));
+    if ($transport !== null) {
+        $transport(setting('mail_from', ''), $rcpt, $message);
+        return;
+    }
+    smtp_deliver(setting('mail_from', ''), $rcpt, $message);
+}
+/**
+ * the SMTP dialogue. Lines are read until the last line of a multi-line answer.
+ * @param list<string> $recipients
+ */
+function smtp_deliver(string $from, array $recipients, string $message): void
+{
+    $host = setting('smtp_host', '');
+    $port = (int)setting('smtp_port', '587');
+    $enc = setting('smtp_encryption', 'starttls');
+    $ctx = stream_context_create(['ssl' => ['verify_peer' => true, 'verify_peer_name' => true, 'peer_name' => $host, 'SNI_enabled' => true]]);
+    $remote = ($enc === 'ssl' ? 'ssl://' : 'tcp://') . $host . ':' . $port;
+    $errno = 0;
+    $errstr = '';
+    $fp = @stream_socket_client($remote, $errno, $errstr, FN_MAIL_TIMEOUT, STREAM_CLIENT_CONNECT, $ctx);
+    if (!is_resource($fp)) {
+        throw new RuntimeException(t('mail_err_connect', ['detail' => mb_substr(($errstr ?? '') !== '' ? (string)$errstr : 'connection failed', 0, 120)]));
+    }
+    stream_set_timeout($fp, FN_MAIL_TIMEOUT);
+    $read = static function () use ($fp): array {
+        $all = '';
+        while (($line = fgets($fp, 1024)) !== false) {
+            $all .= $line;
+            if (strlen($line) < 4 || $line[3] !== '-') {
+                break;
+            }
+        }
+        return [(int)substr($all, 0, 3), trim($all)];
+    };
+    $cmd = static function (string $line, array $ok) use ($fp, $read): string {
+        fwrite($fp, $line . "\r\n");
+        [$code, $text] = $read();
+        if (!in_array($code, $ok, true)) {
+            // never echo the credentials back
+            $shown = str_starts_with($line, 'AUTH') || !preg_match('/^[A-Z]/', $line) ? 'AUTH' : strtok($line, ' ');
+            throw new RuntimeException(t('mail_err_server', ['detail' => $shown . ': ' . mb_substr($text, 0, 160)]));
+        }
+        return $text;
+    };
+    try {
+        [$code, $greet] = $read();
+        if ($code !== 220) {
+            throw new RuntimeException(t('mail_err_server', ['detail' => mb_substr($greet, 0, 160)]));
+        }
+        $helo = 'fnctrl.local';
+        $ehlo = $cmd('EHLO ' . $helo, [250]);
+        if ($enc === 'starttls') {
+            $cmd('STARTTLS', [220]);
+            if (!stream_socket_enable_crypto($fp, true, STREAM_CRYPTO_METHOD_TLSv1_2_CLIENT | STREAM_CRYPTO_METHOD_TLSv1_3_CLIENT)) {
+                throw new RuntimeException(t('mail_err_tls'));
+            }
+            $ehlo = $cmd('EHLO ' . $helo, [250]);
+        }
+        $user = setting('smtp_username', '');
+        if ($user !== '') {
+            $pass = mail_password();
+            if (preg_match('/AUTH[ =][^\r\n]*PLAIN/i', $ehlo)) {
+                $cmd('AUTH PLAIN ' . base64_encode("\0" . $user . "\0" . $pass), [235]);
+            } else {
+                $cmd('AUTH LOGIN', [334]);
+                $cmd(base64_encode($user), [334]);
+                $cmd(base64_encode($pass), [235]);
+            }
+        }
+        $cmd('MAIL FROM:<' . $from . '>', [250]);
+        foreach ($recipients as $r) {
+            $cmd('RCPT TO:<' . $r . '>', [250, 251]);
+        }
+        $cmd('DATA', [354]);
+        // dot-stuffing (RFC 5321 4.5.2)
+        $data = preg_replace('/^\./m', '..', $message) ?? $message;
+        $cmd($data . "\r\n.", [250]);
+        @fwrite($fp, "QUIT\r\n");
+    } finally {
+        fclose($fp);
+    }
+}
+/** an absolute link to a page of this installation (config base_url) */
+function mail_link(string $path): string
+{
+    $base = rtrim((string)($GLOBALS['CONFIG']['app']['base_url'] ?? ''), '/');
+    return $base . '/' . ltrim($path, '/');
+}
+/** the company name used in e-mail text (the sender name, else the company name from Settings) */
+function mail_site_name(): string
+{
+    $name = trim(setting('mail_from_name', ''));
+    return $name !== '' ? $name : (trim(setting('sender_name', '')) !== '' ? trim(setting('sender_name', '')) : 'fnCtrl');
+}
+/**
+ * the addresses the "Email CMR" dialog suggests: the customer's and the carrier's (loaded carrier, else planned).
+ * @param array<string,mixed> $s get_shipment() row
+ * @return array{customer:string,carrier:string,carrier_name:string}
+ */
+function cmr_email_defaults(array $s): array
+{
+    $out = ['customer' => '', 'carrier' => '', 'carrier_name' => ''];
+    try {
+        if (db_column_exists('customers', 'email') && (int)($s['customer_id'] ?? 0) > 0) {
+            $q = db()->prepare('SELECT email FROM customers WHERE id=?');
+            $q->execute([(int)$s['customer_id']]);
+            $out['customer'] = (string)$q->fetchColumn();
+        }
+        $carrier = trim((string)($s['loaded_carrier'] ?? '')) !== '' ? (string)$s['loaded_carrier'] : (string)($s['planned_carrier'] ?? '');
+        if ($carrier !== '' && db_column_exists('carriers', 'email')) {
+            $q = db()->prepare('SELECT name,email FROM carriers WHERE LOWER(name)=LOWER(?) LIMIT 1');
+            $q->execute([$carrier]);
+            $c = $q->fetch(PDO::FETCH_ASSOC);
+            if (is_array($c)) {
+                $out['carrier'] = (string)$c['email'];
+                $out['carrier_name'] = (string)$c['name'];
+            }
+        }
+    } catch (Throwable $e) {
+    }
+    return $out;
+}
+/**
+ * sends the CMR of a shipment as a PDF (the full form, ready to print on plain paper) to the given addresses.
+ * $transport: tests only (see mail_send()).
+ */
+function cmr_email_send(string $sh, string $toList, string $note, ?callable $transport = null): void
+{
+    if (!mail_feature('cmr')) {
+        throw new RuntimeException(t('mail_err_not_configured'));
+    }
+    $s = get_shipment($sh);
+    if (!$s || ($s['cmr_status'] ?? '') === 'Cancelled') {
+        throw new RuntimeException(t('err_cancelled_missing'));
+    }
+    $to = mail_parse_list($toList, 5);
+    $pdf = cmr_pdf_bytes($sh, true);
+    if ($pdf === null) {
+        throw new RuntimeException(t('err_cancelled_missing'));
+    }
+    $me = current_user();
+    $bcc = [];
+    if (setting('mail_cmr_bcc', '0') === '1' && $me !== null) {
+        $q = db()->prepare('SELECT email FROM users WHERE id=?');
+        $q->execute([(int)$me['id']]);
+        $own = (string)$q->fetchColumn();
+        if (mail_valid_address($own)) {
+            $bcc[] = $own;
+        }
+    }
+    $note = trim(mb_substr(str_replace("\r", '', $note), 0, 2000));
+    $refs = '';
+    try {
+        $q = db()->prepare("SELECT GROUP_CONCAT(COALESCE(NULLIF(crn_display,''),ref_value) ORDER BY position SEPARATOR ', ') FROM shipment_refs WHERE sh=?");
+        $q->execute([$sh]);
+        $refs = (string)$q->fetchColumn();
+    } catch (Throwable $e) {
+    }
+    $text = "Dear Sir or Madam,\r\n\r\nPlease find attached the CMR consignment note " . $sh . ' (revision ' . (int)$s['rev'] . ")."
+        . "\r\n\r\nConsignee: " . $s['company'] . ', ' . $s['postcode_city'] . ', ' . country_print_name((string)$s['country'])
+        . ($refs !== '' ? "\r\nReference(s): " . $refs : '')
+        . "\r\nPallets: " . (int)$s['pallets']
+        . ($note !== '' ? "\r\n\r\n" . str_replace("\n", "\r\n", $note) : '')
+        . "\r\n\r\nKind regards,\r\n" . mail_site_name() . "\r\n";
+    try {
+        mail_send(['to' => $to, 'bcc' => $bcc, 'subject' => 'CMR ' . $sh . ' - ' . $s['company'], 'text' => $text, 'attachments' => [['CMR-' . $sh . '.pdf', 'application/pdf', $pdf]]], $transport);
+    } catch (RuntimeException $e) {
+        add_history($sh, 'E-mail failed', null, null, (int)$s['rev'], 'CMR to ' . implode(', ', $to) . ': ' . mb_substr($e->getMessage(), 0, 300));
+        throw $e;
+    }
+    add_history($sh, 'CMR e-mailed', null, implode(', ', $to), (int)$s['rev'], 'CMR revision ' . (int)$s['rev'] . ' sent to ' . implode(', ', $to));
+}

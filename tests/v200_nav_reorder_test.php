@@ -27,7 +27,7 @@ check('routes.php: Outbound (route loading) still requires loading.view, not a n
 check('routes.php: Analytics (route reports) requires reports.view, same as before', fn_route_permission('reports') === 'reports.view');
 check('render.php: ADMIN is now just settings/users/page-setup/history (4 entries)', src_has($render, "\$admin=['settings'=>'admin_general_settings','users'=>'admin_users','page-setup'=>'admin_page_setup','history'=>'admin_history'];"));
 check('render.php: General Settings shows if the user can reach any of settings/database/updates/integrity', src_has($render, "'settings'=>can('admin.settings')||can('admin.database')||can('admin.updates')||can('admin.integrity')"));
-check('render.php: General Settings stays highlighted active on all its fnCtrl sub-tab routes', src_has($render, "\$fnctrlRoutes=['settings','license','update-database','system-update','integrity','system-health'];"));
+check('render.php: General Settings stays highlighted active on all its fnCtrl sub-tab routes', src_has($render, "\$fnctrlRoutes=['settings','license','email-settings','api-settings','update-database','system-update','integrity','system-health'];"));
 
 foreach (['en','pt','nl'] as $code) {
     $lang = require "$root/lang/$code.php";

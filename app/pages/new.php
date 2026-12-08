@@ -56,3 +56,14 @@ if ($createToken !== '' && !isset($_SESSION['_shipment_create_tokens'][$createTo
 // 2.5.0: the customer is compared with the saved customers and checked online in the background while the form is
 // filled in (api-customer-match / api-customer-verify); there is no review screen on save any more.
 unset($_SESSION['new_customer_verification']);
+// 2.8.0: a shipment received through the API ("Incoming orders") opens here prefilled; printing it links the order
+$inboundId = 0;
+if ($edit === '') {
+    $inboundId = (int)($_POST['inbound_id'] ?? $_GET['inbound'] ?? 0);
+    $inboundRow = $inboundId > 0 ? api_inbound_open($inboundId) : null;
+    if ($inboundRow === null) {
+        $inboundId = 0;
+    } elseif (($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'POST') {
+        $values = array_merge($values, api_inbound_form_values($inboundRow));
+    }
+}

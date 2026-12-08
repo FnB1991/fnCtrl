@@ -502,6 +502,13 @@ function save_shipment(array $d, ?string $editSh = null, ?string $createToken = 
     $r = shipment_save($d, $editSh, $createToken);
     $GLOBALS['FN_LAST_CUSTOMER_CREATED'] = $r['customer_created'];
     $GLOBALS['FN_LAST_CORRECTION_KIND'] = $r['correction_kind'];
+    // 2.8.0: a CMR printed from an incoming API order is linked to it; the integration is told about the change
+    if (function_exists('api_shipment_event')) {
+        if ($editSh === null && (int)($d['inbound_id'] ?? 0) > 0) {
+            api_inbound_mark_printed((int)$d['inbound_id'], $r['sh']);
+        }
+        api_shipment_event($editSh === null ? 'shipment.printed' : 'shipment.corrected', $r['sh']);
+    }
     return $r['sh'];
 }
 
@@ -977,6 +984,9 @@ function mark_loaded(string $sh, array $d, ?string $eventId = null): void
             add_history($sh, 'Loaded with unscanned pallets', null, ['scanned' => $scanDone,'total' => $scanTotal], (int)$s['rev'], 'Confirmed with '.$scanDone.' of '.$scanTotal.' pallets scanned', 'web');
         }
     });
+    if (function_exists('api_shipment_event')) {
+        api_shipment_event('shipment.loaded', $sh);
+    }
 }
 // 2026-11-24 (issue #3, option "batch confirm"): a carrier often takes more than one pending shipment on the same
 // truck. mark_loaded_batch() applies the same carrier/plate/time/notes to several shipments in one call, sharing one
@@ -1067,6 +1077,9 @@ function revert_loaded(string $sh, string $reason): void
         $pdo->prepare('UPDATE shipments SET loading_status="Pending",loaded_at=NULL,loaded_recorded_at=NULL,loaded_by=NULL,loaded_carrier=NULL,truck_plate=NULL,load_notes=NULL,loaded_source=NULL,loading_event_id=NULL WHERE sh=?')->execute([$sh]);
         add_history($sh, 'Loading reverted', 'Loaded', 'Pending', (int)$s['rev'], $reason);
     });
+    if (function_exists('api_shipment_event')) {
+        api_shipment_event('shipment.loading_reverted', $sh);
+    }
 }
 function cancel_shipment(string $sh, string $reason): void
 {
@@ -1092,4 +1105,7 @@ function cancel_shipment(string $sh, string $reason): void
         $pdo->prepare('UPDATE shipments SET cmr_status="Cancelled",cancelled_at=UTC_TIMESTAMP(),cancelled_by=?,cancel_reason=? WHERE sh=?')->execute([$user['login'],$reason,$sh]);
         add_history($sh, $s['loading_status'] === 'Loaded' ? 'Cancelled After Loading' : 'Cancelled', $s['cmr_status'], 'Cancelled', (int)$s['rev'], $reason);
     });
+    if (function_exists('api_shipment_event')) {
+        api_shipment_event('shipment.cancelled', $sh);
+    }
 }

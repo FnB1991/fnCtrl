@@ -32,7 +32,8 @@
 | 2.5.0 → 2.6.0 | Yes | MINOR, direct, no migration, no new permission (engineering remediation: central CSRF, schema-scoped named locks with a 24-hour legacy window, route table, default goods setting). Applied to production 2026-12-08 |
 | 2.6.0 → 2.7.0 | Yes | MINOR, direct, no migration, no new permission (updates offered by the licence server: offer shown on System update, authenticated download, same validation as an upload). |
 | 2.7.0 → 2.7.1 | Yes | PATCH, direct, no migration, no new permission (Licence page shows whether updates are included; System update says why nothing is offered). |
-| 2.7.1 → 2.7.2 | Yes | PATCH, direct, no migration, no new permission (country names in full English from one table, CMR box 4 from the sender country, full SH unless pre-printed). Current `UPGRADE.md` |
+| 2.7.1 → 2.7.2 | Yes | PATCH, direct, no migration, no new permission (country names in full English from one table, CMR box 4 from the sender country, full SH unless pre-printed). |
+| 2.7.2 → 2.8.0 | Yes | MINOR, direct, one additive migration (`030_email_and_api.sql`: `users.email`, `customers.email`, tables `password_links`, `api_tokens`, `api_requests`, `api_inbound`, `webhook_deliveries`, permission `shipments.email` denied for non-admin roles); one new permission. E-mail (SMTP) and the integration API, both off until switched on. Current `UPGRADE.md` |
 | 2.3.0 → 2.4.1 | Yes | One package that also carries 2.4.0, for an installation that did not apply 2.4.0; same notes as 2.4.0 |
 | Skipping two or more MINOR versions in one package | Not built or tested | The update engine's `requires` check (exact-string match, see `VERSIONING_POLICY.md` §5) refuses this by construction; always apply the latest package for each intermediate version |
 

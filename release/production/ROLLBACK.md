@@ -2,6 +2,14 @@
 
 Rollback is never automatic against production data. Every step below is run by a person, after reading it.
 
+## 2.8.0 → 2.7.2
+
+Files first: "rollback latest files" on the System update page. The migration 030 stays: 2.7.2 does not read the new
+columns and tables, so they are harmless and are reused when 2.8.0 is installed again. Before the rollback, switch the
+API off (General Settings › API) so the other system stops sending; orders still waiting in Incoming orders are not
+shown by 2.7.2 (they remain in `api_inbound`). Password links already sent stop working. To remove 030 completely
+(not needed), restore the CloudPanel backup taken before the update.
+
 ## 2.7.2 → 2.7.1
 
 Files only: 2.7.2 has no migration. Use "rollback latest files" on the System update page. Countries saved by 2.7.2

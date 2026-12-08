@@ -96,7 +96,8 @@ ini_set('session.gc_maxlifetime', (string)max($idleSeconds, $absoluteSeconds));
 ini_set('session.cookie_httponly', '1');
 ini_set('session.cookie_samesite', 'Lax');
 session_set_cookie_params(['lifetime' => 0,'path' => '/','secure' => true,'httponly' => true,'samesite' => 'Lax']);
-if (session_status() !== PHP_SESSION_ACTIVE) {
+// 2.8.0: the integration API (public/api.php) authenticates every request by token and never opens a session
+if (session_status() !== PHP_SESSION_ACTIVE && !defined('FNCONTROL_NO_SESSION')) {
     session_start();
 }
 require_once __DIR__.'/db.php';
@@ -117,12 +118,17 @@ require_once __DIR__.'/reports.php';
 require_once __DIR__.'/migrations.php';
 require_once __DIR__.'/system_updates.php';
 require_once __DIR__.'/update_online.php';
+require_once __DIR__.'/mailer.php';
+require_once __DIR__.'/password_links.php';
+require_once __DIR__.'/api.php';
 
 $T = require dirname(__DIR__, 2) . '/lang/' . current_lang() . '.php';
 if (session_status() === PHP_SESSION_ACTIVE && !empty($_SESSION['uid'])) {
     enforce_session_lifetime();
 }
-enforce_maintenance_access();
+if (!defined('FNCONTROL_NO_SESSION')) {
+    enforce_maintenance_access();
+}
 
 
 // Create a stable QR signing secret once; never rotate an existing value.

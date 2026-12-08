@@ -30,6 +30,8 @@ function history_event_registry(): array
         '2FA enabled' => 'event_2fa_enabled','2FA disabled' => 'event_2fa_disabled','2FA reset via CLI' => 'event_2fa_reset_cli','2FA locked' => 'event_2fa_locked',
         'Trusted device removed' => 'event_trusted_device_removed','All trusted devices removed' => 'event_all_trusted_devices_removed',
         'Password changed' => 'event_password_changed','Password reset' => 'event_password_reset','Temporary password generated' => 'event_temporary_password_generated',
+        'Password reset requested' => 'event_password_reset_requested','Password reset limited' => 'event_password_reset_limited',
+        'Password reset by e-mail link' => 'event_password_reset_by_link','Password set from invitation' => 'event_password_set_from_invitation',
     ];
     $system = [
         'Settings changed' => 'event_settings_changed','Security setting changed' => 'event_security_setting_changed','Customer quality setting changed' => 'event_customer_quality_setting_changed',
@@ -46,6 +48,9 @@ function history_event_registry(): array
         'Reference format learned' => 'event_reference_format_learned','Reference format changed' => 'event_reference_format_changed',
         'CMR calibration applied' => 'event_cmr_calibration_applied','Backup created' => 'event_backup_created','Backup downloaded' => 'event_backup_downloaded',
         'Stale shipments cancelled' => 'event_stale_shipments_cancelled',
+        'User invited' => 'event_user_invited','E-mail settings changed' => 'event_email_settings_changed','Test e-mail sent' => 'event_test_email_sent',
+        'E-mail failed' => 'event_email_failed','API settings changed' => 'event_api_settings_changed','API token created' => 'event_api_token_created',
+        'API token revoked' => 'event_api_token_revoked','Webhook failed' => 'event_webhook_failed',
     ];
     $operational = [
         'CMR created' => 'event_cmr_created','Correction' => 'event_correction','Planned transport updated' => 'event_planned_transport_updated',
@@ -61,6 +66,8 @@ function history_event_registry(): array
         'Customers imported' => 'event_customers_imported',
         'Carrier created' => 'event_carrier_created','Carrier updated' => 'event_carrier_updated','Carrier active changed' => 'event_carrier_active_changed',
         'Carriers imported' => 'event_carriers_imported',
+        'CMR e-mailed' => 'event_cmr_emailed','Incoming order received' => 'event_incoming_order_received','Incoming order cancelled' => 'event_incoming_order_cancelled',
+        'Incoming order rejected' => 'event_incoming_order_rejected','Shipment created from incoming order' => 'event_shipment_from_incoming_order',
     ];
     $r = [];
     foreach ($session as $k => $v) {

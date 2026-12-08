@@ -24,7 +24,7 @@ $rolePerms = [];
 foreach ($rolePermRows as $r) {
     $rolePerms[$r['role_key']][$r['perm']] = (int)$r['allowed'];
 }
-$groups = ['dashboard' => ['dashboard.view'],'shipments' => ['shipments.view','shipments.create','shipments.assign_responsible','shipments.print','shipments.correct','shipments.cancel','shipments.export'],'loading' => ['loading.view','loading.confirm','loading.assign_responsible','loading.manual_entry'],'customers' => ['customers.view','customers.edit','customers.export'],'carriers' => ['carriers.view','carriers.edit','carriers.export'],'history' => ['history.view'],'reports' => ['reports.view','reports.export'],'admin' => ['admin.users','admin.settings','admin.updates','admin.database','admin.integrity','admin.page_setup']];
+$groups = ['dashboard' => ['dashboard.view'],'shipments' => ['shipments.view','shipments.create','shipments.assign_responsible','shipments.print','shipments.email','shipments.correct','shipments.cancel','shipments.export'],'loading' => ['loading.view','loading.confirm','loading.assign_responsible','loading.manual_entry'],'customers' => ['customers.view','customers.edit','customers.export'],'carriers' => ['carriers.view','carriers.edit','carriers.export'],'history' => ['history.view'],'reports' => ['reports.view','reports.export'],'admin' => ['admin.users','admin.settings','admin.updates','admin.database','admin.integrity','admin.page_setup']];
 $pageTab = (($_GET['tab'] ?? '') === 'matrix' && user_is_admin_actor($me)) ? 'matrix' : 'users';
 page_header(t('admin_users'));
 ?>

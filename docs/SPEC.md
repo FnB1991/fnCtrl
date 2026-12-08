@@ -171,6 +171,7 @@ When the first reference does not follow the format, or there is no reference, t
 | `shipments.correct` | `shipments.view` | ✓ / — |
 | `shipments.cancel` | `shipments.view` | ✓ / — |
 | `shipments.export` | `shipments.view` | — / — |
+| `shipments.email` (2.8.0, "Email CMR") | `shipments.print` | — / — |
 | `loading.view` | — | ✓ / — |
 | `loading.confirm` | `loading.view` | ✓ / — |
 | `loading.assign_responsible` | `loading.confirm` | — / — |
@@ -313,8 +314,11 @@ Technical rules:
 8. **Global search** across shipments, references, customers and carriers.
 9. **Reports** (Analytics, §11).
 10. **Administration**: Users (with role/permission matrix), General Settings (tabs Company, Reference Format,
-    System, Licence, Updates, Database, Integrity, System Health), Page Setup (CMR and Label), History.
-11. **What's new** (in-app changelog) and **Change password**.
+    System, Licence, Email, API, Updates, Database, Integrity, System Health), Page Setup (CMR and Label), History.
+11. **Incoming orders** (2.8.0, `shipments.create`): shipments received through the integration API wait here; "Check
+    and print" opens them in New CMR, saving links the order to the new shipment; "Reject" sends a reason back. Reached
+    from the Shipments page when the API is on or orders are waiting.
+12. **What's new** (in-app changelog) and **Change password**.
 
 Layout is responsive from 390 px phones to desktop; light, dark and automatic theme per user.
 
@@ -335,13 +339,14 @@ Layout is responsive from 390 px phones to desktop; light, dark and automatic th
 ## 10. Database
 
 MariaDB, `utf8mb4`, InnoDB. `sql/schema.sql` is the base schema; every later change is a migration in
-`sql/migrations/` (001–029 in 2.3.0), tracked with checksums in `schema_migrations`. Migrations run from
+`sql/migrations/` (001–030 in 2.8.0), tracked with checksums in `schema_migrations`. Migrations run from
 **General Settings › Database** after an automatic backup.
 
 Tables: `users`, `roles`, `role_permissions`, `user_permissions`, `user_sessions`, `trusted_devices`,
 `login_attempts`, `customers`, `customer_review_items`, `carriers`, `shipments`, `shipment_refs`, `pallets`,
 `scan_events`, `sh_counters`, `shipment_create_attempts`, `saved_filters`, `settings`, `history`,
-`schema_migrations`, plus `cmr_fields` and `label_templates` (created by early migrations; the CMR layout is
+`schema_migrations`, `password_links`, `api_tokens`, `api_requests`, `api_inbound`, `webhook_deliveries` (2.8.0),
+plus `cmr_fields` and `label_templates` (created by early migrations; the CMR layout is
 currently read from the CSV file, see §12.1).
 
 Key rules:
@@ -440,6 +445,18 @@ domains taken from the canonical base URL in `config.php`, never from the reques
   extensions, database, crons, storage permissions, licence and keys.
 - **Housekeeping** cron (`bin/fncontrol-housekeeping.php`, daily) applies the retention rules: login attempts after
   30 days, expired trusted devices, IP addresses in the history after 90 days.
+  In 2.8.0 it also removes old API rate-limit rows, old webhook deliveries and expired password links;
+  `--webhooks` only sends webhook deliveries that wait for a retry (suggested every 5 minutes when used).
+- **E-mail** (2.8.0, General Settings › Email): SMTP through the company's own server (STARTTLS, SSL/TLS or none; AUTH
+  PLAIN/LOGIN; password stored encrypted like the 2FA secrets). Each feature is switched on separately: "Forgot
+  password?" (one-time link, 30 minutes, at most 3 per user and 10 per IP address per hour, the answer never says
+  whether the account exists), invitation of new users (link valid 72 hours) and Email CMR (PDF with the full form,
+  up to 5 addresses, optional blind copy to the sender, written in History). E-mail text is English.
+- **Integration API** (2.8.0, General Settings › API, `docs/API.md`): bearer tokens (SHA-256 stored, shown once,
+  scopes `shipments:write` / `shipments:read`, expiry, revocation), HTTPS only, 60 requests per minute per token,
+  `Idempotency-Key` on create. API shipments wait in Incoming orders (`api_inbound`, status `awaiting_print`) until an
+  operator prints them; the API only shows shipments that came in through it. Status changes go back by a signed
+  webhook (HMAC-SHA256, retries for about a day, public HTTPS addresses only) or by polling `updated_since`.
 - Privacy page (`privacy.php`) with the configured supervisory authority.
 
 ---
