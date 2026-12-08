@@ -132,6 +132,8 @@ function license_online_clean_info(array $in): array
         'users' => max(0, (int)($in['users'] ?? 0)), 'issued' => $s($in['issued'] ?? '', 10), 'until' => $s($in['until'] ?? '', 10),
         'billing' => $s($in['billing'] ?? '', 20), 'environment' => $s($in['environment'] ?? '', 20), 'hosting' => $s($in['hosting'] ?? '', 40),
         'supplier' => $grp($in['supplier'] ?? null, ['name', 'email', 'phone', 'website']),
+        // 2.7.1: whether the licence includes updates (fnAdmin 1.5.4+); null = not reported by the licence server
+        'updates' => is_bool($in['updates'] ?? null) ? $in['updates'] : null,
     ];
 }
 

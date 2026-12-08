@@ -26,7 +26,10 @@ if ($offer !== null && !$plan) {
     }
     echo '<form method="post">'.csrf_field().'<input type="hidden" name="action" value="download_offer"><button class="btn-primary">'.h(t('update_online_download')).'</button></form></section>';
 } elseif (setting('license_text', '') !== '' && !$plan) {
-    echo '<p class="muted update-offer-none">'.h(t('update_online_none')).'</p>';
+    $entitled = update_online_entitlement();
+    echo '<p class="muted update-offer-none">'.h(t(match ($entitled) {
+        true => 'update_online_latest', false => 'update_online_not_included', default => 'update_online_none'
+    }, ['version' => $version])).'</p>';
 }
 $phpUploadLimit = min(ini_bytes('upload_max_filesize'), ini_bytes('post_max_size'));
 $phpUploadLimitLabel = number_format($phpUploadLimit / 1048576, 0).' MB';

@@ -1,4 +1,14 @@
-# fnCtrl — upgrade an existing installation to 2.7.0
+# fnCtrl — upgrade an existing installation to 2.7.1
+
+**2.7.1** is a PATCH release on top of 2.7.0: the Licence page shows **Updates: Included / Not included**, and System
+update explains why no update is offered. PHP and language files only. **No migration, no new permission.** Package
+`fnctrl-update-2.7.0-to-2.7.1`; it requires exactly **2.7.0**.
+
+- The Updates row appears after the first licence check that comes from fnAdmin 1.5.4 or later (update fnAdmin
+  first). With an older fnAdmin the row stays hidden and System update keeps the 2.7.0 text.
+- Maintenance mode as for every release.
+
+## 2.7.0
 
 **2.7.0** is a MINOR release on top of 2.6.0: updates offered by the supplier's licence server appear on System
 update and can be downloaded and checked there. PHP and language files plus one new file

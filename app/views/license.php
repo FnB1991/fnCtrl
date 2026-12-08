@@ -54,6 +54,7 @@ admin_fnctrl_tabs('license');
     <?= $row(t('license_users'), '<span class="lic-users"><b>' . h((string)$used) . '</b> / ' . h((string)$s['max_users']) . '</span>' . ((int)$s['max_users'] > 0 && $used >= (int)$s['max_users'] ? ' ' . $pill('warn', t('license_users_full')) : '')) ?>
     <?= $data ? $row(t('license_issued'), h($date((string)$data['issued']))) : '' ?>
     <?= $row(t('license_valid_until'), h($date((string)($data['until'] ?? $s['until']))) . ($s['status'] === 'trial' || $data ? ' <small class="muted">(' . h(t('license_days_left', ['days' => (string)max(0, (int)$s['days_left'])])) . ')</small>' : '')) ?>
+    <?= is_bool($info['updates'] ?? null) ? $row(t('license_updates'), $pill($info['updates'] ? 'ok' : 'bad', $info['updates'] ? '✓ ' . t('license_updates_included') : '— ' . t('license_updates_not_included'))) : '' ?>
     <?= ($info['billing'] ?? '') !== '' ? $row(t('license_billing'), h(t('license_billing_' . ($info['billing'] === 'monthly' ? 'monthly' : 'annual')))) : '' ?>
   </dl>
 </section>

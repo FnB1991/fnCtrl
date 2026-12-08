@@ -2,6 +2,11 @@
 
 Rollback is never automatic against production data. Every step below is run by a person, after reading it.
 
+## 2.7.1 → 2.7.0
+
+Files only: 2.7.1 has no migration. Use "rollback latest files" on the System update page. The stored check details
+may keep the `updates` flag; 2.7.0 ignores it.
+
 ## 2.7.0 → 2.6.0
 
 Files only: 2.7.0 has no migration. Use "rollback latest files" on the System update page. The setting
