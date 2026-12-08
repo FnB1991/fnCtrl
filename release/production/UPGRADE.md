@@ -1,4 +1,10 @@
-# fnCtrl — upgrade an existing installation to 2.8.0
+# fnCtrl — upgrade an existing installation to 2.8.1
+
+**2.8.1** is a PATCH release on top of 2.8.0: e-mail line endings are written as CRLF (2.8.0 wrote CR CR LF, which
+spam filters can score as malformed). PHP files only. **No migration, no new permission.** Package
+`fnctrl-update-2.8.0-to-2.8.1`; it requires exactly **2.8.0**. Maintenance mode as for every release.
+
+## 2.8.0
 
 **2.8.0** is a MINOR release on top of 2.7.2: outgoing e-mail through the company's own SMTP server (password reset
 link, invitation of new users, Email CMR as a PDF with the full form) and an integration API with tokens, an Incoming

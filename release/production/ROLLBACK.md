@@ -2,6 +2,10 @@
 
 Rollback is never automatic against production data. Every step below is run by a person, after reading it.
 
+## 2.8.1 → 2.8.0
+
+Files only: 2.8.1 has no migration. Use "rollback latest files" on the System update page.
+
 ## 2.8.0 → 2.7.2
 
 Files first: "rollback latest files" on the System update page. The migration 030 stays: 2.7.2 does not read the new

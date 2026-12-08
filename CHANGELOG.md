@@ -1,5 +1,18 @@
 # Changelog
 
+## 2.8.1
+
+PATCH release. Package: `2.8.0 → 2.8.1`. **No migration, no new permission.**
+
+Fixed
+- E-mail: line endings in the message text were written as CR CR LF instead of CRLF (`mail_build()` normalised them
+  with a list `str_replace`, which processed each pair in turn). Every e-mail (test message, password reset,
+  invitation, Email CMR) had an extra carriage return on each line; spam filters can score such a body as malformed.
+  The text is now normalised in one pass with `preg_replace('/\r\n|\r|\n/', "\r\n", …)`.
+
+Tests
+- `tests/v280_mail_test.php`: CRLF, lone LF and lone CR each become exactly one CRLF.
+
 ## 2.8.0
 
 MINOR release. Package: `2.7.2 → 2.8.0`. **One migration (`030_email_and_api.sql`), one new permission

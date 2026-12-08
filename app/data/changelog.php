@@ -4,6 +4,9 @@ declare(strict_types=1);
 // What's new — one entry per version (patch levels grouped inside). Only changes that everyday users notice;
 // admin-only screens and technical fixes are intentionally left out. Dates come from the updater history.
 return [
+ ['version' => '2.8.1','date' => null,'items' => [
+  ['type' => 'fixed','audience' => 'admin','en' => 'E-mail: messages sent by fnCtrl are now formatted correctly, which helps them reach the inbox instead of the spam folder.','pt' => 'E-mail: as mensagens enviadas pelo fnCtrl agora são formatadas corretamente, o que ajuda a chegarem à caixa de entrada em vez da pasta de spam.','nl' => 'E-mail: berichten van fnCtrl worden nu correct opgemaakt, waardoor ze vaker in de inbox komen in plaats van in de spammap.'],
+ ]],
  ['version' => '2.8.0','date' => null,'items' => [
   ['type' => 'new','en' => 'Sign-in: "Forgot password?" sends you a link by e-mail to set a new password, when this option is switched on and your user has an e-mail address.','pt' => 'Login: "Esqueceu a senha?" envia por e-mail um link para criar uma nova senha, quando essa opção está ativada e o seu usuário tem um e-mail cadastrado.','nl' => 'Aanmelden: "Wachtwoord vergeten?" stuurt u per e-mail een link om een nieuw wachtwoord in te stellen, als deze optie is ingeschakeld en uw gebruiker een e-mailadres heeft.'],
   ['type' => 'new','en' => 'Shipment details: "Email CMR" sends the CMR as a PDF to the customer or the carrier.','pt' => 'Detalhes do envio: "Enviar CMR por e-mail" manda o CMR em PDF para o cliente ou a transportadora.','nl' => 'Zendingsdetails: "CMR e-mailen" stuurt de CMR als pdf naar de klant of de vervoerder.'],
