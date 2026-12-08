@@ -2,6 +2,11 @@
 
 Rollback is never automatic against production data. Every step below is run by a person, after reading it.
 
+## 2.7.0 → 2.6.0
+
+Files only: 2.7.0 has no migration. Use "rollback latest files" on the System update page. The setting
+`update_offer` stays in the database; 2.6.0 does not read it, and 2.7.0 overwrites it at the next licence check.
+
 ## 2.6.0 → 2.5.0
 
 Files only: 2.6.0 has no migration. Use "rollback latest files" on the System update page (section 1). What stays

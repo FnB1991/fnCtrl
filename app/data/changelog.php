@@ -4,6 +4,9 @@ declare(strict_types=1);
 // What's new — one entry per version (patch levels grouped inside). Only changes that everyday users notice;
 // admin-only screens and technical fixes are intentionally left out. Dates come from the updater history.
 return [
+ ['version' => '2.7.0','date' => null,'items' => [
+  ['type' => 'new','audience' => 'admin','en' => 'System update: updates offered by your supplier appear automatically with their release notes and can be downloaded and checked in one click. They are applied only after you confirm, as before.','pt' => 'Atualização do sistema: as atualizações oferecidas pelo seu fornecedor aparecem automaticamente com as notas da versão e podem ser baixadas e verificadas com um clique. Elas só são aplicadas depois da sua confirmação, como antes.','nl' => 'Systeemupdate: updates die uw leverancier aanbiedt, verschijnen automatisch met hun release-opmerkingen en kunnen met één klik worden gedownload en gecontroleerd. Ze worden pas toegepast nadat u bevestigt, zoals voorheen.'],
+ ]],
  ['version' => '2.6.0','date' => null,'items' => [
   ['type' => 'fixed','en' => 'History: the date filter now uses your local calendar days, so entries just after midnight are no longer missing.','pt' => 'Histórico: o filtro de datas agora usa os dias do seu calendário local, então registros logo depois da meia-noite não ficam mais de fora.','nl' => 'Geschiedenis: het datumfilter gebruikt nu uw lokale kalenderdagen, zodat items net na middernacht niet meer ontbreken.'],
   ['type' => 'fixed','en' => 'Names that start with an accented letter now show the right initial in the user menu.','pt' => 'Nomes que começam com letra acentuada agora mostram a inicial certa no menu do usuário.','nl' => 'Namen die met een letter met accent beginnen, tonen nu de juiste beginletter in het gebruikersmenu.'],

@@ -41,3 +41,11 @@ function product_license_check_url(): string
 {
     return 'https://licence.fnsolutions.online/api/check.php';
 }
+/**
+ * where a signed update offered by the licence check is downloaded (same fnAdmin endpoint host, no Cloudflare Access).
+ * Fixed on purpose. The package is still checked against the offered SHA-256 and the update keys above before use.
+ */
+function product_update_download_url(): string
+{
+    return 'https://licence.fnsolutions.online/api/update-download.php';
+}
