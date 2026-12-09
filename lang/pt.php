@@ -698,6 +698,7 @@ return [
     'err_actual_carrier' => 'A transportadora real é obrigatória.',
     'err_unavailable_loading' => 'O envio não está disponível para carregamento.',
     'err_reason_required' => 'O motivo é obrigatório.',
+    'err_revert_delivered' => 'Já existe uma entrega registrada para este envio; o carregamento não pode ser desfeito.',
     'err_not_loaded' => 'O envio não está carregado.',
     'err_cancelled_pending' => 'Um envio cancelado não pode voltar para Pendente.',
     'err_cancel_reason' => 'O motivo do cancelamento é obrigatório.',

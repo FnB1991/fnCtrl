@@ -310,6 +310,16 @@ check('batch: refused whole when a member is not fully scanned', ($batchBad['ok'
 $batch = fnit_run($root, $cfgA, 'batch', ['uid' => $uid, 'list' => [$sh1], 'd' => $loadData]);
 check('batch: loaded with a shared event id', ($batch['ok'] ?? false) && ($batch['result']['loaded'] ?? []) === [$sh1] && (string)$pdo->query('SELECT loading_event_id FROM shipments WHERE sh=' . $pdo->quote($sh1))->fetchColumn() === ($batch['result']['event_id'] ?? ''), json_encode($batch));
 
+// 2.9.2: a batch of TWO shipments (the history row of each needs its own event id; 2.9.1 and earlier failed on the
+// second one with a duplicate history.event_id and left the first loaded)
+fnit_run($root, $cfgA, 'revert', ['uid' => $uid, 'sh' => $sh1, 'reason' => 'Batch of two next']);
+$pdo->exec("UPDATE pallets SET scanned_at=UTC_TIMESTAMP(), scanned_by='owner' WHERE sh=" . $pdo->quote($sh3) . " AND status='active'");
+$batch2 = fnit_run($root, $cfgA, 'batch', ['uid' => $uid, 'list' => [$sh1, $sh3], 'd' => $loadData]);
+$ev2 = $pdo->query('SELECT DISTINCT loading_event_id FROM shipments WHERE sh IN (' . $pdo->quote($sh1) . ',' . $pdo->quote($sh3) . ')')->fetchAll(PDO::FETCH_COLUMN);
+check('batch of two: both loaded, sharing one loading event id', ($batch2['ok'] ?? false) && ($batch2['result']['loaded'] ?? []) === [$sh1, $sh3] && count($ev2) === 1, json_encode($batch2));
+check('batch of two: each "Loaded" history row has its own event id', (int)$pdo->query("SELECT COUNT(DISTINCT event_id) FROM history WHERE event_type='Loaded' AND sh IN (" . $pdo->quote($sh1) . ',' . $pdo->quote($sh3) . ')')->fetchColumn() >= 2);
+fnit_run($root, $cfgA, 'revert', ['uid' => $uid, 'sh' => $sh3, 'reason' => 'Back to pending for the cancel test']);
+
 // cancel: pending shipment cancelled; already cancelled refused
 $cancel = fnit_run($root, $cfgA, 'cancel', ['uid' => $uid, 'sh' => $sh3, 'reason' => 'Customer cancelled the order']);
 check('cancel: shipment cancelled', ($cancel['ok'] ?? false) && (string)$pdo->query('SELECT cmr_status FROM shipments WHERE sh=' . $pdo->quote($sh3))->fetchColumn() === 'Cancelled', json_encode($cancel));

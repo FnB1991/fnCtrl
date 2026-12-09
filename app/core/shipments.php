@@ -988,7 +988,7 @@ function mark_loaded(string $sh, array $d, ?string $eventId = null): void
         $recordedAt = (string)$recordedQ->fetchColumn();
         $historyAfter = ['loaded_at' => $loadedSql,'loaded_recorded_at' => $recordedAt,'loaded_at_local' => $local->format('Y-m-d H:i'),'loaded_carrier' => trim(to_str($d['loaded_carrier'])),'truck_plate' => $truckPlate,'load_notes' => trim(to_str($d['load_notes'] ?? '')),'loaded_by' => $responsible] + ($sealNumber !== '' ? ['seal_number' => $sealNumber] : []);
         $historyDetails = 'Loading registered; actual time and recorded time stored'.($responsible !== $recordedBy ? '; '.'[responsibility:'.$responsible.'|recorded:'.$recordedBy.']' : '');
-        add_history($sh, 'Loaded', ['planned_carrier' => to_str($s['planned_carrier'] ?? '')], $historyAfter, to_int($s['rev']), $historyDetails, 'web', $id);
+        add_history($sh, 'Loaded', ['planned_carrier' => to_str($s['planned_carrier'] ?? '')], $historyAfter, to_int($s['rev']), $historyDetails, 'web', $eventId === null ? $id : null); // 2.9.2: in a batch every shipment gets its own history event id (history.event_id is unique); the shared id stays in loading_event_id
         if ($scanTotal > 0 && $scanDone < $scanTotal) {
             add_history($sh, 'Loaded with unscanned pallets', null, ['scanned' => $scanDone,'total' => $scanTotal], to_int($s['rev']), 'Confirmed with '.$scanDone.' of '.$scanTotal.' pallets scanned', 'web');
         }
@@ -1083,7 +1083,11 @@ function revert_loaded(string $sh, string $reason): void
         if (($s['cmr_status'] ?? '') === 'Cancelled') {
             throw new RuntimeException(t('err_cancelled_pending'));
         }
-        $pdo->prepare('UPDATE shipments SET loading_status="Pending",loaded_at=NULL,loaded_recorded_at=NULL,loaded_by=NULL,loaded_carrier=NULL,truck_plate=NULL,load_notes=NULL,loaded_source=NULL,loading_event_id=NULL WHERE sh=?')->execute([$sh]);
+        // 2.9.2: a recorded delivery proves the loading; undoing it would leave a delivered shipment that is not loaded
+        if (to_str($s['delivery_status'] ?? 'not_delivered') !== 'not_delivered') {
+            throw new RuntimeException(t('err_revert_delivered'));
+        }
+        $pdo->prepare('UPDATE shipments SET loading_status="Pending",loaded_at=NULL,loaded_recorded_at=NULL,loaded_by=NULL,loaded_carrier=NULL,truck_plate=NULL,'.(db_column_exists('shipments', 'seal_number') ? 'seal_number=\'\',' : '').'load_notes=NULL,loaded_source=NULL,loading_event_id=NULL WHERE sh=?')->execute([$sh]);
         add_history($sh, 'Loading reverted', 'Loaded', 'Pending', to_int($s['rev']), $reason);
     });
     if (function_exists('api_shipment_event')) {

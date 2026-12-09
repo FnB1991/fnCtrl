@@ -40,7 +40,7 @@
         "app/Lib/QR/qrbitstream.php": "8628bbff633463c05b33fae15a98cec8f43c4f28e9a4ffc4aba420a436239a70",
         "app/Lib/QR/qrconfig.php": "6ec814055969d6abed5bd8bc15a7b5151408f17041e88f4f930a57e981a1ce1c",
         "app/Lib/QR/qrconst.php": "2d0ff5da33159ab1346d6b99f49653128dd76896bb056e171e9537083025daf9",
-        "app/Lib/QR/qrencode.php": "1f912b413eba03b5280dd98af39300d3ea851a9fdf9a9ebbfa549292fe4777d9",
+        "app/Lib/QR/qrencode.php": "92532f2bc689cb4f7088de66f8ef8683a1e2d29f775d07f0ad7571dd7c7840e1",
         "app/Lib/QR/qrimage.php": "f69a8c470806108206d52ff618a761251f840217aae8ac4767e47d4456911035",
         "app/Lib/QR/qrinput.php": "7756f1ec86a9ad302818112b6ccff837187059d9b163e0b8d765bbd6c8fd21f6",
         "app/Lib/QR/qrlib.php": "0d9743358a76fbe3f8b991828b613c28eb022ada1edb16988702140d4fa81872",
