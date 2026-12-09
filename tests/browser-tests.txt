@@ -10,3 +10,4 @@ v126pl2_update_search_browser_test.py
 v126pl3_accessibility_browser_test.py
 v126pl3_shipments_menu_browser_test.py
 v126pl6_customer_verify_fragment_browser_test.py
+v2111_ui_remediation_browser_test.py
