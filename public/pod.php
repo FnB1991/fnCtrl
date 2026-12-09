@@ -66,5 +66,5 @@ $answered = $s !== null && pod_receiver_answered($sh);
 <script src="<?=h(asset_url('assets/pod.js'))?>"></script>
 <?php endif;?>
 <?php endif;?>
-<p class="muted pod-footer"><?=h(t('pod_footer', ['company' => $senderName !== '' ? $senderName : $appName]))?></p>
+<p class="muted pod-footer"><?=h(t('pod_footer', ['company' => rtrim($senderName !== '' ? $senderName : $appName, '.')]))?></p>
 </div></main></body></html>
