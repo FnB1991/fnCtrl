@@ -248,14 +248,20 @@ function restore_validate(PDO $pdo, array $expected, ?array $manifest): array
     return ['errors' => $errors, 'warnings' => $warnings, 'pending_migrations' => $pending];
 }
 
+/** 2.10.1: rows restored per multi-row INSERT (one statement and one commit per batch instead of one per row) */
+const FN_RESTORE_BATCH = 1000;
+
 /**
  * Restores a (decrypted) dump into the EMPTY database $pdo is connected to.
- * @return array{ok:bool, format:int, statements:int, tables:array<string,int>, triggers_recreated:int, errors:list<string>, warnings:list<string>, pending_migrations:int}
+ * 2.10.1: single-row INSERTs are sent in batches of FN_RESTORE_BATCH rows as one multi-row INSERT (all rows of a batch
+ * or none); every other statement (DDL, SET, triggers) runs alone. created_tables lists the tables this run created,
+ * also when it failed (restore_cleanup() drops exactly those).
+ * @return array{ok:bool, format:int, statements:int, tables:array<string,int>, triggers_recreated:int, errors:list<string>, warnings:list<string>, pending_migrations:int, created_tables:list<string>}
  */
 function restore_database(PDO $pdo, string $dumpPath): array
 {
     $check = restore_verify($dumpPath);
-    $report = ['ok' => false, 'format' => $check['format'], 'statements' => 0, 'tables' => $check['tables'], 'triggers_recreated' => 0, 'errors' => $check['errors'], 'warnings' => $check['warnings'], 'pending_migrations' => 0];
+    $report = ['ok' => false, 'format' => $check['format'], 'statements' => 0, 'tables' => $check['tables'], 'triggers_recreated' => 0, 'errors' => $check['errors'], 'warnings' => $check['warnings'], 'pending_migrations' => 0, 'created_tables' => []];
     if (!$check['ok']) {
         return $report;
     }
@@ -269,6 +275,11 @@ function restore_database(PDO $pdo, string $dumpPath): array
     foreach (backup_session_statements() as $s) {
         $pdo->exec(rtrim($s, ';'));
     }
+    // 2.10.1: consecutive single-row INSERTs into the same table (same column list) are sent as one multi-row INSERT
+    // of up to FN_RESTORE_BATCH rows (and at most a quarter of max_allowed_packet): one statement, one implicit commit,
+    // all its rows or none. Any other statement runs alone, after the pending rows were sent.
+    $maxBytes = max(65536, min(4194304, intdiv(to_int(pdo_query($pdo, 'SELECT @@max_allowed_packet')->fetchColumn()), 4)));
+    $group = restore_group_new();
     try {
         foreach (restore_statements($dumpPath) as [$sql, $line]) {
             if ($sql === '') {
@@ -278,13 +289,32 @@ function restore_database(PDO $pdo, string $dumpPath): array
             if (preg_match('/^SET\s+SQL_MODE\s*=/i', $stmt) === 1) {
                 continue; // keep the restore session's non-strict mode
             }
+            if (preg_match('/^(INSERT INTO `(?:[^`]|``)+` \((?:`(?:[^`]|``)+`,)*`(?:[^`]|``)+`\) VALUES )(\(.*\))$/s', $stmt, $m) === 1) {
+                if ($group['prefix'] !== $m[1] || count($group['rows']) >= FN_RESTORE_BATCH || $group['bytes'] + strlen($m[2]) > $maxBytes) {
+                    restore_group_flush($pdo, $group);
+                }
+                if ($group['rows'] === []) {
+                    $group['prefix'] = $m[1];
+                    $group['first'] = $line;
+                }
+                $group['rows'][] = $m[2];
+                $group['bytes'] += strlen($m[2]) + 1;
+                $group['last'] = $line;
+                $report['statements']++;
+                continue;
+            }
+            restore_group_flush($pdo, $group);
             try {
                 $pdo->exec($stmt);
             } catch (PDOException $e) {
                 throw new RestoreException('line ' . $line . ': ' . $e->getMessage());
             }
+            if (preg_match('/^CREATE\s+TABLE\s+(?:IF\s+NOT\s+EXISTS\s+)?`?([A-Za-z0-9_$]+)`?/i', $stmt, $m) === 1) {
+                $report['created_tables'][] = $m[1];
+            }
             $report['statements']++;
         }
+        restore_group_flush($pdo, $group);
         if ($check['triggers'] === [] && isset($check['tables']['history'])) {
             foreach (restore_schema_triggers() as $t) {
                 $pdo->exec(rtrim($t, ';'));
@@ -303,6 +333,66 @@ function restore_database(PDO $pdo, string $dumpPath): array
     $report['pending_migrations'] = $v['pending_migrations'];
     $report['ok'] = $report['errors'] === [];
     return $report;
+}
+
+/**
+ * 2.10.1: an empty group of rows for one multi-row INSERT
+ * @return array{prefix: string, rows: list<string>, bytes: int, first: int, last: int}
+ */
+function restore_group_new(): array
+{
+    return ['prefix' => '', 'rows' => [], 'bytes' => 0, 'first' => 0, 'last' => 0];
+}
+
+/**
+ * 2.10.1: sends the pending rows as one multi-row INSERT (all of them or none) and empties the group
+ * @param array{prefix: string, rows: list<string>, bytes: int, first: int, last: int} $group
+ * @param-out array{prefix: string, rows: list<string>, bytes: int, first: int, last: int} $group
+ */
+function restore_group_flush(PDO $pdo, array &$group): void
+{
+    if ($group['rows'] === []) {
+        return;
+    }
+    try {
+        $pdo->exec($group['prefix'] . implode(',', $group['rows']));
+    } catch (PDOException $e) {
+        throw new RestoreException(($group['first'] === $group['last'] ? 'line ' . $group['first'] : 'lines ' . $group['first'] . '-' . $group['last']) . ': ' . $e->getMessage());
+    }
+    $group = restore_group_new();
+}
+
+/**
+ * 2.10.1 (--cleanup): drops exactly the tables a failed restore_database() run created (their triggers go with them),
+ * nothing else. Returns the tables dropped and the errors.
+ * @param list<string> $tables
+ * @return array{dropped: list<string>, errors: list<string>}
+ */
+function restore_cleanup(PDO $pdo, array $tables): array
+{
+    $out = ['dropped' => [], 'errors' => []];
+    try {
+        $pdo->exec('SET FOREIGN_KEY_CHECKS=0');
+    } catch (Throwable $e) {
+        $out['errors'][] = $e->getMessage();
+        return $out;
+    }
+    foreach (array_unique($tables) as $t) {
+        if (preg_match('/^[A-Za-z0-9_$]{1,64}$/', $t) !== 1) {
+            continue;
+        }
+        try {
+            $pdo->exec('DROP TABLE IF EXISTS `' . $t . '`');
+            $out['dropped'][] = $t;
+        } catch (Throwable $e) {
+            $out['errors'][] = $t . ': ' . $e->getMessage();
+        }
+    }
+    try {
+        $pdo->exec('SET FOREIGN_KEY_CHECKS=1');
+    } catch (Throwable) {
+    }
+    return $out;
 }
 
 /** reads exactly $n bytes from a gzip stream (or fewer at the end) */

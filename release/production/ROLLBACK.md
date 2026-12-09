@@ -358,9 +358,41 @@ key orphans, history triggers present, migrations recorded. The report is writte
    The tool asks you to type `yes` before it writes (`--yes` skips the question).
 5. Read the report. Exit code 0 = restored and validated; 1 = failed (the report says where, for example a damaged or
    encrypted file, or a backup made by a newer fnCtrl); 3 = refused before anything was written (target not empty,
-   maintenance off, no connection).
-6. Open the update-database page: it should show no pending migrations (or the ones that follow the backup).
-7. Leave maintenance mode, then test login, a shipment, and a photo or POD page. Delete the decrypted copies.
+   maintenance off, no connection). Since 2.10.1 a failed run can be retried at once with `--cleanup`: it drops the
+   tables that run created (and only those), so the target is empty again. Without `--cleanup` the partly loaded
+   tables stay for inspection; drop them before the next attempt.
+6. Check the shipment files (see "Files after restoring an older backup" below) before you leave maintenance mode.
+7. Open the update-database page: it should show no pending migrations (or the ones that follow the backup).
+8. Leave maintenance mode, then test login, a shipment, and a photo or POD page. Delete the decrypted copies.
+
+Since 2.10.1 rows are restored in batches of up to 1,000 rows per statement (200,000 rows in about 4 seconds on a test
+machine, against about 30 seconds in 2.10.0). A failed batch leaves none of its rows.
+
+### Files after restoring an older backup
+
+The daily housekeeping moves shipment files that no database row refers to (older than one day) to quarantine,
+`storage/shipment-files/.orphaned/<YYYYMMDD>/<YYYY>/<MM>/<file>`, and deletes quarantine folders after 30 days. It
+never runs during maintenance (2.10.1). Two cases matter after a restore:
+
+- **Files the restored database refers to, but which are not on disk** (for example they were quarantined while
+  the damaged database had lost their rows). List them, still in maintenance mode:
+
+      php bin/fncontrol-housekeeping.php --check-files
+
+  Each "missing" line is a path under `storage/shipment-files/`. Look for it in quarantine and move it back without
+  overwriting anything (run as the site user, from the installation folder):
+
+      cd storage/shipment-files
+      php ../../bin/fncontrol-housekeeping.php --check-files | sed -n 's/^  missing  //p' | while read -r rel; do
+        src=$(ls -1d .orphaned/*/"$rel" 2>/dev/null | tail -n 1)
+        [ -n "$src" ] && mkdir -p "$(dirname "$rel")" && mv -n "$src" "$rel" && echo "restored $rel"
+      done
+
+  Run `--check-files` again: what is still missing is not in quarantine either; take it from the files archive of
+  the set (`--files`) or from an older hosting-panel backup.
+- **Files newer than the backup** (photos and POD documents added after it): the restored database does not refer to
+  them, so the first housekeeping run after maintenance moves them to quarantine. They stay there 30 days. Copy any
+  you still need out of `.orphaned/` before then; they are no longer linked to a shipment.
 
 Manual alternative for a format-2 dump: `gunzip -c <dump>.sql.gz | mysql --default-character-set=utf8mb4 -u <user> -p
 <empty database>`. For a format-1 dump use the tool; by hand it needs foreign key checks off, a non-strict

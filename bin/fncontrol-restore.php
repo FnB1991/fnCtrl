@@ -6,7 +6,7 @@ declare(strict_types=1);
  *
  *   php bin/fncontrol-restore.php <backup.sql.gz> --verify-only
  *   php bin/fncontrol-restore.php <backup.sql.gz> [--target-db <database>] [--files <archive.files.tar.gz>]
- *        [--files-dir <storage folder>] [--restore-secrets] [--yes]
+ *        [--files-dir <storage folder>] [--restore-secrets] [--cleanup] [--yes]
  *
  * <backup.sql.gz> is a plain (decrypted) dump. An encrypted .fncb file is refused: decrypt it on the computer that
  * holds the private key (bin/fncontrol-backup-decrypt.php) and copy the .sql.gz here. The manifest
@@ -21,6 +21,9 @@ declare(strict_types=1);
  *              (an identical file is skipped). For a rehearsal use an empty scratch folder.
  * --restore-secrets  also restore the 2FA key (storage/secrets/totp.key) when the archive holds it (encrypted sets
  *              only); an existing different key is never replaced.
+ * --cleanup    2.10.1: when the restore fails, drop the tables this run created (and only those), so the target is
+ *              empty again and the restore can be retried. Without it a failed restore leaves the partly loaded
+ *              tables for inspection.
  * When the target is the database in config.php, maintenance mode must be on (storage/updates/maintenance.flag).
  * Format-1 backups (fnCtrl 2.9.3 and older) are restored too: foreign key checks off, non-strict sql_mode, utf8mb4,
  * and the history triggers re-created from sql/schema.sql.
@@ -53,6 +56,7 @@ $target = null;
 $filesArchive = '';
 $filesDir = $root . '/storage';
 $restoreSecrets = false;
+$cleanup = false;
 for ($i = 0; $i < count($args); $i++) {
     $a = (string)$args[$i];
     if ($a === '--verify-only') {
@@ -67,6 +71,8 @@ for ($i = 0; $i < count($args); $i++) {
         $filesDir = rtrim((string)($args[++$i] ?? ''), '/');
     } elseif ($a === '--restore-secrets') {
         $restoreSecrets = true;
+    } elseif ($a === '--cleanup') {
+        $cleanup = true;
     } elseif (str_starts_with($a, '--target-db=')) {
         $target = substr($a, 12);
     } elseif ($file === '' && !str_starts_with($a, '--')) {
@@ -77,7 +83,7 @@ for ($i = 0; $i < count($args); $i++) {
     }
 }
 if ($file === '' || ($target !== null && preg_match('/^[A-Za-z0-9_$-]{1,64}$/', $target) !== 1)) {
-    fwrite(STDERR, "Usage: php bin/fncontrol-restore.php <backup.sql.gz> --verify-only\n       php bin/fncontrol-restore.php <backup.sql.gz> [--target-db <empty database>] [--yes]\n");
+    fwrite(STDERR, "Usage: php bin/fncontrol-restore.php <backup.sql.gz> --verify-only\n       php bin/fncontrol-restore.php <backup.sql.gz> [--target-db <empty database>] [--files <archive>] [--files-dir <dir>] [--restore-secrets] [--cleanup] [--yes]\n");
     exit(2);
 }
 
@@ -156,12 +162,19 @@ if ($report['ok'] && $filesArchive !== '') {
         $report['warnings'][] = 'this set has a files archive (' . to_str($m['files']['file']) . '); restore it with --files';
     }
 }
+if (!$report['ok'] && $cleanup && $report['created_tables'] !== []) {
+    $c = restore_cleanup($pdo, $report['created_tables']);
+    $report['cleanup'] = $c;
+    $report['errors'] = array_merge($report['errors'], $c['errors']);
+    echo 'Cleanup: ', count($c['dropped']), ' tables created by this run dropped', $c['errors'] === [] ? '' : ' (with errors)', "\n";
+}
 $report['target_db'] = $targetDb;
 $report['backup'] = basename($file);
 $report['finished_at'] = gmdate('Y-m-d\TH:i:s\Z');
 $print($report);
 $json = $writeReport($report);
-echo $report['ok'] ? "RESTORE OK ({$report['statements']} statements" . ($report['triggers_recreated'] > 0 ? ", {$report['triggers_recreated']} triggers re-created" : '') . ")\n" : "RESTORE INCOMPLETE - do not use this database; drop it and try again\n";
+$cleaned = isset($report['cleanup']) && $report['cleanup']['errors'] === [];
+echo $report['ok'] ? "RESTORE OK ({$report['statements']} statements" . ($report['triggers_recreated'] > 0 ? ", {$report['triggers_recreated']} triggers re-created" : '') . ")\n" : ($cleaned ? "RESTORE FAILED - the tables this run created were dropped; the target is empty again\n" : "RESTORE INCOMPLETE - do not use this database; drop it (or run again with --cleanup) and try again\n");
 if ($json !== '') {
     echo 'Report: ', $json, "\n";
 }

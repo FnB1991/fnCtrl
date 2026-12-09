@@ -7,6 +7,8 @@ declare(strict_types=1);
  *   stderr reasons, nothing deleted or moved during maintenance, backups and the licence check keep running.
  * - R3 not enough disk space for the files archive: the dump is kept and verifies, the archive is skipped, the failure
  *   is recorded (manifest, History, System health) and the backup tool exits 2.
+ * - R4 restore in batches: format 1 and format 2 restores are CHECKSUM-equal across batch boundaries; a failed restore
+ *   rolls back its open batch, reports the tables it created, and --cleanup drops exactly those (target empty again).
  * Same switches as tests/mariadb_integration_test.php: runs when FN_TEST_MARIADB_HOST is set, is skipped otherwise
  * unless FN_REQUIRE_TOOLS contains "mariadb" (CI).
  */
@@ -218,5 +220,104 @@ $c = proc_close($p);
 check('R3 CLI: exit 2, the dump is kept, stderr gives the reason', $c === 2 && count(glob($backupDir . '/cmr-scheduled-*.sql.gz') ?: []) === $before + 1 && str_contains($e, 'Not enough free disk space'), "exit {$c} out {$o} err {$e}");
 [$c, $o, $e] = $tool('fncontrol-backup.php');
 check('R3 CLI: with enough space the next backup has its files archive again (exit 0)', $c === 0 && glob($backupDir . '/' . backup_set_base(trim($o)) . '.files.tar.gz') !== [], "exit {$c} err {$e}");
+
+// ------------------------------------------------------------------ R4 restore in batches, failure and --cleanup
+require_once $root . '/tests/fixtures/backup_v293_writer.php';
+$emptyDb = static function (string $suffix) use ($server, $dbName): string {
+    $n = $dbName . '_' . $suffix;
+    $server->exec('DROP DATABASE IF EXISTS `' . $n . '`');
+    $server->exec('CREATE DATABASE `' . $n . '` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci');
+    register_shutdown_function(static function () use ($server, $n): void {
+        try {
+            $server->exec('DROP DATABASE IF EXISTS `' . $n . '`');
+        } catch (Throwable) {
+        }
+    });
+    return $n;
+};
+$tableCount = static fn (string $db): int => (int)$server->query('SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA=' . $server->quote($db))->fetchColumn();
+// more rows than two batches in one table, with UTF-8 text
+$ins = $pdo->prepare("INSERT INTO history(event_id,ts,user_login,sh,event_type,details,source) VALUES(UUID(),UTC_TIMESTAMP(),'probe',NULL,'Restore batch probe',?,'cli')");
+$pdo->beginTransaction();
+for ($i = 0; $i < 2 * FN_RESTORE_BATCH + 357; $i++) {
+    $ins->execute(['Zeile ' . $i . " 'Ä' \\ ✓"]);
+}
+$pdo->commit();
+$tables = array_map('strval', $pdo->query("SELECT TABLE_NAME FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND TABLE_TYPE='BASE TABLE' AND TABLE_NAME NOT IN ('history','settings')")->fetchAll(PDO::FETCH_COLUMN));
+$checksums = static function (string $dbA, string $dbB, array $tables) use ($pdo): array {
+    $diff = [];
+    foreach ($tables as $t) {
+        $x = $pdo->query('CHECKSUM TABLE `' . $dbA . '`.`' . $t . '`')->fetch(PDO::FETCH_NUM)[1] ?? 'x';
+        $y = $pdo->query('CHECKSUM TABLE `' . $dbB . '`.`' . $t . '`')->fetch(PDO::FETCH_NUM)[1] ?? 'y';
+        if ((string)$x !== (string)$y) {
+            $diff[] = $t;
+        }
+    }
+    return $diff;
+};
+$histHash = static fn (string $db, int $n): string => hash('sha256', (string)json_encode($pdo->query('SELECT * FROM `' . $db . '`.history ORDER BY id LIMIT ' . $n)->fetchAll(PDO::FETCH_NUM)));
+// format 2
+$f2 = $backupDir . '/' . backup_create('before-migrations', 'cli', db_connect_new(), false);
+$m2 = json_decode((string)file_get_contents($backupDir . '/' . backup_set_base(basename($f2)) . '.manifest.json'), true);
+$t2 = $emptyDb('r4f2');
+$r2 = restore_database(db_connect_new($t2), $f2);
+check('R4 format 2: restored in batches without error', $r2['ok'] && $r2['statements'] > 2 * FN_RESTORE_BATCH, implode('; ', $r2['errors']));
+check('R4 format 2: every table CHECKSUM-equal', ($d = $checksums($dbName, $t2, $tables)) === [], implode(',', $d));
+$hn = (int)$m2['database']['tables']['history'];
+check('R4 format 2: history identical (' . $hn . ' rows, more than two batches)', $hn > 2 * FN_RESTORE_BATCH && $histHash($dbName, $hn) === $histHash($t2, $hn));
+check('R4 format 2: created_tables lists every restored table', count($r2['created_tables']) === $tableCount($t2));
+// format 1 (the 2.9.3 writer)
+$f1 = $root . '/storage/r4-format1.sql.gz';
+backup_v293_write($pdo, $f1);
+$hn1 = (int)$pdo->query('SELECT COUNT(*) FROM history')->fetchColumn();
+$t1 = $emptyDb('r4f1');
+$r1 = restore_database(db_connect_new($t1), $f1);
+check('R4 format 1: restored in batches, triggers re-created', $r1['ok'] && $r1['triggers_recreated'] === 2, implode('; ', $r1['errors']));
+check('R4 format 1: every table CHECKSUM-equal', ($d = $checksums($dbName, $t1, $tables)) === [], implode(',', $d));
+check('R4 format 1: history identical', $histHash($dbName, $hn1) === $histHash($t1, $hn1));
+// a dump that verifies but fails while loading: the open batch is rolled back, the created tables are reported
+$bad = $root . '/storage/r4-bad.sql.gz';
+file_put_contents($bad, (string)gzencode("CREATE TABLE `r4a` (id INT PRIMARY KEY) ENGINE=InnoDB;\nINSERT INTO `r4a` (`id`) VALUES (1);\nINSERT INTO `r4a` (`id`) VALUES (2);\nCREATE TABLE `r4b` (id INT PRIMARY KEY, v INT) ENGINE=InnoDB;\nINSERT INTO `r4b` (`id`,`v`) VALUES (1,1);\nINSERT INTO `r4b` (`id`,`v`) VALUES (2,2,2);\n"));
+$tb = $emptyDb('r4bad');
+$cb = db_connect_new($tb);
+$rb = restore_database($cb, $bad);
+check('R4 failure: reported, with the lines of the failed batch', !$rb['ok'] && str_contains(implode(' ', $rb['errors']), 'lines 5-6'), implode('; ', $rb['errors']));
+check('R4 failure: created_tables are exactly the two tables of this run', $rb['created_tables'] === ['r4a', 'r4b']);
+check('R4 failure: the rows of the failed batch were rolled back', ($x = (int)$cb->query('SELECT COUNT(*) FROM r4b')->fetchColumn()) === 0 && ($y = (int)$cb->query('SELECT COUNT(*) FROM r4a')->fetchColumn()) === 2, "r4b $x r4a " . ($y ?? '-') . ' ' . implode(';', $rb['errors']));
+$server->exec('CREATE TABLE `' . $tb . '`.`not_from_restore` (id INT)');
+$cl = restore_cleanup($cb, $rb['created_tables']);
+check('R4 cleanup: drops only the tables of the run (another table stays)', $cl['dropped'] === ['r4a', 'r4b'] && $cl['errors'] === [] && $tableCount($tb) === 1);
+// through the command-line tool
+$restoreCli = static function (array $args) use ($root): array {
+    $p = proc_open(array_merge([PHP_BINARY, $root . '/bin/fncontrol-restore.php'], $args), [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes, $root);
+    $o = (string)stream_get_contents($pipes[1]);
+    $e = (string)stream_get_contents($pipes[2]);
+    fclose($pipes[1]);
+    fclose($pipes[2]);
+    return [proc_close($p), $o, $e];
+};
+$tc = $emptyDb('r4cli');
+[$c, $o] = $restoreCli([$bad, '--target-db', $tc, '--yes']);
+check('R4 CLI without --cleanup: exit 1, the partly loaded tables stay for inspection', $c === 1 && str_contains($o, 'RESTORE INCOMPLETE') && $tableCount($tc) === 2, $o);
+$tc2 = $emptyDb('r4cli2');
+[$c, $o] = $restoreCli([$bad, '--target-db', $tc2, '--cleanup', '--yes']);
+check('R4 CLI --cleanup: exit 1, the target is empty again', $c === 1 && str_contains($o, 'Cleanup: 2 tables') && str_contains($o, 'target is empty again') && $tableCount($tc2) === 0, $o);
+[$c, $o] = $restoreCli([$f2, '--target-db', $tc2, '--cleanup', '--yes']);
+check('R4 CLI: the retry into the cleaned target succeeds', $c === 0 && str_contains($o, 'RESTORE OK'), $o);
+check('R4 CLI: --cleanup never touches a successful restore', $tableCount($tc2) === $tableCount($t2));
+
+// the documented recovery of quarantined files (ROLLBACK.md, "Files after restoring an older backup"), as written
+$doc = (string)file_get_contents($repo . '/release/production/ROLLBACK.md');
+preg_match('/      cd storage\/shipment-files\n(.*?)\n      done\n/s', $doc, $mm);
+check('R4 doc: the quarantine recovery snippet is in ROLLBACK.md', isset($mm[1]));
+$qRel = gmdate('Y/m') . '/' . $sh . '-loading-' . bin2hex(random_bytes(8)) . '.jpg';
+$pdo->prepare("INSERT INTO shipment_files(sh,kind,file_path,mime,bytes,sha256,created_at) VALUES(?,'loading',?,'image/jpeg',1,'',UTC_TIMESTAMP())")->execute([$sh, $qRel]);
+@mkdir($filesDir . '/.orphaned/20260101/' . dirname($qRel), 0750, true);
+file_put_contents($filesDir . '/.orphaned/20260101/' . $qRel, 'q');
+$script = 'cd ' . escapeshellarg($filesDir) . "\n" . str_replace('php ../../bin/', escapeshellarg(PHP_BINARY) . ' ../../bin/', preg_replace('/^      /m', '', ($mm[1] ?? '')) . "\ndone\n");
+exec('bash -c ' . escapeshellarg($script) . ' 2>&1', $snOut, $snCode);
+check('R4 doc: the snippet moves the quarantined file back to its path', is_file($filesDir . '/' . $qRel) && !is_file($filesDir . '/.orphaned/20260101/' . $qRel) && str_contains(implode("\n", $snOut), 'restored ' . $qRel), implode(' / ', $snOut));
+[$c, $o] = $tool('fncontrol-housekeeping.php', ['--check-files']);
+check('R4 doc: --check-files no longer lists it', !str_contains($o, $qRel), $o);
 
 fn_harness_finish('v2101_operations_mariadb');
