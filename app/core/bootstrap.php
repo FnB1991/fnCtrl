@@ -112,6 +112,7 @@ require_once __DIR__.'/auth.php';
 require_once __DIR__.'/totp.php';
 require_once __DIR__.'/pdf.php';
 require_once __DIR__.'/shipments.php';
+require_once __DIR__.'/shipment_templates.php';
 require_once __DIR__.'/render.php';
 require_once __DIR__.'/documents.php';
 require_once __DIR__.'/scanning.php';

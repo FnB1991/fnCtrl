@@ -21,6 +21,7 @@ function fn_page_routes(): array
         'email-settings' => 'admin.settings',
         'api-settings' => 'admin.settings',
         'incoming-orders' => 'shipments.create',
+        'shipment-templates' => 'shipments.templates',
         'new' => 'shipments.create',
         'shipments' => 'shipments.view',
         'detail' => 'shipments.view',

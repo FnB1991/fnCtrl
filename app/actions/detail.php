@@ -24,6 +24,11 @@ try {
         cmr_email_send($postSh, $emailTo, to_str($_POST['email_note'] ?? ''));
         flash('ok', t('email_cmr_sent'));
         redirect(app_url('detail', ['sh' => $postSh]));
+    } elseif (($_POST['action'] ?? '') === 'save_template') {
+        $templateUser = require_perm('shipments.templates');
+        shipment_template_save_from(to_str($_POST['template_name'] ?? ''), $postSh, to_str($templateUser['login']));
+        flash('ok', t('template_saved'));
+        redirect(app_url('detail', ['sh' => $postSh]));
     } elseif (($_POST['action'] ?? '') === 'revert') {
         require_perm('loading.confirm');
         revert_loaded($postSh, to_str($_POST['reason'] ?? ''));

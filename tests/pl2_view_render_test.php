@@ -140,6 +140,10 @@ function db_column_exists(string $table, string $column): bool
     return false;
 }
 require_once dirname(__DIR__).'/app/core/planned_transport.php';
+require_once dirname(__DIR__).'/app/core/shipment_templates.php'; // 2.9.0: Duplicate / templates on New CMR
+if (!defined('CMR_MULTI_MAX')) {
+    define('CMR_MULTI_MAX', 50); // 2.9.0: documents.php is not loaded by this render test
+}
 function require_perm(string $permission): array
 {
     return ['id' => 1,'login' => 'pl2-test','display_name' => 'PL2 Test','role' => 'admin'];

@@ -320,8 +320,9 @@ function report_csv_export(array $f, array $compare): void
     header('Content-Type:text/csv; charset=utf-8');
     header('Content-Disposition:attachment; filename="fnctrl-analytics-export.csv"');
     $out = output_stream();
+    csv_export_begin($out);
     $row = static function (array $cells) use ($out) {
-        fputcsv($out, array_map('csv_safe_cell', $cells));
+        csv_export_row($out, $cells);
     };
     $row([t('report_period'), to_str($f['from']) . ' - ' . to_str($f['to'])]);
     $row([t('report_previous_period'), to_str(to_arr($compare['previous_period'])['from']) . ' - ' . to_str(to_arr($compare['previous_period'])['to'])]);

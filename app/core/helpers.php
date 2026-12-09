@@ -921,6 +921,29 @@ function csv_safe_cell(mixed $value): string
     $value = to_str($value);
     return preg_match('/^[\x00-\x20]*[=+@\-]/u', $value) ? "'".$value : $value;
 }
+/** 2.9.0: the separator of the shipment and analytics CSV exports (General settings): ',' or ';' (Excel in most European locales) */
+function csv_separator(): string
+{
+    return setting('csv_separator', ',') === ';' ? ';' : ',';
+}
+/**
+ * 2.9.0: starts a CSV export that Excel opens correctly: a UTF-8 byte order mark first, so accented names are not
+ * garbled. Customer and carrier exports stay plain (they are read back by the import).
+ * @param resource $out
+ */
+function csv_export_begin($out): void
+{
+    fwrite($out, "\xEF\xBB\xBF");
+}
+/**
+ * 2.9.0: one row of a shipment or analytics export, with the formula guard and the configured separator.
+ * @param resource $out
+ * @param array<mixed> $cells
+ */
+function csv_export_row($out, array $cells): void
+{
+    fputcsv($out, array_map('csv_safe_cell', $cells), csv_separator());
+}
 /** undo the export's formula guard (a leading apostrophe before = + @ -) on import. */
 function csv_unescape_cell(?string $value): string
 {

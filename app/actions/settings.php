@@ -42,10 +42,10 @@ try {
     if ($old2fa !== $new2fa) {
         add_history(null, 'Security setting changed', $old2fa, $new2fa, null, 'admin_2fa_required', 'web');
     }
-    $keys = ['sender_name','sender_street','sender_postcode_city','sender_country','sh_prefix','session_idle_minutes','session_max_hours','trusted_proxies','privacy_authority','reprint_search_days','stale_pending_days','verify_customers_online','customer_auto_normalize','customer_auto_reuse','customer_bulk_verify','customer_reverify_days'];
+    $keys = ['sender_name','sender_street','sender_postcode_city','sender_country','sh_prefix','session_idle_minutes','session_max_hours','trusted_proxies','privacy_authority','reprint_search_days','stale_pending_days','verify_customers_online','customer_auto_normalize','customer_auto_reuse','customer_bulk_verify','customer_reverify_days','csv_separator'];
     foreach ($keys as $k) {
         $oldValue = setting($k, match($k) {
-            'customer_auto_normalize','customer_auto_reuse','customer_bulk_verify' => '1','customer_reverify_days' => '365',default => ''
+            'customer_auto_normalize','customer_auto_reuse','customer_bulk_verify' => '1','customer_reverify_days' => '365','csv_separator' => ',',default => ''
         });
         $v = trim(to_str($_POST[$k] ?? ''));
         if ($k === 'sender_country') {
@@ -58,6 +58,8 @@ try {
         }if ($k === 'reprint_search_days' && !ctype_digit($v)) {
             continue;
         }if ($k === 'stale_pending_days' && (!ctype_digit($v) || (int)$v < 1 || (int)$v > 60)) {
+            continue;
+        }if ($k === 'csv_separator' && !in_array($v, [',', ';'], true)) {
             continue;
         }if ($k === 'verify_customers_online' && !customer_verification_transport_available()) {
             continue;

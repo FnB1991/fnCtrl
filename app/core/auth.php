@@ -479,7 +479,7 @@ function logout_user(): void
 /** @return list<string> */
 function permission_catalog(): array
 {
-    return ['dashboard.view','shipments.view','shipments.create','shipments.assign_responsible','shipments.print','shipments.email','shipments.correct','shipments.cancel','shipments.export','loading.view','loading.confirm','loading.assign_responsible','loading.manual_entry','customers.view','customers.edit','customers.export','carriers.view','carriers.edit','carriers.export','history.view','reports.view','reports.export','admin.users','admin.settings','admin.updates','admin.database','admin.integrity','admin.page_setup'];
+    return ['dashboard.view','shipments.view','shipments.create','shipments.assign_responsible','shipments.print','shipments.email','shipments.templates','shipments.pod','shipments.correct','shipments.cancel','shipments.export','loading.view','loading.confirm','loading.assign_responsible','loading.manual_entry','customers.view','customers.edit','customers.export','carriers.view','carriers.edit','carriers.export','history.view','reports.view','reports.export','admin.users','admin.settings','admin.updates','admin.database','admin.integrity','admin.page_setup'];
 }
 function permission_default(string $role, string $perm): bool
 {
@@ -537,6 +537,12 @@ function permission_dependencies(string $perm): array
     if ($perm === 'shipments.email') {
         return ['shipments.print'];
     }
+    if ($perm === 'shipments.templates') {
+        return ['shipments.create'];
+    } // 2.9.0
+    if ($perm === 'shipments.pod') {
+        return ['shipments.view'];
+    } // 2.9.0
     if ($perm === 'loading.assign_responsible') {
         return ['loading.confirm'];
     }
