@@ -16,7 +16,7 @@ require_once __DIR__ . '/typed.php';
 const FN_API_SCOPES = ['shipments:write', 'shipments:read'];
 const FN_API_RATE_PER_MINUTE = 60;
 const FN_API_MAX_BODY = 65536;
-const FN_WEBHOOK_EVENTS = ['shipment.received', 'shipment.printed', 'shipment.loaded', 'shipment.cancelled', 'shipment.corrected', 'shipment.loading_reverted', 'shipment.rejected'];
+const FN_WEBHOOK_EVENTS = ['shipment.received', 'shipment.printed', 'shipment.loaded', 'shipment.cancelled', 'shipment.corrected', 'shipment.loading_reverted', 'shipment.rejected', 'shipment.delivered', 'shipment.refused'];
 const FN_WEBHOOK_TIMEOUT = 5;
 const FN_WEBHOOK_MAX_ATTEMPTS = 8;
 

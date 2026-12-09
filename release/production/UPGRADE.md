@@ -1,4 +1,29 @@
-# fnCtrl — upgrade an existing installation to 2.8.3
+# fnCtrl — upgrade an existing installation to 2.9.0
+
+**2.9.0** is a MINOR release on top of 2.8.3: CMR on plain A4 with copy marks, one-copy reprint, several CMRs in one
+PDF, duplicate and shipment templates, seal number and loading photos, proof of delivery (QR code, receiver page, POD
+PDF), install as a phone app, Excel-friendly CSV exports. **One migration (`031_print_templates_pod.sql`), two new
+permissions (`shipments.templates`, `shipments.pod`, both granted to Operator, denied to Viewer).** Package
+`fnctrl-update-2.8.3-to-2.9.0`; it requires exactly **2.8.3** (install 2.8.3 first; never 2.8.2).
+
+Before installing:
+- Maintenance mode and a fresh CloudPanel backup, as for every release with a migration (additive only).
+- **If the API is switched on:** from 2.9.0 it also needs the licence module `api`. Without it the API answers as
+  switched off right after the update. Order: install 2.9.0, then issue the renewed licence with `api` (and `pod` if
+  wanted) in fnAdmin 1.5.5 and install it on the Licence page. Do **not** issue a licence with `pod` or `api` before
+  2.9.0 is installed: 2.8.x refuses a licence with a module it does not know.
+
+After installing:
+- Run the database update (General Settings › Database).
+- Existing installations keep **pre-printed** CMR forms; Page setup › CMR paper switches to plain A4. "Print the seal
+  number" is off.
+- Proof of delivery, loading photos and install as a phone app are off (General Settings). Proof of delivery also needs
+  the licence module `pod`; the QR code is printed only while it is active. The receiver page is `https://<site>/pod.php`
+  (public, no sign-in); `pod.php` must be reachable like `index.php`.
+- Uploaded photos and documents go to `storage/shipment-files/` (outside `public/`); include it in the backup.
+- The daily housekeeping run deletes proof of delivery records, signatures and photos older than 2 years.
+
+## 2.8.3
 
 **2.8.3** fixes 2.8.2, in which every page except the sign-in page answered HTTP 500. **Do not install 2.8.2.**
 

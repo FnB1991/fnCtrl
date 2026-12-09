@@ -1,5 +1,51 @@
 # Changelog
 
+## 2.9.0
+
+MINOR release. Package: `2.8.3 → 2.9.0`. **One migration (`031_print_templates_pod.sql`), two new permissions
+(`shipments.templates`, `shipments.pod`), two new licence modules (`pod`, `api`).** Every new feature except the print
+mode for new installations is off until an administrator switches it on.
+
+New
+- **CMR on plain A4** (Page setup › CMR paper): prints the complete consignment note, one page per copy, each with a
+  coloured copy mark (1 sender red, 2 consignee blue, 3 carrier green, 4 file copy black; number of copies from Page
+  setup). Pre-printed forms stay the default for existing installations; new installations start on plain A4.
+- **Reprint one copy** from the print page, and **several CMRs in one PDF** ("Print CMRs on this page" on Shipments,
+  at most 50 shipments).
+- **Duplicate a shipment** and **shipment templates** (save a shipment as a template, start a New CMR from it;
+  permission `shipments.templates`, granted to Operator).
+- **Seal number** at loading (scan screen and Outbound), shown on the shipment page, in the API and, when Page setup ›
+  Print the seal number is ticked, in box 18 of CMRs printed after loading.
+- **Loading photos** (General Settings, off by default): up to 5 photos per shipment at loading or later on the shipment
+  page (JPEG, PNG or WebP, max 8 MB each).
+- **Proof of delivery** (licence module `pod`, General Settings, off by default): a QR code in box 19 of the CMR opens a
+  public page where the receiver confirms delivered / delivered with reservations / refused, with name, remarks,
+  signature and up to 5 photos (one answer per shipment, link signed with HMAC). The office can record a delivery and
+  attach a signed CMR or other document (permission `shipments.pod`, granted to Operator). Delivery status on the
+  shipment list and page, proof of delivery PDF, optional notification e-mail, webhooks `shipment.delivered` and
+  `shipment.refused`. Records, signatures and photos are deleted after 2 years by the daily housekeeping run.
+- **Install as a phone app** (General Settings, off by default): web app manifest and a service worker that keeps only
+  styles and scripts; shipment data is never stored on the device; offline notice page.
+- **CSV exports that open in Excel**: UTF-8 with BOM and a separator setting (comma or semicolon) for the Shipments and
+  Analytics exports.
+
+Changed
+- The integration API needs the licence module `api` (in addition to the switch in General Settings › API). The API
+  answer has `seal_number`, `delivery_status` and `delivered_at`.
+- Licence modules `pod` and `api` are known to fnCtrl (fnAdmin 1.5.5 issues them). A licence that names a module the
+  installed version does not know is still refused, so issue these modules only after 2.9.0 is installed.
+
+Database (`031_print_templates_pod.sql`, additive)
+- Tables `shipment_templates`, `shipment_files`, `shipment_pod`; columns `shipments.seal_number`,
+  `shipments.delivery_status`, `shipments.delivered_at`; permission rows `shipments.templates`, `shipments.pod`.
+
+Tests
+- `tests/v290_print_mode_test.php` (print mode, copy marks, multi-CMR, JPEG colour spaces) and
+  `tests/v290_mariadb_test.php` (templates, seal, photos, proof of delivery, licence modules against real MariaDB).
+- Checked in the real application with a browser: duplicate, templates, seal and photo at loading, receiver page on a
+  phone viewport with signature and photo, office record, proof of delivery PDF, CMR with QR and copy marks, multi-CMR
+  PDF, service worker registration.
+
 ## 2.8.3
 
 PATCH release. Packages: `2.8.1 → 2.8.3` (recommended; skip 2.8.2) and `2.8.2 → 2.8.3`. **No migration, no new
