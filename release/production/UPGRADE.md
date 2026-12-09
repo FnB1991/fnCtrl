@@ -1,4 +1,33 @@
-# fnCtrl — upgrade an existing installation to 2.10.1
+# fnCtrl — upgrade an existing installation to 2.11.0
+
+**2.11.0** is a MINOR release on top of 2.10.1: API order isolation per token, webhook SSRF protection and atomic
+delivery claim, SMTP sign-in only over encryption, password-reset and proof-of-delivery rate limits, loading-photo
+retention, trusted-proxy ranges and licence offline e-mails. **No migration, no new permission.** Package
+`fnctrl-update-2.10.1-to-2.11.0`; it requires exactly **2.10.1**. Maintenance mode as for every release.
+
+Before installing:
+- **Loading photos older than 365 days are deleted** by the first housekeeping run after the update (owner decision
+  O3). Copy any you must keep off the server first (`storage/shipment-files/<year>/<month>/`, kind `loading`).
+- **SMTP with a user name and encryption "none"** stops sending after the update (System health shows it red). Switch
+  General Settings › Email to STARTTLS or SSL/TLS, or clear the user name for a relay without sign-in.
+- **Webhook receiver** must be a public HTTPS server. An address that resolves to a private, local or reserved network
+  stops receiving deliveries (they are retried and then fail, as History shows).
+- **API behind a reverse proxy** that does not pass HTTPS itself (`HTTPS`/`REQUEST_SCHEME`): `X-Forwarded-Proto` now
+  counts only when the proxy is in "Trusted proxy IP addresses". Check System › Integrity: "Trusted proxy" must say yes.
+
+After installing:
+- API tokens: existing tokens keep reading and cancelling every API order (shown as "all API orders (token created
+  before 2.11.0)" in General Settings › API). A new token sees and cancels only its own orders; tick
+  `shipments:read-all` only for a system that must read every token's orders. To isolate an old integration, create a
+  new token and revoke the old one. `docs/API.md` describes it.
+- Webhook delivery is at least once: receivers de-duplicate by `id` / `X-fnCtrl-Delivery` (unchanged advice).
+- Trusted proxies accept CIDR ranges (at least /8 for IPv4, /16 for IPv6); an invalid entry refuses the save.
+- Licence: with e-mail set up, administrators with an e-mail address get one e-mail after 3 and after 6 days without
+  contact with the licence server (`INSTALL.md` §9).
+- "Forgot password?" counts every request (10 per IP address per hour); the POD page accepts 20 posts per IP address
+  per hour. Both counters live in `login_attempts` and do not affect sign-in throttling.
+
+## 2.10.1
 
 **2.10.1** is a PATCH release on top of 2.10.0: cron tools during maintenance, backup monitoring, free-space check
 and 14-day retention of the shipment files archives, faster restore with `--cleanup`, no database write on GET, and

@@ -1,6 +1,6 @@
 # fnCtrl — security
 
-Applies to the current release (2.10.1 at the time of writing; the version is in the `VERSION` file). Later changes
+Applies to the current release (2.11.0 at the time of writing; the version is in the `VERSION` file). Later changes
 to the controls are listed per release in `CHANGELOG.md`.
 
 This document lists the controls in the code, the configuration the owner must check, and the risks that remain.

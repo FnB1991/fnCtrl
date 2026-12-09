@@ -2,6 +2,21 @@
 
 Rollback is never automatic against production data. Every step below is run by a person, after reading it.
 
+## 2.11.0 → 2.10.1
+
+Files only: 2.11.0 has no migration. Use "rollback latest files" on the System update page. What stays in the
+database is harmless to 2.10.1:
+- API tokens created by 2.11.0 carry the scope strings `shipments:own` or `shipments:read-all`. 2.10.1 ignores them,
+  so after a rollback **every token reads and cancels every API order again** (2.10.1 behaviour). Revoke tokens that
+  must not see other tokens' orders, or stay on 2.11.0.
+- Rows in `login_attempts` with the login `:password-reset` or `:pod` and `success=1`: 2.10.1 never reads them; privacy
+  housekeeping deletes them after 30 days.
+- The setting `license_offline_mail` is not read by 2.10.1.
+- Webhook deliveries claimed by 2.11.0 (`next_attempt_at` up to 10 minutes ahead) are sent by 2.10.1 when due.
+- Trusted-proxy ranges in CIDR notation are ignored by 2.10.1 (it accepts exact addresses only): list exact proxy
+  addresses before rolling back, or sign-in throttling and audit addresses use the proxy address.
+- Loading photos removed by the 365-day retention do not come back.
+
 ## 2.10.1 → 2.10.0
 
 Files only: 2.10.1 has no migration. Use "rollback latest files" on the System update page. Nothing in the database
