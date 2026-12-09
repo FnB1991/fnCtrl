@@ -98,5 +98,5 @@ check("scanned $checked t() calls with arguments", $checked > 20);
 check('no translation placeholder is left unfilled'.($problems ? ': '.implode(' | ', array_slice($problems, 0, 6)) : ''), !$problems);
 $detail = (string)src_file("$root/app/views/detail.php");
 // v1.3.0-pl3: the "Mark loaded" form on the shipment page became the Start link; only the cancel confirmation remains.
-check('shipment page confirmation passes sh/customer/pallets by name', src_count($detail, "['sh'=>\$sh,'customer'=>(string)\$s['company'],'pallets'=>(string)\$s['pallets']]") === 1);
+check('shipment page confirmation passes sh/customer/pallets by name', src_count($detail, '[\'sh\'=>$sh,\'customer\'=>to_str($s[\'company\']),\'pallets\'=>to_str($s[\'pallets\'])]') === 1);
 exit($fail ? 1 : 0);

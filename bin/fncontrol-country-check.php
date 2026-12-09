@@ -42,12 +42,12 @@ $report = static function (string $what, string $before, string $after) use (&$c
 
 // customers: name and ISO code
 foreach (pdo_query($pdo, 'SELECT id,company,country,country_iso FROM customers ORDER BY id') as $r) {
-    $country = (string)$r['country'];
-    $iso = (string)$r['country_iso'];
+    $country = to_str(to_arr($r)['country']);
+    $iso = to_str(to_arr($r)['country_iso']);
     $code = country_resolve($country, $iso);
     if ($code === '') {
         if (trim($country) !== '') {
-            $report('customer #'.$r['id'], $country.' ('.$iso.')', '');
+            $report('customer #'.to_str(to_arr($r)['id']), $country.' ('.$iso.')', '');
         }
         continue;
     }
@@ -55,32 +55,32 @@ foreach (pdo_query($pdo, 'SELECT id,company,country,country_iso FROM customers O
     if ($name === $country && $code === $iso) {
         continue;
     }
-    $report('customer #'.$r['id'], $country.' ('.$iso.')', $name.' ('.$code.')');
+    $report('customer #'.to_str(to_arr($r)['id']), $country.' ('.$iso.')', $name.' ('.$code.')');
     if ($apply) {
-        $pdo->prepare('UPDATE customers SET country=?,country_iso=? WHERE id=?')->execute([$name,$code,(int)$r['id']]);
-        add_history(null, 'Customer updated', ['country' => $country,'country_iso' => $iso], ['country' => $name,'country_iso' => $code], null, 'Country check 2.7.2: customer #'.$r['id'], 'cli');
+        $pdo->prepare('UPDATE customers SET country=?,country_iso=? WHERE id=?')->execute([$name,$code,to_int(to_arr($r)['id'])]);
+        add_history(null, 'Customer updated', ['country' => $country,'country_iso' => $iso], ['country' => $name,'country_iso' => $code], null, 'Country check 2.7.2: customer #'.to_str(to_arr($r)['id']), 'cli');
     }
 }
 // carriers: name only
 if (db_column_exists('carriers', 'country')) {
     foreach (pdo_query($pdo, 'SELECT id,name,country FROM carriers ORDER BY id') as $r) {
-        $country = (string)$r['country'];
+        $country = to_str(to_arr($r)['country']);
         if (trim($country) === '') {
             continue;
         }
         $code = country_iso($country);
         if ($code === '') {
-            $report('carrier #'.$r['id'], $country, '');
+            $report('carrier #'.to_str(to_arr($r)['id']), $country, '');
             continue;
         }
         $name = country_name_from_iso($code);
         if ($name === $country) {
             continue;
         }
-        $report('carrier #'.$r['id'], $country, $name);
+        $report('carrier #'.to_str(to_arr($r)['id']), $country, $name);
         if ($apply) {
-            $pdo->prepare('UPDATE carriers SET country=? WHERE id=?')->execute([$name,(int)$r['id']]);
-            add_history(null, 'Carrier updated', ['country' => $country], ['country' => $name], null, 'Country check 2.7.2: carrier #'.$r['id'], 'cli');
+            $pdo->prepare('UPDATE carriers SET country=? WHERE id=?')->execute([$name,to_int(to_arr($r)['id'])]);
+            add_history(null, 'Carrier updated', ['country' => $country], ['country' => $name], null, 'Country check 2.7.2: carrier #'.to_str(to_arr($r)['id']), 'cli');
         }
     }
 }
@@ -101,8 +101,8 @@ if (trim($sender) !== '') {
 // shipments: listed only
 $shipments = 0;
 foreach (pdo_query($pdo, 'SELECT sh,country,country_iso FROM shipments ORDER BY sh') as $r) {
-    $code = country_resolve((string)$r['country'], (string)$r['country_iso']);
-    if ($code !== '' && (country_name_from_iso($code) !== (string)$r['country'] || $code !== (string)$r['country_iso'])) {
+    $code = country_resolve(to_str(to_arr($r)['country']), to_str(to_arr($r)['country_iso']));
+    if ($code !== '' && (country_name_from_iso($code) !== to_str(to_arr($r)['country']) || $code !== to_str(to_arr($r)['country_iso']))) {
         $shipments++;
     }
 }

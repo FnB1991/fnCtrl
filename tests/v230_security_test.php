@@ -30,7 +30,7 @@ check('F-08 an old bcrypt cost-10 hash needs a rehash', fn_password_needs_rehash
 check('F-08 a current hash does not', !fn_password_needs_rehash($h));
 check('F-08 dummy hash uses the current algorithm', !fn_password_needs_rehash(fn_password_dummy_hash()));
 $auth = $read('app/core/auth.php');
-check('F-08 sign-in upgrades old hashes and the dummy hash is current', src_has($auth, 'fn_password_needs_rehash((string)$u[\'password_hash\'])') && src_has($auth, 'fn_password_dummy_hash()') && !str_contains($auth, '$2y$10$usesomesillystring'));
+check('F-08 sign-in upgrades old hashes and the dummy hash is current', src_has($auth, 'fn_password_needs_rehash(to_str($u[\'password_hash\']))') && src_has($auth, 'fn_password_dummy_hash()') && !str_contains($auth, '$2y$10$usesomesillystring'));
 check('F-08 no PASSWORD_DEFAULT hashing left in app code', !preg_match('/password_hash\([^)]*PASSWORD_DEFAULT/', $read('app/views/password.php') . $read('app/views/users.php') . $read('app/core/install.php')));
 check('F-08 passwords over 128 characters refused', src_has($read('app/core/helpers.php'), "if (strlen(\$pw) > FN_PASSWORD_MAX_LENGTH) return t('password_too_long'"));
 
@@ -92,7 +92,7 @@ $mig = $read('app/core/migrations.php');
 $idx = $read('public/index.php');
 check('F-05 migration_backup encrypts when a key is set, prunes and records history', src_has($mig, 'backup_encrypt_file($path,$path.\'.fncb\',$publicKey)') && src_has($mig, 'backup_prune($dir,backup_retention_days())') && src_has($mig, "add_history(null,'Backup created'"));
 $ep = (string)src_file(dirname(__DIR__).'/app/core/endpoints.php');
-check('F-05 download needs the account password and is logged', src_has($ep, 'password_verify((string)($_POST[\'confirm_password\'] ?? \'\')') && src_has($ep, "add_history(null, 'Backup downloaded'")); // POST/CSRF/Admin role by request: "+B
+check('F-05 download needs the account password and is logged', src_has($ep, 'password_verify(to_str($_POST[\'confirm_password\'] ?? \'\')') && src_has($ep, "add_history(null, 'Backup downloaded'")); // POST/CSRF/Admin role by request: "+B
 check('F-05 key and decrypt tools exist and refuse the web', src_has($read('bin/fncontrol-backup-key.php'), "PHP_SAPI !== 'cli'") && src_has($read('bin/fncontrol-backup-decrypt.php'), "PHP_SAPI !== 'cli'"));
 check('F-05 only the Admin role may change the backup key', src_has($read('app/views/settings.php'), "if((\$u['role']??'')==='admin'&&array_key_exists('backup_public_key',\$_POST))"));
 
@@ -100,7 +100,7 @@ check('F-05 only the Admin role may change the backup key', src_has($read('app/v
 $totp = $read('app/core/totp.php');
 $login = $read('public/login.php');
 check('F-07 10 wrong codes lock 2FA for 15 minutes, stored per user', src_has($totp, 'const FN_TOTP_MAX_FAILURES = 10;') && src_has($totp, 'const FN_TOTP_LOCK_MINUTES = 15;') && src_has($totp, 'UPDATE users SET totp_failed=LEAST(totp_failed+1,1000)'));
-check('F-07 wrong code counted, right code clears', src_has($totp, "\$GLOBALS['totp_now_locked']=totp_register_failure(") && src_has($totp, "totp_clear_failures((int)\$u['id']);"));
+check('F-07 wrong code counted, right code clears', src_has($totp, "\$GLOBALS['totp_now_locked']=totp_register_failure(") && src_has($totp, 'totp_clear_failures(to_int($u[\'id\']));'));
 check('F-07 login refuses while locked and logs the lock', src_has($login, "\$lockLeft=totp_lock_remaining(") && src_has($login, "t('totp_locked'") && src_has($totp, "'2FA locked', 'Too many wrong two-step verification codes'"));
 check('F-07 CLI 2FA reset also clears the lock', src_has($read('bin/fncontrol-2fa-reset.php'), 'totp_clear_failures('));
 

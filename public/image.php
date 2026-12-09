@@ -7,7 +7,8 @@ declare(strict_types=1);
 ini_set('display_errors', '0');
 ini_set('log_errors', '1');
 $root = dirname(__DIR__);
-$name = basename((string)($_GET['name'] ?? ''));
+require_once $root . '/app/core/typed.php';
+$name = basename(to_str($_GET['name'] ?? ''));
 if ($name === '' || !preg_match('/^[A-Za-z0-9._-]+$/', $name)) {
     http_response_code(404);
     exit;

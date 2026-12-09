@@ -13,7 +13,7 @@ if (preg_match('/^\s*SELECT\b/im', $m)) {
     throw new RuntimeException('Standalone SELECT found in migration');
 }
 $view = src_file($root.'/app/views/customers.php');
-if (src_pos($view, "activeFilter=(string)(\$_GET['active']??'1')") === false) {
+if (src_pos($view, 'activeFilter=to_str($_GET[\'active\']??\'1\')') === false) {
     throw new RuntimeException('Customers default filter is not active');
 }
 if (!src_has($view, 'customer_review_items')) {

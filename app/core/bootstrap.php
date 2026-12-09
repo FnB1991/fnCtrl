@@ -1,6 +1,7 @@
 <?php
 
 declare(strict_types=1);
+require_once __DIR__ . '/typed.php';
 
 /* production mode by default. PHP errors go to the server log, never into the page (stack traces and paths
    would leak to the browser). config.php 'app' => ['debug' => true] turns the display back on for diagnosis only. */
@@ -25,7 +26,7 @@ $GLOBALS['CSP_NONCE'] = base64_encode(random_bytes(16));
 if (!function_exists('csp_nonce')) {
     function csp_nonce(): string
     {
-        return (string)($GLOBALS['CSP_NONCE'] ?? '');
+        return to_str($GLOBALS['CSP_NONCE'] ?? '');
     }
 }
 // F-14: every inline style="..." attribute in the app was converted to a CSS class or (for the one genuinely
@@ -53,7 +54,7 @@ $sendSecurityHeaders = static function (bool $enforce) use ($cspPolicy): void {
     // PHP only adds the header when the request itself arrived over HTTPS ($_SERVER['HTTPS'], which the
     // example nginx config explicitly passes through via fastcgi_param HTTPS on). An HTTP-only install
     // (local dev, a misconfigured vhost) is therefore never told to pin to HTTPS by this line.
-    $https = (string)($_SERVER['HTTPS'] ?? '');
+    $https = to_str($_SERVER['HTTPS'] ?? '');
     if ($https !== '' && strtolower($https) !== 'off') {
         header('Strict-Transport-Security: max-age=31536000');
     }
@@ -66,7 +67,7 @@ if (!is_file($configFile)) {
     http_response_code(503);
     header('Content-Type: text/plain; charset=utf-8');
     // no session or language file yet, so the browser's preferred language picks the text
-    $accept = strtolower(substr((string)($_SERVER['HTTP_ACCEPT_LANGUAGE'] ?? 'en'), 0, 2));
+    $accept = strtolower(substr(to_str($_SERVER['HTTP_ACCEPT_LANGUAGE'] ?? 'en'), 0, 2));
     exit(['pt' => 'O fnCtrl não está configurado. Fale com o administrador do sistema.', 'nl' => 'fnCtrl is niet geconfigureerd. Neem contact op met de systeembeheerder.'][$accept] ?? 'fnCtrl is not configured. Contact the system administrator.');
 }
 $GLOBALS['CONFIG'] = require $configFile;
@@ -76,7 +77,7 @@ if (!empty($GLOBALS['CONFIG']['app']['debug'])) {
 $enforce = (bool)($GLOBALS['CONFIG']['csp_enforce'] ?? true);
 $sendSecurityHeaders($enforce);
 /* the installation's own time zone (config app.timezone), Amsterdam when missing or invalid */
-$tz = (string)($GLOBALS['CONFIG']['app']['timezone'] ?? 'Europe/Amsterdam');
+$tz = to_str(config_value('app', 'timezone') ?? 'Europe/Amsterdam');
 date_default_timezone_set(in_array($tz, timezone_identifiers_list(), true) ? $tz : 'Europe/Amsterdam');
 ini_set('session.use_strict_mode', '1');
 session_name('__Host-fnc');
@@ -135,10 +136,10 @@ if (!defined('FNCONTROL_NO_SESSION')) {
 try {
     $secret = setting('app_secret', '');
     if (strlen($secret) < 32) {
-        $configured = (string)($GLOBALS['CONFIG']['app']['app_secret'] ?? '');
+        $configured = to_str(config_value('app', 'app_secret') ?? '');
         $secret = strlen($configured) >= 32 ? $configured : bin2hex(random_bytes(32));
         save_setting('app_secret', $secret);
-    } $GLOBALS['CONFIG']['app']['app_secret'] = $secret;
+    } $GLOBALS['CONFIG'] = array_replace_recursive(to_arr($GLOBALS['CONFIG']), ['app' => ['app_secret' => $secret]]);
 } catch (Throwable $e) { /* Database setup/update screen reports connection or migration errors. */
 }
 

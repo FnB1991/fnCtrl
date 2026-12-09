@@ -33,10 +33,10 @@ function db_schema_name(PDO $pdo): string
         return $map[$pdo];
     }
     $name = '';
-    if (function_exists('db') && isset($GLOBALS['CONFIG']['db']['name'])) {
+    if (function_exists('db') && config_value('db', 'name') !== null) {
         try {
             if (db() === $pdo) {
-                $name = (string)$GLOBALS['CONFIG']['db']['name'];
+                $name = to_str(config_value('db', 'name'));
             }
         } catch (Throwable $e) { /* no configured connection */
         }
@@ -67,7 +67,7 @@ function fn_code_changed_at(): int
 {
     // tests set this in-process to simulate "files changed N seconds ago"; nothing outside PHP code can set it
     if (isset($GLOBALS['FN_CODE_CHANGED_AT_OVERRIDE'])) {
-        return (int)$GLOBALS['FN_CODE_CHANGED_AT_OVERRIDE'];
+        return to_int($GLOBALS['FN_CODE_CHANGED_AT_OVERRIDE']);
     }
     $root = dirname(__DIR__, 2);
     $files = array_merge([$root . '/VERSION'], glob(__DIR__ . '/*.php') ?: []);

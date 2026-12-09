@@ -18,7 +18,7 @@ header('Cache-Control: no-store');
 header('Referrer-Policy: no-referrer', true);
 $lang = current_lang();
 $T = require dirname(__DIR__) . '/lang/' . lang_code($lang) . '.php';
-$token = (string)($_GET['token'] ?? $_POST['token'] ?? '');
+$token = to_str($_GET['token'] ?? $_POST['token'] ?? '');
 $forgot = $token === '';
 $error = '';
 $done = '';
@@ -39,12 +39,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     csrf_check();
     try {
         if ($forgot) {
-            password_reset_request((string)($_POST['identifier'] ?? ''), client_ip() ?? '0.0.0.0');
+            password_reset_request(to_str($_POST['identifier'] ?? ''), client_ip() ?? '0.0.0.0');
             $done = t('password_forgot_sent');
         } elseif ($link === null) {
             $error = t('password_link_invalid');
         } else {
-            password_link_use($link, (string)($_POST['new'] ?? ''), (string)($_POST['repeat'] ?? ''));
+            password_link_use($link, to_str($_POST['new'] ?? ''), to_str($_POST['repeat'] ?? ''));
             redirect('login.php?password_set=1&lang=' . rawurlencode($lang));
         }
     } catch (Throwable $e) {
@@ -68,7 +68,7 @@ $title = $forgot ? t('password_forgot_title') : (($link['purpose'] ?? '') === 'i
 <div class="alert warn"><?=h(t('password_link_invalid'))?></div>
 <p><?php if (mail_feature('reset')):?><a href="password-link.php?forgot=1"><?=h(t('password_forgot_link'))?></a> · <?php endif;?><a href="login.php"><?=h(t('password_back_to_login'))?></a></p>
 <?php else:?>
-<p><?=h(t('password_link_for', ['login' => (string)$link['login']]))?></p>
-<form method="post"><?=csrf_field()?><input type="hidden" name="token" value="<?=h($token)?>"><input type="text" name="username" value="<?=h((string)$link['login'])?>" autocomplete="username" hidden><label><?=h(t('new_password'))?><input type="password" name="new" autocomplete="new-password" required autofocus></label><label><?=h(t('repeat_password'))?><input type="password" name="repeat" autocomplete="new-password" required></label><small class="field-help"><?=h(t('password_rules_hint'))?></small><button class="primary"><?=h(t('password_set_button'))?></button></form>
+<p><?=h(t('password_link_for', ['login' => to_str($link['login'])]))?></p>
+<form method="post"><?=csrf_field()?><input type="hidden" name="token" value="<?=h($token)?>"><input type="text" name="username" value="<?=h(to_str($link['login']))?>" autocomplete="username" hidden><label><?=h(t('new_password'))?><input type="password" name="new" autocomplete="new-password" required autofocus></label><label><?=h(t('repeat_password'))?><input type="password" name="repeat" autocomplete="new-password" required></label><small class="field-help"><?=h(t('password_rules_hint'))?></small><button class="primary"><?=h(t('password_set_button'))?></button></form>
 <?php endif;?>
 </div></main></body></html>

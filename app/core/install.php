@@ -71,37 +71,37 @@ function install_preflight_ok(array $checks): bool
 function install_validate(array $in): array
 {
     $e = [];
-    if (!preg_match('/^[A-Za-z0-9._-]{1,253}$/', (string)($in['db_host'] ?? ''))) {
+    if (!preg_match('/^[A-Za-z0-9._-]{1,253}$/', to_str($in['db_host'] ?? ''))) {
         $e[] = 'install_err_db_host';
     }
     $port = filter_var($in['db_port'] ?? 3306, FILTER_VALIDATE_INT);
     if ($port === false || $port < 1 || $port > 65535) {
         $e[] = 'install_err_db_port';
     }
-    if (!preg_match('/^[A-Za-z0-9_]{1,64}$/', (string)($in['db_name'] ?? ''))) {
+    if (!preg_match('/^[A-Za-z0-9_]{1,64}$/', to_str($in['db_name'] ?? ''))) {
         $e[] = 'install_err_db_name';
     }
-    if (!preg_match('/^[A-Za-z0-9_.-]{1,80}$/', (string)($in['db_user'] ?? ''))) {
+    if (!preg_match('/^[A-Za-z0-9_.-]{1,80}$/', to_str($in['db_user'] ?? ''))) {
         $e[] = 'install_err_db_user';
     }
-    $url = (string)($in['base_url'] ?? '');
+    $url = to_str($in['base_url'] ?? '');
     if (!preg_match('#^https://[a-z0-9.-]+(:\d{2,5})?(/[A-Za-z0-9._~/-]*)?$#i', $url)) {
         $e[] = 'install_err_base_url';
     }
-    if (!in_array((string)($in['timezone'] ?? ''), timezone_identifiers_list(), true)) {
+    if (!in_array(to_str($in['timezone'] ?? ''), timezone_identifiers_list(), true)) {
         $e[] = 'install_err_timezone';
     }
-    if (!in_array((string)($in['lang'] ?? ''), ['en', 'pt', 'nl'], true)) {
+    if (!in_array(to_str($in['lang'] ?? ''), ['en', 'pt', 'nl'], true)) {
         $e[] = 'install_err_lang';
     }
-    if (!preg_match('/^[a-z0-9._-]{2,64}$/', (string)($in['admin_login'] ?? ''))) {
+    if (!preg_match('/^[a-z0-9._-]{2,64}$/', to_str($in['admin_login'] ?? ''))) {
         $e[] = 'install_err_admin_login';
     }
-    $name = trim((string)($in['admin_name'] ?? ''));
+    $name = trim(to_str($in['admin_name'] ?? ''));
     if ($name === '' || mb_strlen($name) > 120) {
         $e[] = 'install_err_admin_name';
     }
-    $mail = trim((string)($in['admin_email'] ?? ''));
+    $mail = trim(to_str($in['admin_email'] ?? ''));
     if ($mail !== '' && filter_var($mail, FILTER_VALIDATE_EMAIL) === false) {
         $e[] = 'install_err_admin_email';
     }
@@ -123,7 +123,7 @@ function install_validate(array $in): array
             $e[] = 'install_err_company';
         }
     }
-    if (isset($in['place_city']) && trim((string)$in['place_city']) !== '' && !isset($in['sender_name'])) {
+    if (isset($in['place_city']) && trim(to_str($in['place_city'])) !== '' && !isset($in['sender_name'])) {
         $e[] = 'install_err_company';
     }
     return array_values(array_unique($e));
@@ -225,16 +225,16 @@ function install_config_php(array $in, string $dbPass, string $appSecret): strin
     $config = [
         'csp_enforce' => true,
         'db' => [
-            'host' => (string)$in['db_host'],
-            'port' => (int)($in['db_port'] ?? 3306),
-            'name' => (string)$in['db_name'],
-            'user' => (string)$in['db_user'],
+            'host' => to_str($in['db_host']),
+            'port' => to_int($in['db_port'] ?? 3306),
+            'name' => to_str($in['db_name']),
+            'user' => to_str($in['db_user']),
             'pass' => $dbPass,
             'charset' => 'utf8mb4',
         ],
         'app' => [
-            'timezone' => (string)$in['timezone'],
-            'base_url' => rtrim((string)$in['base_url'], '/'),
+            'timezone' => to_str($in['timezone']),
+            'base_url' => rtrim(to_str($in['base_url']), '/'),
             'installed' => true,
             'app_secret' => $appSecret,
         ],
@@ -279,7 +279,7 @@ function install_sql_statements(string $sql, string $sqlMode = ''): array
 /** @return list<string> */
 function install_existing_tables(PDO $pdo): array
 {
-    return array_values(array_map('strval', pdo_query($pdo, 'SHOW TABLES')->fetchAll(PDO::FETCH_COLUMN)));
+    return array_values(to_str_list(pdo_query($pdo, 'SHOW TABLES')->fetchAll(PDO::FETCH_COLUMN)));
 }
 
 /**
@@ -323,8 +323,8 @@ function install_prepare_storage(string $root): array
 function install_run(string $root, array $in, callable $log, bool $demo = false): array
 {
     // dates written by the installer use the timezone chosen for this installation
-    if (in_array((string)($in['timezone'] ?? ''), timezone_identifiers_list(), true)) {
-        date_default_timezone_set((string)$in['timezone']);
+    if (in_array(to_str($in['timezone'] ?? ''), timezone_identifiers_list(), true)) {
+        date_default_timezone_set(to_str($in['timezone']));
     }
     $pdo = db();
     if (install_existing_tables($pdo) !== []) {
@@ -372,21 +372,21 @@ function install_run(string $root, array $in, callable $log, bool $demo = false)
     unset($GLOBALS['_settings_cache']); // migrations inserted default settings: read them fresh
     // an installation code given by the installer panel is stored first, so a licence issued for it beforehand fits
     if (isset($in['install_id'])) {
-        save_setting('install_id', (string)$in['install_id']);
+        save_setting('install_id', to_str($in['install_id']));
     }
     // company details from an answers file; with sender and place of issue known, the first-access wizard is not needed
     $companyDone = false;
     foreach (array_keys(FN_INSTALL_COMPANY_FIELDS) as $k) {
         if (isset($in[$k])) {
-            save_setting($k, $k === 'sender_country' && function_exists('country_print_name') ? country_print_name((string)$in[$k]) : trim((string)$in[$k]));
+            save_setting($k, $k === 'sender_country' && function_exists('country_print_name') ? country_print_name(to_str($in[$k])) : trim(to_str($in[$k])));
         }
     }
     if (isset($in['sh_prefix'])) {
-        save_setting('sh_prefix', (string)$in['sh_prefix']);
+        save_setting('sh_prefix', to_str($in['sh_prefix']));
     }
     // 2.7.2: a new installation prints the full SH number (no prefix pre-printed on the form); existing ones keep "NL"
     save_setting('cmr_sh_preprinted_prefix', '');
-    if (trim((string)($in['sender_name'] ?? '')) !== '' && trim((string)($in['place_city'] ?? '')) !== '') {
+    if (trim(to_str($in['sender_name'] ?? '')) !== '' && trim(to_str($in['place_city'] ?? '')) !== '') {
         $companyDone = true;
     }
     save_setting('setup_wizard_pending', $companyDone ? '0' : '1');
@@ -404,10 +404,10 @@ function install_run(string $root, array $in, callable $log, bool $demo = false)
     $password = $chosen ? (string)$in['admin_password'] : install_temporary_password();
     $mustChange = $chosen ? (($in['admin_must_change'] ?? true) === false ? 0 : 1) : 1;
     $ins = $pdo->prepare('INSERT INTO users(login,display_name,password_hash,role,active,must_change_pw,language) VALUES(?,?,?,"admin",1,?,?)');
-    $ins->execute([(string)$in['admin_login'], trim((string)$in['admin_name']), fn_password_hash($password), $mustChange, (string)$in['lang']]);
+    $ins->execute([to_str($in['admin_login']), trim(to_str($in['admin_name'])), fn_password_hash($password), $mustChange, to_str($in['lang'])]);
     $adminId = (int)$pdo->lastInsertId();
     // the owner account cannot be changed by other admins (same protection as bin/fncontrol-protect-user.php)
-    save_setting('protected_user_logins', (string)json_encode([(string)$in['admin_login']]));
+    save_setting('protected_user_logins', to_str(json_encode([to_str($in['admin_login'])])));
 
     $log('install_step_2fa_key');
     totp_encryption_key();
@@ -417,7 +417,7 @@ function install_run(string $root, array $in, callable $log, bool $demo = false)
         $log('install_step_demo');
         install_demo_data($adminId);
     }
-    add_history(null, 'Installed', null, ['version' => install_app_version(), 'admin' => (string)$in['admin_login'], 'demo' => $demo], null, 'fnControl installed by bin/fncontrol-install.php', 'system');
+    add_history(null, 'Installed', null, ['version' => install_app_version(), 'admin' => to_str($in['admin_login']), 'demo' => $demo], null, 'fnControl installed by bin/fncontrol-install.php', 'system');
 
     // a chosen password is never handed back (nothing prints it); only a generated one is shown once
     return ['admin_password' => $chosen ? '' : $password, 'admin_id' => $adminId, 'migrations' => $applied, 'demo' => $demo, 'must_change' => $mustChange === 1];
@@ -479,13 +479,13 @@ function install_verify(string $root, int $adminId, bool $expectMustChange = tru
     $pdo = db();
     $out = [];
     $files = array_map('basename', migration_files());
-    $done = array_map('strval', pdo_query($pdo, 'SELECT version FROM schema_migrations')->fetchAll(PDO::FETCH_COLUMN));
+    $done = to_str_list(pdo_query($pdo, 'SELECT version FROM schema_migrations')->fetchAll(PDO::FETCH_COLUMN));
     $missing = array_values(array_diff($files, $done));
     $out[] = ['key' => 'verify_migrations', 'ok' => $missing === [], 'detail' => count($done) . '/' . count($files)];
     $st = $pdo->prepare('SELECT role,must_change_pw FROM users WHERE id=?');
     $st->execute([$adminId]);
     $a = $st->fetch(PDO::FETCH_ASSOC);
-    $out[] = ['key' => $expectMustChange ? 'verify_admin' : 'verify_admin_ready', 'ok' => is_array($a) && $a['role'] === 'admin' && (int)$a['must_change_pw'] === ($expectMustChange ? 1 : 0), 'detail' => ''];
+    $out[] = ['key' => $expectMustChange ? 'verify_admin' : 'verify_admin_ready', 'ok' => is_array($a) && $a['role'] === 'admin' && to_int($a['must_change_pw']) === ($expectMustChange ? 1 : 0), 'detail' => ''];
     $out[] = ['key' => 'verify_cmr', 'ok' => (int)pdo_query($pdo, 'SELECT COUNT(*) FROM cmr_fields')->fetchColumn() > 0, 'detail' => ''];
     $out[] = ['key' => 'verify_roles', 'ok' => (int)pdo_query($pdo, "SELECT COUNT(*) FROM roles WHERE `key` IN ('admin','operator','viewer')")->fetchColumn() === 3, 'detail' => ''];
     $key = $root . '/storage/secrets/totp.key';

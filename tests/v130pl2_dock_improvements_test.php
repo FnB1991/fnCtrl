@@ -31,7 +31,7 @@ if ($node !== '' && $nextRef !== null) {
     check('nextReference() present', false);
 }
 check('new reference row is prefilled from the previous one', src_has($form, 'refInput.value=prev?nextReference(prev.value):\'\';'));
-check('no number beside the reference; labels "Reference" then "Reference 02"', !str_contains($new, 'class="ref-number"') && src_has($new, "t('reference_n',['n'=>str_pad((string)\$i,2,'0',STR_PAD_LEFT)])") && src_has($form, "String(n).padStart(2,'0')"));
+check('no number beside the reference; labels "Reference" then "Reference 02"', !str_contains($new, 'class="ref-number"') && src_has($new, 't(\'reference_n\',[\'n\'=>str_pad(to_str($i),2,\'0\',STR_PAD_LEFT)])') && src_has($form, "String(n).padStart(2,'0')"));
 // 2. shipments date
 check('"Loaded at" wraps on its own line', src_has($read('app/views/shipments.php'), 'class="muted date-cell loaded-cell"') && src_has($read('public/assets/app.css'), '.shipments-table td.shipment-date .date-cell.loaded-cell{white-space:normal}'));
 // 3. one button + print page

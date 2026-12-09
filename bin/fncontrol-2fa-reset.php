@@ -31,7 +31,7 @@ db()->beginTransaction();
 try {
     db()->prepare('UPDATE users SET totp_secret_enc=NULL,totp_enabled_at=NULL,totp_last_step=NULL WHERE id=?')->execute([$user['id']]);
     if (function_exists('totp_clear_failures')) {
-        totp_clear_failures((int)$user['id']);
+        totp_clear_failures(to_int($user['id']));
     } // 2.3.0 (F-07)
     try {
         if ((int)pdo_query(db(), 'SELECT COUNT(*) FROM users WHERE totp_secret_enc IS NOT NULL')->fetchColumn() === 0) {
@@ -40,7 +40,7 @@ try {
     } catch (Throwable $e) {
     } // v1.4.0-pl6
     db()->prepare('DELETE FROM trusted_devices WHERE user_id=?')->execute([$user['id']]);
-    add_history(null, '2FA reset via CLI', null, (string)$user['id'], null, '2FA reset via CLI for '.$user['login'], 'cli');
+    add_history(null, '2FA reset via CLI', null, to_str($user['id']), null, '2FA reset via CLI for '.to_str($user['login']), 'cli');
     db()->commit();
 } catch (Throwable $e) {
     if (db()->inTransaction()) {
@@ -48,4 +48,4 @@ try {
     }fwrite(STDERR, "2FA reset failed: ".$e->getMessage()."\n");
     exit(4);
 }
-echo "2FA reset for {$user['login']}\n";
+echo "2FA reset for " . to_str($user['login']) . "\n";

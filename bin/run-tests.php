@@ -31,6 +31,7 @@ function fn_run(string $cmd, ?string &$out = null): int
 $lintFiles = [];
 foreach (['app', 'public', 'bin', 'tests', 'lang'] as $dir) {
     $it = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($root . '/' . $dir, FilesystemIterator::SKIP_DOTS));
+    /** @var SplFileInfo $f */
     foreach ($it as $f) {
         if ($f->isFile() && str_ends_with($f->getFilename(), '.php')) {
             $lintFiles[] = $f->getPathname();

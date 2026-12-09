@@ -22,12 +22,12 @@ function user_is_admin_actor(array $me): bool
  */
 function user_target_guard(array $me, array $target): void
 {
-    assert_protected_user_target_access((string)($me['login'] ?? ''), (string)($target['login'] ?? ''));
+    assert_protected_user_target_access(to_str($me['login'] ?? ''), to_str($target['login'] ?? ''));
     if ($target['role'] === 'admin' && !user_is_admin_actor($me)) {
         throw new RuntimeException(t('admin_user_admin_only'));
     }
     // a non-admin user manager may not touch another user who holds any admin.* permission
-    if (!user_is_admin_actor($me) && (int)($target['id'] ?? 0) !== (int)($me['id'] ?? 0) && user_holds_admin_permission($target)) {
+    if (!user_is_admin_actor($me) && to_int($target['id'] ?? 0) !== to_int($me['id'] ?? 0) && user_holds_admin_permission($target)) {
         throw new RuntimeException(t('admin_user_admin_perm_only'));
     }
 }

@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 // 2.8.0: POST handling for Settings > Email (SMTP server, sender, which features send e-mail, test message).
 csrf_check();
-$action = (string)($_POST['action'] ?? 'save');
+$action = to_str($_POST['action'] ?? 'save');
 if ($action === 'test') {
-    $to = trim((string)($_POST['test_to'] ?? ''));
+    $to = trim(to_str($_POST['test_to'] ?? ''));
     try {
         if (!mail_valid_address($to)) {
             throw new RuntimeException(t('mail_err_address', ['address' => $to]));

@@ -13,7 +13,7 @@ declare(strict_types=1);
 // render app/views/update-database.php in the same scope.
 csrf_check();
 try {
-    $action = (string)($_POST['action'] ?? '');
+    $action = to_str($_POST['action'] ?? '');
     if ($action === 'backup') {
         $backup = migration_backup();
         flash('ok', t('database_backup_created', ['file' => $backup]));

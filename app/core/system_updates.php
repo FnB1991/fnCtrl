@@ -1,6 +1,7 @@
 <?php
 
 declare(strict_types=1);
+require_once __DIR__ . '/typed.php';
 // FnInternalError (also in errors.php); declared here so the updater runs on its own, without other core files
 if (!class_exists('FnInternalError', false)) {
     class FnInternalError extends RuntimeException
@@ -73,7 +74,7 @@ function update_signing_public_keys(): array
     $fixed = product_update_public_keys();
     $list = $fixed !== [] ? array_values($fixed) : [];
     if ($list === []) {
-        $b64 = trim((string)($GLOBALS['CONFIG']['updates']['public_key'] ?? ''));
+        $b64 = trim(to_str(config_value('updates', 'public_key') ?? ''));
         if ($b64 !== '') {
             $list = [$b64];
         }
@@ -154,7 +155,7 @@ function update_manifest(string $zipPath): array
                 $m['migrations'] = [];
             }
         }
-        if (!is_array($m) || ($m['app'] ?? '') !== 'fnControl' || !preg_match('/^\d+\.\d+\.\d+(?:-[A-Za-z0-9.-]+)?$/', (string)($m['version'] ?? '')) || !preg_match('/^\d+\.\d+\.\d+(?:-[A-Za-z0-9.-]+)?$/', (string)($m['requires'] ?? '')) || !is_array($m['files'] ?? null) || !is_array($m['delete']) || !is_array($m['migrations'])) {
+        if (!is_array($m) || ($m['app'] ?? '') !== 'fnControl' || !preg_match('/^\d+\.\d+\.\d+(?:-[A-Za-z0-9.-]+)?$/', to_str($m['version'] ?? '')) || !preg_match('/^\d+\.\d+\.\d+(?:-[A-Za-z0-9.-]+)?$/', to_str($m['requires'] ?? '')) || !is_array($m['files'] ?? null) || !is_array($m['delete']) || !is_array($m['migrations'])) {
             throw new RuntimeException(t('err_manifest_structure'));
         }
         // 2.0 (A-03): only format 2 packages are accepted. They declare the SHA-256 that every replaced or deleted file must have.
@@ -188,16 +189,16 @@ function update_manifest(string $zipPath): array
             }
         }
         foreach ($m['files'] as $f) {
-            if (!is_array($f) || !update_safe_path((string)($f['path'] ?? '')) || !preg_match('/^[a-f0-9]{64}$/', (string)($f['sha256'] ?? ''))) {
+            if (!is_array($f) || !update_safe_path(to_str($f['path'] ?? '')) || !preg_match('/^[a-f0-9]{64}$/', to_str($f['sha256'] ?? ''))) {
                 throw new RuntimeException(t('err_manifest_file'));
-            }$path = $f['path'];
+            }$path = to_str($f['path']);
             if (isset($listed[$path])) {
                 throw new RuntimeException(t('err_manifest_duplicate', ['path' => $path]));
             }$listed[$path] = $f['sha256'];
             $data = $z->getFromName($path);
             if ($data === false) {
                 throw new RuntimeException(t('err_manifest_missing_file', ['path' => $path]));
-            }if (!hash_equals($f['sha256'], hash('sha256', $data))) {
+            }if (!hash_equals(to_str($f['sha256']), hash('sha256', $data))) {
                 throw new RuntimeException(t('err_manifest_hash', ['path' => $path]));
             }
         }
@@ -208,7 +209,7 @@ function update_manifest(string $zipPath): array
         }
         foreach ($m['migrations'] as $migration) {
             if (!is_string($migration) || !preg_match('/^\d{3}_[A-Za-z0-9_-]+\.sql$/', $migration) || !isset($listed['sql/migrations/'.$migration])) {
-                throw new RuntimeException(t('err_manifest_migration', ['migration' => (string)$migration]));
+                throw new RuntimeException(t('err_manifest_migration', ['migration' => to_str($migration)]));
             }
         }
         foreach ($all as $name) {
@@ -255,22 +256,22 @@ function update_validate(string $zipPath): array
     $current = trim((string)file_get_contents(update_root().'/VERSION'));
     if (($m['requires'] ?? '') !== $current) {
         throw new RuntimeException(t('err_version_requires', ['requires' => $m['requires'],'current' => $current]));
-    }if (version_compare($m['version'], $current, '<=') && $m['version'] !== $current.'-test') {
+    }if (version_compare(to_str($m['version']), $current, '<=') && $m['version'] !== $current.'-test') {
         throw new RuntimeException(t('err_version_higher'));
     }
     update_check_base($m, update_root());
     $needed = 0;
-    foreach ($m['files'] as $f) {
-        $dest = update_root().'/'.$f['path'];
-        $needed += strlen((string)file_get_contents_from_zip($zipPath, $f['path']));
+    foreach (to_arr($m['files']) as $f) {
+        $dest = update_root().'/'.to_str(to_arr($f)['path']);
+        $needed += strlen((string)file_get_contents_from_zip($zipPath, to_str(to_arr($f)['path'])));
         $dir = dirname($dest);
         while (!is_dir($dir) && $dir !== update_root()) {
             $dir = dirname($dir);
         }if (!is_writable($dir)) {
-            throw new RuntimeException(t('err_dest_write', ['path' => dirname($f['path'])]));
+            throw new RuntimeException(t('err_dest_write', ['path' => dirname(to_str(to_arr($f)['path']))]));
         }
-    }foreach ($m['delete'] as $f) {
-        $dest = update_root().'/'.$f;
+    }foreach (to_arr($m['delete']) as $f) {
+        $dest = update_root().'/'.to_str($f);
         if (is_file($dest)) {
             $needed += filesize($dest);
         }
@@ -339,6 +340,7 @@ function update_integrity_baseline(string $version): array
     $lines = [];
     foreach (['app', 'public', 'lang', 'bin'] as $dir) {
         $it = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($root . '/' . $dir, FilesystemIterator::SKIP_DOTS));
+        /** @var SplFileInfo $f */
         foreach ($it as $f) {
             if (!$f->isFile() || $f->isLink()) {
                 continue;
@@ -380,8 +382,9 @@ function update_make_plan(string $zipPath): array
     $m = update_validate($zipPath);
     $create = [];
     $replace = [];
-    foreach ($m['files'] as $f) {
-        $p = update_root().'/'.$f['path'];
+    foreach (to_arr($m['files']) as $f) {
+        $f = to_arr($f);
+        $p = update_root().'/'.to_str($f['path']);
         if (is_file($p)) {
             $replace[] = $f['path'];
         } else {
@@ -450,7 +453,7 @@ function update_apply_context(array $m): UpdateApplyContext
 {
     $root = update_root();
     $from = trim((string)file_get_contents($root . '/VERSION'));
-    $to = $m['version'];
+    $to = to_str($m['version']);
     $stamp = date('Ymd-His') . '-' . bin2hex(random_bytes(4));
     return new UpdateApplyContext(
         $root,
@@ -524,12 +527,13 @@ function update_backup_copy_verified(string $src, string $dst, string $rel, stri
  */
 function update_backup_files(UpdateApplyContext $ctx, array $m): void
 {
-    $packagePaths = array_column($m['files'], 'path');
-    foreach ($m['files'] as $f) {
-        $ctx->deployed[$f['path']] = $f['sha256'];
+    $packagePaths = array_column(to_arr($m['files']), 'path');
+    foreach (to_arr($m['files']) as $f) {
+        $f = to_arr($f);
+        $ctx->deployed[to_str($f['path'])] = to_str($f['sha256']);
     }
-    $ctx->deleted = array_values($m['delete']);
-    foreach (array_unique(array_merge($packagePaths, $m['delete'])) as $rel) {
+    $ctx->deleted = array_values(to_str_list($m['delete']));
+    foreach (array_unique(array_merge($packagePaths, to_arr($m['delete']))) as $rel) {
         $src = $ctx->root . '/' . $rel;
         if (is_file($src)) {
             $sha = hash_file('sha256', $src);
@@ -563,13 +567,14 @@ function update_stage_files(UpdateApplyContext $ctx, string $zipPath, array $m):
         throw new RuntimeException(t('err_zip_reopen'));
     }
     try {
-        foreach ($m['files'] as $f) {
+        foreach (to_arr($m['files']) as $f) {
+            $f = to_arr($f);
             $rel = $f['path'];
-            $data = $z->getFromName($rel);
-            if ($data === false || !hash_equals($f['sha256'], hash('sha256', $data))) {
+            $data = $z->getFromName(to_str($rel));
+            if ($data === false || !hash_equals(to_str($f['sha256']), hash('sha256', $data))) {
                 throw new RuntimeException(t('err_hash_changed', ['path' => $rel]));
             }
-            $tmp = $ctx->stage . '/' . $rel;
+            $tmp = $ctx->stage . '/' . to_str($rel);
             $dir = dirname($tmp);
             if (!is_dir($dir) && !mkdir($dir, 0750, true) && !is_dir($dir)) {
                 throw new RuntimeException(t('err_backup_stage'));
@@ -589,18 +594,18 @@ function update_stage_files(UpdateApplyContext $ctx, string $zipPath, array $m):
  */
 function update_swap_files(UpdateApplyContext $ctx, array $m): void
 {
-    foreach ($m['files'] as $f) {
-        $rel = $f['path'];
+    foreach (to_arr($m['files']) as $f) {
+        $rel = to_arr($f)['path'];
         if ($rel === 'VERSION') {
             continue;
         }
-        $dest = $ctx->root . '/' . $rel;
+        $dest = $ctx->root . '/' . to_str($rel);
         $dir = dirname($dest);
         if (!is_dir($dir) && !mkdir($dir, 0755, true) && !is_dir($dir)) {
             throw new RuntimeException(t('err_dest_create', ['path' => $dir]));
         }
         $tmp = $dest . '.fnupdate.tmp';
-        if (!copy($ctx->stage . '/' . $rel, $tmp)) {
+        if (!copy($ctx->stage . '/' . to_str($rel), $tmp)) {
             throw new RuntimeException(t('err_dest_stage', ['path' => $rel]));
         }
         if (!rename($tmp, $dest)) {
@@ -612,8 +617,8 @@ function update_swap_files(UpdateApplyContext $ctx, array $m): void
 /** @param array<mixed> $m */
 function update_delete_files(UpdateApplyContext $ctx, array $m): void
 {
-    foreach ($m['delete'] as $rel) {
-        $p = $ctx->root . '/' . $rel;
+    foreach (to_arr($m['delete']) as $rel) {
+        $p = $ctx->root . '/' . to_str($rel);
         if (is_file($p) && !unlink($p)) {
             throw new RuntimeException(t('err_dest_delete', ['path' => $rel]));
         }
@@ -676,10 +681,11 @@ function update_run_migrations(UpdateApplyContext $ctx): array
  */
 function update_verify_deployed(UpdateApplyContext $ctx, array $m): void
 {
-    foreach ($m['files'] as $f) {
-        $p = $ctx->root . '/' . $f['path'];
+    foreach (to_arr($m['files']) as $f) {
+        $f = to_arr($f);
+        $p = $ctx->root . '/' . to_str($f['path']);
         $actual = is_file($p) ? hash_file('sha256', $p) : false;
-        if ($actual === false || !hash_equals($f['sha256'], $actual)) {
+        if ($actual === false || !hash_equals(to_str($f['sha256']), $actual)) {
             throw new RuntimeException(t('err_post_integrity', ['path' => $f['path']]));
         }
     }
@@ -779,8 +785,8 @@ function update_inventory_from_context(UpdateApplyContext $ctx): array
  */
 function update_inventory_untouched(array $inv): array
 {
-    $all = array_unique(array_merge(array_keys($inv['deployed']), $inv['deleted']));
-    return array_values(array_diff($all, array_keys($inv['existing']), array_keys($inv['created'])));
+    $all = array_unique(array_merge(to_str_list(array_keys(to_arr($inv['deployed']))), to_str_list($inv['deleted'])));
+    return array_values(array_diff($all, to_str_list(array_keys(to_arr($inv['existing']))), to_str_list(array_keys(to_arr($inv['created'])))));
 }
 
 /**
@@ -797,10 +803,10 @@ function update_rollback_plan(string $root, string $backupDir, array $inv): arra
 {
     $actions = [];
     $problems = [];
-    $newVersionSha = hash('sha256', $inv['to'] . "\n");
-    foreach ($inv['existing'] as $rel => $sha) {
+    $newVersionSha = hash('sha256', to_str($inv['to']) . "\n");
+    foreach (to_arr($inv['existing']) as $rel => $sha) {
         $cur = update_path_state($root . '/' . $rel);
-        $newShas = array_filter([$inv['deployed'][$rel] ?? null, $rel === 'VERSION' ? $newVersionSha : null]);
+        $newShas = array_filter([to_arr($inv['deployed'])[$rel] ?? null, $rel === 'VERSION' ? $newVersionSha : null]);
         if ($cur === $sha) {
             $actions[] = ['op' => 'intact', 'path' => $rel, 'expected_sha' => $sha, 'before_sha' => $cur];
             continue;
@@ -816,7 +822,7 @@ function update_rollback_plan(string $root, string $backupDir, array $inv): arra
         }
         $actions[] = ['op' => 'restore', 'path' => $rel, 'expected_sha' => $sha, 'before_sha' => $cur];
     }
-    foreach ($inv['created'] as $rel => $sha) {
+    foreach (to_arr($inv['created']) as $rel => $sha) {
         $cur = update_path_state($root . '/' . $rel);
         if ($cur === null) {
             $actions[] = ['op' => 'absent', 'path' => $rel, 'expected_sha' => $sha, 'before_sha' => null];
@@ -826,11 +832,11 @@ function update_rollback_plan(string $root, string $backupDir, array $inv): arra
             $problems[] = ['op' => 'remove', 'path' => $rel, 'expected_sha' => $sha, 'before_sha' => $cur, 'error' => 'unexpected_content'];
         }
     }
-    if (!isset($inv['existing']['VERSION'])) {
+    if (!isset(to_arr($inv['existing'])['VERSION'])) {
         $cur = is_file($root . '/VERSION') ? (string)@file_get_contents($root . '/VERSION') : null;
         if ($cur === $inv['version_before']) {
             $actions[] = ['op' => 'intact', 'path' => 'VERSION', 'expected' => $inv['version_before']];
-        } elseif ($cur === $inv['to'] . "\n") {
+        } elseif ($cur === to_str($inv['to']) . "\n") {
             $actions[] = ['op' => 'version', 'path' => 'VERSION', 'expected' => $inv['version_before'], 'before' => $cur];
         } else {
             $problems[] = ['op' => 'version', 'path' => 'VERSION', 'expected' => $inv['version_before'], 'before' => $cur, 'error' => 'unexpected_content'];
@@ -870,13 +876,14 @@ function update_rollback_restore_one(string $dest, string $saved, string $sha): 
  * inventory path again.
  * @return array{operations:list<array<string,mixed>>, final:list<array<string,mixed>>, ok:bool}
  * @param array<mixed> $inv
- * @param array<mixed> $plan
+ * @param array{actions:list<array<string,mixed>>, problems:list<array<string,mixed>>} $plan
  */
 function update_rollback_execute(string $root, string $backupDir, array $inv, array $plan): array
 {
     $operations = [];
     foreach ($plan['actions'] as $a) {
-        $dest = $root . '/' . $a['path'];
+        $a = $a;
+        $dest = $root . '/' . to_str($a['path']);
         // Revalidate immediately before any write or delete: the path must still be exactly what the plan observed.
         if (in_array($a['op'], ['restore', 'remove'], true) && update_path_state($dest) !== $a['before_sha']) {
             $a['ok'] = false;
@@ -892,7 +899,7 @@ function update_rollback_execute(string $root, string $backupDir, array $inv, ar
             continue;
         }
         if ($a['op'] === 'restore') {
-            $a += update_rollback_restore_one($dest, $backupDir . '/' . $a['path'], (string)$a['expected_sha']);
+            $a += update_rollback_restore_one($dest, $backupDir . '/' . to_str($a['path']), to_str($a['expected_sha']));
         } elseif ($a['op'] === 'remove') {
             $removed = @unlink($dest);
             clearstatcache(true, $dest);
@@ -901,7 +908,7 @@ function update_rollback_execute(string $root, string $backupDir, array $inv, ar
                 $a['error'] = 'unlink_failed';
             }
         } elseif ($a['op'] === 'version') {
-            $a['ok'] = update_write_atomic($root . '/VERSION', $inv['version_before']);
+            $a['ok'] = update_write_atomic($root . '/VERSION', to_str($inv['version_before']));
             if (!$a['ok']) {
                 $a['error'] = 'version_write_failed';
             }
@@ -911,11 +918,11 @@ function update_rollback_execute(string $root, string $backupDir, array $inv, ar
         $operations[] = $a;
     }
     $final = [];
-    foreach ($inv['existing'] as $rel => $sha) {
+    foreach (to_arr($inv['existing']) as $rel => $sha) {
         $after = update_path_state($root . '/' . $rel);
         $final[] = ['path' => $rel, 'expected_sha' => $sha, 'after_sha' => $after, 'ok' => $after === $sha];
     }
-    foreach (array_keys($inv['created']) as $rel) {
+    foreach (array_keys(to_arr($inv['created'])) as $rel) {
         $after = update_path_state($root . '/' . $rel);
         $final[] = ['path' => $rel, 'expected' => 'absent', 'after_sha' => $after, 'ok' => $after === null];
     }
@@ -941,7 +948,7 @@ function update_rollback_report(array $report, string $backupDir): ?string
     // Names sort in creation order (microseconds), so the latest attempt is always the last file.
     $now = microtime(true);
     $name = 'rollback-report-' . date('Ymd-His', (int)$now) . '-' . sprintf('%06d', (int)(($now - floor($now)) * 1000000)) . '-' . bin2hex(random_bytes(3)) . '.json';
-    $fallbackName = 'rollback-report-' . preg_replace('/[^0-9A-Za-z.-]/', '_', (string)($report['update_id'] ?? '')) . '-' . substr($name, 16);
+    $fallbackName = 'rollback-report-' . preg_replace('/[^0-9A-Za-z.-]/', '_', to_str($report['update_id'] ?? '')) . '-' . substr($name, 16);
     foreach ([[$backupDir, $name], [update_storage('history'), $fallbackName]] as [$dir, $file]) {
         if ($dir !== '' && is_dir($dir) && update_write_atomic($dir . '/' . $file, $json)) {
             return $dir . '/' . $file;
@@ -955,7 +962,7 @@ function update_rollback_report(array $report, string $backupDir): ?string
  * operation and the final check passed AND the report was written.
  * @return array{verified:bool, report_path:?string, summary:string, problems:list<array<string,mixed>>}
  * @param array<mixed> $inv
- * @param array<mixed> $plan
+ * @param array{actions:list<array<string,mixed>>, problems:list<array<string,mixed>>}|null $plan
  */
 function update_rollback_run(string $kind, string $root, string $backupDir, string $stageDir, array $inv, ?Throwable $trigger, ?array $plan = null): array
 {
@@ -1016,7 +1023,7 @@ function update_rollback_conclude(array $run, string $from, string $to, string $
 {
     if ($run['verified']) {
         // The "rolled back" entry decides what the next Revert may do, so it must be persisted BEFORE maintenance ends.
-        if (!update_history_add('rolled back', $from, $to, $detail . '; ' . $run['summary'], $updateId)) {
+        if (!update_history_add('rolled back', $from, $to, $detail . '; ' . to_str($run['summary']), $updateId)) {
             update_rollback_keep_maintenance($flag, $updateId);
             throw new UpdateRollbackHistoryFailure(t('err_rollback_history_write'));
         }
@@ -1027,7 +1034,7 @@ function update_rollback_conclude(array $run, string $from, string $to, string $
         return true;
     }
     $kept = update_rollback_keep_maintenance($flag, $updateId);
-    update_history_add('rollback_incomplete', $from, $to, $detail . '; ' . $run['summary'] . ($kept ? '; maintenance mode stays on' : '; WARNING: maintenance.flag could not be written'), $updateId);
+    update_history_add('rollback_incomplete', $from, $to, $detail . '; ' . to_str($run['summary']) . ($kept ? '; maintenance mode stays on' : '; WARNING: maintenance.flag could not be written'), $updateId);
     return false;
 }
 
@@ -1098,19 +1105,19 @@ function update_check_base(array $m, string $root): void
     }
     foreach ($base as $path => $sha) {
         $file = $root . '/' . $path;
-        if (!is_file($file) || !hash_equals((string)$sha, (string)hash_file('sha256', $file))) {
+        if (!is_file($file) || !hash_equals(to_str($sha), to_str(hash_file('sha256', $file)))) {
             throw new RuntimeException(t('err_base_mismatch', ['path' => (string)$path]));
         }
     }
-    foreach ($m['files'] as $f) {
-        $path = (string)$f['path'];
+    foreach (to_arr($m['files']) as $f) {
+        $path = to_str(to_arr($f)['path']);
         if (!array_key_exists($path, $base) && file_exists($root . '/' . $path)) {
             throw new RuntimeException(t('err_base_missing', ['path' => $path]));
         }
     }
-    foreach ($m['delete'] as $p) {
-        if (!array_key_exists((string)$p, $base)) {
-            throw new RuntimeException(t('err_base_missing', ['path' => (string)$p]));
+    foreach (to_arr($m['delete']) as $p) {
+        if (!array_key_exists(to_str($p), $base)) {
+            throw new RuntimeException(t('err_base_missing', ['path' => to_str($p)]));
         }
     }
 }
@@ -1167,7 +1174,7 @@ function update_read_inventory(string $backupDir, string $updateId, string $to):
         }
     }
     foreach (['existing', 'created', 'deployed'] as $key) {
-        foreach ($inv[$key] as $rel => $sha) {
+        foreach (to_arr($inv[$key]) as $rel => $sha) {
             if (!is_string($rel) || !update_safe_path($rel) || !is_string($sha) || !preg_match('/^[0-9a-f]{64}$/', $sha)) {
                 return null;
             }
@@ -1253,18 +1260,18 @@ function update_revert_latest_files(): string
 /** Body of update_revert_latest_files(); the caller holds the update lock. */
 function update_revert_latest_locked(): string
 {
-    $hist = json_decode((string)@file_get_contents(update_history_file()), true) ?: [];
+    $hist = to_arr(json_decode((string)@file_get_contents(update_history_file()), true) ?: []);
     $failedIds = [];
     foreach ($hist as $h) {
-        if (($h['status'] ?? '') === 'failed' && (string)($h['update_id'] ?? '') !== '') {
-            $failedIds[(string)$h['update_id']] = true;
+        if ((to_arr($h)['status'] ?? '') === 'failed' && to_str(to_arr($h)['update_id'] ?? '') !== '') {
+            $failedIds[to_str(to_arr($h)['update_id'])] = true;
         }
     }
     $target = null;
     $recoveredIds = [];
     foreach ($hist as $h) { // newest first
-        $status = (string)($h['status'] ?? '');
-        $id = (string)($h['update_id'] ?? '');
+        $status = to_str(to_arr($h)['status'] ?? '');
+        $id = to_str(to_arr($h)['update_id'] ?? '');
         if ($status === 'rolled back') {
             if ($id !== '' && isset($failedIds[$id])) {
                 $recoveredIds[$id] = true; // a failed attempt that was recovered: the update before it is still current
@@ -1281,17 +1288,17 @@ function update_revert_latest_locked(): string
     if ($target === null) {
         throw new RuntimeException(t('err_no_update_revert'));
     }
-    if ($target['status'] === 'migration_failed') {
+    if (to_arr($target)['status'] === 'migration_failed') {
         throw new RuntimeException(t('err_revert_migration_failed'));
     }
-    $id = (string)($target['update_id'] ?? '');
-    $to = (string)($target['to'] ?? '');
+    $id = to_str(to_arr($target)['update_id'] ?? '');
+    $to = to_str(to_arr($target)['to'] ?? '');
     if (!preg_match('/^\d{8}-\d{6}-[0-9a-f]{8}$/', $id) || !preg_match('/^[0-9A-Za-z.+-]+$/', $to)) {
         throw new RuntimeException(t('err_revert_legacy_backup'));
     }
     $backup = update_storage('backup/' . $to . '-' . $id);
     $inv = is_dir($backup) ? update_read_inventory($backup, $id, $to) : null;
-    if ($inv === null || $inv['from'] !== (string)($target['from'] ?? '')) {
+    if ($inv === null || $inv['from'] !== to_str(to_arr($target)['from'] ?? '')) {
         throw new RuntimeException(t('err_revert_legacy_backup'));
     }
     $root = update_root();
@@ -1374,7 +1381,7 @@ function update_backup_has_incomplete_rollback(string $dir): bool
             }
         }
         foreach ($hist as $h) { // newest first
-            if ((string)($h['update_id'] ?? '') !== $updateId || !in_array($h['status'] ?? '', ['failed', 'rolled back', 'rollback_incomplete'], true)) {
+            if (to_str($h['update_id'] ?? '') !== $updateId || !in_array($h['status'] ?? '', ['failed', 'rolled back', 'rollback_incomplete'], true)) {
                 continue;
             }
             return $h['status'] !== 'rolled back'; // a failure or incomplete rollback without a later verified one
@@ -1388,6 +1395,7 @@ function update_cleanup_old_backups(): int
     foreach (glob(update_storage('backup/*'), GLOB_ONLYDIR) ?: [] as $d) {
         if (filemtime($d) < time() - 90 * 86400 && !update_backup_has_incomplete_rollback($d)) {
             $it = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($d, FilesystemIterator::SKIP_DOTS), RecursiveIteratorIterator::CHILD_FIRST);
+            /** @var SplFileInfo $f */
             foreach ($it as $f) {
                 $f->isDir() ? @rmdir($f->getPathname()) : @unlink($f->getPathname());
             }@rmdir($d);

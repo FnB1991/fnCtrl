@@ -1,6 +1,7 @@
 <?php
 
 declare(strict_types=1);
+require_once __DIR__ . '/typed.php';
 
 /*
  * ARC-02 / ARC-04: the JSON and file endpoints of public/index.php (no view of their own), one function each.
@@ -86,14 +87,14 @@ function endpoint_print_event(): void
     require_post();
     csrf_check();
     require_perm('shipments.print');
-    $sh = (string)($_POST['sh'] ?? '');
-    $kind = (string)($_POST['kind'] ?? '');
+    $sh = to_str($_POST['sh'] ?? '');
+    $kind = to_str($_POST['kind'] ?? '');
     if (!get_shipment($sh) || !in_array($kind, ['cmr', 'labels'], true) || ($kind === 'labels' && !license_feature('labels'))) {
         http_response_code(400);
         exit(h(t('err_invalid_print_event')));
     }
     add_print_history_once($sh, $kind === 'cmr' ? 'CMR PDF prepared' : 'Labels generated');
-    if ((string)($_POST['ajax'] ?? '') === '1') {
+    if (to_str($_POST['ajax'] ?? '') === '1') {
         header('Content-Type: application/json; charset=utf-8');
         echo json_encode(['ok' => true]);
         exit;
@@ -117,8 +118,8 @@ function endpoint_session_status(): void
 {
     require_login();
     [$idle, $absolute] = session_limits();
-    $last = (int)($_SESSION['last_activity'] ?? time());
-    $login = (int)($_SESSION['login_at'] ?? time());
+    $last = to_int($_SESSION['last_activity'] ?? time());
+    $login = to_int($_SESSION['login_at'] ?? time());
     $remaining = max(0, min($last + $idle, $login + $absolute) - time());
     header('Content-Type: application/json; charset=utf-8');
     echo json_encode(['ok' => true, 'remaining_seconds' => $remaining, 'last_activity' => $last]);
@@ -135,7 +136,7 @@ function endpoint_country_iso(): void
         require_perm('customers.view');
     }
     header('Content-Type: application/json; charset=utf-8');
-    $iso = country_iso(mb_substr((string)($_GET['country'] ?? ''), 0, 100));
+    $iso = country_iso(mb_substr(to_str($_GET['country'] ?? ''), 0, 100));
     echo json_encode(['iso' => $iso, 'name' => $iso !== '' ? country_name_from_iso($iso) : ''], JSON_UNESCAPED_UNICODE);
     exit;
 }
@@ -143,15 +144,15 @@ function endpoint_country_iso(): void
 function endpoint_loading_data(): void
 {
     require_perm('loading.view');
-    $loadingQ = mb_substr(trim((string)($_GET['q'] ?? '')), 0, 100);
+    $loadingQ = mb_substr(trim(to_str($_GET['q'] ?? '')), 0, 100);
     $rows = loading_pending_rows($loadingQ);
     $loadingTotal = loading_pending_count($loadingQ);
     foreach ($rows as &$row) {
-        $row['qty_text'] = qty_label((int)$row['ctn']);
+        $row['qty_text'] = qty_label(to_int($row['ctn']));
         unset($row['ctn'], $row['planned_pickup_date'], $row['planned_driver_name'], $row['planned_trailer_plate']);
-        $row['planned_truck_plate'] = (string)($row['planned_truck_plate'] ?? '');
-        $row['pallet_total'] = (int)$row['pallet_total'];
-        $row['pallet_scanned'] = (int)$row['pallet_scanned'];
+        $row['planned_truck_plate'] = to_str($row['planned_truck_plate'] ?? '');
+        $row['pallet_total'] = to_int($row['pallet_total']);
+        $row['pallet_scanned'] = to_int($row['pallet_scanned']);
     }
     unset($row);
     fn_json_exit(['ok' => true, 'rows' => $rows, 'total' => $loadingTotal, 'limit' => FN_OUTBOUND_LIMIT]);
@@ -163,14 +164,14 @@ function endpoint_csrf_token(): void
     require_login();
     header('Content-Type: application/json; charset=utf-8');
     header('Cache-Control: no-store');
-    echo json_encode(['ok' => true, 'token' => csrf_token(), 'login' => (string)(current_user()['login'] ?? '')]);
+    echo json_encode(['ok' => true, 'token' => csrf_token(), 'login' => to_str(current_user()['login'] ?? '')]);
     exit;
 }
 
 /** @return list<string> the SH list of a scan request ('sh' = one SH, or a comma-separated list from a combined scan session) */
 function loading_request_sh_list(): array
 {
-    return array_values(array_filter(array_map('trim', explode(',', trim((string)($_POST['sh'] ?? '')))), static fn ($v) => $v !== ''));
+    return array_values(array_filter(array_map('trim', explode(',', trim(to_str($_POST['sh'] ?? '')))), static fn ($v) => $v !== ''));
 }
 
 function endpoint_loading_scan_api(): void
@@ -181,14 +182,14 @@ function endpoint_loading_scan_api(): void
     csrf_check();
     // typing a code by hand skips the label's signed token, so it needs its own permission;
     // without loading.manual_entry the entry is treated as a camera scan, which requires the token.
-    $scanSource = (string)($_POST['source'] ?? 'camera');
+    $scanSource = to_str($_POST['source'] ?? 'camera');
     if ($scanSource === 'manual' && !can('loading.manual_entry')) {
         $scanSource = 'camera';
     }
     header('Content-Type: application/json; charset=utf-8');
     header('Cache-Control: no-store');
     // A queued scan belongs to the user who made it: never record it under a different signed-in user (409, kept queued).
-    if ((string)($_POST['expected_user'] ?? '') !== (string)($scanUser['login'] ?? '')) {
+    if (to_str($_POST['expected_user'] ?? '') !== to_str($scanUser['login'] ?? '')) {
         http_response_code(409);
         echo json_encode(['ok' => false, 'user_mismatch' => true, 'error' => t('scan_other_user')]);
         exit;
@@ -196,8 +197,8 @@ function endpoint_loading_scan_api(): void
     $scanShList = loading_request_sh_list();
     try {
         $scanResult = count($scanShList) > 1
-            ? pallet_scan_record_group(db(), $scanShList, (string)($_POST['code'] ?? ''), $scanSource, (string)($_POST['client_event_id'] ?? ''), (string)($scanUser['login'] ?? ''))
-            : pallet_scan_record(db(), trim((string)($_POST['sh'] ?? '')), (string)($_POST['code'] ?? ''), $scanSource, (string)($_POST['client_event_id'] ?? ''), (string)($scanUser['login'] ?? ''));
+            ? pallet_scan_record_group(db(), $scanShList, to_str($_POST['code'] ?? ''), $scanSource, to_str($_POST['client_event_id'] ?? ''), to_str($scanUser['login'] ?? ''))
+            : pallet_scan_record(db(), trim(to_str($_POST['sh'] ?? '')), to_str($_POST['code'] ?? ''), $scanSource, to_str($_POST['client_event_id'] ?? ''), to_str($scanUser['login'] ?? ''));
         echo json_encode($scanResult, JSON_UNESCAPED_UNICODE);
     }
     // 422 only for a bad request (the client drops it); any other failure (deadlock, DB down…) is 503 so the
@@ -225,7 +226,7 @@ function endpoint_loading_scan_reset(): void
     header('Cache-Control: no-store');
     $resetShList = loading_request_sh_list();
     try {
-        $n = count($resetShList) > 1 ? pallet_scan_reset_group(db(), $resetShList, (string)($resetUser['login'] ?? '')) : pallet_scan_reset(db(), trim((string)($_POST['sh'] ?? '')), (string)($resetUser['login'] ?? ''));
+        $n = count($resetShList) > 1 ? pallet_scan_reset_group(db(), $resetShList, to_str($resetUser['login'] ?? '')) : pallet_scan_reset(db(), trim(to_str($_POST['sh'] ?? '')), to_str($resetUser['login'] ?? ''));
         echo json_encode(['ok' => true, 'reset' => $n]);
     } catch (ScanRequestException $e) {
         http_response_code(422);
@@ -246,9 +247,9 @@ function endpoint_loading_scan_reset(): void
  */
 function loading_request_data(array $post): array
 {
-    $choice = trim((string)($post['carrier_choice'] ?? ''));
+    $choice = trim(to_str($post['carrier_choice'] ?? ''));
     if ($choice === '__other__') {
-        $carrier = trim((string)($post['other_carrier'] ?? ''));
+        $carrier = trim(to_str($post['other_carrier'] ?? ''));
     } else {
         $q = db()->prepare('SELECT name FROM carriers WHERE active=1 AND name=? LIMIT 1');
         $q->execute([$choice]);
@@ -262,10 +263,10 @@ function loading_request_data(array $post): array
     }
     return [
         'loaded_carrier' => $carrier,
-        'truck_plate' => trim((string)($post['truck_plate'] ?? '')),
-        'load_notes' => trim((string)($post['load_notes'] ?? '')),
-        'loaded_at_local' => trim((string)($post['loaded_at_local'] ?? '')),
-        'responsible' => (string)($post['responsible'] ?? ''),
+        'truck_plate' => trim(to_str($post['truck_plate'] ?? '')),
+        'load_notes' => trim(to_str($post['load_notes'] ?? '')),
+        'loaded_at_local' => trim(to_str($post['loaded_at_local'] ?? '')),
+        'responsible' => to_str($post['responsible'] ?? ''),
     ];
 }
 
@@ -276,8 +277,8 @@ function endpoint_loading_save(): void
     csrf_check();
     try {
         $data = loading_request_data($_POST);
-        $data['confirm_incomplete'] = (string)($_POST['confirm_incomplete'] ?? '');
-        mark_loaded(trim((string)($_POST['sh'] ?? '')), $data);
+        $data['confirm_incomplete'] = to_str($_POST['confirm_incomplete'] ?? '');
+        mark_loaded(trim(to_str($_POST['sh'] ?? '')), $data);
         flash('ok', t('shipment_marked_loaded'));
         fn_json_exit(['ok' => true]);
     } catch (Throwable $e) {
@@ -295,7 +296,7 @@ function endpoint_loading_save_batch(): void
     try {
         $data = loading_request_data($_POST);
         $result = mark_loaded_batch((array)($_POST['sh'] ?? []), $data);
-        flash('ok', t('shipments_marked_loaded', ['n' => (string)count($result['loaded'])]));
+        flash('ok', t('shipments_marked_loaded', ['n' => (string)count(to_arr($result['loaded']))]));
         fn_json_exit(['ok' => true, 'loaded' => $result['loaded']]);
     } catch (BatchLoadException $e) {
         fn_json_exit(['ok' => false, 'error' => user_error_message($e, 'loading-save-batch'), 'loaded' => $e->loaded], 422);
@@ -332,8 +333,8 @@ function endpoint_customers_verify_batch(): void
         if (customer_nominatim_pause_remaining() > 0) {
             fn_json_exit(['ok' => true, 'processed' => 0, 'done' => true, 'paused' => true]);
         }
-        $after = max(0, (int)($_POST['after_id'] ?? 0));
-        $limit = max(1, min(5, (int)($_POST['limit'] ?? 5)));
+        $after = max(0, to_int($_POST['after_id'] ?? 0));
+        $limit = max(1, min(5, to_int($_POST['limit'] ?? 5)));
         $r = customer_bulk_verify_batch($limit, $after, false);
         $r['paused'] = customer_nominatim_pause_remaining() > 0;
         $r['ok'] = true;
@@ -350,15 +351,15 @@ function endpoint_customers_verify_batch(): void
 function endpoint_legacy_print_page(): void
 {
     // the old preview pages now go to the single print page (bookmarks keep working).
-    $p = (string)($_GET['p'] ?? '');
+    $p = to_str($_GET['p'] ?? '');
     require_perm('shipments.print');
-    redirect(app_url('print-docs', ['sh' => (string)($_GET['sh'] ?? ''), 'only' => $p === 'print-cmr' ? 'cmr' : ($p === 'print-labels' ? 'labels' : ''), 'first' => (string)($_GET['first'] ?? ''), 'auto' => '1']));
+    redirect(app_url('print-docs', ['sh' => to_str($_GET['sh'] ?? ''), 'only' => $p === 'print-cmr' ? 'cmr' : ($p === 'print-labels' ? 'labels' : ''), 'first' => to_str($_GET['first'] ?? ''), 'auto' => '1']));
 }
 
 function endpoint_pdf_cmr(): void
 {
     require_perm('shipments.print');
-    cmr_pdf((string)($_GET['sh'] ?? ''));
+    cmr_pdf(to_str($_GET['sh'] ?? ''));
 }
 
 function endpoint_pdf_labels(): void
@@ -368,7 +369,7 @@ function endpoint_pdf_labels(): void
         license_module_denied('labels');
     }
     require_perm('shipments.print');
-    labels_pdf((string)($_GET['sh'] ?? ''));
+    labels_pdf(to_str($_GET['sh'] ?? ''));
 }
 
 function endpoint_calibration(): void
@@ -398,7 +399,7 @@ function endpoint_download_backup(): void
         http_response_code(403);
         exit(h(t('permission_denied')));
     }
-    $f = basename((string)($_POST['file'] ?? ''));
+    $f = basename(to_str($_POST['file'] ?? ''));
     $path = dirname(__DIR__, 2) . '/storage/backups/' . $f;
     require_once __DIR__ . '/backup_crypto.php';
     if (!preg_match(FN_BACKUP_NAME_RE, $f) || !is_file($path)) {
@@ -406,8 +407,8 @@ function endpoint_download_backup(): void
         exit(h(t('err_not_found_plain')));
     }
     $pq = db()->prepare('SELECT password_hash FROM users WHERE id=?');
-    $pq->execute([(int)$dlUser['id']]);
-    if (!password_verify((string)($_POST['confirm_password'] ?? ''), (string)$pq->fetchColumn())) {
+    $pq->execute([to_int($dlUser['id'])]);
+    if (!password_verify(to_str($_POST['confirm_password'] ?? ''), to_str($pq->fetchColumn()))) {
         flash('error', t('totp_password_incorrect'));
         redirect(app_url('update-database', ['backup' => $f]));
     }
@@ -427,7 +428,7 @@ function endpoint_api_customers(): void
 {
     require_perm('customers.view');
     // SEC-04: the search text is limited to 100 characters and matched literally (a typed % or _ is not a wildcard)
-    $q = sql_like_contains(mb_substr(trim((string)($_GET['q'] ?? '')), 0, 100));
+    $q = sql_like_contains(mb_substr(trim(to_str($_GET['q'] ?? '')), 0, 100));
     $st = db()->prepare("SELECT id,company,street,postcode_city,country,country_iso FROM customers WHERE active=1 AND (company LIKE ? ESCAPE '!' OR postcode_city LIKE ? ESCAPE '!') ORDER BY company LIMIT 20");
     $st->execute([$q, $q]);
     header('Content-Type: application/json');
@@ -440,7 +441,7 @@ function endpoint_api_customer_check(): void
     // 2.5.0: New CMR customer check. Match = field-by-field comparison with the saved customers (database only, fast).
     // Verify = the online address/VAT check, asked in the background while the form is filled in; the session is
     // released first so a slow map or VAT service never holds up the operator's other requests.
-    $p = (string)($_GET['p'] ?? '');
+    $p = to_str($_GET['p'] ?? '');
     require_post();
     csrf_check();
     if (!can('shipments.create') && !can('shipments.correct') && !can('customers.edit')) {
@@ -450,7 +451,7 @@ function endpoint_api_customer_check(): void
     header('Cache-Control: no-store');
     $in = [];
     foreach (['company', 'street', 'postcode_city', 'country', 'vat_number'] as $f) {
-        $in[$f] = mb_substr(trim((string)($_POST[$f] ?? '')), 0, 190);
+        $in[$f] = mb_substr(trim(to_str($_POST[$f] ?? '')), 0, 190);
     }
     $in['country_iso'] = country_iso($in['country']);
     if ($p === 'api-customer-match') {
@@ -467,6 +468,6 @@ function endpoint_api_customer_check(): void
         exit;
     }
     $r = customer_verify_with_cache($in);
-    echo json_encode(['ok' => true, 'enabled' => true, 'available' => !empty($r['available']), 'verified' => !empty($r['verified_at']), 'differences' => $r['differences'] ?? [], 'suggestion' => array_intersect_key((array)($r['suggestion'] ?? []), array_flip(['company', 'street', 'postcode_city', 'country'])), 'message' => (string)($r['message'] ?? '')], JSON_UNESCAPED_UNICODE);
+    echo json_encode(['ok' => true, 'enabled' => true, 'available' => !empty($r['available']), 'verified' => !empty($r['verified_at']), 'differences' => $r['differences'] ?? [], 'suggestion' => array_intersect_key((array)($r['suggestion'] ?? []), array_flip(['company', 'street', 'postcode_city', 'country'])), 'message' => to_str($r['message'] ?? '')], JSON_UNESCAPED_UNICODE);
     exit;
 }

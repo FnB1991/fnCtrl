@@ -19,11 +19,11 @@ function shipment_planned_transport_ready(): bool
  */
 function shipment_planned_transport(array $d): array
 {
-    $text = static fn (string $k): string => clean_spaces((string)($d[$k] ?? ''));
+    $text = static fn (string $k): string => clean_spaces(to_str($d[$k] ?? ''));
     $date = $text('planned_pickup_date');
     $driver = $text('planned_driver_name');
-    $truck = shipment_plate_normalize((string)($d['planned_truck_plate'] ?? ''));
-    $trailer = shipment_plate_normalize((string)($d['planned_trailer_plate'] ?? ''));
+    $truck = shipment_plate_normalize(to_str($d['planned_truck_plate'] ?? ''));
+    $trailer = shipment_plate_normalize(to_str($d['planned_trailer_plate'] ?? ''));
     return ['planned_pickup_date' => $date === '' ? null : $date,'planned_driver_name' => $driver === '' ? null : $driver,'planned_truck_plate' => $truck === '' ? null : $truck,'planned_trailer_plate' => $trailer === '' ? null : $trailer];
 }
 /** one vehicle plate as stored: trimmed, inner whitespace collapsed, upper-case (planned plates and the actual truck plate). */
@@ -45,7 +45,7 @@ function shipment_cmr_date_today(): string
  */
 /**
  * pending shipments matching an optional search, used by the Outbound page and its refresh.
- * @return array<mixed>
+ * @return array{0:string,1:list<string>}
  */
 function loading_pending_filter(string $q): array
 {
@@ -65,7 +65,7 @@ function loading_pending_count(string $q = ''): int
 }
 /** the Outbound list is capped (oldest CMR date first) so a large backlog no longer renders and refreshes every row. */
 const FN_OUTBOUND_LIMIT = 300;
-/** @return array<mixed> */
+/** @return list<array<string,mixed>> */
 function loading_pending_rows(string $q = '', int $limit = FN_OUTBOUND_LIMIT): array
 {
     [$where,$args] = loading_pending_filter($q);
@@ -73,12 +73,12 @@ function loading_pending_rows(string $q = '', int $limit = FN_OUTBOUND_LIMIT): a
     $planned = shipment_planned_transport_ready() ? 's.planned_pickup_date,s.planned_driver_name,s.planned_truck_plate,s.planned_trailer_plate,' : 'NULL planned_pickup_date,NULL planned_driver_name,NULL planned_truck_plate,NULL planned_trailer_plate,';
     $st = db()->prepare("SELECT s.sh,s.company,s.country_iso,s.pallets,s.ctn,s.planned_carrier,".$planned."GROUP_CONCAT(COALESCE(NULLIF(r.crn_display,''), r.ref_value) ORDER BY r.position SEPARATOR ', ') crns,(SELECT COUNT(*) FROM pallets p WHERE p.sh=s.sh AND p.status='active') pallet_total,(SELECT COUNT(*) FROM pallets p WHERE p.sh=s.sh AND p.status='active' AND p.scanned_at IS NOT NULL) pallet_scanned FROM shipments s LEFT JOIN shipment_refs r ON r.sh=s.sh WHERE s.cmr_status='Printed' AND s.loading_status='Pending'".$where." GROUP BY s.sh ORDER BY s.cmr_date,s.sh LIMIT ".$limit);
     $st->execute($args);
-    $rows = $st->fetchAll(PDO::FETCH_ASSOC);
+    $rows = fetch_rows($st);
     foreach ($rows as &$row) {
-        $pickup = (string)($row['planned_pickup_date'] ?? '');
+        $pickup = to_str($row['planned_pickup_date'] ?? '');
         $row['planned_pickup_text'] = $pickup !== '' ? date_text('d-m-Y', $pickup) : '';
-        $vehicle = implode(' / ', array_filter([(string)($row['planned_truck_plate'] ?? ''),(string)($row['planned_trailer_plate'] ?? '')], static fn ($v) => $v !== ''));
-        $row['planned_transport_lines'] = array_values(array_filter([(string)($row['planned_driver_name'] ?? ''),$vehicle], static fn ($v) => $v !== ''));
+        $vehicle = implode(' / ', array_filter([to_str($row['planned_truck_plate'] ?? ''),to_str($row['planned_trailer_plate'] ?? '')], static fn ($v) => $v !== ''));
+        $row['planned_transport_lines'] = array_values(array_filter([to_str($row['planned_driver_name'] ?? ''),$vehicle], static fn ($v) => $v !== ''));
     }
     unset($row);
     return $rows;

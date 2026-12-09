@@ -87,7 +87,7 @@ check('F-03: with readable keys nothing is refused', !admin_2fa_fail_closed_refu
 
 // ---- Part 2: static wiring -----------------------------------------------------------------------------
 $auth = $read('app/core/auth.php');
-check('bug 1: must_change_pw exempts session-status, keepalive and csrf-token', src_has($auth, "!in_array((string)(\$_GET['p']??''),['password','keepalive','session-status','csrf-token'],true)) { flash('warn',t('temporary_password_change'))"));
+check('bug 1: must_change_pw exempts session-status, keepalive and csrf-token', src_has($auth, '!in_array(to_str($_GET[\'p\']??\'\'),[\'password\',\'keepalive\',\'session-status\',\'csrf-token\'],true)) { flash(\'warn\',t(\'temporary_password_change\'))'));
 $history = $read('app/views/history.php');
 check('bug 2 (2.3.0): the History view no longer defines its own value formatter', !str_contains($history, 'function history_mask_value('));
 check('bug 2: history_value_text() formats cmr_date / planned_pickup_date as dd-mm-yyyy', (bool)preg_match("/function history_value_text\(string \\\$key.*?'cmr_date', 'planned_pickup_date'.*?date\('d-m-Y'/s", $read('app/core/history_text.php')));
@@ -109,7 +109,7 @@ check('bug 4: the replacement classes exist in app.css', src_has($light, '.repor
 $reports = $read('app/views/reports.php');
 check('bug 5: both Analytics tables use the compact table without the 900px minimum', src_count($reports, 'class="grid report-compact-table"') === 3 /* 2.3.0: + lead time */ && src_has($light, '.grid.report-compact-table{min-width:0'));
 check('bug 6: new "Customer reused" entries are stored in English', src_has($read('app/core/shipments.php'), "'Existing customer reused (#'.\$customerId.')'") && !str_contains($read('app/core/shipments.php'), 'cliente existente'));
-check('bug 7: mark_loaded() stores the normalised plate', src_has($read('app/core/shipments.php'), "\$truckPlate=shipment_plate_normalize((string)(\$d['truck_plate']??''));"));
+check('bug 7: mark_loaded() stores the normalised plate', src_has($read('app/core/shipments.php'), '$truckPlate=shipment_plate_normalize(to_str($d[\'truck_plate\']??\'\'));'));
 check('D1: the empty batch bar takes no space and the bar floats out of the flow', src_has($light, '.loading-batch-bar.is-empty{display:none}') && src_has($light, '.loading-batch-bar{position:fixed;') && !str_contains($light, '.loading-batch-bar.is-empty{visibility:hidden}'));
 check('D2: from 1280px the Outbound table sizes columns to content; SH/quantity/pickup on one line, CRNs unbreakable', src_has($light, "@media(min-width:1280px){\n #loading-table{table-layout:auto}") && src_has($light, '@media(min-width:900px) and (max-width:1279px){') && src_has($light, '#loading-table .loading-crn{white-space:nowrap}') && src_has($light, '#loading-table .loading-carrier-name{white-space:normal;'));
 check('D2: server and auto-refresh rows render one span per CRN', src_has($read('app/views/loading.php'), '<span class="loading-crn">') && src_has($read('public/assets/app.js'), "s.className='loading-crn'"));
@@ -119,10 +119,10 @@ $users = $read('app/views/users.php');
 check('F-01: add and role change go through user_role_assign_guard()', src_count($users, 'user_role_assign_guard($me,') === 2);
 check('F-01: user_target_guard() refuses other users holding admin.* to a non-admin', src_has($users, "user_holds_admin_permission(\$target))throw new RuntimeException(t('admin_user_admin_perm_only'))"));
 $password = $read('app/views/password.php');
-check('F-02: own password change rotates the session and revokes the others', src_has($password, 'session_rotate_after_password_change((int)$u[\'id\'])') && (bool)preg_match("/function session_rotate_after_password_change.*?DELETE FROM user_sessions WHERE user_id=\?.*?session_regenerate_id\(true\).*?user_session_register\(/s", $auth));
+check('F-02: own password change rotates the session and revokes the others', src_has($password, 'session_rotate_after_password_change(to_int($u[\'id\']))') && (bool)preg_match("/function session_rotate_after_password_change.*?DELETE FROM user_sessions WHERE user_id=\?.*?session_regenerate_id\(true\).*?user_session_register\(/s", $auth));
 check('F-03: attempt_login() refuses an admin when 2FA keys are unavailable, before the success is recorded', (bool)preg_match('/'.src_code_regex('admin_2fa_fail_closed_refusal()){').'.*?'.src_code_regex('return t(\'admin_2fa_unavailable_login\');}').'\s*'.src_code_regex('login_attempt_record($ip,$login,true);').'/s', $auth));
 $settings = $read('app/views/settings.php');
-check('F-03: the 2FA policy change needs the Admin role and password, checked before anything is saved', (bool)preg_match('/'.src_code_regex('csrf_check();try{').'.*?'.src_code_regex('$new2fa=($u[\'role\']??\'\')===\'admin\'').'.*?'.src_code_regex('password_verify((string)($_POST[\'admin_2fa_confirm_password\']').'.*?'.src_code_regex('if(isset($_POST[\'remove_system_logo\']))').'/s', $settings));
+check('F-03: the 2FA policy change needs the Admin role and password, checked before anything is saved', (bool)preg_match('/'.src_code_regex('csrf_check();try{').'.*?'.src_code_regex('$new2fa=($u[\'role\']??\'\')===\'admin\'').'.*?'.src_code_regex('password_verify(to_str($_POST[\'admin_2fa_confirm_password\']').'.*?'.src_code_regex('if(isset($_POST[\'remove_system_logo\']))').'/s', $settings));
 $views = '';
 foreach (['detail', 'reports', 'settings', 'customers-review', 'password', 'references', 'setup', 'users', 'new', 'customers', 'carriers', 'page-setup', 'shipments'] as $v) {
     $views .= $read("app/views/$v.php");

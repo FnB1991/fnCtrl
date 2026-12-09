@@ -136,7 +136,7 @@ check('form: the four optional planned inputs are present and not required', (bo
 
 $docs = (string)src_file($root . '/app/core/documents.php');
 check('print: the CMR print layer does not use any planned transport field (print unchanged)', !preg_match('/planned_(pickup_date|driver_name|truck_plate|trailer_plate)/', $docs));
-check('print: boxes 4 and 21 still print the stored cmr_date', src_has($docs, "'t_date'=>date('d-m-Y',strtotime(\$s['cmr_date']))") && src_has($docs, "'e_date'=>date('d-m-Y',strtotime(\$s['cmr_date']))"));
+check('print: boxes 4 and 21 still print the stored cmr_date', src_has($docs, "'t_date'=>date_text('d-m-Y',to_str(\$s['cmr_date']))") && src_has($docs, "'e_date'=>date_text('d-m-Y',to_str(\$s['cmr_date']))"));
 
 $loading = (string)src_file($root . '/app/views/loading.php');
 $idx = (string)src_file($root . '/public/index.php');

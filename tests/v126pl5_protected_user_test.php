@@ -25,7 +25,7 @@ $checks['CLI implements --list, add login and --remove login'] = src_has($cli, "
 $checks['CLI changes are written to History with source cli'] = src_has($cli, "'Protected user removed'") && src_has($cli, "'Protected user added'") && src_has($cli, "'cli'");
 $checks['edit, permissions, temporary password and delete POST paths all use server guard'] = src_count($users, 'user_target_guard($me,$target)') >= 4;
 $checks['temporary password query includes target login for server guard'] = src_has($users, 'SELECT id,login,role FROM users WHERE id=? AND deleted_at IS NULL');
-$checks['protected account profile rename preserves protection'] = src_has($users, 'replace_protected_user_login((string)$target[\'login\'],$login)');
+$checks['protected account profile rename preserves protection'] = src_has($users, 'replace_protected_user_login(to_str($target[\'login\']),$login)');
 $checks['direct POST guard rejects every protected-target mutation action'] = true;
 $actions = ['edit_user','save_user_permissions','restore_user_permissions','temporary_password','delete_user'];
 foreach ($actions as $action) {

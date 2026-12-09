@@ -11,8 +11,8 @@ if (api_ready()) {
     $recent = pdo_query(db(), "SELECT i.*,t.name AS token_name FROM api_inbound i LEFT JOIN api_tokens t ON t.id=i.token_id WHERE i.status<>'awaiting_print' ORDER BY i.updated_at DESC, i.id DESC LIMIT 20")->fetchAll(PDO::FETCH_ASSOC);
 }
 $summary = static function (array $r): array {
-    $f = json_decode((string)$r['payload'], true) ?: [];
-    return [(string)($f['company'] ?? ''), trim((string)($f['postcode_city'] ?? '') . ', ' . country_display_name((string)($f['country'] ?? '')), ', '), (string)($f['pallets'] ?? ''), (string)($f['planned_pickup_date'] ?? '')];
+    $f = to_arr(json_decode((string)$r['payload'], true) ?: []);
+    return [to_str($f['company'] ?? ''), trim(to_str($f['postcode_city'] ?? '') . ', ' . country_display_name(to_str($f['country'] ?? '')), ', '), to_str($f['pallets'] ?? ''), to_str($f['planned_pickup_date'] ?? '')];
 };
 page_header(t('incoming_orders'));
 ?>

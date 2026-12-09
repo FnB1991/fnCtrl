@@ -199,13 +199,13 @@ function totp_issue_trusted_device(int $userId): void
     $now = time();
     $expires = $now + 30 * 86400;
     db()->prepare('INSERT INTO trusted_devices(user_id,token_hash,created_at,expires_at,last_used_at,ip_address,user_agent) VALUES(?,?,UTC_TIMESTAMP(),FROM_UNIXTIME(?),UTC_TIMESTAMP(),?,?)')
-        ->execute([$userId,hash('sha256', $token),$expires,client_ip() ?? '0.0.0.0',substr((string)($_SERVER['HTTP_USER_AGENT'] ?? ''), 0, 190)]);
+        ->execute([$userId,hash('sha256', $token),$expires,client_ip() ?? '0.0.0.0',substr(to_str($_SERVER['HTTP_USER_AGENT'] ?? ''), 0, 190)]);
     setcookie(totp_trusted_cookie_name(), $token, ['expires' => $expires,'path' => '/','secure' => true,'httponly' => true,'samesite' => 'Lax']);
     $_COOKIE[totp_trusted_cookie_name()] = $token;
 }
 function totp_trusted_device_valid(int $userId): bool
 {
-    $token = (string)($_COOKIE[totp_trusted_cookie_name()] ?? '');
+    $token = to_str($_COOKIE[totp_trusted_cookie_name()] ?? '');
     if (!preg_match('/^[A-Za-z0-9_-]{43}$/', $token)) {
         return false;
     }
@@ -223,10 +223,10 @@ function totp_complete_login(array $u, string $ip): void
     db()->prepare('UPDATE users SET failed_logins=0,locked_until=NULL,last_login_at=UTC_TIMESTAMP() WHERE id=?')->execute([$u['id']]);
     session_regenerate_id(true);
     unset($_SESSION['_csrf']);
-    /* SEC-02: a fresh CSRF token for the signed-in session */ $_SESSION['uid'] = (int)$u['id'];
-    $selectedLang = (string)($_SESSION['lang'] ?? $u['language']);
+    /* SEC-02: a fresh CSRF token for the signed-in session */ $_SESSION['uid'] = to_int($u['id']);
+    $selectedLang = to_str($_SESSION['lang'] ?? $u['language']);
     if (!in_array($selectedLang, ['en','pt','nl'], true)) {
-        $selectedLang = (string)$u['language'];
+        $selectedLang = to_str($u['language']);
     } $_SESSION['lang'] = $selectedLang;
     if ($selectedLang !== $u['language']) {
         db()->prepare('UPDATE users SET language=? WHERE id=?')->execute([$selectedLang,$u['id']]);
@@ -235,8 +235,8 @@ function totp_complete_login(array $u, string $ip): void
     $_SESSION['last_activity'] = time();
     $_SESSION['session_version'] = session_global_version();
     $_SESSION['session_registered'] = 1;
-    user_session_register((int)$u['id'], session_global_version());
-    history_insert_raw((string)$u['login'], 'Login', 'Successful login', $ip);
+    user_session_register(to_int($u['id']), session_global_version());
+    history_insert_raw(to_str($u['login']), 'Login', 'Successful login', $ip);
 }
 /*
  * a per-user limit on wrong two-step verification codes, stored in the database (migration 029),
@@ -290,7 +290,7 @@ function totp_clear_failures(int $userId): void
 function totp_verify_pending_login(string $code, bool $remember): bool
 {
     $pending = $_SESSION['pending_2fa'] ?? null;
-    if (!is_array($pending) || time() - (int)($pending['started_at'] ?? 0) > 300) {
+    if (!is_array($pending) || time() - to_int($pending['started_at'] ?? 0) > 300) {
         unset($_SESSION['pending_2fa']);
         return false;
     }
@@ -298,35 +298,35 @@ function totp_verify_pending_login(string $code, bool $remember): bool
     $pdo->beginTransaction();
     try {
         $st = $pdo->prepare('SELECT id,login,display_name,role,active,must_change_pw,language,totp_secret_enc,totp_last_step FROM users WHERE id=? AND active=1 AND deleted_at IS NULL AND (locked_until IS NULL OR locked_until<=UTC_TIMESTAMP()) FOR UPDATE');
-        $st->execute([(int)$pending['user_id']]);
+        $st->execute([to_int($pending['user_id'])]);
         $u = $st->fetch(PDO::FETCH_ASSOC);
         if (!$u || empty($u['totp_secret_enc'])) {
             $pdo->rollBack();
             return false;
         }
-        $secret = totp_decrypt_secret((string)$u['totp_secret_enc']);
-        $last = $u['totp_last_step'] === null ? null : (int)$u['totp_last_step'];
+        $secret = totp_decrypt_secret(to_str($u['totp_secret_enc']));
+        $last = $u['totp_last_step'] === null ? null : to_int($u['totp_last_step']);
         $step = totp_verify($secret, $code, null, $last);
         if ($step === null) {
             $pdo->rollBack();
-            $GLOBALS['totp_now_locked'] = totp_register_failure((int)$u['id'], (string)$u['login']);
+            $GLOBALS['totp_now_locked'] = totp_register_failure(to_int($u['id']), to_str($u['login']));
             return false;
         }
         $up = $pdo->prepare('UPDATE users SET totp_last_step=? WHERE id=? AND (totp_last_step IS NULL OR totp_last_step<?)');
-        $up->execute([$step,(int)$u['id'],$step]);
+        $up->execute([$step,to_int($u['id']),$step]);
         if ($up->rowCount() !== 1) {
             $pdo->rollBack();
             return false;
         }
         $pdo->commit();
-        totp_clear_failures((int)$u['id']);
+        totp_clear_failures(to_int($u['id']));
         if ($remember) {
-            totp_issue_trusted_device((int)$u['id']);
+            totp_issue_trusted_device(to_int($u['id']));
         }
         $ip = client_ip() ?? '0.0.0.0';
         unset($_SESSION['pending_2fa']);
         if (function_exists('login_failures_clear')) {
-            login_failures_clear($ip, (string)($pending['login'] ?? $u['login']));
+            login_failures_clear($ip, to_str($pending['login'] ?? $u['login']));
         }
         totp_complete_login($u, $ip);
         return true;
@@ -354,7 +354,7 @@ function totp_qr_png_data_uri(string $payload): string
         $my = intdiv($y, $scale) - $quiet;
         for ($x = 0;$x < $pixels;$x++) {
             $mx = intdiv($x, $scale) - $quiet;
-            $dark = ($mx >= 0 && $my >= 0 && $my < $width && $mx < $width && isset($matrix[$my][$mx]) && $matrix[$my][$mx] === '1');
+            $dark = ($mx >= 0 && $my >= 0 && $my < $width && $mx < $width && substr(to_str($matrix[$my] ?? ''), $mx, 1) === '1');
             $raw .= chr($dark ? 0 : 255);
         }
     }

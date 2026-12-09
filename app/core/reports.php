@@ -47,15 +47,15 @@ function report_carrier_expr(string $carrierField): string
 /**
  * Normalizes/validates a raw filter array (from $_GET or a decoded saved_filters row) into a safe,
  * fully-typed shape. Every function below only ever consumes the output of this function.
- * @param array<string,mixed> $raw
+ * @param array<mixed> $raw
  * @return array{date_field:string,from:string,to:string,customer_id:?int,carrier:?string,carrier_field:string,status:string,group_by:string}
  */
 function report_filters_normalize(array $raw): array
 {
-    $rawDateField = (string)($raw['date_field'] ?? '');
-    $rawGroupBy = (string)($raw['group_by'] ?? '');
-    $rawCarrierField = (string)($raw['carrier_field'] ?? '');
-    $rawStatus = (string)($raw['status'] ?? '');
+    $rawDateField = to_str($raw['date_field'] ?? '');
+    $rawGroupBy = to_str($raw['group_by'] ?? '');
+    $rawCarrierField = to_str($raw['carrier_field'] ?? '');
+    $rawStatus = to_str($raw['status'] ?? '');
     $dateField = in_array($rawDateField, FN_REPORT_DATE_FIELDS, true) ? $rawDateField : 'cmr';
     $groupBy = in_array($rawGroupBy, FN_REPORT_GROUP_BY, true) ? $rawGroupBy : '';
     $carrierField = in_array($rawCarrierField, FN_REPORT_CARRIER_FIELDS, true) ? $rawCarrierField : 'loaded';
@@ -63,13 +63,13 @@ function report_filters_normalize(array $raw): array
     $tz = app_timezone();
     $today = new DateTimeImmutable('today', $tz);
     $validDate = static fn ($v): bool => is_string($v) && preg_match('/^\d{4}-\d{2}-\d{2}$/', $v) === 1;
-    $from = $validDate($raw['from'] ?? null) ? (string)$raw['from'] : $today->modify('-29 days')->format('Y-m-d');
-    $to = $validDate($raw['to'] ?? null) ? (string)$raw['to'] : $today->format('Y-m-d');
+    $from = $validDate($raw['from'] ?? null) ? to_str($raw['from']) : $today->modify('-29 days')->format('Y-m-d');
+    $to = $validDate($raw['to'] ?? null) ? to_str($raw['to']) : $today->format('Y-m-d');
     if ($from > $to) {
         [$from, $to] = [$to, $from];
     }
-    $customerId = isset($raw['customer_id']) && ctype_digit((string)$raw['customer_id']) && (int)$raw['customer_id'] > 0 ? (int)$raw['customer_id'] : null;
-    $carrier = trim((string)($raw['carrier'] ?? ''));
+    $customerId = isset($raw['customer_id']) && ctype_digit(to_str($raw['customer_id'])) && to_int($raw['customer_id']) > 0 ? to_int($raw['customer_id']) : null;
+    $carrier = trim(to_str($raw['carrier'] ?? ''));
     if ($carrier === '' || mb_strlen($carrier) > 150) {
         $carrier = null;
     }
@@ -86,7 +86,7 @@ function report_filters_normalize(array $raw): array
  */
 function report_where(array $f, string $from, string $to): array
 {
-    $col = report_date_column($f['date_field']);
+    $col = report_date_column(to_str($f['date_field']));
     $tz = app_timezone();
     $utc = new DateTimeZone('UTC');
     $fromLocal = new DateTimeImmutable($from . ' 00:00:00', $tz);
@@ -105,7 +105,7 @@ function report_where(array $f, string $from, string $to): array
         $args[] = $f['customer_id'];
     }
     if ($f['carrier'] !== null) {
-        $carrierExpr = report_carrier_expr($f['carrier_field']);
+        $carrierExpr = report_carrier_expr(to_str($f['carrier_field']));
         $sql .= " AND $carrierExpr=?";
         $args[] = $f['carrier'];
     }
@@ -127,7 +127,7 @@ function report_where(array $f, string $from, string $to): array
  * the `pallets` table, which reflects scan-completion state, not the declared total. Requirement from the
  * approved plan, enforced here in the one place every indicator goes through.
  * @param array<mixed> $f
- * @return array<mixed>
+ * @return array{shipments:int, pallets:int, by_status:array<string,int>, groups:array<mixed>}
  */
 function report_period_summary(array $f, string $from, string $to): array
 {
@@ -158,7 +158,7 @@ function report_period_summary(array $f, string $from, string $to): array
             $g['label'] = (string)$g['company'];
         } unset($g);
     } elseif ($f['group_by'] === 'carrier') {
-        $carrierExpr = report_carrier_expr($f['carrier_field']);
+        $carrierExpr = report_carrier_expr(to_str($f['carrier_field']));
         $q = $pdo->prepare("SELECT $carrierExpr AS carrier_label, COUNT(*) n, COALESCE(SUM(pallets),0) pallets FROM shipments WHERE $where AND $carrierExpr IS NOT NULL GROUP BY carrier_label ORDER BY n DESC, pallets DESC, carrier_label LIMIT 200");
         $q->execute($args);
         $groups = $q->fetchAll(PDO::FETCH_ASSOC);
@@ -166,11 +166,11 @@ function report_period_summary(array $f, string $from, string $to): array
             $g['label'] = (string)$g['carrier_label'];
         } unset($g);
     }
-    $totalN = max(1, (int)$t['n']);
+    $totalN = max(1, to_int($t['n']));
     foreach ($groups as &$g) {
         $g['share_pct'] = round(100 * (int)$g['n'] / $totalN, 1);
     } unset($g);
-    return ['shipments' => (int)$t['n'], 'pallets' => (int)$t['pallets'], 'by_status' => $byStatus, 'groups' => $groups];
+    return ['shipments' => to_int($t['n']), 'pallets' => to_int($t['pallets']), 'by_status' => $byStatus, 'groups' => $groups];
 }
 
 /**
@@ -182,10 +182,10 @@ function report_period_summary(array $f, string $from, string $to): array
  */
 function report_lead_time(array $f): array
 {
-    [$where, $args] = report_where($f, $f['from'], $f['to']);
+    [$where, $args] = report_where($f, to_str($f['from']), to_str($f['to']));
     $q = db()->prepare("SELECT TIMESTAMPDIFF(MINUTE,printed_at,loaded_at) m FROM shipments WHERE $where AND cmr_status='Printed' AND loading_status='Loaded' AND printed_at IS NOT NULL AND loaded_at IS NOT NULL AND loaded_at>=printed_at");
     $q->execute($args);
-    $m = array_map('intval', $q->fetchAll(PDO::FETCH_COLUMN));
+    $m = to_int_list($q->fetchAll(PDO::FETCH_COLUMN));
     sort($m);
     $n = count($m);
     if ($n === 0) {
@@ -219,15 +219,15 @@ function report_duration_label(?int $minutes): string
  * A zero-valued previous period never causes a division: the percentage is null ("n/a / new") whenever
  * there is no prior baseline to compare against, and 0.0 when both periods are genuinely zero.
  * @param array<mixed> $f
- * @return array<mixed>
+ * @return array{period:array{from:mixed,to:mixed,days:int}, previous_period:array{from:string,to:string}, shipments:array{current:int,previous:int,diff:int,pct:float|null}, pallets:array{current:int,previous:int,diff:int,pct:float|null}, current:array{shipments:int, pallets:int, by_status:array<string,int>, groups:array<mixed>}, previous:array{shipments:int, pallets:int, by_status:array<string,int>, groups:array<mixed>}}
  */
 function report_compare(array $f): array
 {
     $tz = app_timezone();
-    $from = new DateTimeImmutable($f['from'], $tz);
-    $to = new DateTimeImmutable($f['to'], $tz);
+    $from = new DateTimeImmutable(to_str($f['from']), $tz);
+    $to = new DateTimeImmutable(to_str($f['to']), $tz);
     $days = (int)$from->diff($to)->days + 1;
-    $current = report_period_summary($f, $f['from'], $f['to']);
+    $current = report_period_summary($f, to_str($f['from']), to_str($f['to']));
     $prevTo = $from->modify('-1 day');
     $prevFrom = $prevTo->modify('-' . ($days - 1) . ' days');
     $previous = report_period_summary($f, $prevFrom->format('Y-m-d'), $prevTo->format('Y-m-d'));
@@ -323,20 +323,21 @@ function report_csv_export(array $f, array $compare): void
     $row = static function (array $cells) use ($out) {
         fputcsv($out, array_map('csv_safe_cell', $cells));
     };
-    $row([t('report_period'), $f['from'] . ' - ' . $f['to']]);
-    $row([t('report_previous_period'), $compare['previous_period']['from'] . ' - ' . $compare['previous_period']['to']]);
-    $row([t('report_total_shipments'), $compare['shipments']['current'], $compare['shipments']['previous']]);
-    $row([t('report_total_pallets'), $compare['pallets']['current'], $compare['pallets']['previous']]);
+    $row([t('report_period'), to_str($f['from']) . ' - ' . to_str($f['to'])]);
+    $row([t('report_previous_period'), to_str(to_arr($compare['previous_period'])['from']) . ' - ' . to_str(to_arr($compare['previous_period'])['to'])]);
+    $row([t('report_total_shipments'), to_arr($compare['shipments'])['current'], to_arr($compare['shipments'])['previous']]);
+    $row([t('report_total_pallets'), to_arr($compare['pallets'])['current'], to_arr($compare['pallets'])['previous']]);
     $row([]);
     $row([t('status'), t('dashboard_shipments')]);
-    foreach ($compare['current']['by_status'] as $status => $n) {
+    foreach (to_arr(to_arr($compare['current'])['by_status']) as $status => $n) {
         $row([t('status_' . strtolower($status)), $n]);
     }
     if ($f['group_by'] !== '') {
         $row([]);
         $row([$f['group_by'] === 'customer' ? t('th_customer') : t('loading_carrier'), t('dashboard_shipments'), t('th_pallets'), t('report_share')]);
-        foreach ($compare['current']['groups'] as $g) {
-            $row([$g['label'], $g['n'], $g['pallets'], $g['share_pct'] . '%']);
+        foreach (to_arr(to_arr($compare['current'])['groups']) as $g) {
+            $g = to_arr($g);
+            $row([$g['label'], $g['n'], $g['pallets'], to_str($g['share_pct']) . '%']);
         }
     }
     exit;

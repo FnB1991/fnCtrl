@@ -1,6 +1,7 @@
 <?php
 
 declare(strict_types=1);
+require_once __DIR__ . '/typed.php';
 /*
  * 2.7.0: updates offered by the author's fnAdmin.
  * - The online licence check (license_online.php) may carry a signed offer for exactly this version:
@@ -51,7 +52,7 @@ function update_online_entitlement(?array $info = null, ?string $lic = null): ?b
     $info ??= license_online_info();
     if ($lic === null) {
         $data = license_state()['data'] ?? null;
-        $lic = is_array($data) ? (string)($data['lic'] ?? '') : '';
+        $lic = is_array($data) ? to_str($data['lic'] ?? '') : '';
     }
     $v = $info['updates'] ?? null;
     return is_bool($v) && $lic !== '' && ($info['licence'] ?? '') === $lic ? $v : null;
@@ -146,7 +147,7 @@ function update_online_download(array $offer, ?string $url = null): string
         throw new RuntimeException(t('err_version_requires', ['requires' => $offer['requires'], 'current' => product_version()]));
     }
     $dest = update_storage('incoming/' . bin2hex(random_bytes(12)) . '.zip');
-    $req = (string)json_encode(['lic' => (string)$r['data']['lic'], 'install' => license_install_hash($code), 'signed_update_id' => $offer['signed_update_id']], JSON_UNESCAPED_SLASHES);
+    $req = to_str(json_encode(['lic' => to_str($r['data']['lic']), 'install' => license_install_hash($code), 'signed_update_id' => $offer['signed_update_id']], JSON_UNESCAPED_SLASHES));
     [$http, $err] = update_online_fetch($url ?? update_online_download_url(), $req, $dest);
     if ($http !== 200) {
         @unlink($dest);

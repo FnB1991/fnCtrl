@@ -117,7 +117,7 @@ $r = customer_verify_online(['company' => 'Example BV','street' => 'Road','postc
 $checks['verification can be disabled without calling services'] = empty($r['available']) && count($calls) === 0;
 $view = (string)src_file(dirname(__DIR__).'/app/views/customers.php');
 $ship = (string)src_file(dirname(__DIR__).'/app/core/shipments.php');
-$checks['customer save remains non-blocking when service is unavailable'] = src_has($view, "if(customer_online_verification_enabled()&&empty(\$verification['available']))") /* v1.4.0-pl6: setting + licence module */ && src_has($ship, "db_column_exists('customers','verified_at')");
+$checks['customer save remains non-blocking when service is unavailable'] = src_has($view, 'if(customer_online_verification_enabled()&&empty(to_arr($verification)[\'available\']))') /* v1.4.0-pl6: setting + licence module */ && src_has($ship, "db_column_exists('customers','verified_at')");
 $checks['recorded customer columns are guarded independently'] = src_has($view, "db_column_exists('customers','verified_at')") && src_has($view, "db_column_exists('customers','verified_source')");
 foreach ($checks as $label => $ok) {
     echo ($ok ? 'PASS' : 'FAIL').' '.$label.PHP_EOL;

@@ -9,9 +9,9 @@ $helpers = $read('app/core/shipments.php');
 $css = $read('public/assets/app.css');
 $shipments = $read('app/views/shipments.php');
 $needles = [
-    ["normalize_address_commas(clean_spaces((string)(\$_POST['company']??'')))",'customer form normalizes company names','customers'],
-    ["normalize_address_commas(clean_spaces((string)(\$x['company']??\$x['company_name']??\$x['company name']??(\$before['company']??''))))",'customer CSV import normalizes company names','customers'],
-    ["'company'=>normalize_address_commas(clean_spaces((string)\$d['company']))",'shipment snapshots use normalized company for new records','helpers'],
+    ['normalize_address_commas(clean_spaces(to_str($_POST[\'company\']??\'\')))','customer form normalizes company names','customers'],
+    ['normalize_address_commas(clean_spaces(to_str($x[\'company\']??$x[\'company_name\']??$x[\'company name\']??($before[\'company\']??\'\'))))','customer CSV import normalizes company names','customers'],
+    ['\'company\'=>normalize_address_commas(clean_spaces(to_str($d[\'company\'])))','shipment snapshots use normalized company for new records','helpers'],
     ['.customers-table.has-actions th:nth-child(8),.customers-table.has-actions td:nth-child(8){width:16%}','customer desktop widths include the 16% actions column (8 columns since 1.2.7; 2.6.0: Edit and more fit without spilling)','css'],
     ['.carriers-table th:nth-child(7),.carriers-table td:nth-child(7){width:16%}','carrier desktop widths include the specified 16% actions column','css'],
     ['@media(min-width:900px){','fixed table layouts are constrained to desktop media query','css'],

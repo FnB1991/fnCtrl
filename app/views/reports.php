@@ -11,9 +11,9 @@ require_once dirname(__DIR__) . '/pages/reports.php';
 // report_saved_filter_get()); its stored JSON is normalized exactly like any other input before use.
 $rawFilters = $_GET;
 if (isset($_GET['load_filter'])) {
-    $loaded = report_saved_filter_get((int)$u['id'], (int)$_GET['load_filter']);
+    $loaded = report_saved_filter_get(to_int($u['id']), to_int($_GET['load_filter']));
     if ($loaded) {
-        $decoded = json_decode((string)$loaded['filters'], true);
+        $decoded = json_decode(to_str($loaded['filters']), true);
         if (is_array($decoded)) {
             $rawFilters = $decoded;
         }
@@ -30,7 +30,7 @@ if (isset($_GET['export'])) {
 
 $customers = pdo_query(db(), "SELECT id,company FROM customers WHERE active=1 ORDER BY company LIMIT 500")->fetchAll(PDO::FETCH_ASSOC);
 $carriers = pdo_query(db(), "SELECT name FROM carriers WHERE active=1 ORDER BY name LIMIT 500")->fetchAll(PDO::FETCH_ASSOC);
-$savedFilters = report_saved_filters((int)$u['id']);
+$savedFilters = report_saved_filters(to_int($u['id']));
 // Phase 3: report_pct_label()/report_pct_class() live in app/core/reports.php so this view and the
 // Dashboard's period-comparison panel share one formatting rule instead of two copies.
 $pctLabel = static fn (?float $pct, int $current): string => report_pct_label($pct, $current);
@@ -82,9 +82,9 @@ page_header(t('admin_reports'));
 </div>
 
 <?php if ($savedFilters):?><p class="muted"><strong><?=h(t('report_saved_filters'))?>:</strong>
-<?php foreach ($savedFilters as $sf):?>
+<?php foreach ($savedFilters as $sf):$sf = to_arr($sf);?>
 <a class="btn btn-secondary btn-sm" href="<?=h(app_url('reports', ['load_filter' => $sf['id']]))?>"><?=h($sf['name'])?></a>
-<form method="post" action="<?=h(app_url('reports'))?>" class="report-saved-filter-delete"><?=csrf_field()?><input type="hidden" name="action" value="delete_filter"><input type="hidden" name="filter_id" value="<?=(int)$sf['id']?>"><button class="btn btn-sm report-filter-delete" title="<?=h(t('delete'))?>">×</button></form>
+<form method="post" action="<?=h(app_url('reports'))?>" class="report-saved-filter-delete"><?=csrf_field()?><input type="hidden" name="action" value="delete_filter"><input type="hidden" name="filter_id" value="<?=to_int($sf['id'])?>"><button class="btn btn-sm report-filter-delete" title="<?=h(t('delete'))?>">×</button></form>
 <?php endforeach;?></p><?php endif;?>
 
 <section class="dashboard-kpis dashboard-compact-kpis">
@@ -107,11 +107,11 @@ page_header(t('admin_reports'));
 <h2><?=h(t('report_lead_time_title'))?></h2>
 <?php if ($lead['n'] === 0):?><p class="muted"><?=h(t('report_lead_time_none'))?></p><?php else:?>
 <div class="tablewrap"><table class="grid report-compact-table"><tbody>
-<tr><th scope="row"><?=h(t('report_lead_time_median'))?></th><td class="num"><?=h(report_duration_label($lead['median']))?></td></tr>
-<tr><th scope="row"><?=h(t('report_lead_time_avg'))?></th><td class="num"><?=h(report_duration_label($lead['avg']))?></td></tr>
-<tr><th scope="row"><?=h(t('report_lead_time_24h'))?></th><td class="num"><?=h(number_format((float)$lead['within_24h_pct'], 1, '.', ','))?>%</td></tr>
+<tr><th scope="row"><?=h(t('report_lead_time_median'))?></th><td class="num"><?=h(report_duration_label(to_int_or_null($lead['median'])))?></td></tr>
+<tr><th scope="row"><?=h(t('report_lead_time_avg'))?></th><td class="num"><?=h(report_duration_label(to_int_or_null($lead['avg'])))?></td></tr>
+<tr><th scope="row"><?=h(t('report_lead_time_24h'))?></th><td class="num"><?=h(number_format(to_float($lead['within_24h_pct']), 1, '.', ','))?>%</td></tr>
 </tbody></table></div>
-<p class="muted small"><?=h(t('report_lead_time_note', ['n' => (string)$lead['n']]))?></p>
+<p class="muted small"><?=h(t('report_lead_time_note', ['n' => to_str($lead['n'])]))?></p>
 <?php endif;?>
 </section>
 
@@ -120,7 +120,7 @@ page_header(t('admin_reports'));
 <h2><?=h(t('report_group_results'))?></h2>
 <?php if (!$compare['current']['groups']):?><p class="muted"><?=h(t('report_no_results'))?></p><?php else:?>
 <div class="tablewrap"><table class="grid report-compact-table"><thead><tr><th><?=h($f['group_by'] === 'customer' ? t('th_customer') : t('loading_carrier'))?></th><th class="num"><?=h(t('dashboard_shipments'))?></th><th class="num"><?=h(t('th_pallets'))?></th><th class="num"><?=h(t('report_share'))?></th></tr></thead><tbody>
-<?php foreach ($compare['current']['groups'] as $g):?><tr><td><?=h($g['label'])?></td><td class="num"><?=(int)$g['n']?></td><td class="num"><?=(int)$g['pallets']?></td><td class="num"><?=h(number_format((float)$g['share_pct'], 1, '.', ','))?>%</td></tr><?php endforeach;?>
+<?php foreach ($compare['current']['groups'] as $g):?><tr><td><?=h(to_arr($g)['label'])?></td><td class="num"><?=to_int(to_arr($g)['n'])?></td><td class="num"><?=to_int(to_arr($g)['pallets'])?></td><td class="num"><?=h(number_format(to_float(to_arr($g)['share_pct']), 1, '.', ','))?>%</td></tr><?php endforeach;?>
 </tbody></table></div>
 <?php endif;?>
 </section>

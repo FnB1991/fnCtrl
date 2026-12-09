@@ -1,6 +1,7 @@
 <?php
 
 declare(strict_types=1);
+require_once __DIR__ . '/typed.php';
 /**
  * one place that turns stored History rows into text in the signed-in user's language.
  *
@@ -154,12 +155,12 @@ function history_field_label(string $field): string
 function history_value_text(string $key, mixed $value): string
 {
     if ($key === 'active') {
-        return ($value === null || $value === '') ? '—' : ((int)$value === 1 ? t('status_active') : t('status_inactive'));
+        return ($value === null || $value === '') ? '—' : (to_int($value) === 1 ? t('status_active') : t('status_inactive'));
     }
     if ($key === 'ctn') {
-        return ($value === null || $value === '') ? '—' : qty_label((int)$value);
+        return ($value === null || $value === '') ? '—' : qty_label(to_int($value));
     } // 2.4.0 (review L8)
-    if (in_array($key, ['loaded_carrier', 'planned_carrier', 'Planned carrier'], true) && trim((string)$value) === '') {
+    if (in_array($key, ['loaded_carrier', 'planned_carrier', 'Planned carrier'], true) && trim(to_str($value)) === '') {
         return t('to_define');
     }
     if ($value === null || $value === '' || $value === '—') {
@@ -169,7 +170,7 @@ function history_value_text(string $key, mixed $value): string
         return $value ? t('hv_yes') : t('hv_no');
     }
     if (in_array($key, ['is_amazon', 'demo', 'Amazon shipment'], true)) {
-        $v = strtolower((string)$value);
+        $v = strtolower(to_str($value));
         return in_array($v, ['1', 'yes', 'true'], true) ? t('hv_yes') : t('hv_no');
     }
     if (in_array($key, ['cmr_date', 'planned_pickup_date', 'Planned pickup date'], true) && is_string($value) && preg_match('/^\d{4}-\d{2}-\d{2}$/', $value)) {
@@ -179,19 +180,19 @@ function history_value_text(string $key, mixed $value): string
         return fmt_local($value);
     }
     if (in_array($key, ['cmr_status', 'loading_status'], true)) {
-        return history_status_text((string)$value);
+        return history_status_text(to_str($value));
     }
     if ($key === 'sh_mode') {
-        return in_array((string)$value, ['manual', 'auto'], true) ? t('hv_sh_mode_' . $value) : (string)$value;
+        return in_array(to_str($value), ['manual', 'auto'], true) ? t('hv_sh_mode_' . to_str($value)) : to_str($value);
     }
     if ($key === 'kind') {
-        return in_array((string)$value, ['cmr', 'labels'], true) ? t('hv_kind_' . $value) : (string)$value;
+        return in_array(to_str($value), ['cmr', 'labels'], true) ? t('hv_kind_' . to_str($value)) : to_str($value);
     }
     if (in_array($key, ['loaded_source', 'source'], true)) {
-        return history_source_text((string)$value);
+        return history_source_text(to_str($value));
     }
     if ($key === 'country' && function_exists('country_display_name')) {
-        return country_display_name((string)$value);
+        return country_display_name(to_str($value));
     }
     if (in_array($key, ['gross_kg', 'net_kg', 'net_kg_manual', 'Gross weight (kg)', 'Net weight (kg)'], true) && is_numeric($value)) {
         return format_weight($value);
@@ -342,8 +343,8 @@ function history_field_list_text(string $list): string
  */
 function history_detail_text(array $row): string
 {
-    $details = trim((string)($row['details'] ?? ''));
-    $event = (string)($row['event_type'] ?? '');
+    $details = trim(to_str($row['details'] ?? ''));
+    $event = to_str($row['event_type'] ?? '');
     if ($details === '') {
         return '';
     }
@@ -470,7 +471,7 @@ function history_detail_template_text(string $d, string $event, array $row = [])
         return history_setting_label($d);
     }
     if ($event === 'Reference format changed' || $event === 'Reference format learned') {
-        $after = json_decode((string)($row['new_value'] ?? ''), true);
+        $after = json_decode(to_str($row['new_value'] ?? ''), true);
         if (is_array($after) && function_exists('ref_describe')) {
             return isset($after['segments']) && is_array($after['segments']) ? ref_describe($after['segments']) : t('ref_free');
         }
@@ -532,8 +533,8 @@ function history_timeline_changes(array $r): array
 {
     // add_history() stores scalar values as plain text ("Printed"), which json_decode() turns into null;
     // keep the plain text so status changes (cancel, loading reverted) show up in the timeline.
-    $rawBefore = (string)($r['previous_value'] ?? '');
-    $rawAfter = (string)($r['new_value'] ?? '');
+    $rawBefore = to_str($r['previous_value'] ?? '');
+    $rawAfter = to_str($r['new_value'] ?? '');
     $before = json_decode($rawBefore, true);
     if ($before === null && $rawBefore !== '' && $rawBefore !== 'null') {
         $before = $rawBefore;
@@ -542,7 +543,7 @@ function history_timeline_changes(array $r): array
     if ($after === null && $rawAfter !== '' && $rawAfter !== 'null') {
         $after = $rawAfter;
     }
-    $event = (string)($r['event_type'] ?? '');
+    $event = to_str($r['event_type'] ?? '');
     $fieldKeys = ['pallets','ctn','loaded_carrier','planned_carrier','planned_pickup_date','planned_driver_name','planned_truck_plate','planned_trailer_plate','cmr_date','truck_plate','load_notes','company','street','postcode_city','country','country_iso','vat_number','active','name','contact','phone','email','notes','goods','gross_kg','loading_status','cmr_status'];
     $changes = [];
     $b = is_array($before) ? ($before['shipment'] ?? $before) : [];
@@ -595,7 +596,7 @@ function history_timeline_changes(array $r): array
     $repeats = $changes !== [] && in_array($event, ['Correction', 'Planned transport updated', 'Customer created', 'Customer updated', 'Customer active changed', 'Carrier created', 'Carrier updated', 'Carrier active changed', 'Customer address normalized'], true);
     if ($detail !== '' && !$repeats) {
         $changes[] = $detail;
-    } elseif ($repeats && preg_match('/\[responsibility:([a-z0-9._-]+)\|recorded:([a-z0-9._-]+)\]/i', (string)($r['details'] ?? ''), $m)) {
+    } elseif ($repeats && preg_match('/\[responsibility:([a-z0-9._-]+)\|recorded:([a-z0-9._-]+)\]/i', to_str($r['details'] ?? ''), $m)) {
         $changes[] = t('history_responsibility_detail', ['responsible' => $m[1], 'recorded_by' => $m[2]]);
     }
     return array_values(array_unique(array_map('app_relative_path_text', $changes)));

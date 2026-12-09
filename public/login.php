@@ -20,10 +20,10 @@ $lang = current_lang();
 $T = require dirname(__DIR__).'/lang/'.lang_code($lang).'.php';
 $maintenance = maintenance_active();
 $adminAccess = isset($_GET['admin']) && $_GET['admin'] === '1';
-$step = (string)($_GET['step'] ?? '');
+$step = to_str($_GET['step'] ?? '');
 // remember the page the user was sent here from, through the two-step verification step too
 if (isset($_GET['next']) && ($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'GET') {
-    $nextTarget = login_return_target((string)$_GET['next']);
+    $nextTarget = login_return_target(to_str($_GET['next']));
     if ($nextTarget !== 'index.php') {
         $_SESSION['login_next'] = $nextTarget;
     } else {
@@ -31,13 +31,13 @@ if (isset($_GET['next']) && ($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'GET') {
     }
 }
 $afterLogin = static function (): never {
-    $t = login_return_target((string)($_SESSION['login_next'] ?? ''));
+    $t = login_return_target(to_str($_SESSION['login_next'] ?? ''));
     unset($_SESSION['login_next']);
     redirect($t);
 };
 if ($step !== '2fa' && is_array($_SESSION['pending_2fa'] ?? null)) {
     $pendingExisting = $_SESSION['pending_2fa'];
-    if (time() - (int)($pendingExisting['started_at'] ?? 0) <= 300) {
+    if (time() - to_int($pendingExisting['started_at'] ?? 0) <= 300) {
         redirect('login.php?step=2fa'.($adminAccess ? '&admin=1' : ''));
     } unset($_SESSION['pending_2fa']);
     $error = t('totp_invalid_or_expired');
@@ -47,7 +47,7 @@ if ($step === '2fa') {
     if (!is_array($pending)) {
         redirect('login.php');
     }
-    if (time() - (int)($pending['started_at'] ?? 0) > 300) {
+    if (time() - to_int($pending['started_at'] ?? 0) > 300) {
         unset($_SESSION['pending_2fa']);
         $error = t('totp_invalid_or_expired');
         $step = '';
@@ -55,23 +55,23 @@ if ($step === '2fa') {
 }
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     csrf_check();
-    $action = (string)($_POST['action'] ?? '');
+    $action = to_str($_POST['action'] ?? '');
     if ($action === 'cancel_2fa') {
         unset($_SESSION['pending_2fa']);
         redirect('login.php');
     }
     if ($action === 'verify_2fa') {
         $pending = $_SESSION['pending_2fa'] ?? null;
-        if (!is_array($pending) || time() - (int)($pending['started_at'] ?? 0) > 300) {
+        if (!is_array($pending) || time() - to_int($pending['started_at'] ?? 0) > 300) {
             unset($_SESSION['pending_2fa']);
             $error = t('totp_invalid_or_expired');
             $step = '';
         } else {
-            $login = (string)($pending['login'] ?? '');
+            $login = to_str($pending['login'] ?? '');
             $ip = client_ip() ?? '0.0.0.0';
             $keyProblem = false;
             // a user locked after too many wrong codes cannot try again until the lock ends
-            $lockLeft = totp_lock_remaining((int)($pending['user_id'] ?? 0));
+            $lockLeft = totp_lock_remaining(to_int($pending['user_id'] ?? 0));
             if ($lockLeft > 0) {
                 unset($_SESSION['pending_2fa']);
                 $step = '';
@@ -79,7 +79,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $ok = false;
             } else {
                 try {
-                    $ok = totp_verify_pending_login((string)($_POST['code'] ?? ''), isset($_POST['remember_device']));
+                    $ok = totp_verify_pending_login(to_str($_POST['code'] ?? ''), isset($_POST['remember_device']));
                 } catch (Throwable $e) {
                     error_log('[fnControl][totp-login] '.$e);
                     $ok = false;
@@ -128,7 +128,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             } else {
                 login_attempt_record($ip, $login, false);
                 login_record_threshold_events($ip, $login);
-                $pending['attempts'] = (int)($pending['attempts'] ?? 0) + 1;
+                $pending['attempts'] = to_int($pending['attempts'] ?? 0) + 1;
                 if ($pending['attempts'] >= 5) {
                     unset($_SESSION['pending_2fa']);
                     $step = '';
@@ -141,7 +141,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             }
         }
     } else {
-        $error = attempt_login((string)($_POST['login'] ?? ''), (string)($_POST['password'] ?? ''), $maintenance) ?? '';
+        $error = attempt_login(to_str($_POST['login'] ?? ''), to_str($_POST['password'] ?? ''), $maintenance) ?? '';
         if ($error === '') {
             if (!empty($_SESSION['pending_2fa'])) {
                 redirect('login.php?step=2fa'.($adminAccess ? '&admin=1' : ''));

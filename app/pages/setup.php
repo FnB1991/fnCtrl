@@ -11,7 +11,7 @@ declare(strict_types=1);
  * Existing installations never had the setting, so they never see the wizard.
  */
 $u = require_perm('admin.settings');
-$step = max(1, min(4, (int)($_GET['step'] ?? 1)));
+$step = max(1, min(4, to_int($_GET['step'] ?? 1)));
 $refState = null;
 $finish = static function (string $how): void {
     save_setting('setup_wizard_pending', '0');

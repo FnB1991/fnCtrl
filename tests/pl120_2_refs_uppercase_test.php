@@ -11,7 +11,7 @@ if (!function_exists('mb_strtoupper')) {
     }
 }
 $src = (string)file_get_contents($root.'/app/core/shipments.php');
-$ok = src_has($src, "\$value=mb_strtoupper(trim((string)(\$d['crn'][\$i]??'')),'UTF-8');\$po=mb_strtoupper(trim((string)(\$d['po'][\$i]??'')),'UTF-8');");
+$ok = src_has($src, '$value=mb_strtoupper(trim(to_str(to_arr($d[\'crn\'])[$i]??\'\')),\'UTF-8\');$po=mb_strtoupper(trim(to_str(to_arr($d[\'po\'])[$i]??\'\')),\'UTF-8\');');
 echo ($ok ? 'PASS' : 'FAIL')." references and PO are uppercased server-side before validation, storage and display\n";
 if (!$ok) {
     $f++;

@@ -74,7 +74,7 @@ $index = $read('public/index.php');
 // --- logo upload ---
 $settings = $read('app/views/settings.php');
 check('logo upload no longer accepts SVG', !str_contains($settings, "'image/svg+xml'=>'svg'") && src_has($settings, 'accept="image/png,image/jpeg">'));
-check('logo upload checks the image really decodes', src_has($settings, 'getimagesize($f[\'tmp_name\'])'));
+check('logo upload checks the image really decodes', src_has($settings, 'getimagesize(to_str($f[\'tmp_name\']))'));
 
 // --- signed updates: moved to tests/v140pl6_update_signing_test.php (needs its own process: product.php keys) ---
 check('config.sample.php documents the optional update key', src_has($read('config.sample.php'), "'updates'"));

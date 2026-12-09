@@ -9,7 +9,7 @@ require_once __DIR__ . '/license.php'; // v1.4.0-pl6
 
 function h(mixed $v): string
 {
-    return htmlspecialchars((string)$v, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+    return htmlspecialchars(to_str($v), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
 }
 
 /** Check an optional schema column without assuming a migration has completed. */
@@ -63,9 +63,9 @@ function actor_may_assign_responsible(array $actor, string $perm): bool
  */
 function resolve_shipment_responsible(array $data, array $actor, string $perm = 'shipments.assign_responsible'): string
 {
-    $login = (string)($actor['login'] ?? '');
+    $login = to_str($actor['login'] ?? '');
     if (actor_may_assign_responsible($actor, $perm)) {
-        $requested = trim((string)($data['responsible'] ?? $login));
+        $requested = trim(to_str($data['responsible'] ?? $login));
         if ($requested === '') {
             $requested = $login;
         }
@@ -150,7 +150,7 @@ function csrf_token(): string
 {
     if (empty($_SESSION['_csrf'])) {
         $_SESSION['_csrf'] = bin2hex(random_bytes(32));
-    } return $_SESSION['_csrf'];
+    } return to_str($_SESSION['_csrf']);
 }
 function csrf_field(): string
 {
@@ -159,7 +159,7 @@ function csrf_field(): string
 /** A request made by the app's own JavaScript (fetch/XHR), which expects JSON rather than a page or a redirect. */
 function request_wants_json(): bool
 {
-    return str_contains((string)($_SERVER['HTTP_ACCEPT'] ?? ''), 'application/json') || !empty($_SERVER['HTTP_X_REQUESTED_WITH']);
+    return str_contains(to_str($_SERVER['HTTP_ACCEPT'] ?? ''), 'application/json') || !empty($_SERVER['HTTP_X_REQUESTED_WITH']);
 }
 /**
  * D-2: a POST that reaches the front controller without a signed-in user. A browser form goes to the sign-in page (and
@@ -180,7 +180,7 @@ function reject_post_without_session(): never
 function csrf_check(): void
 {
     if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-        $t = (string)($_POST['_csrf'] ?? '');
+        $t = to_str($_POST['_csrf'] ?? '');
         if (!hash_equals(csrf_token(), $t)) {
             http_response_code(419);
             $message = function_exists('t') && isset($GLOBALS['T']) ? t('err_csrf_invalid') : 'Invalid CSRF token. Reload and try again.';
@@ -195,14 +195,21 @@ function csrf_check(): void
 }
 function flash(string $type, string $message): void
 {
-    $_SESSION['_flash'][] = [$type, $message];
+    $list = to_arr($_SESSION['_flash'] ?? []);
+    $list[] = [$type, $message];
+    $_SESSION['_flash'] = $list;
 }
-/** @return array<mixed> */
+/** @return list<array{0:string,1:string}> type and text of each message queued by flash() */
 function flashes(): array
 {
-    $x = $_SESSION['_flash'] ?? [];
+    $x = to_arr($_SESSION['_flash'] ?? []);
     unset($_SESSION['_flash']);
-    return $x;
+    $messages = [];
+    foreach ($x as $m) {
+        $m = to_arr($m);
+        $messages[] = [to_str($m[0] ?? ''), to_str($m[1] ?? '')];
+    }
+    return $messages;
 }
 function setting(string $key, string $default = ''): string
 {
@@ -210,20 +217,28 @@ function setting(string $key, string $default = ''): string
     if (!isset($GLOBALS['_settings_cache'])) {
         $all = [];
         foreach (pdo_query(db(), 'SELECT setting_key, setting_value FROM settings') as $r) {
-            $all[$r['setting_key']] = $r['setting_value'];
+            $r = to_arr($r);
+            $all[to_str($r['setting_key'])] = $r['setting_value'];
         } $GLOBALS['_settings_cache'] = $all;
     }
-    return (string)($GLOBALS['_settings_cache'][$key] ?? $default);
+    return to_str(to_arr($GLOBALS['_settings_cache'])[$key] ?? $default);
+}
+/** Puts one value into the per-request settings cache (after a write that did not go through save_setting()). */
+function settings_cache_put(string $key, string $value): void
+{
+    $cache = to_arr($GLOBALS['_settings_cache'] ?? []);
+    $cache[$key] = $value;
+    $GLOBALS['_settings_cache'] = $cache;
 }
 function save_setting(string $key, string $value): void
 {
     db()->prepare('INSERT INTO settings(setting_key,setting_value) VALUES(?,?) ON DUPLICATE KEY UPDATE setting_value=VALUES(setting_value)')->execute([$key, $value]);
-    $GLOBALS['_settings_cache'][$key] = $value;
+    settings_cache_put($key, $value);
 }
 
 /**
  * Logins protected from changes by other users. Managed only by the CLI tool.
- * @return array<mixed>
+ * @return list<string>
  */
 function protected_user_logins(): array
 {
@@ -252,7 +267,7 @@ function is_protected_user_login(string $login): bool
 function assert_protected_user_target_access(string $actorLogin, string $targetLogin, ?array $protectedLogins = null): void
 {
     $protectedLogins = $protectedLogins ?? protected_user_logins();
-    $protected = array_map(static fn ($v) => mb_strtolower(trim((string)$v)), $protectedLogins);
+    $protected = array_map(static fn ($v) => mb_strtolower(trim(to_str($v))), $protectedLogins);
     if (in_array(mb_strtolower(trim($targetLogin)), $protected, true) && mb_strtolower(trim($actorLogin)) !== mb_strtolower(trim($targetLogin))) {
         throw new RuntimeException(t('protected_user_locked'));
     }
@@ -286,7 +301,7 @@ function replace_protected_user_login(string $oldLogin, string $newLogin): void
 function current_lang(): string
 {
     $allowed = ['en','pt','nl'];
-    $expiredLogin = isset($_GET['expired']) && (string)$_GET['expired'] === '1';
+    $expiredLogin = isset($_GET['expired']) && to_str($_GET['expired']) === '1';
     if (!$expiredLogin && !empty($_GET['lang']) && in_array($_GET['lang'], $allowed, true)) {
         $user = current_user();
         if ($user) {
@@ -347,11 +362,11 @@ function t(string $key, array $vars = []): string
 {
     global $T;
     $n = $vars['count'] ?? $vars['n'] ?? null;
-    if ($n !== null && (string)$n === '1' && isset($T[$key.'_one'])) {
+    if ($n !== null && to_str($n) === '1' && isset($T[$key.'_one'])) {
         $key .= '_one';
     } $value = (string)($T[$key] ?? $key);
     foreach ($vars as $k => $v) {
-        $value = str_replace('{'.$k.'}', (string)$v, $value);
+        $value = str_replace('{'.$k.'}', to_str($v), $value);
     } return $value;
 }
 /** @param array<mixed> $params */
@@ -535,7 +550,7 @@ function fmt_local(?string $utc): string
         return $utc;
     }
 }
-/** @return array<mixed> */
+/** @return list<string> */
 function trusted_proxy_list(?string $configured = null): array
 {
     $configured = $configured ?? setting('trusted_proxies', '127.0.0.1,::1,10.97.0.1');
@@ -562,17 +577,17 @@ function client_ip_header_mode(): string
 }
 /**
  * @param array<mixed> $server
- * @param array<mixed> $trustedProxies
+ * @param list<string> $trustedProxies
  */
 function client_ip_from_server(array $server, array $trustedProxies, ?string $headerMode = null): ?string
 {
-    $remote = trim((string)($server['REMOTE_ADDR'] ?? ''));
+    $remote = trim(to_str($server['REMOTE_ADDR'] ?? ''));
     if ($remote === '' || filter_var($remote, FILTER_VALIDATE_IP) === false) {
         return null;
     }
     $trusted = array_map('strtolower', $trustedProxies);
     if (($headerMode ?? client_ip_header_mode()) === 'cf-connecting-ip' && in_array(strtolower($remote), $trusted, true)) {
-        $forwarded = trim((string)($server['HTTP_CF_CONNECTING_IP'] ?? ''));
+        $forwarded = trim(to_str($server['HTTP_CF_CONNECTING_IP'] ?? ''));
         if ($forwarded !== '' && filter_var($forwarded, FILTER_VALIDATE_IP) !== false) {
             return $forwarded;
         }
@@ -586,7 +601,7 @@ function client_ip_from_server(array $server, array $trustedProxies, ?string $he
 function client_ip_info(?array $server = null): array
 {
     $server ??= $_SERVER;
-    $remote = trim((string)($server['REMOTE_ADDR'] ?? ''));
+    $remote = trim(to_str($server['REMOTE_ADDR'] ?? ''));
     $trusted = trusted_proxy_list();
     $isTrusted = $remote !== '' && filter_var($remote, FILTER_VALIDATE_IP) !== false
         && in_array(strtolower($remote), array_map('strtolower', $trusted), true);
@@ -595,7 +610,7 @@ function client_ip_info(?array $server = null): array
 }
 /**
  * @param array<mixed> $server
- * @param array<mixed> $trustedProxies
+ * @param list<string>|null $trustedProxies
  */
 function client_ip(?array $server = null, ?array $trustedProxies = null, ?string $headerMode = null): ?string
 {
@@ -786,7 +801,7 @@ function parse_csv_rows(string $file): array
 
 function pallet_token(string $code): string
 {
-    $cfg = $GLOBALS['CONFIG']['app']['app_secret'] ?? '';
+    $cfg = config_value('app', 'app_secret') ?? '';
     if (!is_string($cfg) || strlen($cfg) < 32) {
         throw new RuntimeException(t('err_secret_missing'));
     }
@@ -853,14 +868,14 @@ function ini_bytes(string $key): int
 function format_weight_compact(mixed $value): string
 {
     $en = current_lang() === 'en';
-    $v = round((float)$value, 2);
+    $v = round(to_float($value), 2);
     $decimals = abs($v - round($v)) < 0.005 ? 0 : (abs($v * 10 - round($v * 10)) < 0.05 ? 1 : 2);
     return number_format($v, $decimals, $en ? '.' : ',', $en ? ',' : '.').' kg';
 }
 function format_weight(mixed $value, bool $unit = true): string
 {
     $decimal = current_lang() === 'en' ? '.' : ',';
-    $formatted = number_format((float)$value, 2, $decimal, '');
+    $formatted = number_format(to_float($value), 2, $decimal, '');
     return $unit ? $formatted.' kg' : $formatted;
 }
 
@@ -876,7 +891,7 @@ function display_user_identity(string $login): array
         $q->execute([$login]);
         $r = $q->fetch(PDO::FETCH_ASSOC);
         if ($r) {
-            return $cache[$login] = ['name' => (string)$r['display_name'],'login' => (string)$r['login']];
+            return $cache[$login] = ['name' => to_str($r['display_name']),'login' => to_str($r['login'])];
         }
     } catch (Throwable) {
     }
@@ -903,7 +918,7 @@ function sql_like_contains(string $text): string
 /** DUP-05: the CSV formula-injection guard of every export: a cell starting with = + @ - (after spaces) gets a leading apostrophe. */
 function csv_safe_cell(mixed $value): string
 {
-    $value = (string)$value;
+    $value = to_str($value);
     return preg_match('/^[\x00-\x20]*[=+@\-]/u', $value) ? "'".$value : $value;
 }
 /** undo the export's formula guard (a leading apostrophe before = + @ -) on import. */
@@ -924,7 +939,7 @@ function carrier_csv_import(PDO $pdo, array $head, iterable $rows, bool $hasAddr
     // import; before, the import stopped silently at the first such row.
     $skippedLines = [];
     $line = 1;
-    $head = array_map(fn ($x) => trim((string)preg_replace('/^\xEF\xBB\xBF/', '', (string)$x)), $head);
+    $head = array_map(fn ($x) => trim(to_str(preg_replace('/^\xEF\xBB\xBF/', '', to_str($x)))), $head);
     $addrLen = ['street' => 150,'postcode_city' => 150,'country' => 80];
     $addrCols = $hasAddrColumns ? array_values(array_filter(array_keys($addrLen), fn (string $c) => in_array($c, $head, true))) : [];
     $cols = array_merge(['name','contact','phone','email','notes'], $addrCols);
@@ -934,21 +949,22 @@ function carrier_csv_import(PDO $pdo, array $head, iterable $rows, bool $hasAddr
     $byId = $pdo->prepare('SELECT * FROM carriers WHERE id=?');
     $n = 0;
     foreach ($rows as $r) {
+        $r = to_arr($r);
         $line++;
         if (count($r) !== count($head)) {
             $skippedLines[] = $line;
             continue;
         }
         $x = array_combine($head, $r);
-        $v = [trim((string)($x['name'] ?? '')),trim((string)($x['contact'] ?? '')),trim((string)($x['phone'] ?? '')),trim((string)($x['email'] ?? '')),trim((string)($x['notes'] ?? ''))];
+        $v = [trim(to_str($x['name'] ?? '')),trim(to_str($x['contact'] ?? '')),trim(to_str($x['phone'] ?? '')),trim(to_str($x['email'] ?? '')),trim(to_str($x['notes'] ?? ''))];
         foreach ($addrCols as $c) {
-            $v[] = mb_substr(trim((string)($x[$c] ?? '')), 0, $addrLen[$c]);
+            $v[] = mb_substr(trim(to_str($x[$c] ?? '')), 0, $addrLen[$c]);
         }
         $find->execute([$v[0]]);
         $before = $find->fetch(PDO::FETCH_ASSOC) ?: null;
         $find->closeCursor();
         $st->execute($v);
-        $id = $before ? (int)$before['id'] : (int)$pdo->lastInsertId();
+        $id = $before ? to_int($before['id']) : to_int($pdo->lastInsertId());
         $byId->execute([$id]);
         $after = $byId->fetch(PDO::FETCH_ASSOC) ?: null;
         $byId->closeCursor();

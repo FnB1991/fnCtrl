@@ -26,8 +26,8 @@ try {
     $new2fa = ($u['role'] ?? '') === 'admin' ? (isset($_POST['admin_2fa_required']) ? '1' : '0') : $old2fa;
     if ($old2fa !== $new2fa) {
         $q = db()->prepare('SELECT password_hash FROM users WHERE id=?');
-        $q->execute([(int)$u['id']]);
-        if (!password_verify((string)($_POST['admin_2fa_confirm_password'] ?? ''), (string)$q->fetchColumn())) {
+        $q->execute([to_int($u['id'])]);
+        if (!password_verify(to_str($_POST['admin_2fa_confirm_password'] ?? ''), to_str($q->fetchColumn()))) {
             throw new RuntimeException(t('admin_2fa_policy_password_required'));
         }
     }
@@ -47,7 +47,7 @@ try {
         $oldValue = setting($k, match($k) {
             'customer_auto_normalize','customer_auto_reuse','customer_bulk_verify' => '1','customer_reverify_days' => '365',default => ''
         });
-        $v = trim((string)($_POST[$k] ?? ''));
+        $v = trim(to_str($_POST[$k] ?? ''));
         if ($k === 'sender_country') {
             $v = mb_substr(country_print_name($v), 0, 100);
         }
@@ -82,7 +82,7 @@ try {
         }
     }
     if (isset($_POST['backup_retention_days'])) {
-        $days = (int)$_POST['backup_retention_days'];
+        $days = to_int($_POST['backup_retention_days']);
         if ($days >= 1 && $days <= 3650) {
             save_setting('backup_retention_days', (string)$days);
         }

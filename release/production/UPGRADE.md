@@ -1,4 +1,10 @@
-# fnCtrl — upgrade an existing installation to 2.8.1
+# fnCtrl — upgrade an existing installation to 2.8.2
+
+**2.8.2** is a PATCH release on top of 2.8.1: internal code typing for PHPStan level 9, no behaviour change. **No
+migration, no new permission.** Package `fnctrl-update-2.8.1-to-2.8.2`; it requires exactly **2.8.1**. Maintenance
+mode as for every release.
+
+## 2.8.1
 
 **2.8.1** is a PATCH release on top of 2.8.0: e-mail line endings are written as CRLF (2.8.0 wrote CR CR LF, which
 spam filters can score as malformed). PHP files only. **No migration, no new permission.** Package

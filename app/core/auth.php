@@ -16,9 +16,9 @@ function current_user(): ?array
     $loaded = true;
     if (!empty($_SESSION['uid'])) {
         $st = db()->prepare('SELECT id,login,display_name,role,active,must_change_pw,language FROM users WHERE id=?');
-        $st->execute([(int)$_SESSION['uid']]);
+        $st->execute([to_int($_SESSION['uid'])]);
         $u = $st->fetch();
-        if ($u && (int)$u['active'] === 1) {
+        if ($u && to_int(to_arr($u)['active']) === 1) {
             $user = $u;
         } else {
             $_SESSION = [];
@@ -68,7 +68,7 @@ function login_return_target(string $raw): string
 /** "next" parameter for a redirect to the login page, taken from the current GET request. */
 function login_return_param(): string
 {
-    if (($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'GET' || basename((string)($_SERVER['SCRIPT_NAME'] ?? '')) !== 'index.php') {
+    if (($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'GET' || basename(to_str($_SERVER['SCRIPT_NAME'] ?? '')) !== 'index.php') {
         return '';
     }
     $q = $_GET;
@@ -83,18 +83,18 @@ function enforce_session_lifetime(): void
     }
     // RX-01: bootstrap and every require_login()/require_perm() call land here; the lifetime and revocation checks
     // (one SELECT + one UPDATE on user_sessions) run once per request and session, not once per call.
-    $checkKey = session_id() . '|' . (int)$_SESSION['uid'];
+    $checkKey = session_id() . '|' . to_int($_SESSION['uid']);
     if (($GLOBALS['FN_SESSION_CHECKED'] ?? '') === $checkKey) {
         return;
     }
     [$idle,$absolute] = session_limits();
     $now = time();
-    $last = (int)($_SESSION['last_activity'] ?? $now);
-    $login = (int)($_SESSION['login_at'] ?? $now);
+    $last = to_int($_SESSION['last_activity'] ?? $now);
+    $login = to_int($_SESSION['login_at'] ?? $now);
     if (($now - $last) >= $idle || ($now - $login) >= $absolute) {
-        $lang = (string)($_SESSION['lang'] ?? 'en');
+        $lang = to_str($_SESSION['lang'] ?? 'en');
         destroy_user_session(true);
-        if ((($_GET['auto'] ?? '') === '1') || (($_GET['p'] ?? '') === 'session-status') || ((($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') && str_contains((string)($_SERVER['HTTP_ACCEPT'] ?? ''), 'application/json'))) {
+        if ((($_GET['auto'] ?? '') === '1') || (($_GET['p'] ?? '') === 'session-status') || ((($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') && str_contains(to_str($_SERVER['HTTP_ACCEPT'] ?? ''), 'application/json'))) {
             http_response_code(401);
             header('Content-Type: application/json');
             echo json_encode(['ok' => false,'expired' => true,'remaining_seconds' => 0]);
@@ -108,7 +108,7 @@ function enforce_session_lifetime(): void
     }
     enforce_session_registration();
     if (!empty($_SESSION['uid'])) {
-        $GLOBALS['FN_SESSION_CHECKED'] = session_id() . '|' . (int)$_SESSION['uid'];
+        $GLOBALS['FN_SESSION_CHECKED'] = session_id() . '|' . to_int($_SESSION['uid']);
     }
 }
 /** Registers (or refreshes) this browser session for the user; the single place that writes user_sessions rows. */
@@ -134,12 +134,12 @@ function enforce_session_registration(): void
         $hash = session_id_hash();
         $version = session_global_version();
         if (empty($_SESSION['session_registered'])) {
-            $legacyVersion = (int)($_SESSION['session_version'] ?? 0);
-            user_session_register((int)$u['id'], $legacyVersion);
+            $legacyVersion = to_int($_SESSION['session_version'] ?? 0);
+            user_session_register(to_int($u['id']), $legacyVersion);
             $_SESSION['session_registered'] = 1;
             $_SESSION['session_version'] = $legacyVersion;
             if ($u['role'] !== 'admin' && $legacyVersion !== $version) {
-                $lang = (string)($_SESSION['lang'] ?? 'en');
+                $lang = to_str($_SESSION['lang'] ?? 'en');
                 destroy_user_session(false);
                 redirect('login.php?session_revoked=1&lang='.rawurlencode($lang));
             }
@@ -148,11 +148,11 @@ function enforce_session_registration(): void
         $st = db()->prepare('SELECT user_id,session_version FROM user_sessions WHERE session_hash=?');
         $st->execute([$hash]);
         $row = $st->fetch(PDO::FETCH_ASSOC);
-        $stale = !$row || (int)$row['user_id'] !== (int)$u['id'] || ($u['role'] !== 'admin' && (int)$row['session_version'] !== $version);
+        $stale = !$row || to_int($row['user_id']) !== to_int($u['id']) || ($u['role'] !== 'admin' && to_int($row['session_version']) !== $version);
         if ($stale) {
-            $lang = (string)($_SESSION['lang'] ?? 'en');
+            $lang = to_str($_SESSION['lang'] ?? 'en');
             destroy_user_session(false);
-            $jsonRequest = str_contains((string)($_SERVER['HTTP_ACCEPT'] ?? ''), 'application/json') || !empty($_SERVER['HTTP_X_REQUESTED_WITH']);
+            $jsonRequest = str_contains(to_str($_SERVER['HTTP_ACCEPT'] ?? ''), 'application/json') || !empty($_SERVER['HTTP_X_REQUESTED_WITH']);
             if (maintenance_active() && $jsonRequest) {
                 http_response_code(503);
                 header('Retry-After: 60');
@@ -197,7 +197,7 @@ function session_rotate_after_password_change(int $userId): void
     if (session_status() === PHP_SESSION_ACTIVE) {
         session_regenerate_id(true);
     }
-    $version = (int)($_SESSION['session_version'] ?? session_global_version());
+    $version = to_int($_SESSION['session_version'] ?? session_global_version());
     user_session_register($userId, $version);
     $_SESSION['session_version'] = $version;
     $_SESSION['session_registered'] = 1;
@@ -214,11 +214,11 @@ function require_login(): array
     // the background endpoints (session timer poll, keep-alive, CSRF renewal) are exempt, as they already are for
     // the 2FA enrolment check below. Before, the session-status poll on the password page got a 302 every second, the
     // JSON parse failed in the browser and each poll stacked one more "change your temporary password" message.
-    if ((int)$u['must_change_pw'] === 1 && !in_array((string)($_GET['p'] ?? ''), ['password','keepalive','session-status','csrf-token'], true)) {
+    if (to_int($u['must_change_pw']) === 1 && !in_array(to_str($_GET['p'] ?? ''), ['password','keepalive','session-status','csrf-token'], true)) {
         flash('warn', t('temporary_password_change'));
         redirect(app_url('password'));
     }
-    if (!in_array((string)($_GET['p'] ?? ''), ['password','keepalive','session-status','update-database'], true) && admin_2fa_enrollment_required($u)) {
+    if (!in_array(to_str($_GET['p'] ?? ''), ['password','keepalive','session-status','update-database'], true) && admin_2fa_enrollment_required($u)) {
         flash('warn', t('admin_2fa_required_message'));
         redirect(app_url('password'));
     }
@@ -227,11 +227,11 @@ function require_login(): array
         flash('warn', t('admin_2fa_unavailable'));
     }
     // a new installation opens the first-access wizard for admins until it is completed or skipped
-    if (($u['role'] ?? '') === 'admin' && setting('setup_wizard_pending', '0') === '1' && !in_array((string)($_GET['p'] ?? ''), ['setup','password','keepalive','session-status','update-database','page-setup'], true)) {
+    if (($u['role'] ?? '') === 'admin' && setting('setup_wizard_pending', '0') === '1' && !in_array(to_str($_GET['p'] ?? ''), ['setup','password','keepalive','session-status','update-database','page-setup'], true)) {
         redirect(app_url('setup'));
     }
     // RX-01: the housekeeping, licence check and licence gate run once per request for the same user.
-    if (($GLOBALS['FN_LOGIN_GATES_DONE'] ?? null) === (int)$u['id']) {
+    if (($GLOBALS['FN_LOGIN_GATES_DONE'] ?? null) === to_int($u['id'])) {
         return $u;
     }
     if (function_exists('privacy_housekeeping_daily')) {
@@ -240,7 +240,7 @@ function require_login(): array
     // online licence check (every ~30 s while in use) and full block of a revoked/suspended/offline installation
     license_online_maybe_check();
     license_block_gate($u);
-    $GLOBALS['FN_LOGIN_GATES_DONE'] = (int)$u['id'];
+    $GLOBALS['FN_LOGIN_GATES_DONE'] = to_int($u['id']);
     return $u;
 }
 
@@ -273,7 +273,7 @@ function admin_2fa_fail_closed_refusal(): bool
     if (setting('admin_2fa_required', '1') !== '1' || totp_storage_available()) {
         return false;
     }
-    return empty($GLOBALS['CONFIG']['app']['admin_2fa_fail_open']);
+    return empty(config_value('app', 'admin_2fa_fail_open'));
 }
 /** True when this server can create/read the TOTP encryption key (sodium + storage/secrets usable). Cached per request. */
 function totp_storage_available(): bool
@@ -417,10 +417,10 @@ function attempt_login(string $login, string $password, bool $adminOnly = false)
 
     $st = db()->prepare('SELECT * FROM users WHERE login=?');
     $st->execute([$login]);
-    $u = $st->fetch();
+    $u = to_arr($st->fetch());
     // the dummy hash uses the current algorithm, so unknown logins take as long as known ones
-    $validPassword = password_verify($password, (string)($u['password_hash'] ?? fn_password_dummy_hash()));
-    if (!$u || !(int)$u['active'] || !empty($u['deleted_at']) || !$validPassword || ($u['locked_until'] && strtotime($u['locked_until'].' UTC') > time()) || ($adminOnly && ($u['role'] ?? '') !== 'admin')) {
+    $validPassword = password_verify($password, to_str($u['password_hash'] ?? fn_password_dummy_hash()));
+    if (!$u || !to_int($u['active']) || !empty($u['deleted_at']) || !$validPassword || ($u['locked_until'] && strtotime(to_str($u['locked_until']).' UTC') > time()) || ($adminOnly && ($u['role'] ?? '') !== 'admin')) {
         login_attempt_record($ip, $login, false);
         login_record_threshold_events($ip, $login);
         $accountFailsAfter = $accountFails + 1;
@@ -431,9 +431,9 @@ function attempt_login(string $login, string $password, bool $adminOnly = false)
         return t('wrong_login_password');
     }
     // upgrade an older hash (bcrypt cost 10) to the current algorithm while the plain password is at hand
-    if (fn_password_needs_rehash((string)$u['password_hash'])) {
+    if (fn_password_needs_rehash(to_str($u['password_hash']))) {
         try {
-            db()->prepare('UPDATE users SET password_hash=? WHERE id=?')->execute([fn_password_hash($password), (int)$u['id']]);
+            db()->prepare('UPDATE users SET password_hash=? WHERE id=?')->execute([fn_password_hash($password), to_int($u['id'])]);
         } catch (Throwable $e) {
             error_log('[fnControl][auth] password rehash failed: ' . $e->getMessage());
         }
@@ -449,13 +449,13 @@ function attempt_login(string $login, string $password, bool $adminOnly = false)
     // The failure counter is cleared only when the sign-in is complete. Clearing it after the password alone let
     // wrong 2FA codes (counted in the same table) be reset by re-entering the password, so the limit was never reached.
     if (!empty($u['totp_enabled_at'])) {
-        if (totp_trusted_device_valid((int)$u['id'])) {
+        if (totp_trusted_device_valid(to_int($u['id']))) {
             login_failures_clear($ip, $login);
             totp_complete_login($u, $ip);
             return null;
         }
         session_regenerate_id(true);
-        $_SESSION['pending_2fa'] = ['user_id' => (int)$u['id'],'started_at' => time(),'attempts' => 0,'login' => $login];
+        $_SESSION['pending_2fa'] = ['user_id' => to_int($u['id']),'started_at' => time(),'attempts' => 0,'login' => $login];
         return null;
     }
     login_failures_clear($ip, $login);
@@ -476,7 +476,7 @@ function logout_user(): void
 }
 
 
-/** @return array<mixed> */
+/** @return list<string> */
 function permission_catalog(): array
 {
     return ['dashboard.view','shipments.view','shipments.create','shipments.assign_responsible','shipments.print','shipments.email','shipments.correct','shipments.cancel','shipments.export','loading.view','loading.confirm','loading.assign_responsible','loading.manual_entry','customers.view','customers.edit','customers.export','carriers.view','carriers.edit','carriers.export','history.view','reports.view','reports.export','admin.users','admin.settings','admin.updates','admin.database','admin.integrity','admin.page_setup'];
@@ -513,7 +513,7 @@ function permission_default(string $role, string $perm): bool
     }
     return $role === 'operator';
 }
-/** @return array<mixed> */
+/** @return list<string> */
 function permission_dependencies(string $perm): array
 {
     if (in_array($perm, ['shipments.print','shipments.correct','shipments.cancel'], true)) {
@@ -553,7 +553,7 @@ function roles_all(): array
 {
     // RX-07: role_label() asks for this on every page; read the roles once per request (reset with role_permission_matrix_reset()).
     if (isset($GLOBALS['FN_ROLES_ALL'])) {
-        return $GLOBALS['FN_ROLES_ALL'];
+        return to_arr($GLOBALS['FN_ROLES_ALL']);
     }
     try {
         return $GLOBALS['FN_ROLES_ALL'] = pdo_query(db(), 'SELECT `key`,name_en,name_pt,name_nl,is_system FROM roles ORDER BY is_system DESC, name_en')->fetchAll(PDO::FETCH_ASSOC);
@@ -566,12 +566,13 @@ function role_name(array $role): string
 {
     $lang = current_lang();
     $key = ['en' => 'name_en','pt' => 'name_pt','nl' => 'name_nl'][$lang] ?? 'name_en';
-    return (string)($role[$key] ?? $role['key'] ?? '');
+    return to_str($role[$key] ?? $role['key'] ?? '');
 }
 function role_label(string $key): string
 {
     foreach (roles_all() as $role) {
-        if ((string)$role['key'] === $key) {
+        $role = to_arr($role);
+        if (to_str($role['key']) === $key) {
             return role_name($role);
         }
     }return $key;
@@ -591,8 +592,10 @@ function role_permission_default(string $role, string $perm): bool
 /** @return array<string,bool> the saved role_permissions rows of one role, cached for the request (reset by role_permission_matrix_reset()). */
 function role_permission_matrix(string $role): array
 {
-    if (isset($GLOBALS['FN_ROLE_MATRIX'][$role])) {
-        return $GLOBALS['FN_ROLE_MATRIX'][$role];
+    $cached = to_arr($GLOBALS['FN_ROLE_MATRIX'] ?? null)[$role] ?? null;
+    if (is_array($cached)) {
+        /** @var array<string,bool> $cached written below by this function only */
+        return $cached;
     }
     $rows = [];
     try {
@@ -604,7 +607,10 @@ function role_permission_matrix(string $role): array
     } catch (Throwable $e) {
         return [];
     }
-    return $GLOBALS['FN_ROLE_MATRIX'][$role] = $rows;
+    $cache = to_arr($GLOBALS['FN_ROLE_MATRIX'] ?? []);
+    $cache[$role] = $rows;
+    $GLOBALS['FN_ROLE_MATRIX'] = $cache;
+    return $rows;
 }
 function role_permission_matrix_reset(): void
 {
@@ -629,18 +635,18 @@ function role_grants_admin_permission(string $role): bool
 /**
  * true when the user effectively holds at least one admin.* permission, through the role or
  * through a per-user override. A non-admin user manager may not edit, reset, re-permission or delete such a user.
- * @param array{id?:int|string,role?:string} $user
+ * @param array<mixed> $user
  */
 function user_holds_admin_permission(array $user): bool
 {
-    $role = (string)($user['role'] ?? '');
+    $role = to_str($user['role'] ?? '');
     if ($role === 'admin') {
         return true;
     }
     $overrides = [];
     try {
         $q = db()->prepare("SELECT perm,allowed FROM user_permissions WHERE user_id=? AND perm LIKE 'admin.%'");
-        $q->execute([(int)($user['id'] ?? 0)]);
+        $q->execute([to_int($user['id'] ?? 0)]);
         foreach ($q->fetchAll(PDO::FETCH_ASSOC) as $r) {
             $overrides[(string)$r['perm']] = (int)$r['allowed'] === 1;
         }
@@ -674,12 +680,12 @@ function can(string $perm): bool
     if (!in_array($perm, permission_catalog(), true)) {
         return false;
     }
-    $uid = (int)$u['id'];
+    $uid = to_int($u['id']);
     if (!isset($cache[$uid])) {
         $cache[$uid] = ['role' => [],'user' => []];
         try {
             $st = db()->prepare('SELECT perm,allowed FROM role_permissions WHERE role_key=?');
-            $st->execute([(string)$u['role']]);
+            $st->execute([to_str($u['role'])]);
             foreach ($st->fetchAll(PDO::FETCH_ASSOC) as $r) {
                 $cache[$uid]['role'][(string)$r['perm']] = (int)$r['allowed'] === 1;
             }
@@ -694,7 +700,7 @@ function can(string $perm): bool
         } catch (Throwable $e) {
         }
     }
-    $allowed = $cache[$uid]['user'][$perm] ?? $cache[$uid]['role'][$perm] ?? role_permission_default((string)$u['role'], $perm);
+    $allowed = $cache[$uid]['user'][$perm] ?? $cache[$uid]['role'][$perm] ?? role_permission_default(to_str($u['role']), $perm);
     if (!$allowed) {
         return false;
     }
@@ -712,7 +718,7 @@ function can(string $perm): bool
 function normalize_permission_selection(array $selected): array
 {
     $all = permission_catalog();
-    $set = array_fill_keys(array_intersect($all, array_map('strval', $selected)), true);
+    $set = array_fill_keys(array_intersect($all, to_str_list($selected)), true);
     $changed = true;
     while ($changed) {
         $changed = false;
@@ -752,14 +758,14 @@ function maintenance_message(): string
 }
 function enforce_maintenance_access(): void
 {
-    if ((PHP_SAPI === 'cli' && basename((string)($_SERVER['SCRIPT_NAME'] ?? '')) === 'fncontrol-2fa-reset.php') || !maintenance_active() || in_array(basename((string)($_SERVER['SCRIPT_NAME'] ?? '')), ['login.php','logout.php'], true)) {
+    if ((PHP_SAPI === 'cli' && basename(to_str($_SERVER['SCRIPT_NAME'] ?? '')) === 'fncontrol-2fa-reset.php') || !maintenance_active() || in_array(basename(to_str($_SERVER['SCRIPT_NAME'] ?? '')), ['login.php','logout.php'], true)) {
         return;
     }
     $u = current_user();
     if ($u && $u['role'] === 'admin') {
         return;
     }
-    $jsonRequest = str_contains((string)($_SERVER['HTTP_ACCEPT'] ?? ''), 'application/json') || !empty($_SERVER['HTTP_X_REQUESTED_WITH']) || str_starts_with((string)($_GET['p'] ?? ''), 'api-') || in_array((string)($_GET['p'] ?? ''), ['loading-data','loading-save'], true);
+    $jsonRequest = str_contains(to_str($_SERVER['HTTP_ACCEPT'] ?? ''), 'application/json') || !empty($_SERVER['HTTP_X_REQUESTED_WITH']) || str_starts_with(to_str($_GET['p'] ?? ''), 'api-') || in_array(to_str($_GET['p'] ?? ''), ['loading-data','loading-save'], true);
     if ($jsonRequest) {
         http_response_code(503);
         header('Retry-After: 60');
@@ -787,7 +793,7 @@ function require_perm(string $perm): array
     $u = require_login();
     if ($perm === FN_ADMIN_ROLE_ONLY ? !is_admin_role_user($u) : !can($perm)) {
         http_response_code(403);
-        if (str_contains((string)($_SERVER['HTTP_ACCEPT'] ?? ''), 'application/json')) {
+        if (str_contains(to_str($_SERVER['HTTP_ACCEPT'] ?? ''), 'application/json')) {
             header('Content-Type: application/json; charset=utf-8');
             echo json_encode(['ok' => false,'error' => t('permission_denied')]);
             exit;

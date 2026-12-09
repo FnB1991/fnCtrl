@@ -79,7 +79,7 @@ function ref_config(): array
     }
     $segments = array_values(array_filter((array)$c['segments'], 'is_array')); // validated above: every segment is an array
     $mode = ($c['mode'] ?? '') === 'reference' && ref_can_build_sh($segments) ? 'reference' : 'sequential';
-    $examples = array_values(array_filter(array_map('strval', is_array($c['examples'] ?? null) ? $c['examples'] : []), static fn (string $e): bool => $e !== ''));
+    $examples = array_values(array_filter(to_str_list(is_array($c['examples'] ?? null) ? $c['examples'] : []), static fn (string $e): bool => $e !== ''));
     return ['mode' => $mode, 'segments' => $segments, 'extra' => !empty($c['extra']), 'examples' => array_slice($examples, 0, 3), 'legacy' => false];
 }
 
@@ -103,7 +103,7 @@ function ref_config_learn_once(): array
     } catch (Throwable $e) {
         return $cfg; // no tables (yet): free for this request, learn again on the next one
     }
-    $refs = array_values(array_unique(array_map('strval', $rows)));
+    $refs = array_values(array_unique(to_str_list($rows)));
     // every group of 3 (all 60 references) is a candidate; each candidate is checked against the whole sample
     // and the one that accepts the most references wins (a tie keeps the newer group). It must accept at least half of
     // the sample, so one odd group cannot impose its format on the installation.
@@ -181,7 +181,7 @@ function ref_config_first_save(string $json, string $details): ?array
         return null; // could not save: use it for this request only, learn again on the next one
     }
     if ($inserted) {
-        $GLOBALS['_settings_cache']['ref_config'] = $json;
+        settings_cache_put('ref_config', $json);
         return null;
     }
     // someone else was first: use what is stored
@@ -191,7 +191,7 @@ function ref_config_first_save(string $json, string $details): ?array
     if (!is_string($stored) || $stored === '') {
         return null;
     }
-    $GLOBALS['_settings_cache']['ref_config'] = $stored;
+    settings_cache_put('ref_config', $stored);
     return ref_config();
 }
 
@@ -203,6 +203,7 @@ function ref_can_build_sh(array $segments): bool
 {
     $seenDate = false;
     foreach ($segments as $s) {
+        $s = to_arr($s);
         if (($s['t'] ?? '') === 'date') {
             $seenDate = true;
         }
@@ -229,33 +230,33 @@ function ref_regex(array $segments, bool $strictDate = true, bool $relaxLiterals
     $lastNum = -1;
     $seenDate = false;
     foreach ($segments as $i => $s) {
-        if (($s['t'] ?? '') === 'date') {
+        if ((to_arr($s)['t'] ?? '') === 'date') {
             $seenDate = true;
-        } if (in_array($s['t'] ?? '', ['num', 'alnum'], true) && $seenDate) {
+        } if (in_array(to_arr($s)['t'] ?? '', ['num', 'alnum'], true) && $seenDate) {
             $lastNum = $i;
         }
     }
     $re = '';
     foreach ($segments as $i => $s) {
         $q = static fn (int $min, ?int $max): string => $max === null ? '{' . $min . ',}' : ($min === $max ? '{' . $min . '}' : '{' . $min . ',' . $max . '}');
-        switch ($s['t']) {
+        switch (to_arr($s)['t']) {
             case 'date': $re .= $strictDate ? '(?<yy>\d{2})(?<mm>0[1-9]|1[0-2])' : '(?<yy>\d{2})(?<mm>\d{2})';
                 break;
             case 'lit':
                 // 2026-11-24, $relaxLiterals: same length and character class as the learned literal, but any value --
                 // used by ref_shape_match() to recognize a reference that otherwise follows the installation's format
                 // exactly, when a block the wizard's 3 examples happened to learn as fixed text turns out to vary.
-                $v = (string)$s['v'];
+                $v = to_str(to_arr($s)['v']);
                 $re .= $relaxLiterals ? (ctype_digit($v) ? '\d' : '[A-Z]') . '{' . strlen($v) . '}' : preg_quote($v, '/');
                 break;
-            case 'num': $re .= ($i === $lastNum ? '(?<num>\d' : '(?:\d') . $q((int)$s['min'], $s['max'] === null ? null : (int)$s['max']) . ')';
+            case 'num': $re .= ($i === $lastNum ? '(?<num>\d' : '(?:\d') . $q(to_int(to_arr($s)['min']), to_arr($s)['max'] === null ? null : to_int(to_arr($s)['max'])) . ')';
                 break;
-            case 'alpha': $re .= '[A-Z]' . $q((int)$s['min'], $s['max'] === null ? null : (int)$s['max']);
+            case 'alpha': $re .= '[A-Z]' . $q(to_int(to_arr($s)['min']), to_arr($s)['max'] === null ? null : to_int(to_arr($s)['max']));
                 break;
                 // 2026-11-24: a digit run with exactly one embedded letter (e.g. "3C0009") -- [A-Z0-9] is loose (it would
                 // also accept an all-digit or all-letter value of the same length), which is fine: this segment only
                 // ever appears where the 3 learned examples actually needed that flexibility.
-            case 'alnum': $re .= ($i === $lastNum ? '(?<num>[A-Z0-9]' : '(?:[A-Z0-9]') . $q((int)$s['min'], $s['max'] === null ? null : (int)$s['max']) . ')';
+            case 'alnum': $re .= ($i === $lastNum ? '(?<num>[A-Z0-9]' : '(?:[A-Z0-9]') . $q(to_int(to_arr($s)['min']), to_arr($s)['max'] === null ? null : to_int(to_arr($s)['max'])) . ')';
                 break;
         }
     }
@@ -271,7 +272,7 @@ function ref_regex(array $segments, bool $strictDate = true, bool $relaxLiterals
  */
 function ref_shape_match(string $reference, array $cfg): bool
 {
-    $re = ref_regex($cfg['segments'], false, true);
+    $re = ref_regex(to_arr($cfg['segments']), false, true);
     if ($re === '') {
         return false;
     }
@@ -285,7 +286,7 @@ function ref_shape_match(string $reference, array $cfg): bool
  */
 function ref_match(string $reference, array $cfg, bool $strictDate = true): ?array
 {
-    $re = ref_regex($cfg['segments'], $strictDate);
+    $re = ref_regex(to_arr($cfg['segments']), $strictDate);
     if ($re === '') {
         return null;
     }
@@ -483,21 +484,22 @@ function ref_describe(array $segments): string
     }
     $parts = [];
     foreach ($segments as $s) {
+        $s = to_arr($s);
         switch ($s['t']) {
             case 'date': $parts[] = t('ref_seg_date');
                 break;
-            case 'lit': $parts[] = '“' . $s['v'] . '”';
+            case 'lit': $parts[] = '“' . to_str($s['v']) . '”';
                 break;
             case 'num': case 'alpha': case 'alnum':
-                $min = (int)$s['min'];
+                $min = to_int($s['min']);
                 $max = $s['max'];
                 $what = $s['t'] === 'num' ? 'ref_seg_num' : ($s['t'] === 'alpha' ? 'ref_seg_alpha' : 'ref_seg_alnum');
                 if ($max === null) {
                     $parts[] = t($what . '_min', ['min' => $min]);
-                } elseif ($min === (int)$max) {
+                } elseif ($min === to_int($max)) {
                     $parts[] = t($what . '_exact', ['n' => $min]);
                 } else {
-                    $parts[] = t($what . '_range', ['min' => $min, 'max' => (int)$max]);
+                    $parts[] = t($what . '_range', ['min' => $min, 'max' => to_int($max)]);
                 }
                 break;
         }
@@ -512,20 +514,21 @@ function ref_describe(array $segments): string
 function ref_example_text(array $cfg): string
 {
     if (!empty($cfg['examples'])) {
-        return (string)$cfg['examples'][0];
+        return to_str(to_arr($cfg['examples'])[0]);
     }
     $out = '';
-    foreach ($cfg['segments'] as $s) {
+    foreach (to_arr($cfg['segments']) as $s) {
+        $s = to_arr($s);
         switch ($s['t']) {
             case 'date': $out .= (new DateTimeImmutable('now', app_timezone()))->format('ym');
                 break;
-            case 'lit': $out .= (string)$s['v'];
+            case 'lit': $out .= to_str($s['v']);
                 break;
-            case 'num': $out .= str_pad('1', max(1, (int)$s['min']), '0', STR_PAD_LEFT);
+            case 'num': $out .= str_pad('1', max(1, to_int($s['min'])), '0', STR_PAD_LEFT);
                 break;
-            case 'alpha': $out .= str_repeat('A', max(1, (int)$s['min']));
+            case 'alpha': $out .= str_repeat('A', max(1, to_int($s['min'])));
                 break;
-            case 'alnum': $out .= str_pad('1', max(1, (int)$s['min']), '0', STR_PAD_LEFT);
+            case 'alnum': $out .= str_pad('1', max(1, to_int($s['min'])), '0', STR_PAD_LEFT);
                 break;
         }
     }
@@ -544,7 +547,7 @@ function ref_config_save(array $segments, string $mode, bool $extra, array $exam
     }
     $before = setting('ref_config', '');
     $mode = $mode === 'reference' && ref_can_build_sh($segments) ? 'reference' : 'sequential';
-    $json = (string)json_encode(['mode' => $mode, 'segments' => array_values($segments), 'extra' => $extra, 'examples' => array_values(array_slice(array_map('strval', $examples), 0, 3))], JSON_UNESCAPED_UNICODE);
+    $json = (string)json_encode(['mode' => $mode, 'segments' => array_values($segments), 'extra' => $extra, 'examples' => array_values(array_slice(to_str_list($examples), 0, 3))], JSON_UNESCAPED_UNICODE);
     save_setting('ref_config', $json);
     add_history(null, 'Reference format changed', $before === '' ? 'none' : $before, $json, null, ref_describe($segments), 'web');
 }
@@ -571,12 +574,12 @@ function ref_setup_handle_post(array $post): array
 {
     $examples = [];
     for ($i = 1; $i <= 3; $i++) {
-        $examples[] = mb_substr(trim((string)($post['ref_example_' . $i] ?? '')), 0, 60);
+        $examples[] = mb_substr(trim(to_str($post['ref_example_' . $i] ?? '')), 0, 60);
     }
-    $extra = (string)($post['ref_extra'] ?? '') === '1';
-    $mode = (string)($post['ref_mode'] ?? 'reference') === 'sequential' ? 'sequential' : 'reference';
-    $test = mb_substr(trim((string)($post['ref_test'] ?? '')), 0, 60);
-    $action = (string)($post['ref_action'] ?? 'analyze');
+    $extra = to_str($post['ref_extra'] ?? '') === '1';
+    $mode = to_str($post['ref_mode'] ?? 'reference') === 'sequential' ? 'sequential' : 'reference';
+    $test = mb_substr(trim(to_str($post['ref_test'] ?? '')), 0, 60);
+    $action = to_str($post['ref_action'] ?? 'analyze');
     $state = ['examples' => $examples, 'extra' => $extra, 'extra_answered' => isset($post['ref_extra']), 'mode' => $mode, 'test' => $test, 'analysis' => null, 'error' => '', 'test_ok' => null];
     if ($action === 'free') {
         $before = setting('ref_config', '');

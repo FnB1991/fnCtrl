@@ -22,12 +22,12 @@ if (!empty($_POST['customer_verify_check'])) {
     if ($existingCustomer === null && customer_online_verification_enabled()) {
         // the save never calls the online services: it only reads the stored result of the background check.
         // A suggestion the operator did not take is not forced on them (saved as typed, not verified).
-        $verification = customer_verify_cache_get(['company' => $_POST['company'] ?? '','street' => $_POST['street'] ?? '','postcode_city' => $_POST['postcode_city'] ?? '','country' => $_POST['country'] ?? '','country_iso' => country_iso((string)($_POST['country'] ?? '')),'vat_number' => $_POST['customer_vat_number'] ?? '']) ?? ['available' => false];
+        $verification = customer_verify_cache_get(['company' => $_POST['company'] ?? '','street' => $_POST['street'] ?? '','postcode_city' => $_POST['postcode_city'] ?? '','country' => $_POST['country'] ?? '','country_iso' => country_iso(to_str($_POST['country'] ?? '')),'vat_number' => $_POST['customer_vat_number'] ?? '']) ?? ['available' => false];
         if (!empty($verification['differences'])) {
             $verification = ['available' => true,'verified_at' => null,'source' => 'manual'];
         }
         $_POST['customer_verified_at'] = $verification['verified_at'] ?? '';
-        $_POST['customer_verified_source'] = (string)($verification['source'] ?? (!empty($verification['available']) ? implode('+', $verification['sources'] ?? []) : ''));
+        $_POST['customer_verified_source'] = to_str($verification['source'] ?? (!empty($verification['available']) ? implode('+', to_str_list($verification['sources'] ?? [])) : ''));
     }
 }
 try {
@@ -66,11 +66,11 @@ try {
     // truly concurrent or simply a user resubmitting after success.
     // 2.8.0: inbound_id (an incoming API order opened in this form) was checked by app/pages/new.php
     $_POST['inbound_id'] = $inboundId;
-    $postedToken = (string)($_POST['create_token'] ?? '');
-    $sessionToken = ($edit === '' && isset($_SESSION['_shipment_create_tokens'][$postedToken])) ? $postedToken : null;
+    $postedToken = to_str($_POST['create_token'] ?? '');
+    $sessionToken = ($edit === '' && isset(to_arr($_SESSION['_shipment_create_tokens'])[$postedToken])) ? $postedToken : null;
     $sh = save_shipment($_POST, $edit !== '' ? $edit : null, $sessionToken);
     if (!empty($GLOBALS['FN_LAST_CUSTOMER_CREATED'])) {
-        flash('ok', t('customer_auto_saved', ['company' => (string)($_POST['company'] ?? '')]));
+        flash('ok', t('customer_auto_saved', ['company' => to_str($_POST['company'] ?? '')]));
     } elseif (customer_online_verification_enabled() && empty($_POST['customer_verified_source']) && find_matching_customer(customer_snapshot($_POST)) === null) {
         flash('warn', !empty($verification['message']) ? (string)$verification['message'] : t('customer_verify_unavailable'));
     }
@@ -90,7 +90,7 @@ try {
     if (!can('shipments.print')) {
         flash('ok', t('shipment_saved'));
         redirect(app_url('shipments'));
-    }$action = (string)($_POST['submit_action'] ?? 'both');
+    }$action = to_str($_POST['submit_action'] ?? 'both');
     $only = $action === 'cmr' ? 'cmr' : ($action === 'labels' ? 'labels' : '');
     redirect(app_url('print-docs', ['sh' => $sh,'only' => $only,'first' => 1,'auto' => 1]));
 } catch (Throwable $e) {
@@ -102,8 +102,8 @@ try {
     }$values = array_merge($values, $_POST);
     $values['refs'] = [];
     for ($i = 1;$i <= 10;$i++) {
-        $cv = trim((string)($_POST['crn'][$i] ?? ''));
-        $pv = trim((string)($_POST['po'][$i] ?? ''));
+        $cv = trim(to_str(to_arr($_POST['crn'])[$i] ?? ''));
+        $pv = trim(to_str(to_arr($_POST['po'])[$i] ?? ''));
         if ($cv !== '' || $pv !== '') {
             $values['refs'][] = ['crn_display' => $cv,'ref_value' => $cv,'po' => $pv];
         }

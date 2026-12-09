@@ -1,6 +1,7 @@
 <?php
 
 declare(strict_types=1);
+require_once __DIR__ . '/typed.php';
 
 /*
  * 2.8.0: outgoing e-mail through the customer's own SMTP server (Settings > Email).
@@ -60,28 +61,28 @@ function mail_parse_list(string $list, int $max = 10): array
  */
 function mail_settings_save(array $post): array
 {
-    $host = strtolower(trim((string)($post['smtp_host'] ?? '')));
+    $host = strtolower(trim(to_str($post['smtp_host'] ?? '')));
     if ($host !== '' && !preg_match('/^[a-z0-9]([a-z0-9.-]{0,251}[a-z0-9])?$/', $host)) {
         throw new RuntimeException(t('mail_err_host'));
     }
-    $port = trim((string)($post['smtp_port'] ?? '587'));
+    $port = trim(to_str($post['smtp_port'] ?? '587'));
     if (!ctype_digit($port) || (int)$port < 1 || (int)$port > 65535) {
         throw new RuntimeException(t('mail_err_port'));
     }
-    $enc = (string)($post['smtp_encryption'] ?? 'starttls');
+    $enc = to_str($post['smtp_encryption'] ?? 'starttls');
     if (!in_array($enc, ['starttls', 'ssl', 'none'], true)) {
         throw new RuntimeException(t('mail_err_port'));
     }
-    $from = trim((string)($post['mail_from'] ?? ''));
+    $from = trim(to_str($post['mail_from'] ?? ''));
     if ($host !== '' && !mail_valid_address($from)) {
         throw new RuntimeException(t('mail_err_address', ['address' => $from]));
     }
-    $replyTo = trim((string)($post['mail_reply_to'] ?? ''));
+    $replyTo = trim(to_str($post['mail_reply_to'] ?? ''));
     if ($replyTo !== '' && !mail_valid_address($replyTo)) {
         throw new RuntimeException(t('mail_err_address', ['address' => $replyTo]));
     }
-    $name = trim(str_replace(["\r", "\n"], ' ', (string)($post['mail_from_name'] ?? '')));
-    $user = trim(str_replace(["\r", "\n"], '', (string)($post['smtp_username'] ?? '')));
+    $name = trim(str_replace(["\r", "\n"], ' ', to_str($post['mail_from_name'] ?? '')));
+    $user = trim(str_replace(["\r", "\n"], '', to_str($post['smtp_username'] ?? '')));
     $values = ['smtp_host' => $host, 'smtp_port' => (string)(int)$port, 'smtp_encryption' => $enc, 'smtp_username' => mb_substr($user, 0, 190),
         'mail_from' => $from, 'mail_from_name' => mb_substr($name, 0, 120), 'mail_reply_to' => $replyTo];
     foreach (FN_MAIL_FEATURES as $f) {
@@ -91,7 +92,7 @@ function mail_settings_save(array $post): array
     foreach ($values as $k => $v) {
         save_setting($k, $v);
     }
-    $password = (string)($post['smtp_password'] ?? '');
+    $password = to_str($post['smtp_password'] ?? '');
     if ($password !== '') {
         save_setting('smtp_password_enc', totp_encrypt_secret($password));
     } elseif (!empty($post['smtp_password_clear'])) {
@@ -260,7 +261,7 @@ function smtp_deliver(string $from, array $recipients, string $message): void
 /** an absolute link to a page of this installation (config base_url) */
 function mail_link(string $path): string
 {
-    $base = rtrim((string)($GLOBALS['CONFIG']['app']['base_url'] ?? ''), '/');
+    $base = rtrim(to_str(config_value('app', 'base_url') ?? ''), '/');
     return $base . '/' . ltrim($path, '/');
 }
 /** the company name used in e-mail text (the sender name, else the company name from Settings) */
@@ -278,19 +279,19 @@ function cmr_email_defaults(array $s): array
 {
     $out = ['customer' => '', 'carrier' => '', 'carrier_name' => ''];
     try {
-        if (db_column_exists('customers', 'email') && (int)($s['customer_id'] ?? 0) > 0) {
+        if (db_column_exists('customers', 'email') && to_int($s['customer_id'] ?? 0) > 0) {
             $q = db()->prepare('SELECT email FROM customers WHERE id=?');
-            $q->execute([(int)$s['customer_id']]);
+            $q->execute([to_int($s['customer_id'])]);
             $out['customer'] = (string)$q->fetchColumn();
         }
-        $carrier = trim((string)($s['loaded_carrier'] ?? '')) !== '' ? (string)$s['loaded_carrier'] : (string)($s['planned_carrier'] ?? '');
+        $carrier = trim(to_str($s['loaded_carrier'] ?? '')) !== '' ? to_str($s['loaded_carrier']) : to_str($s['planned_carrier'] ?? '');
         if ($carrier !== '' && db_column_exists('carriers', 'email')) {
             $q = db()->prepare('SELECT name,email FROM carriers WHERE LOWER(name)=LOWER(?) LIMIT 1');
             $q->execute([$carrier]);
             $c = $q->fetch(PDO::FETCH_ASSOC);
             if (is_array($c)) {
-                $out['carrier'] = (string)$c['email'];
-                $out['carrier_name'] = (string)$c['name'];
+                $out['carrier'] = to_str($c['email']);
+                $out['carrier_name'] = to_str($c['name']);
             }
         }
     } catch (Throwable $e) {
@@ -319,7 +320,7 @@ function cmr_email_send(string $sh, string $toList, string $note, ?callable $tra
     $bcc = [];
     if (setting('mail_cmr_bcc', '0') === '1' && $me !== null) {
         $q = db()->prepare('SELECT email FROM users WHERE id=?');
-        $q->execute([(int)$me['id']]);
+        $q->execute([to_int($me['id'])]);
         $own = (string)$q->fetchColumn();
         if (mail_valid_address($own)) {
             $bcc[] = $own;
@@ -333,17 +334,17 @@ function cmr_email_send(string $sh, string $toList, string $note, ?callable $tra
         $refs = (string)$q->fetchColumn();
     } catch (Throwable $e) {
     }
-    $text = "Dear Sir or Madam,\r\n\r\nPlease find attached the CMR consignment note " . $sh . ' (revision ' . (int)$s['rev'] . ")."
-        . "\r\n\r\nConsignee: " . $s['company'] . ', ' . $s['postcode_city'] . ', ' . country_print_name((string)$s['country'])
+    $text = "Dear Sir or Madam,\r\n\r\nPlease find attached the CMR consignment note " . $sh . ' (revision ' . to_int($s['rev']) . ")."
+        . "\r\n\r\nConsignee: " . to_str($s['company']) . ', ' . to_str($s['postcode_city']) . ', ' . country_print_name(to_str($s['country']))
         . ($refs !== '' ? "\r\nReference(s): " . $refs : '')
-        . "\r\nPallets: " . (int)$s['pallets']
+        . "\r\nPallets: " . to_int($s['pallets'])
         . ($note !== '' ? "\r\n\r\n" . str_replace("\n", "\r\n", $note) : '')
         . "\r\n\r\nKind regards,\r\n" . mail_site_name() . "\r\n";
     try {
-        mail_send(['to' => $to, 'bcc' => $bcc, 'subject' => 'CMR ' . $sh . ' - ' . $s['company'], 'text' => $text, 'attachments' => [['CMR-' . $sh . '.pdf', 'application/pdf', $pdf]]], $transport);
+        mail_send(['to' => $to, 'bcc' => $bcc, 'subject' => 'CMR ' . $sh . ' - ' . to_str($s['company']), 'text' => $text, 'attachments' => [['CMR-' . $sh . '.pdf', 'application/pdf', $pdf]]], $transport);
     } catch (RuntimeException $e) {
-        add_history($sh, 'E-mail failed', null, null, (int)$s['rev'], 'CMR to ' . implode(', ', $to) . ': ' . mb_substr($e->getMessage(), 0, 300));
+        add_history($sh, 'E-mail failed', null, null, to_int($s['rev']), 'CMR to ' . implode(', ', $to) . ': ' . mb_substr($e->getMessage(), 0, 300));
         throw $e;
     }
-    add_history($sh, 'CMR e-mailed', null, implode(', ', $to), (int)$s['rev'], 'CMR revision ' . (int)$s['rev'] . ' sent to ' . implode(', ', $to));
+    add_history($sh, 'CMR e-mailed', null, implode(', ', $to), to_int($s['rev']), 'CMR revision ' . to_int($s['rev']) . ' sent to ' . implode(', ', $to));
 }

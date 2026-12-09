@@ -12,7 +12,7 @@ function cmr_pdf(string $sh): never
         http_response_code(404);
         header('Content-Type: text/plain; charset=utf-8');
         exit(t('err_shipment_not_found'));
-    }if (strtotime($s['printed_at'].' UTC') < time() - (int)setting('reprint_search_days', '90') * 86400) {
+    }if (strtotime(to_str($s['printed_at']).' UTC') < time() - (int)setting('reprint_search_days', '90') * 86400) {
         throw new RuntimeException(t('err_reprint_window'));
     }
     cmr_pdf_document($s, false)->output('CMR-'.$sh.'.pdf');
@@ -41,7 +41,7 @@ function cmr_pdf_document(array $s, bool $withForm): MiniPDF
     $rows = parse_csv_rows($path);
     $pos = [];
     foreach ($rows as $r) {
-        $pos[$r['field']] = $r;
+        $pos[to_str(to_arr($r)['field'])] = $r;
     }
     $pdf = new MiniPDF(210, 297);
     if ($withForm) {
@@ -51,40 +51,40 @@ function cmr_pdf_document(array $s, bool $withForm): MiniPDF
     $senderCountry = country_print_name(setting('sender_country', ''));
     $sender = ['s_name' => setting('sender_name', ''),'s_str' => setting('sender_street'),'s_city' => setting('sender_postcode_city', ''),'s_cty' => $senderCountry,
       'x_name' => setting('sender_name', ''),'x_str' => setting('sender_street'),'x_city' => setting('sender_postcode_city', ''),'x_cty' => $senderCountry];
-    $consigneeCountry = country_print_name((string)$s['country'], (string)($s['country_iso'] ?? ''));
-    [$shText, $shShift] = $withForm ? [(string)$s['sh'], CMR_SH_FULL_SHIFT_MM] : cmr_sh_print((string)$s['sh']);
+    $consigneeCountry = country_print_name(to_str($s['country']), to_str($s['country_iso'] ?? ''));
+    [$shText, $shShift] = $withForm ? [to_str($s['sh']), CMR_SH_FULL_SHIFT_MM] : cmr_sh_print(to_str($s['sh']));
     $data = $sender + [
       'sh' => $shText,
       'c_name' => $s['company'],'c_str' => $s['street'],'c_city' => $s['postcode_city'],'c_cty' => $consigneeCountry,
       'd_city' => $s['postcode_city'],'d_cty' => $consigneeCountry,
-      't_city' => setting('sender_postcode_city', ''),'t_cty' => $senderCountry,'t_date' => date('d-m-Y', strtotime($s['cmr_date'])),
-      'docs' => 'See details in attached Packing List','carrier' => trim((string)($s['planned_carrier'] ?? '')),
+      't_city' => setting('sender_postcode_city', ''),'t_cty' => $senderCountry,'t_date' => date_text('d-m-Y', to_str($s['cmr_date'])),
+      'docs' => 'See details in attached Packing List','carrier' => trim(to_str($s['planned_carrier'] ?? '')),
       // box 16 also carries the carrier's address (looked up by the planned carrier's name)
-      ...cmr_carrier_address_fields(trim((string)($s['planned_carrier'] ?? ''))),
-      'g_l1' => 'This Order Contains:','g_v1' => (string)$s['pallets'],'g_u1' => ((int)$s['pallets'] === 1 ? 'Pallet' : 'Pallets'),
-      'g_l2' => 'Quantity:','g_v2' => (string)(int)($s['ctn'] ?? 0),'g_u2' => ((int)($s['ctn'] ?? 0) === 1 ? 'Carton' : 'Cartons'),
+      ...cmr_carrier_address_fields(trim(to_str($s['planned_carrier'] ?? ''))),
+      'g_l1' => 'This Order Contains:','g_v1' => to_str($s['pallets']),'g_u1' => (to_int($s['pallets']) === 1 ? 'Pallet' : 'Pallets'),
+      'g_l2' => 'Quantity:','g_v2' => (string)to_int($s['ctn'] ?? 0),'g_u2' => (to_int($s['ctn'] ?? 0) === 1 ? 'Carton' : 'Cartons'),
       'g_l3' => 'Goods:',
 
-      'r_lbl' => 'Reference :','box11' => number_format((float)$s['gross_kg'], 2, '.', '').' kg',
+      'r_lbl' => 'Reference :','box11' => number_format(to_float($s['gross_kg']), 2, '.', '').' kg',
       'g_desc' => $s['goods'],'keepdry' => '',
       'i13_1' => '','i13_2' => '','i13_3' => '',
-      'e_city' => setting('place_city', ''),'e_date' => date('d-m-Y', strtotime($s['cmr_date'])),
+      'e_city' => setting('place_city', ''),'e_date' => date_text('d-m-Y', to_str($s['cmr_date'])),
       'y_name' => 'Name:','y_truck' => 'TruckNr.:','y_date' => 'Date:'
     ];
     if (!empty($s['net_kg_manual'])) {
         $data['g_l4'] = 'Net Weight';
-        $data['g_v4'] = number_format((float)$s['net_kg_manual'], 2, '.', '');
+        $data['g_v4'] = number_format(to_float($s['net_kg_manual']), 2, '.', '');
         $data['g_u4'] = 'Kgs';
     }
-    $ins = array_values(array_filter(array_map('trim', explode("\n", (string)$s['instructions'])), static fn ($v) => $v !== ''));
+    $ins = array_values(array_filter(array_map('trim', explode("\n", to_str($s['instructions']))), static fn ($v) => $v !== ''));
     $data['keepdry'] = $ins[0] ?? '';
     for ($i = 1;$i <= 3;$i++) {
         $data['i13_'.$i] = $ins[$i] ?? '';
     }
-    foreach ($s['refs'] as $i => $r) {
+    foreach (to_arr($s['refs']) as $i => $r) {
         $n = $i;
-        $data['ref'.$n] = $r['crn_display'] ?: ($r['ref_value'] ?? $r['crn']);
-        $data['po'.$n] = $s['is_amazon'] ? $r['po'] : '';
+        $data['ref'.$n] = to_arr($r)['crn_display'] ?: (to_arr($r)['ref_value'] ?? to_arr($r)['crn']);
+        $data['po'.$n] = $s['is_amazon'] ? to_arr($r)['po'] : '';
     }
     // a drawn form needs no printer calibration
     $cal = $withForm ? ['sx' => 1.0,'sy' => 1.02,'ox' => 0.0,'oy' => 0.0] : cmr_print_transform();
@@ -92,15 +92,15 @@ function cmr_pdf_document(array $s, bool $withForm): MiniPDF
         if (!array_key_exists($key, $data) || $data[$key] === '') {
             continue;
         }
-        [$x,$y] = cmr_apply_transform($cal, (float)$r['x_mm'] + ($key === 'sh' ? $shShift : 0.0), (float)$r['y_mm']);
-        $height = (float)$r['height_mm'];
-        $width = (float)$r['width_mm'];
-        $font = (string)$r['font'];
+        [$x,$y] = cmr_apply_transform($cal, to_float(to_arr($r)['x_mm']) + ($key === 'sh' ? $shShift : 0.0), to_float(to_arr($r)['y_mm']));
+        $height = to_float(to_arr($r)['height_mm']);
+        $width = to_float(to_arr($r)['width_mm']);
+        $font = to_str(to_arr($r)['font']);
         preg_match('/(\d+(?:\.\d+)?)pt/i', $font, $m);
         $size = isset($m[1]) ? (float)$m[1] : 9;
         $bold = str_contains(strtolower($font), 'bold');
         $align = str_contains(strtolower($font), 'right aligned') ? 'right' : (str_contains(strtolower($font), 'centred') ? 'center' : 'left');
-        $pdf->text($x, $y + $height * 0.73, (string)$data[$key], $size, $bold, $align, $width);
+        $pdf->text($x, $y + $height * 0.73, to_str($data[$key]), $size, $bold, $align, $width);
     }
     $copies = $withForm ? 1 : max(1, min(4, (int)setting('cmr_copies', '1')));
     if ($copies > 1) {
@@ -168,9 +168,9 @@ function render_labels_pdf(array $s, array $palletCodes, bool $isSample = false)
     $pdf = new FPDF('L', 'mm', [152, 102]);
     $pdf->SetMargins(0, 0, 0);
     $pdf->SetAutoPageBreak(false);
-    $refs = $s['refs'] ?? [];
+    $refs = to_arr($s['refs'] ?? []);
     $amazon = (bool)($s['is_amazon'] ?? false);
-    $n = max(1, (int)($s['pallets'] ?? count($palletCodes)));
+    $n = max(1, to_int($s['pallets'] ?? count($palletCodes)));
     $tempFiles = [];
     try {
         $pageNumbers = $isSample ? [1, $n] : range(1, $n);
@@ -195,11 +195,11 @@ function render_labels_pdf(array $s, array $palletCodes, bool $isSample = false)
             label_pdf_text($pdf, $companyX, 7, setting('label_company', setting('sender_name', '')), 11, true);
             label_pdf_text($pdf, $companyX, 12, setting('label_address', setting('sender_street', '').' · '.setting('sender_postcode_city', '').' · '.country_print_name(setting('sender_country', ''))), 8);
             label_pdf_text($pdf, 112, 7, 'SH', 8, true);
-            label_pdf_text($pdf, 112, 13, (string)$s['sh'], 14, true, 'L', 36);
+            label_pdf_text($pdf, 112, 13, to_str($s['sh']), 14, true, 'L', 36);
             $pdf->Line(4, 17, 148, 17);
 
             label_pdf_text($pdf, 5, 22, 'SHIP TO', 8, true);
-            $customer = (string)($s['company'] ?? '');
+            $customer = to_str($s['company'] ?? '');
             $customerSize = 24;
             $customerEncoded = iconv('UTF-8', 'windows-1252//TRANSLIT//IGNORE', $customer) ?: $customer;
             while ($customerSize > 12) {
@@ -212,10 +212,10 @@ function render_labels_pdf(array $s, array $palletCodes, bool $isSample = false)
             label_pdf_text($pdf, 5, 32, $customer, $customerSize, true, 'L', 116);
             // 2.7.2: full English country name on the address line; the big box shows the ISO code resolved from the
             // country (a code stored from the first letters of a name, like "RE" for "Reino Unido", is not trusted)
-            $labelCountry = country_print_name((string)($s['country'] ?? ''), (string)($s['country_iso'] ?? ''));
-            label_pdf_text($pdf, 5, 38, trim((string)($s['postcode_city'] ?? '') . ', ' . $labelCountry), 10, false, 'L', 116);
+            $labelCountry = country_print_name(to_str($s['country'] ?? ''), to_str($s['country_iso'] ?? ''));
+            label_pdf_text($pdf, 5, 38, trim(to_str($s['postcode_city'] ?? '') . ', ' . $labelCountry), 10, false, 'L', 116);
             $pdf->Rect(124, 20, 24, 18);
-            $iso = country_resolve((string)($s['country'] ?? ''), (string)($s['country_iso'] ?? '')) ?: strtoupper((string)($s['country_iso'] ?? ''));
+            $iso = country_resolve(to_str($s['country'] ?? ''), to_str($s['country_iso'] ?? '')) ?: strtoupper(to_str($s['country_iso'] ?? ''));
             $isoSize = 46;
             $pdf->SetFont('Arial', 'B', $isoSize);
             while ($pdf->GetStringWidth($iso) > 21 && $isoSize > 20) {
@@ -255,15 +255,16 @@ function render_labels_pdf(array $s, array $palletCodes, bool $isSample = false)
             $limit = count($refs);
             $colCount = $limit > 5 ? 2 : 1;
             foreach ($refs as $i => $r) {
+                $r = to_arr($r);
                 $col = $colCount === 2 ? ($i < 5 ? 0 : 1) : 0;
                 $row = $colCount === 2 ? $i % 5 : $i;
                 $x = 82 + $col * 32;
                 $y = 52 + $row * 4.2;
-                $txt = $amazon ? (string)($r['po'] ?? '') : (string)(($r['crn_display'] ?? '') !== '' ? $r['crn_display'] : (($r['ref_value'] ?? '') !== '' ? $r['ref_value'] : ($r['crn'] ?? '')));
+                $txt = $amazon ? to_str($r['po'] ?? '') : to_str(($r['crn_display'] ?? '') !== '' ? $r['crn_display'] : (($r['ref_value'] ?? '') !== '' ? $r['ref_value'] : ($r['crn'] ?? '')));
                 label_pdf_text($pdf, $x, $y, $txt, 11, true, 'L', 31);
             }
 
-            $pcode = (string)($palletCodes[$p - 1] ?? ((string)$s['sh'] . '-P' . str_pad((string)$p, $n > 99 ? 3 : 2, '0', STR_PAD_LEFT)));
+            $pcode = to_str($palletCodes[$p - 1] ?? (to_str($s['sh']) . '-P' . str_pad(to_str($p), $n > 99 ? 3 : 2, '0', STR_PAD_LEFT)));
             $payload = $pcode . '.' . pallet_token($pcode);
             $qrBase = tempnam(sys_get_temp_dir(), 'cmrqr_');
             if ($qrBase === false) {
@@ -282,19 +283,19 @@ function render_labels_pdf(array $s, array $palletCodes, bool $isSample = false)
             label_pdf_text($pdf, 43, 80, 'TOTAL QUANTITY', 8, true, 'L', 37);
             label_pdf_text($pdf, 82, 80, 'WEIGHT / PALLET (AVG)', 8, true, 'L', 37);
             label_pdf_text($pdf, 126, 80, 'DATE', 8, true, 'L', 21);
-            $carrierText = trim((string)($s['planned_carrier'] ?? ''));
+            $carrierText = trim(to_str($s['planned_carrier'] ?? ''));
             if ($carrierText !== '') {
                 label_pdf_text($pdf, 5, 88, $carrierText, 15, true, 'L', 34);
             }
-            label_pdf_text($pdf, 43, 88, strtoupper(qty_label((int)($s['ctn'] ?? 0), 'en')), 15, true, 'L', 36);
-            $avg = (float)($s['gross_kg'] ?? 0) / $n;
+            label_pdf_text($pdf, 43, 88, strtoupper(qty_label(to_int($s['ctn'] ?? 0), 'en')), 15, true, 'L', 36);
+            $avg = to_float($s['gross_kg'] ?? 0) / $n;
             label_pdf_text($pdf, 82, 88, '~ ' . number_format($avg, 0, '.', '') . ' kg', 15, true, 'L', 39);
-            label_pdf_text($pdf, 126, 88, date_text('d-m-Y', (string)($s['cmr_date'] ?? 'now')), 12, true, 'L', 22);
+            label_pdf_text($pdf, 126, 88, date_text('d-m-Y', to_str($s['cmr_date'] ?? 'now')), 12, true, 'L', 22);
             $pdf->Line(4, 93, 148, 93);
-            $footer = $amazon ? 'AMAZON ORDER · apply the Amazon pallet label as well' : ((string)($s['goods'] ?? '') . ' · Keep dry!');
+            $footer = $amazon ? 'AMAZON ORDER · apply the Amazon pallet label as well' : (to_str($s['goods'] ?? '') . ' · Keep dry!');
             label_pdf_text($pdf, 5, 100, $footer, 10, true, 'C', 142);
         }
-        $pdf->Output('I', ($isSample ? 'Label-test' : 'Labels-' . (string)$s['sh']) . '.pdf');
+        $pdf->Output('I', ($isSample ? 'Label-test' : 'Labels-' . to_str($s['sh'])) . '.pdf');
     } finally {
         foreach ($tempFiles as $f) {
             if (is_file($f)) {
@@ -312,14 +313,14 @@ function labels_pdf(string $sh): never
         header('Content-Type: text/plain; charset=utf-8');
         exit(t('err_shipment_not_found'));
     }
-    if (strtotime($s['printed_at'] . ' UTC') < time() - (int)setting('reprint_search_days', '90') * 86400) {
+    if (strtotime(to_str($s['printed_at']) . ' UTC') < time() - (int)setting('reprint_search_days', '90') * 86400) {
         throw new RuntimeException(t('err_reprint_window'));
     }
     $q = db()->prepare("SELECT code FROM pallets WHERE sh=? AND status='active' ORDER BY pallet_no");
     $q->execute([$sh]);
     $codes = $q->fetchAll(PDO::FETCH_COLUMN);
-    if (count($codes) !== (int)$s['pallets']) {
-        throw new RuntimeException(t('err_pallet_mismatch', ['expected' => (int)$s['pallets'],'found' => count($codes)]));
+    if (count($codes) !== to_int($s['pallets'])) {
+        throw new RuntimeException(t('err_pallet_mismatch', ['expected' => to_int($s['pallets']),'found' => count($codes)]));
     }
     render_labels_pdf($s, $codes);
 }
@@ -342,7 +343,7 @@ function label_test_pdf(): never
         'is_amazon' => false,
         'company' => 'Example Distribution Europe B.V.',
         'postcode_city' => '1234 AB Example City', 'country' => 'The Netherlands', 'country_iso' => 'NL',
-        'planned_carrier' => ((string)($_GET['carrier'] ?? 'DSV') === 'none' ? '' : (string)($_GET['carrier'] ?? 'DSV')), 'ctn' => 360, 'gross_kg' => 2064.00,
+        'planned_carrier' => (to_str($_GET['carrier'] ?? 'DSV') === 'none' ? '' : to_str($_GET['carrier'] ?? 'DSV')), 'ctn' => 360, 'gross_kg' => 2064.00,
         'cmr_date' => date('Y-m-d'), 'goods' => shipment_default_goods()
     ];
     // The test PDF intentionally contains two pages, representing pallets 1 and 12 of a 12-pallet shipment.
@@ -368,7 +369,7 @@ function cmr_carrier_address_fields(string $carrierName): array
     if (!$r) {
         return $out;
     }
-    return ['carrier_str' => trim((string)$r['street']),'carrier_city' => trim((string)$r['postcode_city']),'carrier_cty' => function_exists('country_print_name') ? country_print_name((string)$r['country']) : trim((string)$r['country'])];
+    return ['carrier_str' => trim(to_str($r['street'])),'carrier_city' => trim(to_str($r['postcode_city'])),'carrier_cty' => function_exists('country_print_name') ? country_print_name(to_str($r['country'])) : trim(to_str($r['country']))];
 }
 /** left shift (mm) of the SH number when it is printed in full, over the place of a pre-printed prefix */
 const CMR_SH_FULL_SHIFT_MM = -10.5;
@@ -396,13 +397,13 @@ function cmr_sh_print(string $sh): array
 function page_setup_cmr_values(array $post): array
 {
     $out = [];
-    $copies = trim((string)($post['cmr_copies'] ?? ''));
+    $copies = trim(to_str($post['cmr_copies'] ?? ''));
     if (!ctype_digit($copies) || (int)$copies < 1 || (int)$copies > 4) {
         throw new RuntimeException(t('err_page_setup_invalid'));
     }
     $out['cmr_copies'] = (string)(int)$copies;
     foreach (['cmr_offset_x_mm' => [-50.0,50.0],'cmr_offset_y_mm' => [-50.0,50.0],'cmr_scale_x' => [0.5,2.0],'cmr_scale_y' => [0.5,2.0]] as $k => [$min,$max]) {
-        $v = str_replace(',', '.', trim((string)($post[$k] ?? '')));
+        $v = str_replace(',', '.', trim(to_str($post[$k] ?? '')));
         if ($v === '' || !is_numeric($v) || (float)$v < $min || (float)$v > $max) {
             throw new RuntimeException(t('err_page_setup_invalid'));
         }
@@ -436,8 +437,8 @@ function cmr_print_transform(): array
     return ['sx' => (float)setting('cmr_scale_x', '1.00'),'sy' => (float)setting('cmr_scale_y', '1.02'),'ox' => (float)setting('cmr_offset_x_mm', '0'),'oy' => (float)setting('cmr_offset_y_mm', '0')];
 }
 /**
- * @param array<mixed> $c
- * @return array<mixed>
+ * @param array{sx:float,sy:float,ox:float,oy:float} $c
+ * @return array{0:float,1:float}
  */
 function cmr_apply_transform(array $c, float $x, float $y): array
 {
@@ -445,7 +446,7 @@ function cmr_apply_transform(array $c, float $x, float $y): array
 }
 /**
  * Calibration marks A (top-left) and B (bottom-right), nominal positions in mm.
- * @return array<mixed>
+ * @return array{A:array{0:float,1:float},B:array{0:float,1:float}}
  */
 function cmr_calibration_marks(): array
 {
@@ -455,8 +456,8 @@ function cmr_calibration_marks(): array
  * Two-point calibration. The calibration sheet is printed WITH the current transform. The user measures where marks
  * A and B landed (mm from the left and top paper edges). The printer is modelled per axis as q -> q*k + d; the new
  * transform cancels it so that the marks (and every CMR field) land on their nominal positions.
- * @param array<mixed> $cur
- * @return array<mixed>
+ * @param array{sx:float,sy:float,ox:float,oy:float} $cur
+ * @return array{sx:float,sy:float,ox:float,oy:float}
  */
 function cmr_calibration_solve(array $cur, float $ax, float $ay, float $bx, float $by): array
 {

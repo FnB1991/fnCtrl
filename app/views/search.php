@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 require_login();
-$q = trim((string)($_GET['q'] ?? ''));
+$q = trim(to_str($_GET['q'] ?? ''));
 $q = mb_substr($q, 0, 100);
 if (mb_strlen($q) < 2) {
     page_header(t('search_results_title'));

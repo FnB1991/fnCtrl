@@ -12,7 +12,7 @@ declare(strict_types=1);
 // CSRF check, with app/pages/setup.php already loaded. A request that does not redirect or exit here goes on to
 // render app/views/setup.php in the same scope.
 csrf_check();
-$action = (string)($_POST['action'] ?? 'next');
+$action = to_str($_POST['action'] ?? 'next');
 try {
     if ($action === 'skip') {
         $finish('skipped');
@@ -20,11 +20,11 @@ try {
         redirect(app_url('dashboard'));
     }
     if ($step === 1) {
-        $name = trim((string)($_POST['sender_name'] ?? ''));
+        $name = trim(to_str($_POST['sender_name'] ?? ''));
         if ($name === '' || mb_strlen($name) > 190) {
             throw new RuntimeException(t('setup_err_sender_name'));
         }
-        $prefix = strtoupper(trim((string)($_POST['sh_prefix'] ?? 'NL')));
+        $prefix = strtoupper(trim(to_str($_POST['sh_prefix'] ?? 'NL')));
         if (!preg_match('/^[A-Z]{1,4}$/', $prefix)) {
             throw new RuntimeException(t('setup_err_sh_prefix'));
         }
@@ -34,7 +34,7 @@ try {
         }
         save_setting('sender_name', $name);
         foreach (['sender_street' => 190, 'sender_postcode_city' => 190, 'sender_country' => 100] as $k => $max) {
-            $value = trim((string)($_POST[$k] ?? ''));
+            $value = trim(to_str($_POST[$k] ?? ''));
             save_setting($k, mb_substr($k === 'sender_country' ? country_print_name($value) : $value, 0, $max));
         }
         save_setting('sh_prefix', $prefix);
@@ -49,7 +49,7 @@ try {
         }
         $refState = $res['state']; // only analysed: show the pattern on the same step
     } elseif ($step === 3) {
-        $city = trim((string)($_POST['place_city'] ?? ''));
+        $city = trim(to_str($_POST['place_city'] ?? ''));
         if ($city === '' || mb_strlen($city) > 80) {
             throw new RuntimeException(t('setup_err_place_city'));
         }

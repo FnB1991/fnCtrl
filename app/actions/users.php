@@ -12,19 +12,19 @@ declare(strict_types=1);
 // CSRF check, with app/pages/users.php already loaded. A request that does not redirect or exit here goes on to
 // render app/views/users.php in the same scope.
 csrf_check();
-$action = (string)($_POST['action'] ?? '');
+$action = to_str($_POST['action'] ?? '');
 try {
     if ($action === 'add') {
-        $login = mb_strtolower(trim((string)($_POST['login'] ?? '')));
-        $name = trim((string)($_POST['display_name'] ?? ''));
-        $role = (string)($_POST['role'] ?? 'operator');
-        $pw = (string)($_POST['password'] ?? '');
-        $lang = (string)($_POST['language'] ?? 'en');
+        $login = mb_strtolower(trim(to_str($_POST['login'] ?? '')));
+        $name = trim(to_str($_POST['display_name'] ?? ''));
+        $role = to_str($_POST['role'] ?? 'operator');
+        $pw = to_str($_POST['password'] ?? '');
+        $lang = to_str($_POST['language'] ?? 'en');
         if (!preg_match('/^[a-z0-9._-]{2,64}$/', $login) || $name === '' || !user_role_exists($role)) {
             throw new RuntimeException(t('invalid_user_details'));
         }
         // 2.8.0: e-mail address (password reset, invitation); with an invitation the user chooses the password
-        $email = user_email_input((string)($_POST['email'] ?? ''));
+        $email = user_email_input(to_str($_POST['email'] ?? ''));
         $invite = !empty($_POST['send_invite']) && $email !== '' && mail_feature('invite');
         if ($invite) {
             $pw = bin2hex(random_bytes(24));
@@ -56,14 +56,14 @@ try {
             flash('ok', t('action_completed'));
         }
     } elseif ($action === 'edit_user') {
-        $id = (int)($_POST['id'] ?? 0);
+        $id = to_int($_POST['id'] ?? 0);
         if ($id < 1) {
             throw new RuntimeException(t('invalid_user_action'));
-        }if ($id === (int)$me['id'] && (array_key_exists('role', $_POST) || array_key_exists('active', $_POST))) {
+        }if ($id === to_int($me['id']) && (array_key_exists('role', $_POST) || array_key_exists('active', $_POST))) {
             throw new RuntimeException(t('permissions_self_denied'));
         }
         // a possible reactivation is counted and saved under the licence seat lock (see license_user_lock)
-        $seatLock = $id !== (int)$me['id'] && isset($_POST['active']);
+        $seatLock = $id !== to_int($me['id']) && isset($_POST['active']);
         if ($seatLock) {
             license_user_lock($pdo);
         }
@@ -76,27 +76,27 @@ try {
                 if (!$target) {
                     throw new RuntimeException(t('user_not_found'));
                 }user_target_guard($me, $target);
-                $login = mb_strtolower(trim((string)($_POST['login'] ?? '')));
-                $name = trim((string)($_POST['display_name'] ?? ''));
-                $lang = (string)($_POST['language'] ?? 'en');
+                $login = mb_strtolower(trim(to_str($_POST['login'] ?? '')));
+                $name = trim(to_str($_POST['display_name'] ?? ''));
+                $lang = to_str($_POST['language'] ?? 'en');
                 if (!preg_match('/^[a-z0-9._-]{2,64}$/', $login) || $name === '' || !in_array($lang, ['en','pt','nl'], true)) {
                     throw new RuntimeException(t('invalid_user_details'));
                 }
                 user_display_name_guard($name);
-                if ($login !== mb_strtolower((string)$target['login'])) {
+                if ($login !== mb_strtolower(to_str($target['login']))) {
                     user_login_available_guard($pdo, $login, $id);
                 }
                 $role = $target['role'];
-                $active = (int)$target['active'];
+                $active = to_int($target['active']);
                 $roleChanged = false;
-                if ($id !== (int)$me['id']) {
-                    $requested = (string)($_POST['role'] ?? $role);
+                if ($id !== to_int($me['id'])) {
+                    $requested = to_str($_POST['role'] ?? $role);
                     if (!user_role_exists($requested)) {
                         throw new RuntimeException(t('invalid_role'));
                     }if ($requested !== $role) {
                         user_role_assign_guard($me, $requested);
                     }
-                    $newActive = $id === (int)$me['id'] ? $active : (isset($_POST['active']) ? 1 : 0);
+                    $newActive = $id === to_int($me['id']) ? $active : (isset($_POST['active']) ? 1 : 0);
                     if ($target['role'] === 'admin' && $active === 1 && ($requested !== 'admin' || $newActive === 0)) {
                         user_last_admin_guard($pdo, $id);
                     }
@@ -109,15 +109,15 @@ try {
                 }
                 $pdo->prepare('UPDATE users SET login=?,display_name=?,language=?,role=?,active=? WHERE id=?')->execute([$login,$name,$lang,$role,$active,$id]);
                 if (array_key_exists('email', $_POST) && db_column_exists('users', 'email')) {
-                    $pdo->prepare('UPDATE users SET email=? WHERE id=?')->execute([user_email_input((string)$_POST['email']), $id]);
+                    $pdo->prepare('UPDATE users SET email=? WHERE id=?')->execute([user_email_input(to_str($_POST['email'])), $id]);
                 }
-                if (mb_strtolower((string)$target['login']) === mb_strtolower((string)($me['login'] ?? '')) && mb_strtolower((string)$target['login']) !== mb_strtolower($login)) {
-                    replace_protected_user_login((string)$target['login'], $login);
+                if (mb_strtolower(to_str($target['login'])) === mb_strtolower(to_str($me['login'] ?? '')) && mb_strtolower(to_str($target['login'])) !== mb_strtolower($login)) {
+                    replace_protected_user_login(to_str($target['login']), $login);
                 }
                 if ($roleChanged) {
                     $pdo->prepare('DELETE FROM user_permissions WHERE user_id=?')->execute([$id]);
                 }
-                if ((int)$target['active'] === 1 && $active === 0) {
+                if (to_int($target['active']) === 1 && $active === 0) {
                     $pdo->prepare('DELETE FROM user_sessions WHERE user_id=?')->execute([$id]);
                     $pdo->prepare('DELETE FROM trusted_devices WHERE user_id=?')->execute([$id]);
                 }
@@ -134,13 +134,13 @@ try {
         }
         if ($roleChanged) {
             add_history(null, 'User role changed', $target['role'], $role, null, 'User ID '.$id);
-        }if ((int)$target['active'] !== $active) {
-            add_history(null, 'User status changed', (int)$target['active'], $active, null, 'User ID '.$id);
+        }if (to_int($target['active']) !== $active) {
+            add_history(null, 'User status changed', to_int($target['active']), $active, null, 'User ID '.$id);
         }add_history(null, 'User profile updated', $target['login'], $login, null, 'User ID '.$id);
         flash('ok', t('user_saved'));
     } elseif ($action === 'save_user_permissions' || $action === 'restore_user_permissions') {
-        $id = (int)($_POST['id'] ?? 0);
-        if ($id < 1 || $id === (int)$me['id']) {
+        $id = to_int($_POST['id'] ?? 0);
+        if ($id < 1 || $id === to_int($me['id'])) {
             throw new RuntimeException(t('permissions_self_denied'));
         }
         $pdo->beginTransaction();
@@ -162,18 +162,18 @@ try {
                 $selected = $_POST['perms'] ?? [];
                 if (!is_array($selected)) {
                     $selected = [];
-                }$selected = normalize_permission_selection(array_map('strval', $selected));
+                }$selected = normalize_permission_selection(to_str_list($selected));
                 foreach (permission_catalog() as $perm) {
                     if (str_starts_with($perm, 'admin.') && !user_is_admin_actor($me)) {
                         continue;
                     }$value = in_array($perm, $selected, true);
-                    $default = role_permission_default((string)$target['role'], $perm);
+                    $default = role_permission_default(to_str($target['role']), $perm);
                     if ($value !== $default) {
                         $pdo->prepare('INSERT INTO user_permissions(user_id,perm,allowed) VALUES(?,?,?)')->execute([$id,$perm,$value ? 1 : 0]);
                     }
                 }
             }
-            add_history(null, 'User permissions changed', $old, $action === 'restore_user_permissions' ? [] : $selected, null, 'Permissions for '.$target['login']);
+            add_history(null, 'User permissions changed', $old, $action === 'restore_user_permissions' ? [] : $selected, null, 'Permissions for '.to_str($target['login']));
             $pdo->commit();
         } catch (Throwable $e) {
             if ($pdo->inTransaction()) {
@@ -182,8 +182,8 @@ try {
         }
         flash('ok', $action === 'restore_user_permissions' ? t('user_permissions_restored') : t('permissions_saved'));
     } elseif ($action === 'temporary_password') {
-        $id = (int)($_POST['id'] ?? 0);
-        if ($id < 1 || $id === (int)$me['id']) {
+        $id = to_int($_POST['id'] ?? 0);
+        if ($id < 1 || $id === to_int($me['id'])) {
             throw new RuntimeException(t('invalid_user_action'));
         }
         $q = $pdo->prepare('SELECT id,login,role FROM users WHERE id=? AND deleted_at IS NULL');
@@ -201,8 +201,8 @@ try {
         echo json_encode(['ok' => true,'password' => $temporary]);
         exit; // ARC-02: an action ends the request with exit (a return would fall through to the view)
     } elseif ($action === 'delete_user') {
-        $id = (int)($_POST['id'] ?? 0);
-        if ($id < 1 || $id === (int)$me['id']) {
+        $id = to_int($_POST['id'] ?? 0);
+        if ($id < 1 || $id === to_int($me['id'])) {
             throw new RuntimeException(t('delete_self_denied'));
         }
         $pdo->beginTransaction();
@@ -213,10 +213,10 @@ try {
             if (!$target) {
                 throw new RuntimeException(t('user_not_found'));
             }user_target_guard($me, $target);
-            if (trim((string)($_POST['confirm_login'] ?? '')) !== $target['login']) {
+            if (trim(to_str($_POST['confirm_login'] ?? '')) !== $target['login']) {
                 throw new RuntimeException(t('delete_login_mismatch'));
             }
-            if ($target['role'] === 'admin' && (int)$target['active'] === 1) {
+            if ($target['role'] === 'admin' && to_int($target['active']) === 1) {
                 user_last_admin_guard($pdo, $id);
             }
             $pdo->prepare('UPDATE users SET active=0,login=?,password_hash=?,deleted_at=UTC_TIMESTAMP(),totp_secret_enc=NULL,totp_enabled_at=NULL,totp_last_step=NULL WHERE id=?')->execute(['deleted-'.$id,'',$id]);
@@ -241,12 +241,12 @@ try {
         }$pdo->beginTransaction();
         try {
             foreach (roles_all() as $role) {
-                $key = (string)$role['key'];
+                $key = to_str(to_arr($role)['key']);
                 if ($key === 'admin') {
                     $pdo->prepare("UPDATE role_permissions SET allowed=1 WHERE role_key='admin'")->execute();
                     continue;
                 }
-                $selected = is_array($matrix[$key] ?? null) ? array_map('strval', $matrix[$key]) : [];
+                $selected = is_array($matrix[$key] ?? null) ? to_str_list($matrix[$key]) : [];
                 $selected = normalize_permission_selection($selected);
                 $pdo->prepare('DELETE FROM role_permissions WHERE role_key=?')->execute([$key]);
                 foreach (permission_catalog() as $perm) {
@@ -268,10 +268,10 @@ try {
         if (!user_is_admin_actor($me)) {
             throw new RuntimeException(t('admin_user_admin_only'));
         }
-        $en = trim((string)($_POST['name_en'] ?? ''));
-        $pt = trim((string)($_POST['name_pt'] ?? ''));
-        $nl = trim((string)($_POST['name_nl'] ?? ''));
-        $source = (string)($_POST['copy_from'] ?? 'none');
+        $en = trim(to_str($_POST['name_en'] ?? ''));
+        $pt = trim(to_str($_POST['name_pt'] ?? ''));
+        $nl = trim(to_str($_POST['name_nl'] ?? ''));
+        $source = to_str($_POST['copy_from'] ?? 'none');
         if ($en === '' || $pt === '' || $nl === '' || !in_array($source, ['operator','viewer','none'], true)) {
             throw new RuntimeException(t('role_invalid_names'));
         }
@@ -291,7 +291,7 @@ try {
         if (!user_is_admin_actor($me)) {
             throw new RuntimeException(t('admin_user_admin_only'));
         }
-        $key = (string)($_POST['role_key'] ?? '');
+        $key = to_str($_POST['role_key'] ?? '');
         $q = $pdo->prepare('SELECT is_system FROM roles WHERE `key`=?');
         $q->execute([$key]);
         $system = $q->fetchColumn();
@@ -300,7 +300,7 @@ try {
         }if ((int)$system === 1) {
             throw new RuntimeException(t('system_role_locked'));
         }
-        $names = [trim((string)($_POST['name_en'] ?? '')),trim((string)($_POST['name_pt'] ?? '')),trim((string)($_POST['name_nl'] ?? ''))];
+        $names = [trim(to_str($_POST['name_en'] ?? '')),trim(to_str($_POST['name_pt'] ?? '')),trim(to_str($_POST['name_nl'] ?? ''))];
         if (in_array('', $names, true)) {
             throw new RuntimeException(t('role_invalid_names'));
         }
@@ -311,7 +311,7 @@ try {
         if (!user_is_admin_actor($me)) {
             throw new RuntimeException(t('admin_user_admin_only'));
         }
-        $key = (string)($_POST['role_key'] ?? '');
+        $key = to_str($_POST['role_key'] ?? '');
         $q = $pdo->prepare('SELECT is_system FROM roles WHERE `key`=?');
         $q->execute([$key]);
         $system = $q->fetchColumn();
@@ -331,8 +331,8 @@ try {
     } elseif ($action === 'unblock_pair' || $action === 'unblock_ip') {
         if (!user_is_admin_actor($me)) {
             throw new RuntimeException(t('admin_user_admin_only'));
-        }$ip = trim((string)($_POST['ip'] ?? ''));
-        $login = mb_strtolower(trim((string)($_POST['login'] ?? '')));
+        }$ip = trim(to_str($_POST['ip'] ?? ''));
+        $login = mb_strtolower(trim(to_str($_POST['login'] ?? '')));
         if (filter_var($ip, FILTER_VALIDATE_IP) === false) {
             throw new RuntimeException(t('invalid_user_action'));
         }
@@ -343,7 +343,7 @@ try {
         }add_history(null, 'Login attempts unblocked', null, 'IP='.$ip.'; login='.$login);
         flash('ok', t('login_unblocked'));
     }
-    if (in_array($action, ['edit_user','save_user_permissions','restore_user_permissions'], true) && str_contains((string)($_SERVER['HTTP_ACCEPT'] ?? ''), 'application/json')) {
+    if (in_array($action, ['edit_user','save_user_permissions','restore_user_permissions'], true) && str_contains(to_str($_SERVER['HTTP_ACCEPT'] ?? ''), 'application/json')) {
         header('Content-Type: application/json; charset=utf-8');
         echo json_encode(['ok' => true,'message' => t('user_saved')]);
         exit;
@@ -352,7 +352,7 @@ try {
 } catch (Throwable $e) {
     if (function_exists('role_permission_matrix_reset')) {
         role_permission_matrix_reset();
-    } /* the saved role matrix may have been rolled back */if ($action === 'temporary_password' || (in_array($action, ['edit_user','save_user_permissions','restore_user_permissions'], true) && str_contains((string)($_SERVER['HTTP_ACCEPT'] ?? ''), 'application/json'))) {
+    } /* the saved role matrix may have been rolled back */if ($action === 'temporary_password' || (in_array($action, ['edit_user','save_user_permissions','restore_user_permissions'], true) && str_contains(to_str($_SERVER['HTTP_ACCEPT'] ?? ''), 'application/json'))) {
         http_response_code(422);
         header('Content-Type: application/json; charset=utf-8');
         echo json_encode(['ok' => false,'error' => user_error_message($e, 'users')]);

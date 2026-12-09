@@ -1,6 +1,7 @@
 <?php
 
 declare(strict_types=1);
+require_once __DIR__ . '/typed.php';
 
 /* A-04 (production readiness): a database outage, or any other uncaught error, must end in a plain
  * "temporarily unavailable" response — never a PHP stack trace, a file path, or a blank fatal-error
@@ -29,10 +30,10 @@ if (!function_exists('fn_unavailable_response')) {
             http_response_code(503);
             header('Retry-After: 15');
         }
-        $debug = !empty($GLOBALS['CONFIG']['app']['debug'] ?? false);
-        $accept = (string)($_SERVER['HTTP_ACCEPT'] ?? '');
+        $debug = !empty(config_value('app', 'debug') ?? false);
+        $accept = to_str($_SERVER['HTTP_ACCEPT'] ?? '');
         $xhr = !empty($_SERVER['HTTP_X_REQUESTED_WITH']) || str_contains($accept, 'application/json');
-        $lang = (string)($_SESSION['lang'] ?? 'en');
+        $lang = to_str($_SESSION['lang'] ?? 'en');
         $messages = [
             'en' => 'fnCtrl is temporarily unavailable. Please try again in a moment.',
             'pt' => 'O fnCtrl está temporariamente indisponível. Tente novamente em instantes.',

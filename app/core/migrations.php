@@ -38,11 +38,11 @@ function migration_backup(string $kind = 'before-migrations', string $source = '
             $q = pdo_query($pdo, 'SHOW CREATE TABLE `'.str_replace('`', '``', $table).'`')->fetch(PDO::FETCH_NUM);
             if ($q === false) {
                 throw new RuntimeException(t('err_backup_db'));
-            }gzwrite($gz, "-- Table ".$table."\n".$q[1].";\n");
+            }gzwrite($gz, "-- Table ".$table."\n".to_str($q[1]).";\n");
             $rows = pdo_query($pdo, 'SELECT * FROM `'.str_replace('`', '``', $table).'`');
             while ($r = $rows->fetch(PDO::FETCH_ASSOC)) {
                 $cols = array_map(fn ($c) => '`'.str_replace('`', '``', $c).'`', array_keys($r));
-                $vals = array_map(fn ($v) => $v === null ? 'NULL' : $pdo->quote((string)$v), array_values($r));
+                $vals = array_map(fn ($v) => $v === null ? 'NULL' : $pdo->quote(to_str($v)), array_values($r));
                 gzwrite($gz, 'INSERT INTO `'.$table.'` ('.implode(',', $cols).') VALUES ('.implode(',', $vals).");\n");
             }
         }

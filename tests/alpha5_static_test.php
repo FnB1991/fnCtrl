@@ -63,7 +63,7 @@ check5('shipment list uses compact Pal. · Qty label', src_has($ship, "t('pallet
 check5('Dashboard recent shipments display localized quantity', src_has($dashboard, 'qty_label((int)$r[\'ctn\'])'));
 check5('shipment CSV export includes localized Quantity column and values', src_has($ship, "t('qty')") && src_has($ship, 'qty_label((int)$r[\'ctn\'])') && src_has($ship, "'export'=>1"));
 check5('label PDF uses English quantity header and plural', src_has($docs, "'TOTAL QUANTITY'") && src_has($docs, "strtoupper(qty_label"));
-check5('CMR PDF uses English carton wording', src_has($docs, '\'g_u2\'=>((int)($s[\'ctn\'] ?? 0)===1?\'Carton\':\'Cartons\')'));
+check5('CMR PDF uses English carton wording', src_has($docs, '\'g_u2\'=>(to_int($s[\'ctn\'] ?? 0)===1?\'Carton\':\'Cartons\')'));
 check5('settings no longer expose qty_unit and installer endpoint is removed', !str_contains($settings, 'qty_unit') && !is_file($root.'/public/install/index.php'));
 check5('customer form has six fields in required order', preg_match('/company_label.*street_label.*postcode_city_label.*country_label.*iso_code.*status/s', $customers) === 1);
 check5('customer CSV includes optional VAT field and status', src_has($customers, "['ID','Company Name','Street','Postcode - City','Country','ISO','VAT','Status','Verified At','Verified Source']"));
