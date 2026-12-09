@@ -2171,6 +2171,7 @@ A senha do banco é digitada sem aparecer ou lida de FNCONTROL_DB_PASS; ela nunc
     'api_webhook_test' => 'Enviar evento de teste',
     'api_webhook_test_queued' => 'Evento de teste enviado ao endereço do webhook.',
     'api_err_webhook_url' => 'O endereço do webhook deve ser um endereço https:// completo.',
+    'api_err_webhook_private' => 'O endereço do webhook deve ser um servidor público, não um endereço de rede privada, local ou reservada.',
     'api_tokens' => 'Tokens de acesso',
     'api_tokens_none' => 'Nenhum token ainda.',
     'api_token' => 'Token',

@@ -149,6 +149,11 @@ function api_settings_save(array $post): void
         if (!is_array($parts) || ($parts['scheme'] ?? '') !== 'https' || empty($parts['host']) || isset($parts['user']) || strlen($url) > 300) {
             throw new RuntimeException(t('api_err_webhook_url'));
         }
+        // 2.11.0 (R7): an address typed as a private or reserved IP is refused at once (host names are checked at delivery)
+        $literal = trim(to_str($parts['host']), '[]');
+        if (filter_var($literal, FILTER_VALIDATE_IP) !== false && !webhook_ip_is_public($literal)) {
+            throw new RuntimeException(t('api_err_webhook_private'));
+        }
     }
     $events = array_values(array_intersect(FN_WEBHOOK_EVENTS, to_str_list((array)($post['webhook_events'] ?? []))));
     save_setting('api_enabled', $enabled);
@@ -841,40 +846,168 @@ function webhook_deliver_due(int $max = 50, ?callable $send = null): int
 final class WebhookDeliveryError extends RuntimeException
 {
 }
-/** @param list<string> $headers */
-function webhook_http_post(string $url, array $headers, string $body): int
+/**
+ * 2.11.0 (R7): true only for an address on the public internet. Everything else is refused as a webhook target,
+ * because the request runs on this server: IPv4 0/8, 10/8, 100.64/10 (carrier-grade NAT), 127/8, 169.254/16,
+ * 172.16/12, 192.0.0/24, 192.0.2/24, 192.88.99/24, 192.168/16, 198.18/15, 198.51.100/24, 203.0.113/24, 224/4 (multicast),
+ * 240/4 (reserved and broadcast); IPv6 outside 2000::/3 (this covers ::, ::1, IPv4-mapped ::ffff:0:0/96,
+ * IPv4-compatible ::/96, 64:ff9b::/96 NAT64, 100::/64, fc00::/7, fe80::/10, ff00::/8) and inside 2000::/3: 2001::/23
+ * (Teredo and other special use), 2001:db8::/32 and 3fff::/20 (documentation), 2002::/16 (6to4).
+ */
+function webhook_ip_is_public(string $ip): bool
 {
-    if (!str_starts_with($url, 'https://')) {
+    $bin = @inet_pton($ip);
+    if ($bin === false) {
+        return false;
+    }
+    $in = static function (string $bin, string $net, int $bits): bool {
+        $n = (string)inet_pton($net);
+        if (strlen($n) !== strlen($bin)) {
+            return false;
+        }
+        $bytes = intdiv($bits, 8);
+        if (strncmp($bin, $n, $bytes) !== 0) {
+            return false;
+        }
+        $rest = $bits % 8;
+        if ($rest === 0) {
+            return true;
+        }
+        $mask = (0xFF << (8 - $rest)) & 0xFF;
+        return (ord($bin[$bytes]) & $mask) === (ord($n[$bytes]) & $mask);
+    };
+    if (strlen($bin) === 4) {
+        foreach ([['0.0.0.0', 8], ['10.0.0.0', 8], ['100.64.0.0', 10], ['127.0.0.0', 8], ['169.254.0.0', 16], ['172.16.0.0', 12], ['192.0.0.0', 24], ['192.0.2.0', 24], ['192.88.99.0', 24], ['192.168.0.0', 16], ['198.18.0.0', 15], ['198.51.100.0', 24], ['203.0.113.0', 24], ['224.0.0.0', 4], ['240.0.0.0', 4]] as [$net, $bits]) {
+            if ($in($bin, $net, $bits)) {
+                return false;
+            }
+        }
+        return true;
+    }
+    if (!$in($bin, '2000::', 3)) {
+        return false;
+    }
+    foreach ([['2001::', 23], ['2001:db8::', 32], ['2002::', 16], ['3fff::', 20]] as [$net, $bits]) {
+        if ($in($bin, $net, $bits)) {
+            return false;
+        }
+    }
+    return true;
+}
+/**
+ * 2.11.0 (R7): the A and AAAA addresses of a host name, looked up once per delivery. Tests replace the lookup with
+ * $GLOBALS['FN_TEST_WEBHOOK_RESOLVE'] (only under the test bootstrap).
+ * @return list<string>
+ */
+function webhook_resolve(string $host): array
+{
+    if (defined('FNCONTROL_TEST_BOOTSTRAP') && is_callable($GLOBALS['FN_TEST_WEBHOOK_RESOLVE'] ?? null)) {
+        return array_values(array_map('to_str', (array)$GLOBALS['FN_TEST_WEBHOOK_RESOLVE']($host)));
+    }
+    $ips = [];
+    foreach ((@dns_get_record($host, DNS_A | DNS_AAAA) ?: []) as $r) {
+        $ip = to_str($r['ip'] ?? $r['ipv6'] ?? '');
+        if ($ip !== '') {
+            $ips[] = $ip;
+        }
+    }
+    if ($ips === []) {
+        $ips = gethostbynamel($host) ?: [];
+    }
+    return array_values(array_unique($ips));
+}
+/**
+ * 2.11.0 (R7): checks a webhook address and fixes where the request goes. The host name is resolved ONCE; every
+ * address it has (A and AAAA) must be public, and the connection is then made to that checked address only (no second
+ * lookup, so a DNS answer that changes between check and connect cannot redirect it: DNS rebinding). The host name
+ * stays in the TLS handshake (SNI) and in the certificate check, and in the Host header.
+ * @return array{host:string,port:int,ip:string,path:string}
+ */
+function webhook_target(string $url): array
+{
+    $p = parse_url($url);
+    if (!is_array($p) || ($p['scheme'] ?? '') !== 'https' || to_str($p['host'] ?? '') === '' || isset($p['user']) || isset($p['pass'])) {
         throw new WebhookDeliveryError('Only https:// webhook addresses are allowed.');
     }
-    // the address must be a public server: no loopback, private or reserved network (the request runs on this server)
-    $host = (string)parse_url($url, PHP_URL_HOST);
-    $ips = filter_var(trim($host, '[]'), FILTER_VALIDATE_IP) !== false ? [trim($host, '[]')] : (gethostbynamel($host) ?: []);
+    $host = strtolower(trim(to_str($p['host'] ?? ''), '[]'));
+    $port = to_int($p['port'] ?? 443);
+    $literal = filter_var($host, FILTER_VALIDATE_IP) !== false;
+    $ips = $literal ? [$host] : webhook_resolve($host);
     if ($ips === []) {
         throw new WebhookDeliveryError('The webhook host name does not resolve.');
     }
     foreach ($ips as $ip) {
-        if (filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE) === false) {
+        if (!webhook_ip_is_public($ip)) {
             throw new WebhookDeliveryError('The webhook address points to a private or reserved network.');
         }
     }
-    $ctx = stream_context_create([
-        'http' => ['method' => 'POST', 'header' => implode("\r\n", $headers), 'content' => $body, 'timeout' => FN_WEBHOOK_TIMEOUT, 'ignore_errors' => true, 'follow_location' => 0, 'max_redirects' => 0],
-        'ssl' => ['verify_peer' => true, 'verify_peer_name' => true],
-    ]);
-    $fp = @fopen($url, 'rb', false, $ctx);
+    $path = to_str($p['path'] ?? '') === '' ? '/' : to_str($p['path'] ?? '');
+    if (isset($p['query'])) {
+        $path .= '?' . to_str($p['query']);
+    }
+    return ['host' => $host, 'port' => $port, 'ip' => $ips[0], 'path' => $path];
+}
+/** @param list<string> $headers */
+function webhook_http_post(string $url, array $headers, string $body): int
+{
+    return webhook_send_pinned(webhook_target($url), $url, $headers, $body);
+}
+/**
+ * 2.11.0 (R7): sends to the address webhook_target() checked. $cafile and $noCurl exist for the tests only (a local
+ * receiver with its own certificate authority, and the path without cURL).
+ * @param array{host:string,port:int,ip:string,path:string} $t
+ * @param list<string> $headers
+ */
+function webhook_send_pinned(array $t, string $url, array $headers, string $body, string $cafile = '', bool $noCurl = false): int
+{
+    if (function_exists('curl_init') && !$noCurl) {
+        $ch = curl_init($url);
+        $ipForResolve = str_contains($t['ip'], ':') ? '[' . $t['ip'] . ']' : $t['ip'];
+        $opts = [
+            CURLOPT_POST => true, CURLOPT_POSTFIELDS => $body, CURLOPT_HTTPHEADER => $headers,
+            CURLOPT_RETURNTRANSFER => true, CURLOPT_FOLLOWLOCATION => false, CURLOPT_MAXREDIRS => 0,
+            CURLOPT_CONNECTTIMEOUT => FN_WEBHOOK_TIMEOUT, CURLOPT_TIMEOUT => FN_WEBHOOK_TIMEOUT,
+            CURLOPT_SSL_VERIFYPEER => true, CURLOPT_SSL_VERIFYHOST => 2,
+            // the checked address only: no second DNS lookup by cURL, and no proxy from the environment
+            CURLOPT_RESOLVE => [$t['host'] . ':' . $t['port'] . ':' . $ipForResolve], CURLOPT_PROXY => '',
+            CURLOPT_PROTOCOLS => CURLPROTO_HTTPS,
+        ];
+        if ($cafile !== '') {
+            $opts[CURLOPT_CAINFO] = $cafile;
+        }
+        curl_setopt_array($ch, $opts);
+        $res = curl_exec($ch);
+        $code = to_int(curl_getinfo($ch, CURLINFO_RESPONSE_CODE));
+        $primary = to_str(curl_getinfo($ch, CURLINFO_PRIMARY_IP));
+        $err = curl_error($ch);
+        if ($res === false) {
+            throw new WebhookDeliveryError('No connection to the webhook address' . ($err !== '' ? ': ' . mb_substr($err, 0, 120) : '') . '.');
+        }
+        if ($primary !== '' && @inet_pton($primary) !== @inet_pton($t['ip'])) {
+            throw new WebhookDeliveryError('The webhook connection did not use the checked address.');
+        }
+        return $code;
+    }
+    // without cURL: a TLS socket to the checked address, with the host name for SNI and the certificate check
+    $ssl = ['verify_peer' => true, 'verify_peer_name' => true, 'peer_name' => $t['host'], 'SNI_enabled' => true, 'allow_self_signed' => false];
+    if ($cafile !== '') {
+        $ssl['cafile'] = $cafile;
+    }
+    $ctx = stream_context_create(['ssl' => $ssl]);
+    $addr = str_contains($t['ip'], ':') ? '[' . $t['ip'] . ']' : $t['ip'];
+    $fp = @stream_socket_client('tls://' . $addr . ':' . $t['port'], $errno, $errstr, FN_WEBHOOK_TIMEOUT, STREAM_CLIENT_CONNECT, $ctx);
     if ($fp === false) {
         throw new WebhookDeliveryError('No connection to the webhook address.');
     }
-    $meta = stream_get_meta_data($fp);
-    fclose($fp);
-    $status = 0;
-    foreach ((array)($meta['wrapper_data'] ?? []) as $line) {
-        if (preg_match('#^HTTP/\S+\s+(\d{3})#', to_str($line), $m)) {
-            $status = (int)$m[1];
-        }
+    stream_set_timeout($fp, FN_WEBHOOK_TIMEOUT);
+    $hostHeader = $t['host'] . ($t['port'] !== 443 ? ':' . $t['port'] : '');
+    if (str_contains($t['host'], ':')) {
+        $hostHeader = '[' . $t['host'] . ']' . ($t['port'] !== 443 ? ':' . $t['port'] : '');
     }
-    return $status;
+    fwrite($fp, 'POST ' . $t['path'] . " HTTP/1.1\r\nHost: " . $hostHeader . "\r\n" . implode("\r\n", $headers) . "\r\nContent-Length: " . strlen($body) . "\r\nConnection: close\r\n\r\n" . $body);
+    $line = (string)fgets($fp, 1024);
+    fclose($fp);
+    return preg_match('#^HTTP/\S+\s+(\d{3})#', $line, $m) ? (int)$m[1] : 0;
 }
 /** housekeeping: old rate-limit rows and old deliveries */
 function api_housekeeping(): void

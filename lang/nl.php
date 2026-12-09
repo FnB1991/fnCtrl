@@ -2171,6 +2171,7 @@ Het databasewachtwoord wordt onzichtbaar ingetypt of gelezen uit FNCONTROL_DB_PA
     'api_webhook_test' => 'Testgebeurtenis versturen',
     'api_webhook_test_queued' => 'Testgebeurtenis verstuurd naar het webhookadres.',
     'api_err_webhook_url' => 'Het webhookadres moet een volledig https://-adres zijn.',
+    'api_err_webhook_private' => 'Het webhookadres moet een openbare server zijn, geen privé-, lokaal of gereserveerd netwerkadres.',
     'api_tokens' => 'Toegangstokens',
     'api_tokens_none' => 'Nog geen tokens.',
     'api_token' => 'Token',

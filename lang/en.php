@@ -2171,6 +2171,7 @@ The database password is typed without echo or read from FNCONTROL_DB_PASS; it i
     'api_webhook_test' => 'Send test event',
     'api_webhook_test_queued' => 'Test event sent to the webhook address.',
     'api_err_webhook_url' => 'The webhook address must be a full https:// address.',
+    'api_err_webhook_private' => 'The webhook address must be a public server, not a private, local or reserved network address.',
     'api_tokens' => 'Access tokens',
     'api_tokens_none' => 'No tokens yet.',
     'api_token' => 'Token',

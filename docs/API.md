@@ -168,6 +168,16 @@ Answer with any `2xx` within 5 seconds. Other answers and timeouts are retried a
 minutes (8 attempts), then the delivery is marked failed and written in History. Deliveries are sent right after the
 change; retries are sent by the housekeeping task, so schedule `php bin/fncontrol-housekeeping.php --webhooks` every 5
 minutes when you use the webhook. The address must be a public HTTPS server (no private or reserved network).
+
+**Which addresses are accepted (2.11.0).** The request runs on the fnCtrl server, so the receiver must be a public
+HTTPS server. fnCtrl resolves the host name once per delivery (A and AAAA records); if any address is not public, the
+delivery is refused and retried like any other failure. The connection then goes to the address that was checked, with
+the host name kept for SNI, the certificate check and the `Host` header, and without a proxy or redirect. A DNS answer
+that changes between check and connection (DNS rebinding) therefore cannot point the request inside. Refused: IPv4
+`0/8`, `10/8`, `100.64/10`, `127/8`, `169.254/16`, `172.16/12`, `192.0.0/24`, `192.0.2/24`, `192.88.99/24`, `192.168/16`,
+`198.18/15`, `198.51.100/24`, `203.0.113/24`, `224/4`, `240/4`; IPv6 outside `2000::/3` (this covers `::1`, IPv4-mapped
+and IPv4-compatible addresses, NAT64 `64:ff9b::/96`, `fc00::/7`, `fe80::/10`, multicast) and `2001::/23`, `2001:db8::/32`,
+`2002::/16`, `3fff::/20`. An address typed as such an IP is refused when the settings are saved.
 The same event can arrive more than once: use `id` to ignore repeats.
 
 **Delivery guarantee (2.11.0): at least once.** Before sending, a worker claims the delivery with one atomic update that

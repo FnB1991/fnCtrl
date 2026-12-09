@@ -7,6 +7,7 @@ declare(strict_types=1);
  *   delivery pending, and it is sent once the claim has expired (at-least-once);
  * - R5 order isolation: a new token reads, lists, downloads and cancels only its own orders; another token's order
  *   answers like a missing one; shipments:read-all reads all but cancels only its own; legacy tokens are unchanged;
+ * - R7 settings refuse a typed private address; a delivery whose host resolves inside is refused and retried;
  * - R16 the order list loads a page with a fixed number of queries and the same JSON as the single-order view.
  * Same switches as tests/mariadb_integration_test.php. The API answers through FnApiTestResponse (FNCONTROL_API_TEST).
  */
@@ -292,5 +293,23 @@ $_GET = [];
 check('R16 list: a page of 20 needs at most 4 queries beyond the request checks of every call (was 2 per order)', max($queries) - $base <= 4, 'per page ' . implode(',', $queries) . ', ping ' . $base);
 echo 'INFO R16 statements per list page: ' . implode(',', $queries) . '; per ping: ' . $base . "\n";
 
+
+// ------------------------------------------------------------------ R7 settings refuse a typed private address
+foreach (['https://127.0.0.1/hook', 'https://[::ffff:10.0.0.1]/hook', 'https://100.64.0.9/hook', 'https://169.254.169.254/x'] as $u) {
+    $msg = '';
+    try {
+        api_settings_save(['api_enabled' => '1', 'webhook_url' => $u, 'webhook_events' => FN_WEBHOOK_EVENTS]);
+    } catch (RuntimeException $e) {
+        $msg = $e->getMessage();
+    }
+    check('R7 settings: ' . $u . ' is refused when saved', $msg === t('api_err_webhook_private') && setting('webhook_url', '') === 'https://hooks.example.test/fnctrl');
+}
+// a delivery to a name that resolves inside is refused and retried, never sent
+$pdo->exec('DELETE FROM webhook_deliveries');
+$enqueue(1);
+$GLOBALS['FN_TEST_WEBHOOK_RESOLVE'] = static fn (string $h): array => ['10.1.2.3'];
+webhook_deliver_due(10);
+unset($GLOBALS['FN_TEST_WEBHOOK_RESOLVE']);
+check('R7 delivery: a host name resolving to a private address is refused and kept for retry', $rows("SELECT COUNT(*) FROM webhook_deliveries WHERE status='pending' AND attempts=1 AND last_error LIKE '%private or reserved%'") === 1);
 
 fn_harness_finish('v2110_api_mariadb');
