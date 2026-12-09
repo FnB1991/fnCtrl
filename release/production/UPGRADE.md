@@ -9,9 +9,10 @@ After installing:
 - Take a backup (System update › database page, or `php bin/fncontrol-backup.php`). Next to the dump you now find
   `<name>.manifest.json`; the daily (scheduled) backup also writes `<name>.files.tar.gz` (or `.files.tar.gz.fncb` when
   a backup public key is set) with photos, signatures, documents and the label logo. Turn this off in General Settings
-  › System › "Include photos and documents in the daily backup" if the backup folder grows too large.
+  › System › "Include shipment files in scheduled backups" if the backup folder grows too large.
 - The 2FA key (`storage/secrets/totp.key`) goes into the files archive **only when backups are encrypted**. Without a
-  backup public key, System health warns that the 2FA key is not backed up; keep your own offline copy.
+  backup public key and with users who use 2FA, System health warns that the 2FA key is not backed up; keep your own
+  offline copy.
 - Copy the whole set (dump, manifest, files archive) off the server. Check a copy with
   `php bin/fncontrol-restore.php <dump.sql.gz> --verify-only` (decrypt `.fncb` files first, on the computer that holds
   the private key).

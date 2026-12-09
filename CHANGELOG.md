@@ -15,7 +15,7 @@ Added
 - Backup set: `<name>.manifest.json` (format, tables, row counts, triggers, last migration, SHA-256) next to every dump;
   the daily backup also writes `<name>.files.tar.gz[.fncb]` with shipment photos, POD signatures and documents and the
   label logo. `storage/secrets/totp.key` is included **only when the set is encrypted**.
-- General Settings › System: "Include photos and documents in the daily backup" (on by default).
+- General Settings › System: "Include shipment files in scheduled backups" (on by default).
 - System health: latest backup complete, backup folder size, history triggers present, shipment files missing,
   2FA key not backed up.
 - `bin/fncontrol-backup.php --verify <file>`; `bin/fncontrol-housekeeping.php --check-files`.
