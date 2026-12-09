@@ -2171,6 +2171,8 @@ A senha do banco é digitada sem aparecer ou lida de FNCONTROL_DB_PASS; ela nunc
     'api_event_corrected' => 'corrigido',
     'api_event_loading_reverted' => 'carregamento desfeito',
     'api_event_rejected' => 'pedido recebido rejeitado',
+    'api_event_delivered' => 'entregue (comprovante de entrega registrado, com ou sem ressalvas)',
+    'api_event_refused' => 'entrega recusada pelo destinatário',
     'api_webhook_secret' => 'Chave de assinatura:',
     'api_webhook_new_secret' => 'Gerar uma nova chave de assinatura ao salvar',
     'api_webhook_failed_recent' => '{n} entregas de webhook falharam nos últimos 7 dias. Veja o Histórico.',

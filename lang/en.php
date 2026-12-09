@@ -2171,6 +2171,8 @@ The database password is typed without echo or read from FNCONTROL_DB_PASS; it i
     'api_event_corrected' => 'corrected',
     'api_event_loading_reverted' => 'loading undone',
     'api_event_rejected' => 'incoming order rejected',
+    'api_event_delivered' => 'delivered (proof of delivery recorded, with or without reservations)',
+    'api_event_refused' => 'delivery refused by the consignee',
     'api_webhook_secret' => 'Signing secret:',
     'api_webhook_new_secret' => 'Make a new signing secret when saving',
     'api_webhook_failed_recent' => '{n} webhook deliveries failed in the last 7 days. See History.',

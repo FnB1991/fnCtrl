@@ -2171,6 +2171,8 @@ Het databasewachtwoord wordt onzichtbaar ingetypt of gelezen uit FNCONTROL_DB_PA
     'api_event_corrected' => 'gecorrigeerd',
     'api_event_loading_reverted' => 'laden ongedaan gemaakt',
     'api_event_rejected' => 'binnengekomen order afgewezen',
+    'api_event_delivered' => 'geleverd (afleverbewijs vastgelegd, met of zonder voorbehoud)',
+    'api_event_refused' => 'levering geweigerd door de geadresseerde',
     'api_webhook_secret' => 'Ondertekeningsgeheim:',
     'api_webhook_new_secret' => 'Bij opslaan een nieuw ondertekeningsgeheim maken',
     'api_webhook_failed_recent' => '{n} webhookleveringen zijn de afgelopen 7 dagen mislukt. Zie Geschiedenis.',
