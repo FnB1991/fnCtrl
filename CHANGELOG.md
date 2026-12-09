@@ -1,5 +1,40 @@
 # Changelog
 
+## 2.10.1
+
+PATCH release. Package: `2.10.0 → 2.10.1`. **No migration, no new permission, no API change.** Focus: operations
+and recovery after the 2.10.0 post-deployment audit (R1, R2, R3, R4, R12, R13, R19).
+
+Fixed
+- During maintenance every cron tool stopped silently with exit code 0 (the maintenance redirect of the web
+  interface ended the command-line process). Now the backup and the licence check keep running; housekeeping does
+  nothing (no purges, no orphan sweep, no webhook delivery) and exits 4 with the reason on stderr; other command-line
+  tools exit 4 except the admin recovery tools (`fncontrol-2fa-reset.php`, `fncontrol-protect-user.php`). A missing
+  `config.php` gives exit 3 on stderr instead of exit 0. `pod_purge_old()`, the orphan sweep and backup retention
+  refuse by themselves during maintenance.
+- A GET no longer writes to the database: `?lang=` changes the session only (the page saves the user's language with
+  a CSRF-checked POST, endpoint `language-save`), and the "Print N CMRs" button of the Shipments page is a POST form;
+  the print history is written only on that POST.
+- The address-check User-Agent was a fixed `fnControl/1.2.6-pl4 (cmr.fnsolutions.online)` for every installation; it
+  is now `fnCtrl/<version> (<host of app.base_url>)`.
+
+Added
+- System health: "Daily backup job" (warns when the last scheduled backup is 26 hours old or older), "Latest shipment
+  files archive" (failed, missing or incomplete archive, files missing on disk), and "2FA key included in backups"
+  shown whenever users have 2FA (no encryption key, shipment files off, or latest archive without the key).
+- Free-space check before the files archive: when the disk is too full the dump is kept, the archive is skipped, the
+  reason goes to the manifest, History and System health, and the backup tool exits 2.
+- `bin/fncontrol-restore.php --cleanup`: after a failed restore it drops the tables that run created (and only those).
+- `ROLLBACK.md` §4: moving shipment files back from `.orphaned/` after restoring an older backup.
+
+Changed
+- Shipment files archives are kept 14 days (the newest archive always); database dumps and manifests keep the normal
+  retention (default 30 days). No retention runs during maintenance.
+- Restore sends up to 1,000 rows of a table per multi-row INSERT: 200,235 statements in 3.5 s instead of 28.7 s on the
+  same test machine. A failed batch leaves none of its rows; the error names its lines.
+- `INSTALL.md` and `SECURITY.md` titles no longer name 2.2.0; `docs/SPEC.md` header and the README CI description
+  corrected; `INSTALL.md` lists the exit codes of the scheduled jobs.
+
 ## 2.10.0
 
 MINOR release. Package: `2.9.3 → 2.10.0`. **No migration, no new permission.** One new optional setting

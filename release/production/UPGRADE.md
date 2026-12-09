@@ -1,4 +1,24 @@
-# fnCtrl — upgrade an existing installation to 2.10.0
+# fnCtrl — upgrade an existing installation to 2.10.1
+
+**2.10.1** is a PATCH release on top of 2.10.0: cron tools during maintenance, backup monitoring, free-space check
+and 14-day retention of the shipment files archives, faster restore with `--cleanup`, no database write on GET, and
+document fixes. **No migration, no new permission, no API change.** Package `fnctrl-update-2.10.0-to-2.10.1`; it
+requires exactly **2.10.0**. Maintenance mode as for every release.
+
+After installing:
+- Cron monitoring: the scheduled jobs now exit **3** when `config.php` is missing and **4** when they skipped their
+  work because maintenance mode is on (reason on stderr). See the table in `INSTALL.md` §7. During maintenance the
+  backup and the licence check keep running; housekeeping waits for its next run.
+- System health has three backup lines: "Daily backup job" (warns at 26 hours once the scheduled backup has run),
+  "Latest shipment files archive", and "2FA key included in backups" (shown whenever users have 2FA).
+- Shipment files archives older than 14 days are removed with the next backup (the newest archive is always kept);
+  database dumps keep the retention set in General Settings. Copy any older files archive you want to keep off the
+  server before the first 2.10.1 backup.
+- A language chosen in the header is saved to the user's profile by the page (a POST); with JavaScript off it lasts
+  for the session.
+- Restore: `bin/fncontrol-restore.php --cleanup` and moving files back from `.orphaned/` (`ROLLBACK.md` §4).
+
+## 2.10.0
 
 **2.10.0** is a MINOR release on top of 2.9.3: data integrity and recovery (backup format 2 with manifest and files
 archive, command-line restore tool, loading photos and proof of delivery saved in the same transaction as the record,

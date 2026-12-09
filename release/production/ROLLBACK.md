@@ -2,6 +2,13 @@
 
 Rollback is never automatic against production data. Every step below is run by a person, after reading it.
 
+## 2.10.1 → 2.10.0
+
+Files only: 2.10.1 has no migration. Use "rollback latest files" on the System update page. Nothing in the database
+needs undoing: a user's language saved by the 2.10.1 page is the same `users.language` column 2.10.0 writes. Files
+archives that 2.10.1 already removed (older than 14 days) do not come back; 2.10.0 applies its own retention again.
+Backups written by 2.10.1 are format 2 and restore with the 2.10.0 tool.
+
 ## 2.10.0 → 2.9.3
 
 Files only: 2.10.0 has no migration. Use "rollback latest files" on the System update page. The setting
