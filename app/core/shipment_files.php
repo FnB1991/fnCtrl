@@ -13,6 +13,8 @@ const SHIPMENT_FILE_MAX_BYTES = 8 * 1024 * 1024;
 const LOADING_PHOTOS_MAX = 5;
 const DELIVERY_PHOTOS_MAX = 5;
 const POD_DOCUMENTS_MAX = 5;
+/** 2.11.0 (R10, owner decision O3): loading photos are kept 365 days, then housekeeping removes them */
+const LOADING_PHOTOS_RETENTION_DAYS = 365;
 /** allowed types per kind: mime => extension */
 const SHIPMENT_FILE_TYPES = [
     'loading' => ['image/jpeg' => 'jpg', 'image/png' => 'png', 'image/webp' => 'webp'],
@@ -323,4 +325,65 @@ function shipment_files_missing(): array
         }
     }
     return $missing;
+}
+
+/**
+ * 2.11.0 (R10): deletes one stored shipment file by the relative path kept in its row, only when that path is a plain
+ * relative path (at most 4 segments, none starting with a dot) that resolves inside storage/shipment-files and is a
+ * regular file, never a link.
+ * A missing file counts as gone. Returns false when the file exists but could not be deleted (the caller logs it; the
+ * orphan sweep moves it to quarantine later).
+ */
+function shipment_file_unlink_safe(string $rel): bool
+{
+    // the paths this application writes: <yyyy>/<mm>/<file name>; no segment may start with a dot (.orphaned, ..)
+    if ($rel === '' || str_contains($rel, '..') || !preg_match('#^[A-Za-z0-9_-][A-Za-z0-9._-]*(/[A-Za-z0-9_-][A-Za-z0-9._-]*){0,3}$#', $rel)) {
+        return true; // not a path this application wrote: left alone
+    }
+    $base = realpath(shipment_files_dir());
+    $file = shipment_files_dir() . '/' . $rel;
+    if ($base === false || is_link($file) || !file_exists($file)) {
+        return true;
+    }
+    $real = realpath($file);
+    if ($real === false || !str_starts_with($real, $base . DIRECTORY_SEPARATOR) || !is_file($real)) {
+        return true;
+    }
+    fn_test_fault('shipment_file_unlink');
+    return @unlink($real);
+}
+/**
+ * 2.11.0 (R10, O3): housekeeping removes loading photos older than LOADING_PHOTOS_RETENTION_DAYS. For each photo the
+ * database row is deleted first and the file after it, so a failure never leaves a row that points to nothing; a file
+ * that cannot be deleted is logged and later moved to quarantine by the orphan sweep. Never during maintenance.
+ * Returns [photos removed, files that could not be deleted].
+ * @return array{removed:int,file_errors:int}
+ */
+function loading_photos_purge_old(): array
+{
+    $out = ['removed' => 0, 'file_errors' => 0];
+    if (!shipment_files_ready() || (function_exists('maintenance_active') && maintenance_active())) {
+        return $out;
+    }
+    $old = db()->prepare("SELECT id,sh,file_path FROM shipment_files WHERE kind='loading' AND created_at < UTC_TIMESTAMP() - INTERVAL " . LOADING_PHOTOS_RETENTION_DAYS . ' DAY ORDER BY id');
+    $old->execute();
+    $del = db()->prepare("DELETE FROM shipment_files WHERE id=? AND kind='loading'");
+    foreach (fetch_rows($old) as $r) {
+        $del->execute([to_int($r['id'])]);
+        if ($del->rowCount() !== 1) {
+            continue;
+        }
+        $out['removed']++;
+        $rel = to_str($r['file_path']);
+        try {
+            if (!shipment_file_unlink_safe($rel)) {
+                $out['file_errors']++;
+                error_log('[fnControl][files] loading photo ' . $rel . ' could not be deleted; the orphan sweep will quarantine it');
+            }
+        } catch (Throwable $e) {
+            $out['file_errors']++;
+            error_log('[fnControl][files] loading photo ' . $rel . ': ' . $e->getMessage());
+        }
+    }
+    return $out;
 }

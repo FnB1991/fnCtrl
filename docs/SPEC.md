@@ -459,6 +459,11 @@ domains taken from the canonical base URL in `config.php`, never from the reques
   says whether the account exists; since 2.11.0 every request counts towards the IP limit, also for unknown names, and
   the e-mail is sent after the answer on PHP-FPM/LiteSpeed so the answer time does not reveal the account), invitation of new users (link valid 72 hours) and Email CMR (PDF with the full form,
   up to 5 addresses, optional blind copy to the sender, written in History). E-mail text is English.
+- **Loading photos and proof of delivery** (2.9.0, both off by default): files in `storage/shipment-files/`
+  (outside the web root). Since 2.11.0 loading photos are kept 365 days and proof-of-delivery records (name, signature,
+  photos) 2 years; housekeeping removes the row first and the file after it, never during maintenance. The public POD
+  page accepts at most 20 posts per IP address per hour (`429` after that), and the IP kept with a record is truncated
+  like History IPs (IPv4 /24, IPv6 /64).
 - **Integration API** (2.8.0, General Settings › API, `docs/API.md`): bearer tokens (SHA-256 stored, shown once,
   scopes `shipments:write` / `shipments:read`, expiry, revocation; since 2.11.0 a new token sees and cancels only its
   own orders unless created with `shipments:read-all`, older tokens unchanged), HTTPS only, 60 requests per minute per token,

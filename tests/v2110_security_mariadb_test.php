@@ -7,6 +7,9 @@ declare(strict_types=1);
  *   the answer, here against a slow local SMTP server); every request counts towards the per-address limit, also for
  *   unknown names; another address is not affected; the per-account limit is unchanged; the sign-in throttle does not
  *   count reset requests;
+ * - R10 proof of delivery stores a truncated IP, the public page is rate limited per address, and loading photos older
+ *   than 365 days are removed (row before file, missing files and filesystem errors handled, nothing outside the
+ *   folder deleted, nothing during maintenance);
  * Same switches as tests/mariadb_integration_test.php.
  */
 define('FNCONTROL_TEST_BOOTSTRAP', true);
@@ -23,13 +26,17 @@ if ($host === '') {
     exit(0);
 }
 $base = ['host' => $host, 'port' => (int)(getenv('FN_TEST_MARIADB_PORT') ?: 3306), 'user' => (string)getenv('FN_TEST_MARIADB_USER'), 'pass' => (string)getenv('FN_TEST_MARIADB_PASS'), 'charset' => 'utf8mb4'];
-$dbName = 'fnit_sec' . bin2hex(random_bytes(5)); // CI grants fnit_% only
+// phase 2 runs in a new process after the installation, so the signed-in user is read fresh (as in v290)
+$phase2 = ($argv[1] ?? '') === 'phase2';
+$dbName = $phase2 ? (string)$argv[2] : 'fnit_sec' . bin2hex(random_bytes(5)); // CI grants fnit_% only
 $server = new PDO(sprintf('mysql:host=%s;port=%d;charset=utf8mb4', $base['host'], $base['port']), $base['user'], $base['pass'], [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
-$server->exec('CREATE DATABASE `' . $dbName . '` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci');
+if (!$phase2) {
+    $server->exec('CREATE DATABASE `' . $dbName . '` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci');
+}
 
 // a private copy of the application, so the installation writes its storage/ there
 $repo = dirname(__DIR__);
-$root = sys_get_temp_dir() . '/fnsec-' . bin2hex(random_bytes(5));
+$root = $phase2 ? (string)$argv[3] : sys_get_temp_dir() . '/fnsec-' . bin2hex(random_bytes(5));
 $copy = static function (string $from, string $to) use (&$copy): void {
     if (is_dir($from)) {
         @mkdir($to, 0755, true);
@@ -42,13 +49,16 @@ $copy = static function (string $from, string $to) use (&$copy): void {
         copy($from, $to);
     }
 };
-foreach (['app', 'sql', 'lang', 'data', 'VERSION'] as $p) {
+foreach ($phase2 ? [] : ['app', 'sql', 'lang', 'data', 'VERSION', 'public'] as $p) {
     if (file_exists($repo . '/' . $p)) {
         $copy($repo . '/' . $p, $root . '/' . $p);
     }
 }
 define('FN_TEST_TOTP_KEY_PATH', $root . '/storage/secrets/totp.key');
-register_shutdown_function(static function () use ($server, $dbName, $root): void {
+register_shutdown_function(static function () use ($server, $dbName, $root, $phase2): void {
+    if ($phase2) {
+        return;
+    }
     try {
         $server->exec('DROP DATABASE IF EXISTS `' . $dbName . '`');
     } catch (Throwable $e) {
@@ -61,12 +71,17 @@ $_SESSION = [];
 $_SERVER['REMOTE_ADDR'] = '203.0.113.7';
 $T = require $root . '/lang/en.php';
 $GLOBALS['T'] = $T;
-foreach (['db', 'helpers', 'history_text', 'references', 'customer_verification', 'customer_quality', 'license', 'auth', 'totp', 'pdf', 'shipments', 'render', 'documents', 'scanning', 'migrations', 'system_updates', 'install', 'mailer', 'password_links', 'api'] as $f) {
+foreach (['db', 'helpers', 'history_text', 'references', 'customer_verification', 'customer_quality', 'license', 'auth', 'totp', 'pdf', 'shipments', 'shipment_files', 'pod', 'render', 'documents', 'scanning', 'migrations', 'system_updates', 'install', 'mailer', 'password_links', 'api'] as $f) {
     require_once $root . '/app/core/' . $f . '.php';
 }
-$install = install_run($root, ['lang' => 'en', 'timezone' => 'Europe/Amsterdam', 'admin_login' => 'owner', 'admin_name' => 'Owner Test', 'admin_password' => 'Integration-Test-Pass-1', 'admin_must_change' => false, 'admin_2fa_required' => false, 'sender_name' => 'Test Sender BV', 'place_city' => 'Venlo'], static function (string $k): void {
-});
+if (!$phase2) {
+    $install = install_run($root, ['lang' => 'en', 'timezone' => 'Europe/Amsterdam', 'admin_login' => 'owner', 'admin_name' => 'Owner Test', 'admin_password' => 'Integration-Test-Pass-1', 'admin_must_change' => false, 'admin_2fa_required' => false, 'sender_name' => 'Test Sender BV', 'place_city' => 'Venlo'], static function (string $k): void {
+    });
+    passthru(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg(__FILE__) . ' phase2 ' . escapeshellarg($dbName) . ' ' . escapeshellarg($root) . ' ' . (int)$install['admin_id'], $code);
+    exit($code);
+}
 $pdo = db();
+$_SESSION['uid'] = (int)$argv[4];
 $rows = static fn (string $sql): int => (int)$pdo->query($sql)->fetchColumn();
 
 // ------------------------------------------------------------------ R9 password reset timing and limits
@@ -129,5 +144,115 @@ check('R9 per account: the 4th link within the hour is refused (unchanged: 3 per
 check('R9 sign-in throttle: reset requests are not counted as failed sign-ins', login_attempt_count('ip=?', ['198.51.100.30']) === 0);
 check('R9 storage: counted in login_attempts under a marker that can never be a login', $rows("SELECT COUNT(*) FROM login_attempts WHERE login=':password-reset' AND success=1 AND ip='198.51.100.30'") === 11);
 $GLOBALS['FN_TEST_AFTER_RESPONSE'] = null;
+
+// ------------------------------------------------------------------ R10 proof of delivery: IP, rate limit
+$pdo->prepare("INSERT INTO carriers(name,active) VALUES('DSV',1)")->execute();
+save_setting('pod_enabled', '1');
+$newShipment = static function (string $crn): string {
+    $sh = save_shipment(['company' => 'Acme GmbH', 'street' => 'Hauptstrasse 1', 'postcode_city' => '10115 Berlin', 'country' => 'DE', 'pallets' => 1, 'ctn' => 2, 'gross_kg' => 20, 'goods' => 'Parts', 'instructions' => '', 'planned_carrier' => 'DSV', 'crn' => [1 => $crn], 'po' => [], 'sh_mode' => 'auto'], null, bin2hex(random_bytes(16)));
+    mark_loaded($sh, ['loaded_carrier' => 'DSV', 'truck_plate' => '', 'seal_number' => '', 'load_notes' => '', 'loaded_at_local' => (new DateTimeImmutable('now', app_timezone()))->format('Y-m-d\TH:i'), 'confirm_incomplete' => '1']);
+    return $sh;
+};
+$sh = $newShipment('POD-IP-1');
+pod_record($sh, ['outcome' => 'delivered', 'receiver_name' => 'Hans Muller'], 'receiver', '', [], '198.51.100.77');
+pod_record($sh, ['outcome' => 'delivered', 'receiver_name' => 'Office'], 'office', 'owner', [], '2001:db8:1:2:3:4:5:6');
+$ips = $pdo->query('SELECT ip FROM shipment_pod WHERE sh=' . $pdo->quote($sh) . ' ORDER BY id')->fetchAll(PDO::FETCH_COLUMN);
+check('R10 POD IP: IPv4 stored truncated to /24, like History', ($ips[0] ?? '') === '198.51.100.0', (string)json_encode($ips));
+check('R10 POD IP: IPv6 stored truncated to /64, like History', ($ips[1] ?? '') === '2001:db8:1:2::', (string)json_encode($ips));
+for ($i = 1, $limited = false; $i <= POD_POST_PER_IP_HOUR; $i++) {
+    $limited = $limited || pod_rate_limited('192.0.2.50');
+}
+check('R10 POD rate: 20 posts from one address in an hour are allowed', !$limited);
+check('R10 POD rate: the 21st post is limited', pod_rate_limited('192.0.2.50'));
+check('R10 POD rate: another address is not affected', !pod_rate_limited('192.0.2.51'));
+check('R10 POD rate: not counted as failed sign-ins', login_attempt_count('ip=?', ['192.0.2.50']) === 0);
+// the public page itself: over the limit it answers 429 and processes nothing, also for a valid link
+$sh2 = $newShipment('POD-RATE-1');
+$_GET = ['sh' => $sh2, 't' => pod_token($sh2)];
+$_POST = ['sh' => $sh2, 't' => pod_token($sh2), 'outcome' => 'delivered', 'receiver_name' => 'Rate Test'];
+$_SERVER['REQUEST_METHOD'] = 'POST';
+$_SERVER['REMOTE_ADDR'] = '192.0.2.50';
+ob_start();
+@include $root . '/public/pod.php'; // header() warnings: the harness already wrote output
+$page = (string)ob_get_clean();
+$_SERVER['REQUEST_METHOD'] = 'GET';
+$_GET = $_POST = [];
+check('R10 POD page: over the limit the page says so and records nothing', str_contains($page, h(t('pod_err_rate_limited'))) && $rows('SELECT COUNT(*) FROM shipment_pod WHERE sh=' . $pdo->quote($sh2)) === 0);
+check('R10 POD page: the status is 429 (outside the CLI the header is sent)', str_contains((string)file_get_contents($root . '/public/pod.php'), "http_response_code(429);\n    header('Retry-After: 3600');"));
+
+// ------------------------------------------------------------------ R10 loading photo retention (O3: 365 days)
+$dir = shipment_files_dir();
+$jpeg = (string)base64_decode('/9j/4AAQSkZJRgABAQEASABIAAD/2wBDAP//////////////////////////////////////////////////////////////////////////////////////wgALCAABAAEBAREA/8QAFBABAAAAAAAAAAAAAAAAAAAAAP/aAAgBAQABPxA=', true);
+$photo = static function (string $sh, string $kind = 'loading') use ($jpeg): int {
+    $tmp = (string)tempnam(sys_get_temp_dir(), 'fnph');
+    file_put_contents($tmp, $jpeg);
+    $ids = shipment_file_store($sh, $kind, shipment_file_uploads(['p' => ['tmp_name' => [$tmp], 'error' => [UPLOAD_ERR_OK], 'size' => [strlen($jpeg)], 'name' => ['a.jpg'], 'type' => ['image/jpeg']]], 'p', $kind, 5), 'owner');
+    return $ids[0];
+};
+$pathOf = static fn (int $id): string => $dir . '/' . (string)$pdo->query('SELECT file_path FROM shipment_files WHERE id=' . $id)->fetchColumn();
+$shP = $newShipment('PHOTO-1');
+$expired = $photo($shP);
+$missing = $photo($shP);
+$failing = $photo($shP);
+$recent = $photo($shP);
+$delivery = $photo($shP, 'delivery');
+$fExpired = $pathOf($expired);
+$fFailing = $pathOf($failing);
+$fRecent = $pathOf($recent);
+$fDelivery = $pathOf($delivery);
+@unlink($pathOf($missing));
+$pdo->exec("UPDATE shipment_files SET created_at=UTC_TIMESTAMP() - INTERVAL 366 DAY WHERE id IN ({$expired},{$missing},{$failing},{$delivery})");
+$pdo->exec("UPDATE shipment_files SET created_at=UTC_TIMESTAMP() - INTERVAL 364 DAY WHERE id={$recent}");
+// rows that do not point to a file of this application: a path outside the folder and a link to a file outside
+$victim = $root . '/storage/victim.txt';
+file_put_contents($victim, 'keep me');
+@mkdir($dir . '/links', 0755, true);
+symlink($victim, $dir . '/links/photo.jpg');
+$ins = $pdo->prepare("INSERT INTO shipment_files(sh,kind,file_path,mime,bytes,sha256,uploaded_by,created_at) VALUES(?,'loading',?,'image/jpeg',1,?,'owner',UTC_TIMESTAMP() - INTERVAL 400 DAY)");
+foreach (['../victim.txt', 'links/photo.jpg', '/etc/hostname'] as $p) {
+    $ins->execute([$shP . '-X', $p, str_repeat('0', 64)]);
+}
+$unrelated = $dir . '/unrelated-file.jpg';
+file_put_contents($unrelated, 'not in the database');
+// maintenance: nothing happens
+save_setting('maintenance_mode', '1');
+$res = loading_photos_purge_old();
+save_setting('maintenance_mode', '0');
+check('R10 retention: during maintenance nothing is removed', $res === ['removed' => 0, 'file_errors' => 0] && $rows("SELECT COUNT(*) FROM shipment_files WHERE kind='loading'") === 7 && is_file($fExpired));
+// the file of $failing cannot be deleted (simulated error); at that moment its row must already be gone
+$rowGoneFirst = null;
+$calls = 0;
+$hook = static function () use (&$hook, &$calls, &$rowGoneFirst, $rows, $failing): void {
+    $calls++;
+    $GLOBALS['FN_TEST_FAULTS']['shipment_file_unlink'] = $hook; // a hook runs once: arm it again for the next file
+    if ($calls === 2) {
+        // the first real file is $expired, the second $failing (the missing file never reaches the unlink)
+        $rowGoneFirst = $rows("SELECT COUNT(*) FROM shipment_files WHERE id={$failing}") === 0;
+        throw new RuntimeException('simulated filesystem error');
+    }
+};
+$GLOBALS['FN_TEST_FAULTS'] = ['shipment_file_unlink' => $hook];
+$res = loading_photos_purge_old();
+$GLOBALS['FN_TEST_FAULTS'] = [];
+check('R10 retention: the 3 expired photos and the 3 crafted rows are removed (6 rows)', $res['removed'] === 6, (string)json_encode($res));
+check('R10 retention: the row is deleted before its file', $rowGoneFirst === true);
+check('R10 retention: a filesystem error is counted, not fatal, and the next photos still run', $res['file_errors'] === 1 && is_file($fFailing));
+check('R10 retention: the expired photo file is deleted', !is_file($fExpired));
+check('R10 retention: a missing file is not an error', $rows("SELECT COUNT(*) FROM shipment_files WHERE id={$missing}") === 0);
+check('R10 retention: a photo of 364 days is kept', $rows("SELECT COUNT(*) FROM shipment_files WHERE id={$recent}") === 1 && is_file($fRecent));
+check('R10 retention: delivery photos are not touched (they follow the 2-year POD rule)', $rows("SELECT COUNT(*) FROM shipment_files WHERE id={$delivery}") === 1 && is_file($fDelivery));
+check('R10 retention: a path outside the folder, a link and an absolute path never delete anything', is_file($victim) && (string)file_get_contents($victim) === 'keep me' && is_link($dir . '/links/photo.jpg') && is_file('/etc/hostname'));
+check('R10 retention: files without a row are left for the orphan sweep', is_file($unrelated));
+check('R10 retention: a second run finds nothing', loading_photos_purge_old() === ['removed' => 0, 'file_errors' => 0]);
+
+// the 2-year proof-of-delivery purge uses the same safe delete and still removes its files
+$shQ = $newShipment('POD-PURGE-1');
+pod_record($shQ, ['outcome' => 'delivered', 'receiver_name' => 'Hans Muller', 'signature' => 'data:image/jpeg;base64,' . base64_encode($jpeg)], 'receiver', '', [], '198.51.100.9');
+$sigFile = $dir . '/' . (string)$pdo->query('SELECT signature_path FROM shipment_pod WHERE sh=' . $pdo->quote($shQ))->fetchColumn();
+$pdo->exec("UPDATE shipment_files SET created_at=UTC_TIMESTAMP() - INTERVAL 800 DAY WHERE id={$delivery}");
+$pdo->exec('UPDATE shipment_pod SET created_at=UTC_TIMESTAMP() - INTERVAL 800 DAY WHERE sh=' . $pdo->quote($shQ));
+check('R10 POD purge: the signature and delivery files exist before', is_file($sigFile) && is_file($fDelivery));
+$n = pod_purge_old();
+check('R10 POD purge: rows and files of records older than 2 years are removed', $n >= 2 && !is_file($sigFile) && !is_file($fDelivery) && is_file($fRecent), (string)$n);
 
 fn_harness_finish('v2110_security_mariadb');
