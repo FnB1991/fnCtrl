@@ -788,7 +788,8 @@ return [
     'confirm_admin_permission' => 'Esta permissão concede acesso administrativo. Tem certeza de que deseja ativá-la?',
 
     'trusted_proxies_label' => 'IPs dos proxies confiáveis',
-    'trusted_proxies_help' => 'IPs exatos separados por vírgula que podem fornecer CF-Connecting-IP. Configure somente proxies sob seu controle.',
+    'trusted_proxies_help' => 'Endereços IP ou faixas em notação CIDR (por exemplo 10.0.0.0/8 ou 2001:db8::/32), separados por vírgula, dos proxies na frente deste servidor. Só eles podem fornecer CF-Connecting-IP e X-Forwarded-Proto. Configure somente proxies sob seu controle.',
+    'trusted_proxies_err' => 'Endereço IP ou faixa inválida (faixas de no mínimo /8 para IPv4 e /16 para IPv6): {list}',
     'integrity_remote_addr' => 'REMOTE_ADDR',
     'integrity_proxy_trusted' => 'REMOTE_ADDR é proxy confiável',
     'integrity_detected_ip' => 'IP final detectado',

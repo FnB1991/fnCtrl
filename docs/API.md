@@ -26,7 +26,7 @@ WMS ──POST /v1/shipments──▶ Incoming orders ──operator prints─�
 | Item | Value |
 | --- | --- |
 | Base address | `https://<your fnCtrl address>/api/v1` (servers that do not send unknown paths to `index.php` can use `https://<address>/api.php?path=/v1/...`) |
-| Transport | HTTPS only |
+| Transport | HTTPS only (behind a reverse proxy, `X-Forwarded-Proto: https` counts only from a trusted proxy, since 2.11.0) |
 | Authentication | `Authorization: Bearer fnc_live_…` |
 | Permissions (scopes) | `shipments:write` (create, cancel), `shipments:read` (read, list, CMR PDF), `shipments:read-all` (read every token's orders, see [Order isolation per token](#order-isolation-per-token)) |
 | Format | JSON, UTF-8. Dates and times in UTC, ISO 8601 (`2026-12-08T10:15:00Z`) |

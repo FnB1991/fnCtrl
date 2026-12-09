@@ -56,7 +56,8 @@ workbook and covers:
 
 - Hosting: any PHP 8.3+ / MariaDB host; the reference setup is CloudPanel (Nginx + PHP-FPM). Document root is
   `public/`. Behind a reverse proxy or Cloudflare, client IP and HTTPS are taken only from configured trusted
-  proxies (`trusted_proxies` setting).
+  proxies (`trusted_proxies` setting; since 2.11.0 exact addresses or IPv4/IPv6 CIDR ranges, and `X-Forwarded-Proto`
+  only from those proxies).
 - Interface languages: English, Portuguese and Dutch. **CMR and pallet labels are always printed in English**
   (international documents); there is no document-language setting. Text typed by users is never translated.
 - eCMR (electronic CMR): not implemented. Shipment data is stored completely so that it remains possible later.

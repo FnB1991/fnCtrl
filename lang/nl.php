@@ -788,7 +788,8 @@ return [
     'confirm_admin_permission' => 'Deze machtiging geeft beheerderstoegang. Weet u zeker dat u deze wilt inschakelen?',
 
     'trusted_proxies_label' => 'Vertrouwde proxy-IP-adressen',
-    'trusted_proxies_help' => 'Exacte IP-adressen, gescheiden door komma’s, die CF-Connecting-IP mogen aanleveren. Configureer alleen proxies die u beheert.',
+    'trusted_proxies_help' => 'IP-adressen of bereiken in CIDR-notatie (bijvoorbeeld 10.0.0.0/8 of 2001:db8::/32), gescheiden door komma’s, van de proxies vóór deze server. Alleen zij mogen CF-Connecting-IP en X-Forwarded-Proto aanleveren. Configureer alleen proxies die u beheert.',
+    'trusted_proxies_err' => 'Geen geldig IP-adres of bereik (bereiken minimaal /8 voor IPv4 en /16 voor IPv6): {list}',
     'integrity_remote_addr' => 'REMOTE_ADDR',
     'integrity_proxy_trusted' => 'REMOTE_ADDR is een vertrouwde proxy',
     'integrity_detected_ip' => 'Gedetecteerd client-IP',

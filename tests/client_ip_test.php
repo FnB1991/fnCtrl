@@ -50,5 +50,29 @@ printf("%s trusted proxy list validates and deduplicates\n", $ok ? 'PASS' : 'FAI
 if (!$ok) {
     $failed++;
 }
-printf("\n%d tests, %d failures\n", count($tests) + 1, $failed);
+// 2.11.0 (R8, O1): IPv4 and IPv6 ranges in CIDR notation
+$extra = 0;
+$cidr = static function (string $name, bool $ok) use (&$failed, &$extra): void {
+    $extra++;
+    printf("%s %s\n", $ok ? 'PASS' : 'FAIL', $name);
+    if (!$ok) {
+        $failed++;
+    }
+};
+$ranges = trusted_proxy_list('10.0.0.0/8, 172.16.5.9/12, 2001:DB8:abcd::/48, 2a06:98c0::/29, 192.0.2.10/32, 203.0.113.7');
+$cidr('CIDR: entries are stored as network/prefix (host bits cleared, IPv6 lower case, /32 as an address)', $ranges === ['10.0.0.0/8', '172.16.0.0/12', '2001:db8:abcd::/48', '2a06:98c0::/29', '192.0.2.10', '203.0.113.7']);
+$mode = 'cf-connecting-ip';
+foreach ([['10.200.3.4', '198.51.100.7', '198.51.100.7', 'IPv4 proxy inside 10.0.0.0/8 is trusted'], ['172.31.255.254', '198.51.100.7', '198.51.100.7', 'IPv4 proxy at the end of 172.16.0.0/12 is trusted'],
+    ['172.32.0.1', '198.51.100.7', '172.32.0.1', 'IPv4 address just outside 172.16.0.0/12 is not trusted (forged header ignored)'], ['11.0.0.1', '198.51.100.7', '11.0.0.1', 'IPv4 address outside 10.0.0.0/8 is not trusted'],
+    ['2001:db8:abcd:12::1', '2001:db8::99', '2001:db8::99', 'IPv6 proxy inside 2001:db8:abcd::/48 is trusted'], ['2001:db8:abce::1', '198.51.100.7', '2001:db8:abce::1', 'IPv6 address outside the /48 is not trusted'],
+    ['2a06:98c7:ffff::1', '198.51.100.7', '198.51.100.7', 'IPv6 proxy at the end of 2a06:98c0::/29 is trusted'], ['2a06:98c8::1', '198.51.100.7', '2a06:98c8::1', 'IPv6 address just outside /29 is not trusted'],
+    ['::ffff:10.1.1.1', '198.51.100.7', '::ffff:10.1.1.1', 'IPv4-mapped IPv6 never matches an IPv4 range'], ['192.0.2.10', '198.51.100.7', '198.51.100.7', 'an exact address still works'],
+    ['192.0.2.11', '198.51.100.7', '192.0.2.11', 'the next address after an exact one is not trusted']] as [$remote, $header, $want, $label]) {
+    $cidr('CIDR: ' . $label, client_ip(['REMOTE_ADDR' => $remote, 'HTTP_CF_CONNECTING_IP' => $header], $ranges, $mode) === $want);
+}
+$cidr('CIDR: without Cloudflare mode a trusted range still never uses the header', client_ip(['REMOTE_ADDR' => '10.1.1.1', 'HTTP_CF_CONNECTING_IP' => '198.51.100.7'], $ranges, '') === '10.1.1.1');
+$cidr('CIDR: too wide or broken entries are refused and named', trusted_proxy_invalid('0.0.0.0/0, 10.0.0.0/7, ::/0, 2001::/15, 10.0.0.0/33, 2001:db8::/129, 10.0.0.0/x, 1.2.3, 10.0.0.0/8/1, 10.0.0.0/8, ::1') === ['0.0.0.0/0', '10.0.0.0/7', '::/0', '2001::/15', '10.0.0.0/33', '2001:db8::/129', '10.0.0.0/x', '1.2.3', '10.0.0.0/8/1']);
+$cidr('CIDR: refused entries are left out of the list (nothing wider is trusted by accident)', trusted_proxy_list('0.0.0.0/0, ::/0, 10.97.0.1') === ['10.97.0.1']);
+$cidr('CIDR: ip_in_cidr boundaries', ip_in_cidr('10.255.255.255', '10.0.0.0/8') && !ip_in_cidr('9.255.255.255', '10.0.0.0/8') && ip_in_cidr('2001:db8::1', '2001:db8::/32') && !ip_in_cidr('10.0.0.1', '::/0') && !ip_in_cidr('bad', '10.0.0.0/8'));
+printf("\n%d tests, %d failures\n", count($tests) + 1 + $extra, $failed);
 exit($failed ? 1 : 0);

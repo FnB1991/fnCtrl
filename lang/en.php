@@ -788,7 +788,8 @@ return [
     'confirm_admin_permission' => 'This permission grants administrative access. Are you sure you want to enable it?',
 
     'trusted_proxies_label' => 'Trusted proxy IP addresses',
-    'trusted_proxies_help' => 'Comma-separated exact IP addresses allowed to supply CF-Connecting-IP. Only configure proxies you control.',
+    'trusted_proxies_help' => 'IP addresses or ranges in CIDR notation (for example 10.0.0.0/8 or 2001:db8::/32), separated by commas, of the proxies in front of this server. Only these may supply CF-Connecting-IP and X-Forwarded-Proto. Only configure proxies you control.',
+    'trusted_proxies_err' => 'Not a valid IP address or range (ranges at least /8 for IPv4 and /16 for IPv6): {list}',
     'integrity_remote_addr' => 'REMOTE_ADDR',
     'integrity_proxy_trusted' => 'REMOTE_ADDR is a trusted proxy',
     'integrity_detected_ip' => 'Detected client IP',

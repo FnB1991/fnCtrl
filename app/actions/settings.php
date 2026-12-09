@@ -20,6 +20,16 @@ try {
             throw new RuntimeException(t('setup_err_sh_prefix'));
         }
     }
+    // 2.11.0 (R8): trusted proxies are addresses or CIDR ranges; an invalid entry refuses the save, a valid list is
+    // stored in its normal form
+    if (array_key_exists('trusted_proxies', $_POST)) {
+        $posted = to_str($_POST['trusted_proxies']);
+        $bad = trusted_proxy_invalid($posted);
+        if ($bad !== []) {
+            throw new RuntimeException(t('trusted_proxies_err', ['list' => implode(', ', $bad)]));
+        }
+        $_POST['trusted_proxies'] = implode(', ', trusted_proxy_list($posted));
+    }
     // the admin 2FA policy can be changed only by an Admin, with their password. It is checked first,
     // so a refused change saves nothing. For any other admin.settings holder the posted value is ignored (field disabled).
     $old2fa = setting('admin_2fa_required', '1');

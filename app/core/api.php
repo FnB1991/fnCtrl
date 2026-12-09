@@ -233,7 +233,11 @@ function api_request_is_https(): bool
     if ($https !== '' && $https !== 'off') {
         return true;
     }
-    if (strtolower(to_str($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '')) === 'https' || strtolower(to_str($_SERVER['REQUEST_SCHEME'] ?? '')) === 'https') {
+    if (strtolower(to_str($_SERVER['REQUEST_SCHEME'] ?? '')) === 'https') {
+        return true;
+    }
+    // 2.11.0 (R8, O1): X-Forwarded-Proto is believed only from a trusted proxy (anyone can send the header)
+    if (strtolower(trim(to_str($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? ''))) === 'https' && ip_is_trusted_proxy(trim(to_str($_SERVER['REMOTE_ADDR'] ?? '')), trusted_proxy_list())) {
         return true;
     }
     // a local test server on this machine only

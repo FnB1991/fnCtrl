@@ -8,6 +8,7 @@ declare(strict_types=1);
  * - R5 order isolation: a new token reads, lists, downloads and cancels only its own orders; another token's order
  *   answers like a missing one; shipments:read-all reads all but cancels only its own; legacy tokens are unchanged;
  * - R7 settings refuse a typed private address; a delivery whose host resolves inside is refused and retried;
+ * - R8 X-Forwarded-Proto is believed only from a trusted proxy (exact address or CIDR range);
  * - R16 the order list loads a page with a fixed number of queries and the same JSON as the single-order view.
  * Same switches as tests/mariadb_integration_test.php. The API answers through FnApiTestResponse (FNCONTROL_API_TEST).
  */
@@ -311,5 +312,22 @@ $GLOBALS['FN_TEST_WEBHOOK_RESOLVE'] = static fn (string $h): array => ['10.1.2.3
 webhook_deliver_due(10);
 unset($GLOBALS['FN_TEST_WEBHOOK_RESOLVE']);
 check('R7 delivery: a host name resolving to a private address is refused and kept for retry', $rows("SELECT COUNT(*) FROM webhook_deliveries WHERE status='pending' AND attempts=1 AND last_error LIKE '%private or reserved%'") === 1);
+
+// ------------------------------------------------------------------ R8 X-Forwarded-Proto only from a trusted proxy
+$plain = $H($tokLegacy) + ['HTTPS' => '', 'REQUEST_SCHEME' => 'http', 'HTTP_X_FORWARDED_PROTO' => 'https'];
+[$st, $b] = api_call('GET', '/v1/ping', '', $plain + ['REMOTE_ADDR' => '203.0.113.50']);
+check('R8 proto: X-Forwarded-Proto from an untrusted client is ignored (plain HTTP refused)', $st === 403 && $b['code'] === 'https_required', (string)json_encode($b));
+[$st] = api_call('GET', '/v1/ping', '', $plain + ['REMOTE_ADDR' => '10.97.0.1']);
+check('R8 proto: X-Forwarded-Proto from a listed proxy address is believed', $st === 200);
+save_setting('trusted_proxies', '10.0.0.0/8, 2001:db8:77::/48');
+[$st] = api_call('GET', '/v1/ping', '', $plain + ['REMOTE_ADDR' => '10.20.30.40']);
+[$st6] = api_call('GET', '/v1/ping', '', $plain + ['REMOTE_ADDR' => '2001:db8:77:1::5']);
+check('R8 proto: from a proxy inside a trusted IPv4 or IPv6 range it is believed', $st === 200 && $st6 === 200);
+[$st] = api_call('GET', '/v1/ping', '', $plain + ['REMOTE_ADDR' => '11.20.30.40']);
+[$st6] = api_call('GET', '/v1/ping', '', $plain + ['REMOTE_ADDR' => '2001:db8:78::5']);
+check('R8 proto: from outside the ranges it is ignored', $st === 403 && $st6 === 403);
+[$st] = api_call('GET', '/v1/ping', '', $H($tokLegacy) + ['HTTPS' => '', 'REQUEST_SCHEME' => 'https', 'REMOTE_ADDR' => '203.0.113.50']);
+check('R8 proto: the web server\'s own HTTPS signal still counts', $st === 200);
+save_setting('trusted_proxies', '127.0.0.1,::1,10.97.0.1');
 
 fn_harness_finish('v2110_api_mariadb');
