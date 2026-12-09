@@ -46,6 +46,8 @@ return [
 'box21_city' => "Plaats in CMR-vak 21",
 'sh_prefix' => "SH-prefix",
 'cmr_pages' => "CMR PDF-pagina's / kopieën (1–4)",
+'pwa_enabled' => "Installeren als telefoonapp",
+'pwa_enabled_help' => "Gebruikers kunnen fnCtrl op het startscherm van een telefoon of tablet zetten (opent zonder browserbalk). Alleen stijlen en scripts blijven op het apparaat; zendingsgegevens komen altijd van de server. Vereist HTTPS.",
 'seal_number' => "Zegelnummer",
 'loading_photos' => "Laadfoto's",
 'loading_photos_help' => "Optioneel, maximaal {max} foto's (JPEG, PNG of WebP, elk 8 MB).",

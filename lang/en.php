@@ -46,6 +46,8 @@ return [
 'box21_city' => "CMR box 21 city",
 'sh_prefix' => "SH prefix",
 'cmr_pages' => "CMR PDF pages / copies (1–4)",
+'pwa_enabled' => "Install as a phone app",
+'pwa_enabled_help' => "Lets users add fnCtrl to the home screen of a phone or tablet (it opens without the browser bar). Only styles and scripts are kept on the device; shipment data always comes from the server. Needs HTTPS.",
 'seal_number' => "Seal number",
 'loading_photos' => "Loading photos",
 'loading_photos_help' => "Optional, up to {max} photos (JPEG, PNG or WebP, 8 MB each).",

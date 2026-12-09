@@ -1415,3 +1415,15 @@ document.addEventListener('change', async (event) => {
     }
   } catch (_error) {}
 });
+// 2.9.0: install as a phone app (PWA) when an administrator switched it on; switching it off removes the service worker.
+(() => {
+  if (!('serviceWorker' in navigator)) return;
+  if (document.body && document.body.dataset.pwa === '1') {
+    navigator.serviceWorker.register('sw.js').catch(() => {});
+  } else if (document.body && document.body.dataset.pwa === '0') {
+    navigator.serviceWorker
+      .getRegistrations()
+      .then((regs) => regs.forEach((r) => r.unregister()))
+      .catch(() => {});
+  }
+})();

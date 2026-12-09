@@ -1,6 +1,8 @@
 {
   "name": "fnCtrl",
   "short_name": "fnCtrl",
+  "start_url": "index.php",
+  "scope": "./",
   "icons": [
     {
       "src": "assets/img/brand/icon-192.png",

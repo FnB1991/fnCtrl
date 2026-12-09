@@ -46,6 +46,8 @@ return [
 'box21_city' => "Cidade da caixa 21 do CMR",
 'sh_prefix' => "Prefixo SH",
 'cmr_pages' => "Páginas / cópias PDF do CMR (1–4)",
+'pwa_enabled' => "Instalar como app no celular",
+'pwa_enabled_help' => "Permite adicionar o fnCtrl à tela inicial do celular ou tablet (abre sem a barra do navegador). Só estilos e scripts ficam no aparelho; os dados dos envios sempre vêm do servidor. Precisa de HTTPS.",
 'seal_number' => "Número do lacre",
 'loading_photos' => "Fotos do carregamento",
 'loading_photos_help' => "Opcional, até {max} fotos (JPEG, PNG ou WebP, 8 MB cada).",
