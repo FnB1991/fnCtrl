@@ -1613,8 +1613,9 @@ main:has(.loading-batch-bar:not(.is-empty)) .loading-table-wrap{padding-bottom:7
    phone cards already do below 900px. */
 @media(min-width:900px) and (max-width:1199px){.shipments-table tbody tr td{background:transparent!important}}
 @media(min-width:900px) and (max-width:1279px){#loading-table tbody tr td{background:transparent!important}}
-/* 2.11.x UI remediation (UI-17): "32 · 1,240 cartons" stays on one line instead of leaving "32 ·" alone */
-.shipment-qty-inline{flex-wrap:nowrap;white-space:nowrap}
+/* 2.11.x UI remediation (UI-17): "32 ·" is never left alone on a line. The count, the dot and the quantity stay in one row;
+   when the column is narrow only "1,240 cartons" wraps between its own words, inside its own column. */
+.shipment-qty-inline{flex-wrap:nowrap}.shipment-qty-inline>span:last-child{white-space:normal}
 /* 2.11.x UI remediation (UI-18): the dashboard "View all" link keeps its words together; the heading wraps instead */
 .dashboard-section-heading a{flex:0 0 auto;white-space:nowrap}.dashboard-section-heading h2{min-width:0}
 /* 2.11.x UI remediation (UI-20): the phone "More" sheet scrolled as a whole, so language, theme, Change password and

@@ -128,7 +128,7 @@ check('UI-11: validation errors are listed and each field is marked', src_has($n
 check('UI-12: Admin role header uses the darker text token', src_has($light, '.role-matrix thead .admin-role-col{color:var(--slate-text-586273)}'));
 check('UI-13: phones get the short search placeholder', src_has($render, 'data-placeholder-short=') && src_has($appJs, 'search.dataset.placeholderShort'));
 check('UI-15: filter controls share the standard height', src_has($light, '.searchbar select{height:var(--control-h,44px)'));
-check('UI-17: pallets and quantity stay together', src_has($light, '.shipment-qty-inline{flex-wrap:nowrap;white-space:nowrap}'));
+check('UI-17: pallets and quantity stay together; only the quantity text may wrap', src_has($light, '.shipment-qty-inline{flex-wrap:nowrap}.shipment-qty-inline>span:last-child{white-space:normal}'));
 check('UI-20: the phone More sheet keeps the account part visible', src_has($light, '.mobile-more-sheet>.mobile-more-links{flex:1 1 auto'));
 check('UI-26: copyright kept whole in every footer', src_has($render, '<span class="nowrap">© ') && src_has((string)src_file("$root/public/login.php"), '<span class="nowrap">© ') && src_has((string)src_file("$root/public/privacy.php"), '<span class="nowrap">© '));
 check('UI-27: no "date not recorded" label on changelog cards', !src_has($changelog, "t('date_not_recorded')"));
