@@ -1,4 +1,10 @@
-# fnCtrl — upgrade an existing installation to 2.9.0
+# fnCtrl — upgrade an existing installation to 2.9.1
+
+**2.9.1** is a PATCH release on top of 2.9.0: layout fixes (General Settings switches, required mark in dialogs).
+CSS and one view only. **No migration, no new permission.** Package `fnctrl-update-2.9.0-to-2.9.1`; it requires
+exactly **2.9.0**. Maintenance mode as for every release.
+
+## 2.9.0
 
 **2.9.0** is a MINOR release on top of 2.8.3: CMR on plain A4 with copy marks, one-copy reprint, several CMRs in one
 PDF, duplicate and shipment templates, seal number and loading photos, proof of delivery (QR code, receiver page, POD
