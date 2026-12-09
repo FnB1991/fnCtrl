@@ -5,6 +5,8 @@ if (PHP_SAPI !== 'cli') {
     http_response_code(404);
     exit("Not found\n");
 }
+// 2.10.1: an admin recovery tool, also during maintenance
+const FNCONTROL_CLI_MAINTENANCE_OK = true;
 require dirname(__DIR__) . '/app/core/bootstrap.php';
 
 $args = $argv ?? [];

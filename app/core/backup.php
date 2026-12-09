@@ -488,10 +488,14 @@ function backup_create(string $kind = 'before-migrations', string $source = 'web
     } finally {
         db_named_unlock($pdo, FN_BACKUP_LOCK);
     }
-    try {
-        backup_prune($dir, backup_retention_days());
-    } catch (Throwable $e) {
-        error_log('[fnControl][backup] prune failed: ' . $e->getMessage());
+    // 2.10.1: no retention during maintenance (an update may be running and may need any of the older sets)
+    $GLOBALS['FN_BACKUP_PRUNE_SKIPPED'] = function_exists('maintenance_active') && maintenance_active();
+    if (!$GLOBALS['FN_BACKUP_PRUNE_SKIPPED']) {
+        try {
+            backup_prune($dir, backup_retention_days());
+        } catch (Throwable $e) {
+            error_log('[fnControl][backup] prune failed: ' . $e->getMessage());
+        }
     }
     if (function_exists('add_history')) {
         try {
@@ -503,6 +507,12 @@ function backup_create(string $kind = 'before-migrations', string $source = 'web
         }
     }
     return $name;
+}
+
+/** 2.10.1: true when the last backup_create() in this process left retention out because maintenance was on */
+function backup_last_prune_skipped(): bool
+{
+    return ($GLOBALS['FN_BACKUP_PRUNE_SKIPPED'] ?? false) === true;
 }
 
 /** why the files archive of the last backup_create() in this process failed ('' = it did not fail or was not made) */
