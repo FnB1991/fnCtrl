@@ -14,7 +14,8 @@ Before installing:
   2.9.0 is installed: 2.8.x refuses a licence with a module it does not know.
 
 After installing:
-- Run the database update (General Settings › Database).
+- The update runs migration 031 itself; General Settings › Database then shows 32 migrations applied and nothing to
+  run (checked on a 2.8.3 test installation).
 - Existing installations keep **pre-printed** CMR forms; Page setup › CMR paper switches to plain A4. "Print the seal
   number" is off.
 - Proof of delivery, loading photos and install as a phone app are off (General Settings). Proof of delivery also needs

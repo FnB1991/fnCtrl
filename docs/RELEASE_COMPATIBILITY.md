@@ -104,7 +104,7 @@ flag (fnAdmin 1.5.4 and later); without it the Licence page shows no Updates row
 | 2.8.1 | None | No schema change, no new permission rows. Still 31 migrations |
 | 2.8.2 | None | No schema change, no new permission rows. Still 31 migrations |
 | 2.8.3 | None | No schema change, no new permission rows. Still 31 migrations |
-| 2.9.0 | `031_print_templates_pod.sql` | Additive: tables `shipment_templates`, `shipment_files`, `shipment_pod`; columns `shipments.seal_number`, `delivery_status`, `delivered_at`; permissions `shipments.templates`, `shipments.pod`. 32 migrations |
+| 2.9.0 | `031_print_templates_pod.sql` | Additive: tables `shipment_templates`, `shipment_files`, `shipment_pod`; columns `shipments.seal_number`, `delivery_status`, `delivered_at` (new permissions `shipments.templates`, `shipments.pod` take their defaults from the catalogue; no rows). 32 migrations |
 
 **Process note (added 2026-11-25):** the line above was wrong for several commits because a later change added a
 migration to an already-labelled "1.8.0" branch without this file being revisited. Before any release is tagged

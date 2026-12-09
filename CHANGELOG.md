@@ -37,7 +37,8 @@ Changed
 
 Database (`031_print_templates_pod.sql`, additive)
 - Tables `shipment_templates`, `shipment_files`, `shipment_pod`; columns `shipments.seal_number`,
-  `shipments.delivery_status`, `shipments.delivered_at`; permission rows `shipments.templates`, `shipments.pod`.
+  `shipments.delivery_status`, `shipments.delivered_at`. The two new permissions need no rows: their defaults
+  (Operator yes, Viewer no) come from the permission catalogue, like the other shipment permissions.
 
 Tests
 - `tests/v290_print_mode_test.php` (print mode, copy marks, multi-CMR, JPEG colour spaces) and
