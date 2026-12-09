@@ -5,6 +5,7 @@ require_once __DIR__ . '/typed.php';
 
 function db(): PDO
 {
+    /** @var PDO|null $pdo */
     static $pdo = null;
     if ($pdo instanceof PDO) {
         return $pdo;

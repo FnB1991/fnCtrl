@@ -11,7 +11,7 @@ array_shift($args);
 if (($args[0] ?? '') === '--list') {
     $rows = pdo_query(db(), "SELECT login FROM users WHERE totp_enabled_at IS NOT NULL AND deleted_at IS NULL ORDER BY login")->fetchAll(PDO::FETCH_COLUMN);
     foreach ($rows as $login) {
-        echo (string)$login."\n";
+        echo to_str($login)."\n";
     }
     exit(0);
 }

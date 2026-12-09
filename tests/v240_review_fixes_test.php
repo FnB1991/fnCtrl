@@ -104,7 +104,7 @@ $ship = $read('app/core/shipments.php');
 check('L1 loading values and reasons are length-checked', src_has($ship, 'function loading_input_length_guard') && src_count($ship, 'loading_input_length_guard($d);') === 2 && src_count($ship, 'reason_length_guard($reason,') === 2);
 
 // ---- Names instead of logins, L8, L10 -----------------------------------------------------------------------------
-check('History and shipment detail show the person\'s name', src_has($read('app/views/history.php'), "display_user_identity((string)\$r['user_login'])") && src_has($read('app/views/detail.php'), "display_user_identity((string)\$e['user_login'])"));
+check('History and shipment detail show the person\'s name', src_has($read('app/views/history.php'), "display_user_identity(to_str(\$r['user_login']))") && src_has($read('app/views/detail.php'), "display_user_identity(to_str(\$e['user_login']))"));
 check('History user filter also matches a name', src_has($read('app/views/history.php'), 'display_name LIKE ?'));
 $ht = $read('app/core/history_text.php');
 check('L8 a creation lists values only', src_has($ht, "if (\$b === []) { if (\$av === null || \$av === '') continue;"));

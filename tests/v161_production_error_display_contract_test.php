@@ -6,8 +6,8 @@ require_once __DIR__ . '/_source_match.php';
 // only an explicit app.debug opt-in may turn it back on. Source contract (bootstrap runs with a live config and session).
 $src = (string)file_get_contents(dirname(__DIR__) . '/app/core/bootstrap.php');
 $off = src_pos($src, "ini_set('display_errors', '0');");
-$cfg = src_pos($src, '$GLOBALS[\'CONFIG\'] = require $configFile;');
-$on  = src_pos($src, "if (!empty(\$GLOBALS['CONFIG']['app']['debug'])) { ini_set('display_errors', '1'); }");
+$cfg = src_pos($src, '$bootConfig = to_arr(require $configFile);');
+$on  = src_pos($src, "if (!empty(to_arr(\$bootConfig['app'] ?? null)['debug'])) { ini_set('display_errors', '1'); }");
 if ($off === false) {
     throw new RuntimeException('FAIL: display_errors is not forced off in bootstrap');
 }

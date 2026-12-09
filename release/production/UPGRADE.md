@@ -1,4 +1,10 @@
-# fnCtrl — upgrade an existing installation to 2.9.2
+# fnCtrl — upgrade an existing installation to 2.9.3
+
+**2.9.3** is a PATCH release on top of 2.9.2: PHPStan level 10 (maximum) typing across the code, no behaviour change.
+**No migration, no new permission.** Package `fnctrl-update-2.9.2-to-2.9.3`; it requires exactly **2.9.2**.
+Maintenance mode as for every release.
+
+## 2.9.2
 
 **2.9.2** is a PATCH release on top of 2.9.1: batch loading of two or more shipments no longer fails, Revert loading is
 refused once a delivery is recorded and clears the seal number, QR code deprecation notice removed, login pattern in

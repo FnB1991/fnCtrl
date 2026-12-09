@@ -139,36 +139,36 @@ function report_period_summary(array $f, string $from, string $to): array
     $statusQ = $pdo->prepare("SELECT cmr_status,loading_status,COUNT(*) n FROM shipments WHERE $where GROUP BY cmr_status,loading_status");
     $statusQ->execute($args);
     $byStatus = ['Printed' => 0, 'Cancelled' => 0, 'Pending' => 0, 'Partial' => 0, 'Loaded' => 0];
-    foreach ($statusQ->fetchAll(PDO::FETCH_ASSOC) as $r) {
+    foreach (fetch_rows($statusQ) as $r) {
         if ($r['cmr_status'] === 'Cancelled') {
-            $byStatus['Cancelled'] += (int)$r['n'];
+            $byStatus['Cancelled'] += to_int($r['n']);
             continue;
         }
-        $byStatus['Printed'] += (int)$r['n'];
-        if (isset($byStatus[$r['loading_status']])) {
-            $byStatus[$r['loading_status']] += (int)$r['n'];
+        $byStatus['Printed'] += to_int($r['n']);
+        if (isset($byStatus[to_str($r['loading_status'])])) {
+            $byStatus[to_str($r['loading_status'])] += to_int($r['n']);
         }
     }
     $groups = [];
     if ($f['group_by'] === 'customer') {
         $q = $pdo->prepare("SELECT customer_id, company, COUNT(*) n, COALESCE(SUM(pallets),0) pallets FROM shipments WHERE $where GROUP BY customer_id, company ORDER BY n DESC, pallets DESC, company LIMIT 200");
         $q->execute($args);
-        $groups = $q->fetchAll(PDO::FETCH_ASSOC);
+        $groups = fetch_rows($q);
         foreach ($groups as &$g) {
-            $g['label'] = (string)$g['company'];
+            $g['label'] = to_str($g['company']);
         } unset($g);
     } elseif ($f['group_by'] === 'carrier') {
         $carrierExpr = report_carrier_expr(to_str($f['carrier_field']));
         $q = $pdo->prepare("SELECT $carrierExpr AS carrier_label, COUNT(*) n, COALESCE(SUM(pallets),0) pallets FROM shipments WHERE $where AND $carrierExpr IS NOT NULL GROUP BY carrier_label ORDER BY n DESC, pallets DESC, carrier_label LIMIT 200");
         $q->execute($args);
-        $groups = $q->fetchAll(PDO::FETCH_ASSOC);
+        $groups = fetch_rows($q);
         foreach ($groups as &$g) {
-            $g['label'] = (string)$g['carrier_label'];
+            $g['label'] = to_str($g['carrier_label']);
         } unset($g);
     }
     $totalN = max(1, to_int($t['n']));
     foreach ($groups as &$g) {
-        $g['share_pct'] = round(100 * (int)$g['n'] / $totalN, 1);
+        $g['share_pct'] = round(100 * to_int($g['n']) / $totalN, 1);
     } unset($g);
     return ['shipments' => to_int($t['n']), 'pallets' => to_int($t['pallets']), 'by_status' => $byStatus, 'groups' => $groups];
 }
@@ -274,7 +274,7 @@ function report_saved_filters(int $userId): array
 {
     $st = db()->prepare('SELECT id,name,filters,created_at FROM saved_filters WHERE user_id=? ORDER BY name');
     $st->execute([$userId]);
-    return $st->fetchAll(PDO::FETCH_ASSOC);
+    return fetch_rows($st);
 }
 /** @return array<mixed> */
 function report_saved_filter_get(int $userId, int $id): ?array

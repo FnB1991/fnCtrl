@@ -34,7 +34,7 @@ function migration_backup(string $kind = 'before-migrations', string $source = '
     try {
         $tables = pdo_query($pdo, 'SHOW FULL TABLES WHERE Table_type="BASE TABLE"')->fetchAll(PDO::FETCH_NUM);
         foreach ($tables as $row) {
-            $table = (string)$row[0];
+            $table = to_str(to_arr($row)[0] ?? '');
             $q = pdo_query($pdo, 'SHOW CREATE TABLE `'.str_replace('`', '``', $table).'`')->fetch(PDO::FETCH_NUM);
             if ($q === false) {
                 throw new RuntimeException(t('err_backup_db'));
@@ -153,27 +153,27 @@ function run_pending_migrations_locked(PDO $pdo, string $sqlMode): array
 function normalize_existing_customer_addresses(): void
 {
     $pdo = db();
-    $rows = pdo_query($pdo, 'SELECT id,company,street,postcode_city FROM customers ORDER BY id')->fetchAll(PDO::FETCH_ASSOC);
+    $rows = fetch_rows(pdo_query($pdo, 'SELECT id,company,street,postcode_city FROM customers ORDER BY id'));
     $update = $pdo->prepare('UPDATE customers SET street=?,postcode_city=? WHERE id=?');
     foreach ($rows as $row) {
-        $before = ['street' => (string)$row['street'], 'postcode_city' => (string)$row['postcode_city']];
+        $before = ['street' => to_str($row['street']), 'postcode_city' => to_str($row['postcode_city'])];
         $after = [
-            'street' => normalize_address_commas((string)$row['street']),
-            'postcode_city' => normalize_address_commas((string)$row['postcode_city']),
+            'street' => normalize_address_commas(to_str($row['street'])),
+            'postcode_city' => normalize_address_commas(to_str($row['postcode_city'])),
         ];
         if ($before === $after) {
             continue;
         }
         $pdo->beginTransaction();
         try {
-            $update->execute([$after['street'], $after['postcode_city'], (int)$row['id']]);
+            $update->execute([$after['street'], $after['postcode_city'], to_int($row['id'])]);
             add_history(
                 null,
                 'Customer address normalized',
                 $before,
                 $after,
                 null,
-                'Customer ID '.(int)$row['id'].' · '.(string)$row['company'],
+                'Customer ID '.to_int($row['id']).' · '.to_str($row['company']),
                 'system'
             );
             $pdo->commit();
@@ -189,13 +189,13 @@ function normalize_existing_customer_addresses(): void
 function backfill_legacy_pallets(): void
 {
     $pdo = db();
-    $rows = pdo_query($pdo, 'SELECT sh,pallets FROM shipments ORDER BY printed_at,sh')->fetchAll(PDO::FETCH_ASSOC);
+    $rows = fetch_rows(pdo_query($pdo, 'SELECT sh,pallets FROM shipments ORDER BY printed_at,sh'));
     $ins = $pdo->prepare("INSERT IGNORE INTO pallets(sh,pallet_no,code,status) VALUES(?,?,?,'active')");
     foreach ($rows as $r) {
-        $n = max(0, (int)$r['pallets']);
+        $n = max(0, to_int($r['pallets']));
         $digits = $n > 99 ? 3 : 2;
         for ($i = 1;$i <= $n;$i++) {
-            $code = $r['sh'].'-P'.str_pad((string)$i, $digits, '0', STR_PAD_LEFT);
+            $code = to_str($r['sh']).'-P'.str_pad((string)$i, $digits, '0', STR_PAD_LEFT);
             $ins->execute([$r['sh'],$i,$code]);
         }
     }

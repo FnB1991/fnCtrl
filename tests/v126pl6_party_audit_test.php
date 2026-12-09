@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 require_once __DIR__ . '/_source_match.php';
+require_once dirname(__DIR__) . '/app/core/typed.php';
 $GLOBALS['audit_events'] = [];
 function add_history(?string $sh, string $type, mixed $before = null, mixed $after = null, ?int $rev = null, string $details = '', string $source = 'web', ?string $eventId = null): string
 {

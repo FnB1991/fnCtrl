@@ -74,7 +74,7 @@ function api_token_revoke(int $id, string $by): void
 /** @return list<array<string,mixed>> */
 function api_tokens_list(): array
 {
-    return array_values(pdo_query(db(), 'SELECT id,name,token_prefix,scopes,created_by,created_at,expires_at,last_used_at,last_used_ip,revoked_at FROM api_tokens ORDER BY revoked_at IS NOT NULL, id DESC')->fetchAll(PDO::FETCH_ASSOC));
+    return fetch_rows(pdo_query(db(), 'SELECT id,name,token_prefix,scopes,created_by,created_at,expires_at,last_used_at,last_used_ip,revoked_at FROM api_tokens ORDER BY revoked_at IS NOT NULL, id DESC'));
 }
 /**
  * the active token row for a bearer token, or null.
@@ -205,7 +205,7 @@ function api_bearer(): string
     if ($h === '' && function_exists('getallheaders')) {
         foreach ((array)getallheaders() as $k => $v) {
             if (strtolower((string)$k) === 'authorization') {
-                $h = (string)$v;
+                $h = to_str($v);
             }
         }
     }
@@ -455,8 +455,8 @@ function api_find(string $ref): ?array
     if (ctype_digit($ref)) {
         $q = $pdo->prepare('SELECT * FROM api_inbound WHERE id=?');
         $q->execute([(int)$ref]);
-        $in = $q->fetch(PDO::FETCH_ASSOC);
-        if (!is_array($in)) {
+        $in = fetch_row($q);
+        if ($in === null) {
             return null;
         }
         $s = $in['sh'] !== null ? get_shipment(to_str($in['sh'])) : null;
@@ -468,9 +468,9 @@ function api_find(string $ref): ?array
     }
     $q = $pdo->prepare('SELECT * FROM api_inbound WHERE sh=? ORDER BY id DESC LIMIT 1');
     $q->execute([to_str($s['sh'])]);
-    $in = $q->fetch(PDO::FETCH_ASSOC);
+    $in = fetch_row($q);
     // the API shows only shipments that came in through the API; other shipments stay private to the installation
-    return is_array($in) ? api_view($in, $s) : null;
+    return $in !== null ? api_view($in, $s) : null;
 }
 /**
  * @param array<string,mixed>|null $in api_inbound row
@@ -541,12 +541,12 @@ function api_list_orders(): never
     $ids = array_slice($ids, 0, $limit);
     $data = [];
     foreach ($ids as $id) {
-        $o = api_find((string)$id);
+        $o = api_find(to_str($id));
         if ($o !== null) {
             $data[] = $o;
         }
     }
-    api_json(200, ['data' => $data, 'has_more' => $more, 'next_after_id' => $more ? (int)end($ids) : null]);
+    api_json(200, ['data' => $data, 'has_more' => $more, 'next_after_id' => $more ? to_int(end($ids)) : null]);
 }
 /** @param array<string,mixed> $tok */
 function api_cancel(array $tok, string $ref, string $body): never
@@ -616,7 +616,7 @@ function api_inbound_count_open(): int
 /**
  * the New CMR form values of an incoming order.
  * @param array<string,mixed> $row api_inbound row
- * @return array<string,mixed>
+ * @return array<mixed>
  */
 function api_inbound_form_values(array $row): array
 {
@@ -726,31 +726,31 @@ function webhook_deliver_due(int $max = 50, ?callable $send = null): int
         return 0;
     }
     $secret = api_webhook_secret();
-    $rows = pdo_query(db(), "SELECT id,event,payload,attempts FROM webhook_deliveries WHERE status='pending' AND next_attempt_at<=UTC_TIMESTAMP() ORDER BY id LIMIT " . max(1, min(200, $max)))->fetchAll(PDO::FETCH_ASSOC);
+    $rows = fetch_rows(pdo_query(db(), "SELECT id,event,payload,attempts FROM webhook_deliveries WHERE status='pending' AND next_attempt_at<=UTC_TIMESTAMP() ORDER BY id LIMIT " . max(1, min(200, $max))));
     $sent = 0;
     foreach ($rows as $r) {
         $t = time();
-        $sig = 't=' . $t . ',v1=' . hash_hmac('sha256', $t . '.' . $r['payload'], $secret);
-        $headers = ['Content-Type: application/json', 'User-Agent: fnCtrl-Webhook/1', 'X-fnCtrl-Event: ' . $r['event'], 'X-fnCtrl-Delivery: ' . $r['id'], 'X-fnCtrl-Signature: ' . $sig];
+        $sig = 't=' . $t . ',v1=' . hash_hmac('sha256', $t . '.' . to_str($r['payload']), $secret);
+        $headers = ['Content-Type: application/json', 'User-Agent: fnCtrl-Webhook/1', 'X-fnCtrl-Event: ' . to_str($r['event']), 'X-fnCtrl-Delivery: ' . to_str($r['id']), 'X-fnCtrl-Signature: ' . $sig];
         $code = 0;
         $error = '';
         try {
-            $code = $send !== null ? (int)$send($url, $headers, (string)$r['payload']) : webhook_http_post($url, $headers, (string)$r['payload']);
+            $code = $send !== null ? to_int($send($url, $headers, to_str($r['payload']))) : webhook_http_post($url, $headers, to_str($r['payload']));
         } catch (Throwable $e) {
             $error = mb_substr($e->getMessage(), 0, 200);
         }
-        $attempts = (int)$r['attempts'] + 1;
+        $attempts = to_int($r['attempts']) + 1;
         if ($code >= 200 && $code < 300) {
-            db()->prepare("UPDATE webhook_deliveries SET status='delivered',attempts=?,last_code=?,last_error='',delivered_at=UTC_TIMESTAMP() WHERE id=?")->execute([$attempts, $code, (int)$r['id']]);
+            db()->prepare("UPDATE webhook_deliveries SET status='delivered',attempts=?,last_code=?,last_error='',delivered_at=UTC_TIMESTAMP() WHERE id=?")->execute([$attempts, $code, to_int($r['id'])]);
             $sent++;
             continue;
         }
         $failed = $attempts >= FN_WEBHOOK_MAX_ATTEMPTS;
         $wait = [1, 5, 15, 60, 180, 360, 720][$attempts - 1] ?? 1440;
         db()->prepare('UPDATE webhook_deliveries SET status=?,attempts=?,last_code=?,last_error=?,next_attempt_at=UTC_TIMESTAMP() + INTERVAL ' . (int)$wait . ' MINUTE WHERE id=?')
-            ->execute([$failed ? 'failed' : 'pending', $attempts, $code > 0 ? $code : null, $error !== '' ? $error : 'HTTP ' . $code, (int)$r['id']]);
+            ->execute([$failed ? 'failed' : 'pending', $attempts, $code > 0 ? $code : null, $error !== '' ? $error : 'HTTP ' . $code, to_int($r['id'])]);
         if ($failed) {
-            add_history(null, 'Webhook failed', null, (string)$r['event'], null, 'Delivery #' . $r['id'] . ' gave up after ' . $attempts . ' attempts: ' . ($error !== '' ? $error : 'HTTP ' . $code));
+            add_history(null, 'Webhook failed', null, to_str($r['event']), null, 'Delivery #' . to_str($r['id']) . ' gave up after ' . $attempts . ' attempts: ' . ($error !== '' ? $error : 'HTTP ' . $code));
         }
     }
     return $sent;

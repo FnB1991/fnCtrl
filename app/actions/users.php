@@ -154,8 +154,8 @@ try {
             $oldQ = $pdo->prepare('SELECT perm,allowed FROM user_permissions WHERE user_id=?');
             $oldQ->execute([$id]);
             $old = [];
-            foreach ($oldQ->fetchAll(PDO::FETCH_ASSOC) as $r) {
-                $old[$r['perm']] = (int)$r['allowed'];
+            foreach (fetch_rows($oldQ) as $r) {
+                $old[to_str($r['perm'])] = to_int($r['allowed']);
             }
             $pdo->prepare('DELETE FROM user_permissions WHERE user_id=?'.(user_is_admin_actor($me) ? '' : " AND perm NOT LIKE 'admin.%'"))->execute([$id]);
             if ($action === 'save_user_permissions') {

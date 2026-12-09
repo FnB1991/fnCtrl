@@ -29,7 +29,7 @@ foreach (['customers', 'carriers'] as $v) {
 // activate/deactivate posts the wanted state, so a double click or an old tab cannot flip it back
 foreach (['customers', 'carriers'] as $v) {
     $src = (string)src_file($root . "/app/views/$v.php");
-    check("$v: the toggle form posts the wanted state", src_has($src, '<input type="hidden" name="active" value="<?=(int)$r[\'active\']===1?\'0\':\'1\'?>">'));
+    check("$v: the toggle form posts the wanted state", src_has($src, '<input type="hidden" name="active" value="<?=to_int($r[\'active\'])===1?\'0\':\'1\'?>">'));
     check("$v: the server sets that state instead of flipping it", src_has($src, "SET active=? WHERE id=?"));
 }
 foreach (['en', 'pt', 'nl'] as $l) {

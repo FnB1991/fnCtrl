@@ -60,8 +60,8 @@ foreach (['app','public','lang'] as $folder) {
 check5('no uppercase CTN display text remains in app/public/lang', !$legacyDisplay);
 check5('new shipment label uses Quantity', src_has($new, "t('qty')") && src_has($new, 'TOTAL QUANTITY'));
 check5('shipment list uses compact Pal. · Qty label', src_has($ship, "t('pallets_qty_short')"));
-check5('Dashboard recent shipments display localized quantity', src_has($dashboard, 'qty_label((int)$r[\'ctn\'])'));
-check5('shipment CSV export includes localized Quantity column and values', src_has($ship, "t('qty')") && src_has($ship, 'qty_label((int)$r[\'ctn\'])') && src_has($ship, "'export'=>1"));
+check5('Dashboard recent shipments display localized quantity', src_has($dashboard, 'qty_label(to_int($r[\'ctn\']))'));
+check5('shipment CSV export includes localized Quantity column and values', src_has($ship, "t('qty')") && src_has($ship, 'qty_label(to_int($r[\'ctn\']))') && src_has($ship, "'export'=>1"));
 check5('label PDF uses English quantity header and plural', src_has($docs, "'TOTAL QUANTITY'") && src_has($docs, "strtoupper(qty_label"));
 check5('CMR PDF uses English carton wording', src_has($docs, '\'g_u2\'=>(to_int($s[\'ctn\'] ?? 0)===1?\'Carton\':\'Cartons\')'));
 check5('settings no longer expose qty_unit and installer endpoint is removed', !str_contains($settings, 'qty_unit') && !is_file($root.'/public/install/index.php'));

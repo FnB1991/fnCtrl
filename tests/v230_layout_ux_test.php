@@ -28,7 +28,7 @@ check('D4 theme switch moves into the More sheet on phones', src_has($render, 'm
 check('D5 Rev beside the SH', src_has($read('app/views/shipments.php'), '<span class="sh-cell">') && !str_contains($read('app/views/shipments.php'), '</a><br><span class="muted shipment-revision">'));
 $detail = $read('app/views/detail.php');
 check('D7 detail cancel uses a dialog', src_has($detail, 'data-open-dialog="detail-cancel-dialog"') && src_has($detail, '<dialog class="shipment-dialog" id="detail-cancel-dialog"') && src_has($js, '[data-open-dialog]'));
-check('D8 pallet status Scanned / Not scanned with display names', src_has($detail, "t('pallet_scanned')") && src_has($detail, "t('pallet_not_scanned')") && src_has($detail, "display_user_identity((string)\$pr['scanned_by'])"));
+check('D8 pallet status Scanned / Not scanned with display names', src_has($detail, "t('pallet_scanned')") && src_has($detail, "t('pallet_not_scanned')") && src_has($detail, "display_user_identity(to_str(\$pr['scanned_by']))"));
 $users = $read('app/views/users.php');
 check('D9 user list before rules and failed sign-ins', src_pos($users, 'users-table-wrap') < src_pos($users, 'card user-rules'));
 $T = require $root . '/lang/en.php';

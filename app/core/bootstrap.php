@@ -70,11 +70,13 @@ if (!is_file($configFile)) {
     $accept = strtolower(substr(to_str($_SERVER['HTTP_ACCEPT_LANGUAGE'] ?? 'en'), 0, 2));
     exit(['pt' => 'O fnCtrl não está configurado. Fale com o administrador do sistema.', 'nl' => 'fnCtrl is niet geconfigureerd. Neem contact op met de systeembeheerder.'][$accept] ?? 'fnCtrl is not configured. Contact the system administrator.');
 }
-$GLOBALS['CONFIG'] = require $configFile;
-if (!empty($GLOBALS['CONFIG']['app']['debug'])) {
+$bootConfig = to_arr(require $configFile);
+$GLOBALS['CONFIG'] = $bootConfig;
+if (!empty(to_arr($bootConfig['app'] ?? null)['debug'])) {
     ini_set('display_errors', '1');
 }
-$enforce = (bool)($GLOBALS['CONFIG']['csp_enforce'] ?? true);
+$enforce = (bool)($bootConfig['csp_enforce'] ?? true);
+unset($bootConfig);
 $sendSecurityHeaders($enforce);
 /* the installation's own time zone (config app.timezone), Amsterdam when missing or invalid */
 $tz = to_str(config_value('app', 'timezone') ?? 'Europe/Amsterdam');

@@ -189,7 +189,7 @@ try {
                 }
             }
             if (!empty($countryMismatchSuggestion)) {
-                customer_review_enqueue($id, 'country_mismatch', ['company' => $company,'street' => $street,'postcode_city' => $postcodeCity,'country' => $country,'country_iso' => $iso], $countryMismatchSuggestion);
+                customer_review_enqueue($id, 'country_mismatch', ['company' => $company,'street' => $street,'postcode_city' => $postcodeCity,'country' => $country,'country_iso' => $iso], to_arr($countryMismatchSuggestion));
             }
             if ($action === 'save') {
                 if (customer_online_verification_enabled() && empty(to_arr($verification)['available'])) {
@@ -475,6 +475,6 @@ try {
 }
 if (!$verificationReview) {
     $rid = to_int($_POST['id'] ?? 0);
-    $result = (string)($verifyOutcome ?? ($verifyPostResult ?? ''));
+    $result = to_str(($verifyOutcome ?? ($verifyPostResult ?? '')));
     redirect($returnUrl($rid, $result));
 }

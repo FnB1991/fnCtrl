@@ -20,7 +20,7 @@ $verify = src_file($root.'/app/core/customer_verification.php');
 $assert(src_has($css, '.shipment-more-menu{visibility:hidden}') && src_has($css, '.shipment-more-menu.is-positioned{visibility:visible}'), 'portal menu visibility gate missing');
 $assert(src_has($js, "panel.classList.remove('is-positioned')") && src_has($js, "panel.classList.add('is-positioned')"), 'portal menu is not hidden until positioned');
 $assert(src_has($js, "event.preventDefault();if(details.open)closeShipmentMenu(details);else openShipmentMenu(details)"), 'summary click does not position before opening');
-$assert(src_has($customers, 'id="customer-<?= (int)$r[\'id\'] ?>"'), 'customer row anchor missing');
+$assert(src_has($customers, 'id="customer-<?= to_int($r[\'id\']) ?>"'), 'customer row anchor missing');
 $assert(src_has($ship, "array_key_exists('customer_vat_number',\$d)"), 'correction overwrites VAT when field is absent');
 $assert(src_has($new, "t('customer_vat_optional')") && src_pos($new, "t('customer_vat_optional')") < src_pos($new, "t('section_references')"), 'VAT field is not in recipient section');
 $assert(src_has($new, "t('responsible_user')") && !str_contains($new, '<section class="card responsible-section">'), 'responsible section still nested in a card or wrong label');

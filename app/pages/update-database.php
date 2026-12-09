@@ -11,8 +11,8 @@ function migration_diagnosis_snapshot(): array
     $tables = pdo_query($pdo, 'SHOW TABLES')->fetchAll(PDO::FETCH_COLUMN);
     $details = [];
     foreach ($tables as $table) {
-        $safe = str_replace('`', '``', (string)$table);
-        $details[(string)$table] = pdo_query($pdo, 'SHOW COLUMNS FROM `'.$safe.'`')->fetchAll(PDO::FETCH_COLUMN);
+        $safe = str_replace('`', '``', to_str($table));
+        $details[to_str($table)] = pdo_query($pdo, 'SHOW COLUMNS FROM `'.$safe.'`')->fetchAll(PDO::FETCH_COLUMN);
     } $applied = [];
     if (in_array('schema_migrations', $tables, true)) {
         $applied = pdo_query($pdo, 'SELECT version FROM schema_migrations ORDER BY version')->fetchAll(PDO::FETCH_COLUMN);

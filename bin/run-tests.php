@@ -40,6 +40,7 @@ foreach (['app', 'public', 'bin', 'tests', 'lang'] as $dir) {
 }
 $lintFiles[] = $root . '/config.sample.php';
 $lintBad = 0;
+$o = null;
 foreach ($lintFiles as $f) {
     if (fn_run($php . ' -l ' . escapeshellarg($f), $o) !== 0) {
         $lintBad++;

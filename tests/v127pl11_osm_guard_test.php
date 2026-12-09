@@ -112,7 +112,7 @@ check('genuine street correction still suggested', ($r['differences']['street'][
 check('not_found and postcode_mismatch are not applicable', !customer_review_type_applicable('address_not_found') && !customer_review_type_applicable('postcode_mismatch') && customer_review_type_applicable('address_suggestion'));
 check('postcode formats shared with normalization', customer_postcode_format_ok('2645 BR', 'NL') && !customer_postcode_format_ok('249', 'NL'));
 $view = src_file(dirname(__DIR__).'/app/views/customers-review.php');
-check('review view hides Apply for non-applicable types and translates type labels', src_has($view, 'customer_review_type_applicable(to_str($item[\'item_type\']))') && src_has($view, "t('customer_review_type_'.\$item['item_type'])") && !str_contains($view, '<option value="">All</option>'));
+check('review view hides Apply for non-applicable types and translates type labels', src_has($view, 'customer_review_type_applicable(to_str($item[\'item_type\']))') && src_has($view, "t('customer_review_type_'.to_str(\$item['item_type']))") && !str_contains($view, '<option value="">All</option>'));
 @unlink($GLOBALS['FN_CUSTOMER_RATE_PATH']);
 @unlink($GLOBALS['FN_CUSTOMER_PAUSE_PATH']);
 exit($fail ? 1 : 0);

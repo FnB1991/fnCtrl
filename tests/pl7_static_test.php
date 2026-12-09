@@ -10,10 +10,10 @@ $checks = [];
 // F-14: style-src dropped 'unsafe-inline' in favor of 'self' plus the per-request nonce once every
 // inline style="..." attribute in the app was converted to a CSS class or a nonced <style> block.
 $policy = "default-src 'self'; script-src 'self'; style-src 'self' 'nonce-\" . \$GLOBALS['CSP_NONCE'] . \"'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; frame-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'";
-$loadPos = src_pos($bootstrap, '$GLOBALS[\'CONFIG\'] = require $configFile;');
+$loadPos = src_pos($bootstrap, '$GLOBALS[\'CONFIG\'] = $bootConfig;');
 $sendPos = src_pos($bootstrap, '$sendSecurityHeaders($enforce);');
 $checks['config.php is loaded before configured CSP headers are sent'] = $loadPos !== false && $sendPos !== false && $loadPos < $sendPos;
-$checks['missing csp_enforce defaults to enforcement'] = src_has($bootstrap, "\$GLOBALS['CONFIG']['csp_enforce'] ?? true");
+$checks['missing csp_enforce defaults to enforcement'] = src_has($bootstrap, "\$bootConfig['csp_enforce'] ?? true");
 $checks['no CSP_ENFORCE constant remains'] = !str_contains($bootstrap, 'CSP_ENFORCE');
 $checks['enforcement sends complete policy in normal CSP'] = src_has($bootstrap, "header('Content-Security-Policy: ' . \$cspPolicy)");
 $checks['Report-Only mode sends normal CSP with frame-ancestors only'] = src_has($bootstrap, "header(\"Content-Security-Policy: frame-ancestors 'self'\")");

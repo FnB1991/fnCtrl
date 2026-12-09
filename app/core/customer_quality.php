@@ -192,8 +192,8 @@ function customer_normalize(array $c): array
     if (isset($data['vat_number']) && is_string($data['vat_number'])) {
         $data['vat_number'] = preg_replace('/[\s.\-]+/u', '', $data['vat_number']) ?? $data['vat_number'];
     }
-    $iso = strtoupper((string)($data['country_iso'] ?? ''));
-    $pc = (string)($data['postcode_city'] ?? '');
+    $iso = strtoupper(to_str(($data['country_iso'] ?? '')));
+    $pc = to_str(($data['postcode_city'] ?? ''));
     if ($pc !== '') {
         [$postal,$city] = customer_quality_split($pc, $iso);
         $postal = customer_smart_case('postcode', trim($postal));
@@ -253,13 +253,13 @@ function customer_normalize(array $c): array
         }
     }
     if (in_array($iso, ['DE','AT','CH'], true) && isset($data['street'])) {
-        $street = (string)$data['street'];
+        $street = to_str($data['street']);
         $street = preg_replace('/\bstr\.?(?=\s*\d)/iu', 'Str.', $street) ?? $street;
         $street = preg_replace('/\bStr\.(?=\d)/u', 'Str. ', $street) ?? $street;
         $data['street'] = $street;
     }
-    $street = (string)($data['street'] ?? '');
-    $city = customer_quality_split((string)($data['postcode_city'] ?? ''), strtoupper((string)($data['country_iso'] ?? '')))[1];
+    $street = to_str(($data['street'] ?? ''));
+    $city = customer_quality_split(to_str(($data['postcode_city'] ?? '')), strtoupper(to_str(($data['country_iso'] ?? ''))))[1];
     if ($street !== '' && !preg_match('/\d/u', $street)) {
         $warnings[] = 'street_no_number';
     }
@@ -308,7 +308,7 @@ function customer_identity_key(array $c): string
 }
 function customer_quality_similarity(string $a, string $b): float
 {
-    $clean = static function ($s) {
+    $clean = static function (string $s) {
         $s = mb_strtolower($s, 'UTF-8');
         $s = iconv('UTF-8', 'ASCII//TRANSLIT//IGNORE', $s) ?: $s;
         return preg_replace('/[^a-z0-9]/', '', $s) ?? '';
@@ -383,7 +383,7 @@ function customer_quality_find_suspects(array $c, int $excludeId = 0): array
     $q = db()->prepare('SELECT id,company,street,postcode_city,country_iso FROM customers WHERE active=1 AND country_iso=? AND id<>? ORDER BY id DESC LIMIT 1000');
     $q->execute([strtoupper(to_str($c['country_iso'] ?? '')),$excludeId]);
     $out = [];
-    foreach ($q->fetchAll(PDO::FETCH_ASSOC) as $r) {
+    foreach (fetch_rows($q) as $r) {
         $ns = customer_quality_similarity(to_str($c['company']), to_str($r['company']));
         $as = customer_quality_similarity(to_str($c['street']).' '.to_str($c['postcode_city']), to_str($r['street']).' '.to_str($r['postcode_city']));
         if (customer_quality_is_suspect($c, $r)) {
@@ -445,12 +445,12 @@ function customer_quality_rebuild_keys(int $limit = 200, int $after = 0): array
     $limit = max(1, min(200, $limit));
     $q = db()->prepare('SELECT id,company,street,postcode_city,country_iso FROM customers WHERE identity_key IS NULL OR identity_key=\'\' ORDER BY id LIMIT '.$limit);
     $q->execute();
-    $rows = $q->fetchAll(PDO::FETCH_ASSOC);
+    $rows = fetch_rows($q);
     $up = db()->prepare('UPDATE customers SET identity_key=? WHERE id=?');
     foreach ($rows as $r) {
-        $up->execute([customer_identity_key($r),(int)$r['id']]);
+        $up->execute([customer_identity_key($r),to_int($r['id'])]);
     }
-    return ['processed' => count($rows),'last_id' => $rows ? (int)end($rows)['id'] : $after,'done' => count($rows) < $limit];
+    return ['processed' => count($rows),'last_id' => $rows ? to_int(end($rows)['id']) : $after,'done' => count($rows) < $limit];
 }
 
 
@@ -474,18 +474,18 @@ function customer_merge_records(int $sourceId, int $targetId): void
         $q = $pdo->prepare('SELECT * FROM customers WHERE id IN (?,?) ORDER BY id FOR UPDATE');
         $q->execute([$sourceId,$targetId]);
         $rows = [];
-        foreach ($q->fetchAll(PDO::FETCH_ASSOC) as $r) {
-            $rows[(int)$r['id']] = $r;
+        foreach (fetch_rows($q) as $r) {
+            $rows[to_int($r['id'])] = $r;
         }
         if (!isset($rows[$sourceId],$rows[$targetId])) {
             throw new RuntimeException(t('err_customer_not_found'));
         }
         $source = $rows[$sourceId];
         $target = $rows[$targetId];
-        if ((int)$source['active'] !== 1) {
+        if (to_int($source['active']) !== 1) {
             throw new RuntimeException(t('err_merge_source_inactive'));
         }
-        if ((int)$target['active'] !== 1) {
+        if (to_int($target['active']) !== 1) {
             throw new RuntimeException(t('err_merge_target_inactive'));
         }
         // Only the foreign key is relinked. Historical shipment snapshots are intentionally untouched.
@@ -606,7 +606,7 @@ function customer_bulk_verify_batch(int $limit = 10, ?int $afterId = null, bool 
     $sql .= ' ORDER BY id LIMIT '.$limit;
     $q = db()->prepare($sql);
     $q->execute($args);
-    $rows = $q->fetchAll(PDO::FETCH_ASSOC);
+    $rows = fetch_rows($q);
     $stats = ['processed' => 0,'verified' => 0,'review' => 0,'failed' => 0,'last_id' => 0,'done' => count($rows) < $limit];
     foreach ($rows as $row) {
         if (customer_nominatim_pause_remaining() > 0) {
@@ -614,7 +614,7 @@ function customer_bulk_verify_batch(int $limit = 10, ?int $afterId = null, bool 
             break;
         }
         $stats['processed']++;
-        $stats['last_id'] = (int)$row['id'];
+        $stats['last_id'] = to_int($row['id']);
         $v = customer_verify_online($row);
         if (empty($v['available'])) {
             $stats['failed']++;
@@ -633,8 +633,8 @@ function customer_bulk_verify_batch(int $limit = 10, ?int $afterId = null, bool 
                     $flag['city_source'] = to_str(to_arr($v['notes'] ?? null)['city_source'] ?? 'osm');
                 }
                 $flagType = !empty(to_arr($v['notes'] ?? null)['postcode_found']) ? 'postcode_mismatch' : 'city_mismatch';
-                customer_review_enqueue((int)$row['id'], $flagType, $current, $flag);
-                customer_review_supersede((int)$row['id'], $flagType, customer_review_hash($flagType, $flag));
+                customer_review_enqueue(to_int($row['id']), $flagType, $current, $flag);
+                customer_review_supersede(to_int($row['id']), $flagType, customer_review_hash($flagType, $flag));
                 customer_verification_clear_unresolved($row, to_arr($v['notes']));
             }
             $stats['review']++;
@@ -642,7 +642,7 @@ function customer_bulk_verify_batch(int $limit = 10, ?int $afterId = null, bool 
         }
         if (!empty($v['verified']) && empty($v['differences'])) {
             if (!$dryRun) {
-                customer_review_supersede((int)$row['id']); // pl18: verified clean -> older open verification items are obsolete
+                customer_review_supersede(to_int($row['id'])); // pl18: verified clean -> older open verification items are obsolete
                 $before = ['verified_at' => $row['verified_at'] ?? null,'verified_source' => $row['verified_source'] ?? null];
                 $sets = [];
                 $vals = [];
@@ -655,10 +655,10 @@ function customer_bulk_verify_batch(int $limit = 10, ?int $afterId = null, bool 
                     $vals[] = $v['source'] ?? implode('+', to_str_list($v['sources'] ?? ['osm']));
                 }
                 if ($sets) {
-                    $vals[] = (int)$row['id'];
+                    $vals[] = to_int($row['id']);
                     db()->prepare('UPDATE customers SET '.implode(',', $sets).' WHERE id=?')->execute($vals);
                 }
-                add_history(null, 'Customer verified', $before, ['verified_at' => $v['verified_at'] ?? null,'verified_source' => $v['source'] ?? implode('+', to_str_list($v['sources'] ?? ['osm']))], null, 'customer #'.(int)$row['id'].' verified by online services', 'auto');
+                add_history(null, 'Customer verified', $before, ['verified_at' => $v['verified_at'] ?? null,'verified_source' => $v['source'] ?? implode('+', to_str_list($v['sources'] ?? ['osm']))], null, 'customer #'.to_int($row['id']).' verified by online services', 'auto');
             }
             $stats['verified']++;
         } else {
@@ -676,14 +676,14 @@ function customer_bulk_verify_batch(int $limit = 10, ?int $afterId = null, bool 
                         $suggested['postcode_found'] = to_str(to_arr($v['notes'])['postcode_found']);
                         $suggested['postcode_source'] = to_str(to_arr($v['notes'] ?? null)['postcode_source'] ?? 'osm');
                     } // pl12: keep the postcode difference visible
-                    customer_review_enqueue((int)$row['id'], 'address_suggestion', $current, $suggested);
-                    customer_review_supersede((int)$row['id'], 'address_suggestion', customer_review_hash('address_suggestion', $suggested));
+                    customer_review_enqueue(to_int($row['id']), 'address_suggestion', $current, $suggested);
+                    customer_review_supersede(to_int($row['id']), 'address_suggestion', customer_review_hash('address_suggestion', $suggested));
                     if (!empty(to_arr($v['notes'] ?? null)['postcode_found']) || !empty(to_arr($v['notes'] ?? null)['city_found'])) {
                         customer_verification_clear_unresolved($row, to_arr($v['notes']));
                     }
                 } else {
-                    customer_review_enqueue((int)$row['id'], 'address_not_found', $current, []);
-                    customer_review_supersede((int)$row['id'], 'address_not_found', customer_review_hash('address_not_found', []));
+                    customer_review_enqueue(to_int($row['id']), 'address_not_found', $current, []);
+                    customer_review_supersede(to_int($row['id']), 'address_not_found', customer_review_hash('address_not_found', []));
                 }
             }
             $stats['review']++;
@@ -820,14 +820,14 @@ function customer_typo_match(array $std): ?int
     $q->execute([$iso]);
     $best = null;
     $bestScore = 0.0;
-    foreach ($q->fetchAll(PDO::FETCH_ASSOC) as $r) {
-        if ($postal((string)$r['postcode_city']) !== $typedPostal || $digits((string)$r['street']) !== $typedNumbers) {
+    foreach (fetch_rows($q) as $r) {
+        if ($postal(to_str($r['postcode_city'])) !== $typedPostal || $digits(to_str($r['street'])) !== $typedNumbers) {
             continue;
         }
         $name = customer_quality_similarity(to_str($std['company']), to_str($r['company']));
         $street = customer_quality_similarity(to_str($std['street']), to_str($r['street']));
         if ($name >= .85 && $street >= .8 && $name + $street > $bestScore) {
-            $best = (int)$r['id'];
+            $best = to_int($r['id']);
             $bestScore = $name + $street;
         }
     }

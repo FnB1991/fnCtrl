@@ -25,6 +25,7 @@ function fn_password_needs_rehash(string $hash): bool
 /** A hash of a random string with the current algorithm, so a sign-in with an unknown login takes as long as a real one. */
 function fn_password_dummy_hash(): string
 {
+    /** @var string|null $h */
     static $h = null;
     return $h ??= fn_password_hash(bin2hex(random_bytes(16)));
 }

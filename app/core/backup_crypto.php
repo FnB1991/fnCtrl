@@ -1,6 +1,7 @@
 <?php
 
 declare(strict_types=1);
+require_once __DIR__ . '/typed.php';
 /*
  * encrypted, pruned database backups.
  *
@@ -56,7 +57,9 @@ function backup_encrypt_file(string $src, string $dst, string $publicKey): void
     }
     try {
         $key = sodium_crypto_secretstream_xchacha20poly1305_keygen();
-        [$state, $header] = sodium_crypto_secretstream_xchacha20poly1305_init_push($key);
+        $init = sodium_crypto_secretstream_xchacha20poly1305_init_push($key);
+        $state = to_str($init[0]);
+        $header = to_str($init[1]);
         fwrite($out, FN_BACKUP_MAGIC . sodium_crypto_box_seal($key, $publicKey) . $header);
         sodium_memzero($key);
         $chunk = fread($in, FN_BACKUP_CHUNK);
@@ -110,7 +113,7 @@ function backup_decrypt_file(string $src, string $dst, string $keyPair): void
             if ($header === false) {
                 throw new FnInternalError('backup is damaged');
             }
-            $n = (int)$header[1];
+            $n = to_int($header[1]);
             if ($n < 17 || $n > FN_BACKUP_CHUNK + 17) {
                 throw new FnInternalError('backup is damaged');
             }
@@ -119,7 +122,7 @@ function backup_decrypt_file(string $src, string $dst, string $keyPair): void
                 throw new FnInternalError('backup is damaged or was changed');
             }
             [$plain, $tag] = $res;
-            fwrite($out, $plain);
+            fwrite($out, to_str($plain));
             $final = $tag === SODIUM_CRYPTO_SECRETSTREAM_XCHACHA20POLY1305_TAG_FINAL;
         }
         if (fread($in, 1) !== '') {

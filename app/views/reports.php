@@ -28,8 +28,8 @@ if (isset($_GET['export'])) {
     report_csv_export($f, $compare);
 }
 
-$customers = pdo_query(db(), "SELECT id,company FROM customers WHERE active=1 ORDER BY company LIMIT 500")->fetchAll(PDO::FETCH_ASSOC);
-$carriers = pdo_query(db(), "SELECT name FROM carriers WHERE active=1 ORDER BY name LIMIT 500")->fetchAll(PDO::FETCH_ASSOC);
+$customers = fetch_rows(pdo_query(db(), "SELECT id,company FROM customers WHERE active=1 ORDER BY company LIMIT 500"));
+$carriers = fetch_rows(pdo_query(db(), "SELECT name FROM carriers WHERE active=1 ORDER BY name LIMIT 500"));
 $savedFilters = report_saved_filters(to_int($u['id']));
 // Phase 3: report_pct_label()/report_pct_class() live in app/core/reports.php so this view and the
 // Dashboard's period-comparison panel share one formatting rule instead of two copies.
@@ -49,7 +49,7 @@ page_header(t('admin_reports'));
 </select></label>
 <label><?=h(t('th_customer'))?><select name="customer_id">
   <option value=""><?=h(t('report_customer_all'))?></option>
-  <?php foreach ($customers as $c):?><option value="<?=(int)$c['id']?>" <?=$f['customer_id'] === (int)$c['id'] ? 'selected' : ''?>><?=h($c['company'])?></option><?php endforeach;?>
+  <?php foreach ($customers as $c):?><option value="<?=to_int($c['id'])?>" <?=$f['customer_id'] === to_int($c['id']) ? 'selected' : ''?>><?=h($c['company'])?></option><?php endforeach;?>
 </select></label>
 <label><?=h(t('loading_carrier'))?><select name="carrier">
   <option value=""><?=h(t('report_carrier_all'))?></option>

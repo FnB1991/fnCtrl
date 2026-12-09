@@ -180,7 +180,7 @@ function update_manifest(string $zipPath): array
                 throw new RuntimeException(t('err_zip_path', ['path' => $name]));
             }$opsys = 0;
             $attr = 0;
-            if ($z->getExternalAttributesIndex($i, $opsys, $attr) && $opsys === ZipArchive::OPSYS_UNIX && (($attr >> 16) & 0170000) === 0120000) {
+            if ($z->getExternalAttributesIndex($i, $opsys, $attr) && $opsys === ZipArchive::OPSYS_UNIX && ((to_int($attr) >> 16) & 0170000) === 0120000) {
                 throw new RuntimeException(t('err_zip_symlink', ['path' => $name]));
             }if (str_ends_with($name, '/')) {
                 continue;
@@ -527,13 +527,13 @@ function update_backup_copy_verified(string $src, string $dst, string $rel, stri
  */
 function update_backup_files(UpdateApplyContext $ctx, array $m): void
 {
-    $packagePaths = array_column(to_arr($m['files']), 'path');
+    $packagePaths = to_str_list(array_column(to_arr($m['files']), 'path'));
     foreach (to_arr($m['files']) as $f) {
         $f = to_arr($f);
         $ctx->deployed[to_str($f['path'])] = to_str($f['sha256']);
     }
     $ctx->deleted = array_values(to_str_list($m['delete']));
-    foreach (array_unique(array_merge($packagePaths, to_arr($m['delete']))) as $rel) {
+    foreach (array_unique(array_merge($packagePaths, to_str_list($m['delete']))) as $rel) {
         $src = $ctx->root . '/' . $rel;
         if (is_file($src)) {
             $sha = hash_file('sha256', $src);
@@ -847,7 +847,7 @@ function update_rollback_plan(string $root, string $backupDir, array $inv): arra
 
 /**
  * 1C.2: puts one verified backup copy back: copy to .rollback.tmp, check hash, rename, check hash again.
- * @return array<mixed>
+ * @return array{ok:bool, error?:string}
  */
 function update_rollback_restore_one(string $dest, string $saved, string $sha): array
 {
@@ -882,7 +882,6 @@ function update_rollback_execute(string $root, string $backupDir, array $inv, ar
 {
     $operations = [];
     foreach ($plan['actions'] as $a) {
-        $a = $a;
         $dest = $root . '/' . to_str($a['path']);
         // Revalidate immediately before any write or delete: the path must still be exactly what the plan observed.
         if (in_array($a['op'], ['restore', 'remove'], true) && update_path_state($dest) !== $a['before_sha']) {
@@ -1159,7 +1158,7 @@ function update_apply(string $zipPath, array $m): void
 }
 /**
  * 1C.2: reads and checks the inventory.json of one update. Null when the backup is legacy or not trustworthy.
- * @return array<string,mixed>|null
+ * @return array<mixed>|null
  */
 function update_read_inventory(string $backupDir, string $updateId, string $to): ?array
 {

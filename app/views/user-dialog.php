@@ -52,8 +52,8 @@ $roles = roles_all();
 $permissionRows = db()->prepare('SELECT perm,allowed FROM user_permissions WHERE user_id=?');
 $permissionRows->execute([$id]);
 $over = [];
-foreach ($permissionRows->fetchAll(PDO::FETCH_ASSOC) as $r) {
-    $over[$r['perm']] = (int)$r['allowed'];
+foreach (fetch_rows($permissionRows) as $r) {
+    $over[to_str($r['perm'])] = to_int($r['allowed']);
 }
 $groups = ['dashboard' => ['dashboard.view'],'shipments' => ['shipments.view','shipments.create','shipments.assign_responsible','shipments.print','shipments.email','shipments.correct','shipments.cancel','shipments.export'],'loading' => ['loading.view','loading.confirm','loading.assign_responsible','loading.manual_entry'],'customers' => ['customers.view','customers.edit','customers.export'],'carriers' => ['carriers.view','carriers.edit','carriers.export'],'history' => ['history.view'],'admin' => ['admin.users','admin.settings','admin.updates','admin.database','admin.integrity','admin.page_setup']];
 $defaults = [];

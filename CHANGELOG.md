@@ -1,5 +1,18 @@
 # Changelog
 
+## 2.9.3
+
+PATCH release. Package: `2.9.2 → 2.9.3`. **No migration, no new permission, no visible change.** PHPStan raised from
+level 9 to **level 10** (the maximum), with no baseline and no ignored errors.
+
+Changed
+- Database rows are read through `fetch_rows()` / the new `fetch_row()` (`app/core/typed.php`), so every row is typed
+  `array<string,mixed>`; casts of mixed values use `to_str()` / `to_int()` (same result as the cast for scalars).
+- Static caches (`static $x`) carry their type; the `WeakMap` lock registries are created with their type.
+- `app/core/backup_crypto.php` loads `typed.php` itself, so the stand-alone backup tools
+  (`bin/fncontrol-backup-key.php`, `bin/fncontrol-backup-decrypt.php`) keep working.
+- Shipments list: an unreadable CMR date shows empty instead of 01-01-1970.
+
 ## 2.9.2
 
 PATCH release. Package: `2.9.1 → 2.9.2`. **No migration, no new permission.** Fixes found in a full check of the

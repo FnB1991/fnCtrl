@@ -120,7 +120,7 @@ function license_online_clean_info(array $in): array
     $s = static fn ($v, int $max = 200): string => is_scalar($v) ? mb_substr(trim((string)$v), 0, $max) : '';
     $grp = static function ($v, array $keys) use ($s): array {
         $o = [];
-        foreach ($keys as $k) {
+        foreach (to_str_list($keys) as $k) {
             $o[$k] = is_array($v) ? $s($v[$k] ?? '') : '';
         } return $o;
     };
@@ -217,7 +217,7 @@ function license_online_post(string $url, string $json): array
     $body = @file_get_contents($url, false, $ctx);
     // PHP 8.4+ has http_get_last_response_headers(); before that PHP fills $http_response_header (left empty here when no
     // connection was made)
-    $headers = function_exists('http_get_last_response_headers') ? (http_get_last_response_headers() ?? []) : $http_response_header;
+    $headers = to_str_list(function_exists('http_get_last_response_headers') ? http_get_last_response_headers() : $http_response_header);
     $code = 0;
     foreach ($headers as $hl) {
         if (preg_match('#^HTTP/\S+\s+(\d{3})#', $hl, $m)) {

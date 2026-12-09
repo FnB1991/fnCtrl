@@ -9,7 +9,10 @@ require_once __DIR__ . '/license.php'; // v1.4.0-pl6
 /** @return array<mixed> */
 function current_user(): ?array
 {
-    static $loaded = false, $user = null;
+    /** @var bool $loaded */
+    static $loaded = false;
+    /** @var array<string,mixed>|null $user */
+    static $user = null;
     if ($loaded) {
         return $user;
     }
@@ -17,8 +20,8 @@ function current_user(): ?array
     if (!empty($_SESSION['uid'])) {
         $st = db()->prepare('SELECT id,login,display_name,role,active,must_change_pw,language FROM users WHERE id=?');
         $st->execute([to_int($_SESSION['uid'])]);
-        $u = $st->fetch();
-        if ($u && to_int(to_arr($u)['active']) === 1) {
+        $u = fetch_row($st);
+        if ($u !== null && to_int($u['active']) === 1) {
             $user = $u;
         } else {
             $_SESSION = [];
@@ -300,7 +303,7 @@ function admin_2fa_enrollment_required(array $u): bool
     if (!array_key_exists('totp_enabled_at', $u)) {
         try {
             $q = db()->prepare('SELECT totp_enabled_at FROM users WHERE id=?');
-            $q->execute([(int)($u['id'] ?? 0)]);
+            $q->execute([to_int(($u['id'] ?? 0))]);
             $u['totp_enabled_at'] = $q->fetchColumn();
         } catch (Throwable $e) {
             return true; /* fail closed: the 2FA state cannot be read; the admin can still reach the database update */
@@ -562,7 +565,7 @@ function roles_all(): array
         return to_arr($GLOBALS['FN_ROLES_ALL']);
     }
     try {
-        return $GLOBALS['FN_ROLES_ALL'] = pdo_query(db(), 'SELECT `key`,name_en,name_pt,name_nl,is_system FROM roles ORDER BY is_system DESC, name_en')->fetchAll(PDO::FETCH_ASSOC);
+        return $GLOBALS['FN_ROLES_ALL'] = fetch_rows(pdo_query(db(), 'SELECT `key`,name_en,name_pt,name_nl,is_system FROM roles ORDER BY is_system DESC, name_en'));
     } catch (Throwable $e) {
         return [['key' => 'admin','name_en' => 'Admin','name_pt' => 'Administrador','name_nl' => 'Beheerder','is_system' => 1],['key' => 'operator','name_en' => 'Operator','name_pt' => 'Operador','name_nl' => 'Operator','is_system' => 1],['key' => 'viewer','name_en' => 'Viewer','name_pt' => 'Visualizador','name_nl' => 'Kijker','is_system' => 1]];
     }
@@ -607,8 +610,8 @@ function role_permission_matrix(string $role): array
     try {
         $st = db()->prepare('SELECT perm,allowed FROM role_permissions WHERE role_key=?');
         $st->execute([$role]);
-        foreach ($st->fetchAll(PDO::FETCH_ASSOC) as $r) {
-            $rows[(string)$r['perm']] = (int)$r['allowed'] === 1;
+        foreach (fetch_rows($st) as $r) {
+            $rows[to_str($r['perm'])] = to_int($r['allowed']) === 1;
         }
     } catch (Throwable $e) {
         return [];
@@ -653,8 +656,8 @@ function user_holds_admin_permission(array $user): bool
     try {
         $q = db()->prepare("SELECT perm,allowed FROM user_permissions WHERE user_id=? AND perm LIKE 'admin.%'");
         $q->execute([to_int($user['id'] ?? 0)]);
-        foreach ($q->fetchAll(PDO::FETCH_ASSOC) as $r) {
-            $overrides[(string)$r['perm']] = (int)$r['allowed'] === 1;
+        foreach (fetch_rows($q) as $r) {
+            $overrides[to_str($r['perm'])] = to_int($r['allowed']) === 1;
         }
     } catch (Throwable $e) {
         return true; /* fail closed: the overrides cannot be read */
@@ -671,6 +674,7 @@ function user_holds_admin_permission(array $user): bool
 }
 function can(string $perm): bool
 {
+    /** @var array<int,array{role:array<string,bool>,user:array<string,bool>}> $cache */
     static $cache = [];
     $u = current_user();
     if (!$u) {
@@ -692,16 +696,16 @@ function can(string $perm): bool
         try {
             $st = db()->prepare('SELECT perm,allowed FROM role_permissions WHERE role_key=?');
             $st->execute([to_str($u['role'])]);
-            foreach ($st->fetchAll(PDO::FETCH_ASSOC) as $r) {
-                $cache[$uid]['role'][(string)$r['perm']] = (int)$r['allowed'] === 1;
+            foreach (fetch_rows($st) as $r) {
+                $cache[$uid]['role'][to_str($r['perm'])] = to_int($r['allowed']) === 1;
             }
         } catch (Throwable $e) {
         }
         try {
             $st = db()->prepare('SELECT perm,allowed FROM user_permissions WHERE user_id=?');
             $st->execute([$uid]);
-            foreach ($st->fetchAll(PDO::FETCH_ASSOC) as $r) {
-                $cache[$uid]['user'][(string)$r['perm']] = (int)$r['allowed'] === 1;
+            foreach (fetch_rows($st) as $r) {
+                $cache[$uid]['user'][to_str($r['perm'])] = to_int($r['allowed']) === 1;
             }
         } catch (Throwable $e) {
         }

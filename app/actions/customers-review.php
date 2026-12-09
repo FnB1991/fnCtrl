@@ -55,7 +55,7 @@ try {
         }
         $q = db()->prepare('SELECT id,company,street,postcode_city,country,country_iso,active FROM customers WHERE id IN (?,?)');
         $q->execute([$source,$target]);
-        $list = $q->fetchAll(PDO::FETCH_ASSOC);
+        $list = fetch_rows($q);
         if (count($list) !== 2) {
             throw new RuntimeException(t('no_records'));
         }

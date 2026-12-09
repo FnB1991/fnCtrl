@@ -3,6 +3,10 @@
 declare(strict_types=1);
 
 require_once dirname(__DIR__) . '/pages/settings.php';
+/**
+ * Set up by app/pages/settings.php (shared request setup, same scope):
+ * @var array<mixed> $u
+ */
 page_header(t('admin_general_settings'));
 $system = setting('system_logo_path', '');
 admin_fnctrl_tabs('company');
