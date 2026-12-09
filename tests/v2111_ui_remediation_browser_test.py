@@ -140,8 +140,9 @@ with sync_playwright() as p:
     page = browser.new_page(viewport={'width': 1366, 'height': 900})
     page.set_content(page_html('<div style-w><div id="q" class="shipment-qty-inline"><strong>32</strong><span>·</span><span>1,240 cartons</span></div></div>'))
     page.evaluate('()=>{document.getElementById("q").parentElement.style.width="90px"}')
-    tops = page.evaluate('()=>new Set([...document.querySelectorAll("#q>*")].map(e=>Math.round(e.getBoundingClientRect().top))).size')
-    check('pallets · quantity on one line', tops == 1, str(tops))
+    # "32 ·" never sits alone: count, dot and quantity share one flex row; only the quantity words may wrap, inside the 90px box
+    row = page.evaluate('()=>{const q=document.getElementById("q");const [a,b,c]=[...q.children].map(e=>e.getBoundingClientRect());return {order:a.right<=b.left&&b.right<=c.left,fits:q.scrollWidth<=q.parentElement.clientWidth}}')
+    check('pallets · dot · quantity stay in one row without overflow', row['order'] and row['fits'], str(row))
     page.close()
 
     browser.close()
