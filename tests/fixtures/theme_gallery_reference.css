@@ -1089,6 +1089,7 @@ a.btn,.btn,button.primary,.btn-primary,.btn-secondary,.btn-danger,.btn-danger-so
  .customer-review-table tr{border:1px solid var(--line,#D9E1E8);border-radius:12px;margin:0 0 10px;padding:8px 12px;background:var(--surface,#fff)}
  .customer-review-table td{border:0!important;padding:4px 0!important;overflow-wrap:anywhere}
  .customer-review-table td:first-child{float:right}
+ .customer-review-table td[colspan]{float:none}
  .customer-review-table td[data-label]::before{content:attr(data-label);display:block;font-size:var(--fs-xs,12px);font-weight:650;color:var(--muted);margin-bottom:2px}.customer-review-actions{display:flex;flex-wrap:wrap;gap:6px}}
 /* shipment page: references, pallets and history tables fit the phone instead of scrolling sideways */
 @media(max-width:700px){.detail-tablewrap{overflow-x:visible}table.grid.detail-table{min-width:0!important;table-layout:auto;width:100%;font-size:13px}
@@ -1446,6 +1447,7 @@ main:has(.loading-batch-bar:not(.is-empty)) .loading-table-wrap{padding-bottom:7
    transportadoras", "Werkelijke vervoerder"); their columns now start at 220px instead of 160px, so the selected value
    is readable in PT and NL (the row wraps to fewer columns instead). */
 #reports-filterbar{grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr))}
+#reports-filterbar>label{flex:1 1 220px}
 /* 2.11.x UI remediation (UI-15): in the filter rows (Shipments, Analytics, History) text inputs were 44px, selects 41px
    and date inputs 45px, so the labels did not line up. All of them now use the standard control height. */
 .searchbar input:not([type=checkbox]):not([type=radio]):not([type=hidden]),.searchbar select{height:var(--control-h,44px);min-height:var(--control-h,44px)}
