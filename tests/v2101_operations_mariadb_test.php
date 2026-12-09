@@ -5,6 +5,8 @@ declare(strict_types=1);
  * 2.10.1: operations against a REAL MariaDB and the real command-line tools (behaviour, no source text):
  * - R1 cron tools in normal mode, during maintenance (flag file and setting) and without config.php: exit codes,
  *   stderr reasons, nothing deleted or moved during maintenance, backups and the licence check keep running.
+ * - R3 not enough disk space for the files archive: the dump is kept and verifies, the archive is skipped, the failure
+ *   is recorded (manifest, History, System health) and the backup tool exits 2.
  * Same switches as tests/mariadb_integration_test.php: runs when FN_TEST_MARIADB_HOST is set, is skipped otherwise
  * unless FN_REQUIRE_TOOLS contains "mariadb" (CI).
  */
@@ -180,5 +182,41 @@ foreach (['fncontrol-backup.php', 'fncontrol-housekeeping.php', 'fncontrol-licen
     check("R1 no config.php: {$script} exit 3 with the reason on stderr", $c === 3 && str_contains($e, 'config.php') && $o === '', "exit {$c} out {$o} err {$e}");
 }
 rename($configFile . '.away', $configFile);
+
+// ------------------------------------------------------------------ R3 not enough free space for the files archive
+require_once $root . '/app/core/backup_health.php';
+$pdo->exec("INSERT INTO carriers(name,active) VALUES('DSV',1)");
+$sh = save_shipment(['company' => 'Space Test BV', 'street' => 'Weg 1', 'postcode_city' => '5928 Venlo', 'country' => 'NL', 'pallets' => 1, 'ctn' => 1, 'gross_kg' => 10, 'goods' => 'Parts', 'instructions' => '', 'planned_carrier' => 'DSV', 'crn' => [1 => 'CRN-R3-' . bin2hex(random_bytes(3))], 'po' => [], 'sh_mode' => 'auto'], null, bin2hex(random_bytes(16)));
+$rel = gmdate('Y/m') . '/' . $sh . '-loading-' . bin2hex(random_bytes(8)) . '.jpg';
+@mkdir(dirname($filesDir . '/' . $rel), 0750, true);
+file_put_contents($filesDir . '/' . $rel, random_bytes(4096));
+$pdo->prepare("INSERT INTO shipment_files(sh,kind,file_path,mime,bytes,sha256,created_at) VALUES(?,'loading',?,'image/jpeg',4096,?,UTC_TIMESTAMP())")->execute([$sh, $rel, hash_file('sha256', $filesDir . '/' . $rel)]);
+check('R3 estimate: at least the referenced bytes plus the 64 MB margin', backup_files_space_needed([$rel => ''], false) >= 4096 + 64 * 1048576 && backup_files_space_needed([$rel => ''], true) > backup_files_space_needed([$rel => ''], false));
+$GLOBALS['FN_TEST_DISK_FREE'] = 1048576; // 1 MB free
+$name = backup_create('scheduled', 'cli', db_connect_new(), true);
+unset($GLOBALS['FN_TEST_DISK_FREE']);
+$sbase = $backupDir . '/' . backup_set_base($name);
+check('R3: the database dump is written and verifies', is_file($backupDir . '/' . $name) && restore_verify($backupDir . '/' . $name)['ok']);
+check('R3: no files archive and no partial file left', glob($sbase . '.files.tar.gz*') === [] && glob($backupDir . '/*.partial') === []);
+$mf = json_decode((string)file_get_contents($sbase . '.manifest.json'), true);
+check('R3: the manifest records the failure with the reason', is_array($mf) && str_contains((string)($mf['files']['error'] ?? ''), 'Not enough free disk space'));
+check('R3: backup_last_files_error() reports it', str_contains(backup_last_files_error(), 'Not enough free disk space'));
+check('R3: History records "Backup files failed"', $rows("SELECT COUNT(*) FROM history WHERE event_type='Backup files failed'") >= 1);
+$hc = backup_health_checks($backupDir, time(), time(), true, false, 0, static fn (int $t): string => (string)$t);
+$hf = array_values(array_filter($hc, static fn (array $c): bool => $c['label'] === t('health_backup_files')));
+check('R3: System health shows the files archive as failed', ($hf[0]['state'] ?? '') === 'error' && str_contains($hf[0]['hint'] ?? '', 'Not enough free disk space'));
+// the real command-line tool with the same simulated free space: exit 2, dump kept, reason on stderr
+$prepend = $root . '/r3-prepend.php';
+file_put_contents($prepend, "<?php define('FNCONTROL_TEST_BOOTSTRAP', true); \$GLOBALS['FN_TEST_DISK_FREE'] = 1048576;\n");
+$before = count(glob($backupDir . '/cmr-scheduled-*.sql.gz') ?: []);
+$p = proc_open([PHP_BINARY, '-d', 'auto_prepend_file=' . $prepend, $root . '/bin/fncontrol-backup.php'], [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes, $root);
+$o = (string)stream_get_contents($pipes[1]);
+$e = (string)stream_get_contents($pipes[2]);
+fclose($pipes[1]);
+fclose($pipes[2]);
+$c = proc_close($p);
+check('R3 CLI: exit 2, the dump is kept, stderr gives the reason', $c === 2 && count(glob($backupDir . '/cmr-scheduled-*.sql.gz') ?: []) === $before + 1 && str_contains($e, 'Not enough free disk space'), "exit {$c} out {$o} err {$e}");
+[$c, $o, $e] = $tool('fncontrol-backup.php');
+check('R3 CLI: with enough space the next backup has its files archive again (exit 0)', $c === 0 && glob($backupDir . '/' . backup_set_base(trim($o)) . '.files.tar.gz') !== [], "exit {$c} err {$e}");
 
 fn_harness_finish('v2101_operations_mariadb');

@@ -313,7 +313,13 @@ Decrypt them **on the computer that holds the private key**; the server never de
     # writes the .sql.gz / .files.tar.gz next to it; a damaged or truncated file is refused (exit 8 for a bad dump)
 
 Backups older than the retention (default 30 days) are removed automatically together with their manifest and files
-archive; the newest three are always kept. Copies you need for longer must be kept outside the server.
+archive; the newest three are always kept. Since 2.10.1 files archives are kept **14 days** (the newest files archive
+is always kept, however old); the dump and manifest of the same set keep the normal retention. No retention runs
+during maintenance. Copies you need for longer must be kept outside the server.
+
+Since 2.10.1 the backup checks the free disk space before it writes the files archive. When there is not enough
+(the referenced files, twice when encrypted, plus a margin), the dump is kept, the files archive is skipped, the
+manifest and History record the reason, System health shows it as failed, and the cron job exits 2.
 
 ### Check a backup
 

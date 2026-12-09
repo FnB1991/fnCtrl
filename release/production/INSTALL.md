@@ -126,7 +126,8 @@ Reload the web server after changes.
     * * * * * php /home/<site-user>/htdocs/<site>/bin/fncontrol-license-check.php >/dev/null 2>&1
 
     # Optional (2.3.0): daily fnCtrl database backup in storage/backups, encrypted when a backup public key is set
-    # and pruned after the retention. Hosting panel backups remain the main copy.
+    # and pruned after the retention (shipment files archives: 14 days, the newest always kept; 2.10.1). Hosting
+    # panel backups remain the main copy.
     40 2 * * * php /home/<site-user>/htdocs/<site>/bin/fncontrol-backup.php >/dev/null 2>&1
 
 Install the first two. Without the licence check, the installation's licence state is not refreshed (and every page
