@@ -1653,6 +1653,10 @@ body.login .login-langs a+a:before{content:'';position:absolute;left:0;top:50%;h
  .label-v2-middle{grid-template-columns:minmax(0,1fr) 58px minmax(0,1.5fr)}.label-v2-middle>div:first-child b{font-size:17px;white-space:nowrap}
  .label-v2-bottom{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.label-v2-bottom b,.label-v2-bottom>div:nth-child(2) b{font-size:13px}
 }
+/* 2.11.x UI remediation (UI-25 follow-up): API settings webhook events. Each event row kept the checkbox, the event code and
+   its description on one flex line, so in Portuguese at 375px the fieldset needed 347px and pushed the page 1px sideways.
+   The description now wraps below the code when the line is too narrow. */
+.api-events{min-width:0}.api-events .dialog-check{flex-wrap:wrap;row-gap:2px}
 /* 1.7.0 DM-2 dark theme: BEGIN. Runs to the end of the file. Active only under <html data-theme="dark">; the light theme above is untouched. Values: DM-2 technical plan Revision 6, Appendix A. */
 :root[data-theme="dark"]{
  --accent:#4CC4CD;

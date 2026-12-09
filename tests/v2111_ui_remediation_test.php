@@ -133,6 +133,9 @@ check('UI-20: the phone More sheet keeps the account part visible', src_has($lig
 check('UI-26: copyright kept whole in every footer', src_has($render, '<span class="nowrap">© ') && src_has((string)src_file("$root/public/login.php"), '<span class="nowrap">© ') && src_has((string)src_file("$root/public/privacy.php"), '<span class="nowrap">© '));
 check('UI-27: no "date not recorded" label on changelog cards', !src_has($changelog, "t('date_not_recorded')"));
 check('UI-28: the New CMR preview landmark has its own name', src_has($newView, '<aside class="live-label preview-panel-wrap label-v2-preview" aria-label='));
+check('UI-03 follow-up: shipment history on the shipment page stacks into cards on phones', src_has((string)src_file("$root/app/views/detail.php"), '<table class="grid detail-table stack-table">') && src_has((string)src_file("$root/app/views/detail.php"), 'data-label="<?=h(t(\'th_details\'))?>"'));
+check('UI-14: the Analytics carrier filter gets a flex basis, not a grid track', src_has($light, '#reports-filterbar>label{flex:1 1 220px}'));
+check('UI-25 follow-up: webhook event rows wrap their description on narrow screens', src_has($light, '.api-events{min-width:0}.api-events .dialog-check{flex-wrap:wrap;'));
 check('no overflow:hidden added by the remediation blocks (outside the visually-hidden table header)', (function () use ($light): bool {
     $blocks = [];
     preg_match_all('#/\* 2\.11\.x UI remediation.*?(?=/\* |\z)#s', $light, $blocks);
