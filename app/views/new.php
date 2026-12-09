@@ -113,17 +113,15 @@ foreach ($cmrPositionRows as $row) {
  (cmr_print_transform) exists only to cancel the printer's own error, so it is applied to the PDF, not to this picture.
  F-14: these positions come from a per-install CSV (cmr_field_positions_mm.csv) and used to be written as a
  style="..." attribute per field, which is exactly what forces style-src to allow 'unsafe-inline'. Emitting one
- nonced <style> block instead, with a rule per field keyed by the (sanitized) field key, lets the CSP drop
- 'unsafe-inline' for styles entirely -- only a style block carrying this request's own nonce is allowed to apply. */ ?>
-<style nonce="<?=h(csp_nonce())?>"><?php foreach ($cmrFields as $f):$k = $f['field_key'];
-    if (in_array($k, ['g_v3','g_u3'], true)) {
-        continue;
-    }$safeKey = preg_replace('/[^A-Za-z0-9_]/', '', $k);?>.cmr-preview-field[data-cmr-bind="<?=$safeKey?>"]{left:<?=((float)$f['x_mm'] / 210 * 100)?>%;top:<?=((float)$f['y_mm'] / 297 * 100)?>%;width:<?=max(1, (float)$f['w_mm'] / 210 * 100)?>%;height:<?=max(1, (float)$f['h_mm'] / 297 * 100)?>%;font-size:<?=max(4, min(9, (float)$f['size_pt'] * .58))?>px;font-weight:<?=str_contains(strtolower($f['font']), 'bold') ? '700' : '400'?>}
-<?php endforeach;?></style>
+ nonced <style> block instead let the CSP drop 'unsafe-inline' for styles, but a nonced block only applies in
+ the request it was made for: the Correct dialog loads this view as a fragment into another page, whose CSP refused
+ the block (all fields at 0,0, UI-01). Each field now carries its box in data-box (percent of the sheet, font size,
+ weight) and shipment-form.js applies it through the CSSOM, which style-src does not govern, in both contexts. */ ?>
 <?php foreach ($cmrFields as $f):$k = $f['field_key'];
     if (in_array($k, ['g_v3','g_u3'], true)) {
         continue;
     }$v = (string)($cmrData[$k] ?? '');
-    $safeKey = preg_replace('/[^A-Za-z0-9_]/', '', $k);?><span class="cmr-preview-field" data-cmr-bind="<?=h($safeKey)?>" data-align="<?=h($f['align'])?>"><?=h($v)?></span><?php endforeach;?></div></div></aside></form>
+    $safeKey = preg_replace('/[^A-Za-z0-9_]/', '', $k);
+    $box = implode(' ', [round((float)$f['x_mm'] / 210 * 100, 4), round((float)$f['y_mm'] / 297 * 100, 4), round(max(1, (float)$f['w_mm'] / 210 * 100), 4), round(max(1, (float)$f['h_mm'] / 297 * 100), 4), round(max(4, min(9, (float)$f['size_pt'] * .58)), 4), str_contains(strtolower($f['font']), 'bold') ? '700' : '400']);?><span class="cmr-preview-field" data-cmr-bind="<?=h($safeKey)?>" data-align="<?=h($f['align'])?>" data-box="<?=h($box)?>"><?=h($v)?></span><?php endforeach;?></div></div></aside></form>
 
 <?php if ($partial):?></div><?php else:?><script src="<?=h(asset_url('assets/shipment-form.js'))?>" defer></script><?php page_footer();endif;?>

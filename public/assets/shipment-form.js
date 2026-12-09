@@ -275,6 +275,18 @@ window.fnI18n =
       t_date: () => form.elements.cmr_date.value.split('-').reverse().join('-'),
       e_date: () => form.elements.cmr_date.value.split('-').reverse().join('-'),
     };
+    // UI-01: each CMR preview field carries its box in data-box ("left top width height fontPx weight", percent of
+    // the sheet). Applied through the CSSOM because a nonced <style> in the view is refused when this form is loaded
+    // as a fragment into another page (the Correct dialog), and style="" attributes are blocked by the CSP.
+    form.querySelectorAll('.cmr-preview-field[data-box]').forEach((el) => {
+      const [left, top, width, height, font, weight] = el.dataset.box.split(' ');
+      el.style.left = left + '%';
+      el.style.top = top + '%';
+      el.style.width = width + '%';
+      el.style.height = height + '%';
+      el.style.fontSize = font + 'px';
+      el.style.fontWeight = weight;
+    });
     function updateCmr() {
       form.querySelectorAll('[data-cmr-bind]').forEach((el) => {
         let fn = cmrBindings[el.dataset.cmrBind];
