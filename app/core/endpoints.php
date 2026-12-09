@@ -45,6 +45,7 @@ function fn_guarded_endpoints(): array
         'print-labels' => 'endpoint_legacy_print_page',
         'both' => 'endpoint_legacy_print_page',
         'pdf-cmr' => 'endpoint_pdf_cmr',
+        'pdf-cmr-multi' => 'endpoint_pdf_cmr_multi',
         'pdf-labels' => 'endpoint_pdf_labels',
         'calibration' => 'endpoint_calibration',
         'pdf-label-test' => 'endpoint_label_test_pdf',
@@ -359,7 +360,24 @@ function endpoint_legacy_print_page(): void
 function endpoint_pdf_cmr(): void
 {
     require_perm('shipments.print');
-    cmr_pdf(to_str($_GET['sh'] ?? ''));
+    cmr_pdf(to_str($_GET['sh'] ?? ''), max(0, min(4, to_int($_GET['copy'] ?? 0))));
+}
+
+/** 2.9.0: the CMRs of several shipments in one PDF (?sh=SH1,SH2,..., at most CMR_MULTI_MAX) */
+function endpoint_pdf_cmr_multi(): void
+{
+    require_perm('shipments.print');
+    $shs = array_values(array_filter(array_map('trim', explode(',', to_str($_GET['sh'] ?? ''))), static fn (string $v): bool => $v !== ''));
+    $result = cmr_pdf_multi(array_slice($shs, 0, CMR_MULTI_MAX));
+    if ($result === null) {
+        http_response_code(404);
+        header('Content-Type: text/plain; charset=utf-8');
+        exit(t('err_cmr_multi_none'));
+    }
+    foreach ($result['printed'] as $sh) {
+        add_print_history_once($sh, 'CMR PDF prepared');
+    }
+    $result['pdf']->output('CMR-'.count($result['printed']).'-shipments.pdf');
 }
 
 function endpoint_pdf_labels(): void

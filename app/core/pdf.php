@@ -67,6 +67,29 @@ final class MiniPDF
         $py = ($this->h - $y) * 72 / 25.4;
         $this->content .= "BT /$font ".$this->n($size)." Tf 1 0 0 1 ".$this->n($px)." ".$this->n($py)." Tm (".$this->esc($text).") Tj ET\n";
     }
+    /**
+     * 2.9.0: text in a colour (RGB 0-1), for the copy marks of a plain-paper CMR.
+     * @param array{0:float,1:float,2:float} $rgb
+     */
+    public function colorText(float $x, float $y, string $text, array $rgb, float $size = 9, bool $bold = false, string $align = 'left'): void
+    {
+        $this->content .= "q ".$this->n($rgb[0])." ".$this->n($rgb[1])." ".$this->n($rgb[2])." rg\n";
+        $this->text($x, $y, $text, $size, $bold, $align);
+        $this->content .= "Q\n";
+    }
+    /**
+     * 2.9.0: a filled rectangle in a colour (RGB 0-1).
+     * @param array{0:float,1:float,2:float} $rgb
+     */
+    public function fillRect(float $x, float $y, float $w, float $h, array $rgb): void
+    {
+        $this->content .= "q ".$this->n($rgb[0])." ".$this->n($rgb[1])." ".$this->n($rgb[2])." rg ".$this->n($x * 72 / 25.4)." ".$this->n(($this->h - $y - $h) * 72 / 25.4)." ".$this->n($w * 72 / 25.4)." ".$this->n($h * 72 / 25.4)." re f Q\n";
+    }
+    /** 2.9.0: number of finished pages plus the one being drawn */
+    public function pageCount(): int
+    {
+        return count($this->pages) + ($this->content !== '' ? 1 : 0);
+    }
     public function line(float $x1, float $y1, float $x2, float $y2, float $width = 0.2): void
     {
         $this->content .= $this->n($width)." w ".$this->n($x1 * 72 / 25.4)." ".$this->n(($this->h - $y1) * 72 / 25.4)." m ".$this->n($x2 * 72 / 25.4)." ".$this->n(($this->h - $y2) * 72 / 25.4)." l S\n";
