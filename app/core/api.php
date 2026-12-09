@@ -507,7 +507,7 @@ function api_view(?array $in, ?array $s): array
     $refs = [];
     foreach ((array)($f['crn'] ?? []) as $i => $crn) {
         if (to_str($crn) !== '') {
-            $refs[] = ['crn' => to_str($crn), 'po' => to_str(to_arr($f['po'])[$i] ?? '')];
+            $refs[] = ['crn' => to_str($crn), 'po' => to_str(to_arr($f['po'] ?? null)[$i] ?? '')];
         }
     }
     return [
@@ -620,7 +620,7 @@ function api_inbound_form_values(array $row): array
     $refs = [];
     foreach ((array)($f['crn'] ?? []) as $i => $crn) {
         if (to_str($crn) !== '') {
-            $refs[] = ['crn_display' => to_str($crn), 'ref_value' => to_str($crn), 'po' => to_str(to_arr($f['po'])[$i] ?? '')];
+            $refs[] = ['crn_display' => to_str($crn), 'ref_value' => to_str($crn), 'po' => to_str(to_arr($f['po'] ?? null)[$i] ?? '')];
         }
     }
     unset($f['crn'], $f['po'], $f['customer_email']);

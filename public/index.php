@@ -9,6 +9,8 @@ declare(strict_types=1);
  *    (each handler and view still checks too);
  * 4. JSON/file endpoints (endpoints.php), then pages (routes.php: permission first, then app/views/<route>.php).
  */
+// 2.8.3: the typed accessors (to_str() ...) are used below before bootstrap.php loads them
+require_once dirname(__DIR__) . '/app/core/typed.php';
 if (!defined('FNCONTROL_TEST_BOOTSTRAP')) {
     // 2.8.0: /api/v1/... is the integration API (public/api.php): token authentication, no session
     if (preg_match('#/api/v\d+(/|$)#', to_str(parse_url(to_str($_SERVER['REQUEST_URI'] ?? '/'), PHP_URL_PATH) ?? '')) === 1) {

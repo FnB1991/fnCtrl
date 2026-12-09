@@ -197,7 +197,7 @@ $postedFromA = 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
 $resolveForSessionB = fn (string $posted, array $sessionTokens): ?string => isset($sessionTokens[$posted]) ? $posted : null;
 check('10. a token from another session is never resolved as this session\'s own (new.php\'s own matching expression)', $resolveForSessionB($postedFromA, $sessionB) === null && $resolveForSessionB($postedFromA, $sessionA) === $postedFromA);
 $viewCode = (string)src_file($root . '/app/views/new.php');
-check('10. (static) new.php only accepts create_token when it is a key in THIS session\'s own token store', src_has($viewCode, 'isset(to_arr($_SESSION[\'_shipment_create_tokens\'])[$postedToken])') || src_has($viewCode, "isset(\$_SESSION['_shipment_create_tokens'][\$postedCreateToken])"));
+check('10. (static) new.php only accepts create_token when it is a key in THIS session\'s own token store', src_has($viewCode, 'isset(to_arr($_SESSION[\'_shipment_create_tokens\'] ?? null)[$postedToken])') || src_has($viewCode, "isset(\$_SESSION['_shipment_create_tokens'][\$postedCreateToken])"));
 check('10. (static) tokens are capped at the last 20 entries, mirroring csrf_token()\'s own session-bound pattern', src_has($viewCode, "\$createTokens=to_arr(\$_SESSION['_shipment_create_tokens']??[]);") && src_has($viewCode, 'count($createTokens)>20') && src_has($viewCode, "\$_SESSION['_shipment_create_tokens']=\$createTokens;"));
 
 // ---------------------------------------------------------------------------------------------------

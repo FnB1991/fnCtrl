@@ -124,7 +124,7 @@ try {
         } else {
             $countryMismatchSuggestion = null;
             $verification = customer_verify_online(['company' => $company,'street' => $street,'postcode_city' => $postcodeCity,'country' => $country,'country_iso' => $iso,'vat_number' => $vat]);
-            if (!empty($verification['available']) && isset(to_arr($verification['suggestion'])['country_iso']) && strtoupper(to_str(to_arr($verification['suggestion'])['country_iso'])) !== '' && strtoupper(to_str(to_arr($verification['suggestion'])['country_iso'])) !== $iso) {
+            if (!empty($verification['available']) && isset(to_arr($verification['suggestion'] ?? null)['country_iso']) && strtoupper(to_str(to_arr($verification['suggestion'])['country_iso'])) !== '' && strtoupper(to_str(to_arr($verification['suggestion'])['country_iso'])) !== $iso) {
                 $countryMismatchSuggestion = $verification['suggestion'];
             }
             if (!empty($verification['available']) && !empty($verification['differences'])) {
@@ -260,7 +260,7 @@ try {
             $verifyOutcome = 'paused';
         }
     } elseif ($action === 'import_preview' && isset($_FILES['csv']) && is_uploaded_file(to_str(to_arr($_FILES['csv'])['tmp_name']))) {
-        if (to_int(to_arr($_FILES['csv'])['size'] ?? 0) > 5242880) {
+        if (to_int(to_arr($_FILES['csv'] ?? null)['size'] ?? 0) > 5242880) {
             throw new RuntimeException(t('err_csv_read'));
         }
         $fh = fopen(to_str(to_arr($_FILES['csv'])['tmp_name']), 'rb');
@@ -401,13 +401,13 @@ try {
                 if (($item['mode'] ?? '') === 'create') {
                     $cols = ['company','street','postcode_city','country','country_iso','active'];
                     $vals = [to_arr($data)['company'],to_arr($data)['street'],to_arr($data)['postcode_city'],to_arr($data)['country'],to_arr($data)['country_iso'],to_int(to_arr($data)['active'] ?? 1)];
-                    if (db_column_exists('customers', 'vat_number') && isset(to_arr($item['present'])['vat_number'])) {
+                    if (db_column_exists('customers', 'vat_number') && isset(to_arr($item['present'] ?? null)['vat_number'])) {
                         $cols[] = 'vat_number';
                         $vals[] = to_arr($data)['vat_number'] ?? '';
-                    }if (db_column_exists('customers', 'verified_at') && isset(to_arr($item['present'])['verified_at'])) {
+                    }if (db_column_exists('customers', 'verified_at') && isset(to_arr($item['present'] ?? null)['verified_at'])) {
                         $cols[] = 'verified_at';
                         $vals[] = ((to_arr($data)['verified_at'] ?? '') !== '') ? to_arr($data)['verified_at'] : null;
-                    }if (db_column_exists('customers', 'verified_source') && isset(to_arr($item['present'])['verified_source'])) {
+                    }if (db_column_exists('customers', 'verified_source') && isset(to_arr($item['present'] ?? null)['verified_source'])) {
                         $cols[] = 'verified_source';
                         $vals[] = ((to_arr($data)['verified_source'] ?? '') !== '') ? to_arr($data)['verified_source'] : null;
                     }if (db_column_exists('customers', 'identity_key')) {

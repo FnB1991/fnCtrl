@@ -67,7 +67,7 @@ try {
     // 2.8.0: inbound_id (an incoming API order opened in this form) was checked by app/pages/new.php
     $_POST['inbound_id'] = $inboundId;
     $postedToken = to_str($_POST['create_token'] ?? '');
-    $sessionToken = ($edit === '' && isset(to_arr($_SESSION['_shipment_create_tokens'])[$postedToken])) ? $postedToken : null;
+    $sessionToken = ($edit === '' && isset(to_arr($_SESSION['_shipment_create_tokens'] ?? null)[$postedToken])) ? $postedToken : null;
     $sh = save_shipment($_POST, $edit !== '' ? $edit : null, $sessionToken);
     if (!empty($GLOBALS['FN_LAST_CUSTOMER_CREATED'])) {
         flash('ok', t('customer_auto_saved', ['company' => to_str($_POST['company'] ?? '')]));
@@ -102,8 +102,8 @@ try {
     }$values = array_merge($values, $_POST);
     $values['refs'] = [];
     for ($i = 1;$i <= 10;$i++) {
-        $cv = trim(to_str(to_arr($_POST['crn'])[$i] ?? ''));
-        $pv = trim(to_str(to_arr($_POST['po'])[$i] ?? ''));
+        $cv = trim(to_str(to_arr($_POST['crn'] ?? null)[$i] ?? ''));
+        $pv = trim(to_str(to_arr($_POST['po'] ?? null)[$i] ?? ''));
         if ($cv !== '' || $pv !== '') {
             $values['refs'][] = ['crn_display' => $cv,'ref_value' => $cv,'po' => $pv];
         }

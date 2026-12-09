@@ -12,7 +12,7 @@ if (!in_array($tab, ['cmr','label'], true)) {
 /** @param array<mixed> $allowed */
 function page_setup_upload(string $field, string $key, string $prefix, array $allowed): void
 {
-    if (!isset($_FILES[$field]) || (to_arr($_FILES[$field])['error'] ?? UPLOAD_ERR_NO_FILE) === UPLOAD_ERR_NO_FILE) {
+    if (!isset($_FILES[$field]) || (to_arr($_FILES[$field] ?? null)['error'] ?? UPLOAD_ERR_NO_FILE) === UPLOAD_ERR_NO_FILE) {
         return;
     }$f = to_arr($_FILES[$field]);
     if ($f['error'] !== UPLOAD_ERR_OK || $f['size'] > 2 * 1024 * 1024) {

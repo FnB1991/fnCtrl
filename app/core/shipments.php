@@ -78,8 +78,8 @@ function validate_shipment(array $d, bool $editing = false): array
     $refPattern = ref_describe($refCfg['segments']);
     $refExample = ref_example_text($refCfg);
     for ($i = 1;$i <= 10;$i++) {
-        $value = mb_strtoupper(trim(to_str(to_arr($d['crn'])[$i] ?? '')), 'UTF-8');
-        $po = mb_strtoupper(trim(to_str(to_arr($d['po'])[$i] ?? '')), 'UTF-8');
+        $value = mb_strtoupper(trim(to_str(to_arr($d['crn'] ?? null)[$i] ?? '')), 'UTF-8');
+        $po = mb_strtoupper(trim(to_str(to_arr($d['po'] ?? null)[$i] ?? '')), 'UTF-8');
         if ($value === '') {
             if ($po !== '') {
                 $errors[] = sprintf(t('err_po_no_ref'), $i);

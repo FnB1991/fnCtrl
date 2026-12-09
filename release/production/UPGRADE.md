@@ -1,4 +1,15 @@
-# fnCtrl — upgrade an existing installation to 2.8.2
+# fnCtrl — upgrade an existing installation to 2.8.3
+
+**2.8.3** fixes 2.8.2, in which every page except the sign-in page answered HTTP 500. **Do not install 2.8.2.**
+
+- From **2.8.1**: package `fnctrl-update-2.8.1-to-2.8.3` (requires exactly 2.8.1). Maintenance mode as for every
+  release. No migration, no new permission.
+- If **2.8.2** is already installed, the System update page cannot open (it is one of the broken pages). Replace
+  `public/index.php` with the 2.8.3 file by hand (as the site user, then reload PHP-FPM so OPcache picks it up); the
+  installation then works and reports 2.8.2. Then install `fnctrl-update-2.8.2-to-2.8.3` from System update to bring
+  every file and `VERSION` to 2.8.3.
+
+## 2.8.2
 
 **2.8.2** is a PATCH release on top of 2.8.1: internal code typing for PHPStan level 9, no behaviour change. **No
 migration, no new permission.** Package `fnctrl-update-2.8.1-to-2.8.2`; it requires exactly **2.8.1**. Maintenance

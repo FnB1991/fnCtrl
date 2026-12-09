@@ -4,6 +4,9 @@ declare(strict_types=1);
 // What's new — one entry per version (patch levels grouped inside). Only changes that everyday users notice;
 // admin-only screens and technical fixes are intentionally left out. Dates come from the updater history.
 return [
+ ['version' => '2.8.3','date' => null,'items' => [
+  ['type' => 'fixed','audience' => 'admin','en' => 'Fixed an error in 2.8.2 that stopped every page except the sign-in page from opening.','pt' => 'Corrigido um erro da 2.8.2 que impedia todas as páginas, exceto a de login, de abrir.','nl' => 'Een fout in 2.8.2 opgelost waardoor alleen de aanmeldpagina nog opende.'],
+ ]],
  ['version' => '2.8.2','date' => null,'items' => [
   ['type' => 'improved','audience' => 'admin','en' => 'Internal quality: stricter automatic code checks across the whole application. Nothing changes in how fnCtrl works.','pt' => 'Qualidade interna: verificações automáticas de código mais rigorosas em todo o sistema. Nada muda no funcionamento do fnCtrl.','nl' => 'Interne kwaliteit: strengere automatische codecontroles in de hele applicatie. Er verandert niets aan de werking van fnCtrl.'],
  ]],

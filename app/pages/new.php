@@ -47,7 +47,7 @@ $values['cmr_date'] = shipment_cmr_date_today();
 // load-bearing for correctness.
 $postedCreateToken = to_str($_POST['create_token'] ?? '');
 $createToken = ($edit === '' && $postedCreateToken !== '' && preg_match('/^[a-f0-9]{32}$/', $postedCreateToken)) ? $postedCreateToken : ($edit === '' ? bin2hex(random_bytes(16)) : '');
-if ($createToken !== '' && !isset(to_arr($_SESSION['_shipment_create_tokens'])[$createToken])) {
+if ($createToken !== '' && !isset(to_arr($_SESSION['_shipment_create_tokens'] ?? null)[$createToken])) {
     $createTokens = to_arr($_SESSION['_shipment_create_tokens'] ?? []);
     $createTokens[$createToken] = time();
     if (count($createTokens) > 20) {

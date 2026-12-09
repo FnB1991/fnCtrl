@@ -290,13 +290,13 @@ function license_perm_allowed(string $perm): bool
     if (!$s['writable'] && in_array($perm, FN_LICENSE_WRITE_PERMS, true)) {
         return false;
     }
-    if (str_starts_with($perm, 'loading.') && empty(to_arr($s['features'])['dock'])) {
+    if (str_starts_with($perm, 'loading.') && empty(to_arr($s['features'] ?? null)['dock'])) {
         return false;
     }
     // FNCTRL Analytics is its own licensed module, same mechanism as 'dock' above -- this runs
     // before any role/user permission is consulted (see can()), so no permission override, admin included,
     // can bypass the absence of the licence.
-    if (str_starts_with($perm, 'reports.') && empty(to_arr($s['features'])['analytics'])) {
+    if (str_starts_with($perm, 'reports.') && empty(to_arr($s['features'] ?? null)['analytics'])) {
         return false;
     }
     return true;
@@ -383,7 +383,7 @@ function license_banner_html(?array $u): string
     $s = license_state();
     $admin = ($u['role'] ?? '') === 'admin';
     $link = $admin ? ' <a href="' . h(app_url('license')) . '">' . h(t('license_open_page')) . '</a>' : '';
-    if ($admin && !empty(to_arr($s['online'])['warn'])) {
+    if ($admin && !empty(to_arr($s['online'] ?? null)['warn'])) {
         return '<div class="alert warn license-banner" role="status">' . h(t('license_banner_offline', ['days' => to_str(to_arr($s['online'])['offline_days']), 'max' => to_str(FN_LICENSE_ONLINE_BLOCK_DAYS)])) . $link . '</div>';
     }
     return match ($s['status']) {

@@ -19,7 +19,7 @@ $checks = [
  'CSV supports blank IDs and legacy files without ID' => src_has($import, 'hasId=in_array') && src_has($import, "mode='create'") && src_has($import, 'find_matching_customer($data)'),
  'nonexistent ID is a row-level error' => src_has($import, 'Customer ID ').src_has($import, 'does not exist') && src_has($import, "counts['errors']++"),
  'normalized no-op rows skip UPDATE' => src_has($import, "empty(") && src_has($import, "if(!"),
- 'new CSV customers preserve supplied status and verification fields' => src_has($import, 'to_int(to_arr($data)[\'active\']??1)') && src_has($import, "isset(to_arr(\$item['present'])['verified_at'])"),
+ 'new CSV customers preserve supplied status and verification fields' => src_has($import, 'to_int(to_arr($data)[\'active\']??1)') && src_has($import, "isset(to_arr(\$item['present'] ?? null)['verified_at'])"),
  // 2.4.0 (review L9): the unescape lives in helpers.php (csv_unescape_cell) and is shared by the customers and carriers imports
  'CSV formula guard round-trip unescapes leading apostrophe' => src_has($read('app/views/carriers.php'), "array_map('csv_unescape_cell'") && src_has($customers, "array_map('csv_unescape_cell',"), // round trip by behaviour: tests/engineering_remediation_test.php
  'missing Status preserves active state' => src_has($import, "array_key_exists('status',\$x)") && src_has($import, "'active'=>array_key_exists"),
