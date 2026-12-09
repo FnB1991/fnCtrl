@@ -715,9 +715,16 @@ function webhook_queue(string $event, ?string $sh, array $data): void
         });
     }
 }
+/** 2.11.0 (R6): how long a claimed delivery is reserved for the worker that claimed it (then any worker may retry it) */
+const FN_WEBHOOK_CLAIM_MINUTES = 10;
 /**
  * sends the deliveries that are due; a failed one is retried later (1, 5, 15, 60 minutes … up to 8 attempts).
  * $send (tests only) replaces the network: (url, headers, body) => HTTP status code.
+ * 2.11.0 (R6): each delivery is claimed first with one atomic conditional UPDATE that moves next_attempt_at
+ * FN_WEBHOOK_CLAIM_MINUTES ahead; only the worker whose UPDATE changed exactly one row sends it. Parallel workers (cron,
+ * the end of a web request) therefore never send the same delivery twice at the same time. Delivery is at-least-once:
+ * a worker that dies after the claim leaves the row pending, and it is sent again once the claim has expired (a
+ * receiver de-duplicates by X-fnCtrl-Delivery). No schema change: the existing next_attempt_at column is the claim.
  */
 function webhook_deliver_due(int $max = 50, ?callable $send = null): int
 {
@@ -728,7 +735,13 @@ function webhook_deliver_due(int $max = 50, ?callable $send = null): int
     $secret = api_webhook_secret();
     $rows = fetch_rows(pdo_query(db(), "SELECT id,event,payload,attempts FROM webhook_deliveries WHERE status='pending' AND next_attempt_at<=UTC_TIMESTAMP() ORDER BY id LIMIT " . max(1, min(200, $max))));
     $sent = 0;
+    $claim = db()->prepare("UPDATE webhook_deliveries SET next_attempt_at=UTC_TIMESTAMP() + INTERVAL " . FN_WEBHOOK_CLAIM_MINUTES . " MINUTE WHERE id=? AND status='pending' AND next_attempt_at<=UTC_TIMESTAMP()");
     foreach ($rows as $r) {
+        $claim->execute([to_int($r['id'])]);
+        if ($claim->rowCount() !== 1) {
+            continue; // another worker claimed it (or it was delivered) since the SELECT
+        }
+        fn_test_fault('webhook_claimed');
         $t = time();
         $sig = 't=' . $t . ',v1=' . hash_hmac('sha256', $t . '.' . to_str($r['payload']), $secret);
         $headers = ['Content-Type: application/json', 'User-Agent: fnCtrl-Webhook/1', 'X-fnCtrl-Event: ' . to_str($r['event']), 'X-fnCtrl-Delivery: ' . to_str($r['id']), 'X-fnCtrl-Signature: ' . $sig];

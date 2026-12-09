@@ -151,6 +151,12 @@ change; retries are sent by the housekeeping task, so schedule `php bin/fncontro
 minutes when you use the webhook. The address must be a public HTTPS server (no private or reserved network).
 The same event can arrive more than once: use `id` to ignore repeats.
 
+**Delivery guarantee (2.11.0): at least once.** Before sending, a worker claims the delivery with one atomic update that
+reserves it for 10 minutes; only the worker that got the claim sends it, so the end of a web request and the cron task
+never send the same delivery at the same moment. If the sending process stops after the claim (server restart, PHP
+timeout), the delivery stays pending and is sent again by the next run once the 10 minutes have passed. A receiver
+that answered `2xx` but whose answer was lost can therefore see the same `X-fnCtrl-Delivery` and `id` again.
+
 ## Errors
 
 | Status | `code` | Meaning |
