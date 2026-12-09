@@ -55,7 +55,7 @@ page_header(t('admin_reports'));
   <option value=""><?=h(t('report_carrier_all'))?></option>
   <?php foreach ($carriers as $c):?><option value="<?=h($c['name'])?>" <?=$f['carrier'] === $c['name'] ? 'selected' : ''?>><?=h($c['name'])?></option><?php endforeach;?>
 </select></label>
-<label><?=h(t('report_carrier_field_loaded'))?><select name="carrier_field">
+<label><?=h(t('report_carrier_field'))?><select name="carrier_field">
   <option value="loaded" <?=$f['carrier_field'] === 'loaded' ? 'selected' : ''?>><?=h(t('report_carrier_field_loaded'))?></option>
   <option value="planned" <?=$f['carrier_field'] === 'planned' ? 'selected' : ''?>><?=h(t('report_carrier_field_planned'))?></option>
 </select></label>

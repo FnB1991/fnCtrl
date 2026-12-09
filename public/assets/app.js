@@ -34,6 +34,32 @@ document.addEventListener('keydown', (e) => {
   search.focus();
   search.select();
 });
+// UI-08: a dropdown that opens from its button's left edge (Customers Import / Export) is aligned to the button's
+// right edge instead when it would otherwise run past the right edge of the screen (long PT / NL labels on phones).
+document.addEventListener(
+  'toggle',
+  (e) => {
+    const menu = e.target;
+    if (!(menu instanceof HTMLDetailsElement) || !menu.open || !menu.matches('.import-export-menu')) return;
+    const panel = menu.querySelector('.import-export-dropdown');
+    if (!panel) return;
+    panel.classList.remove('align-end');
+    if (panel.getBoundingClientRect().right > document.documentElement.clientWidth - 8)
+      panel.classList.add('align-end');
+  },
+  true
+);
+// UI-13: on phones the full search placeholder ("Search SH, CRN, customer or carrier…") does not fit the top bar and
+// was cut off mid-word; there it shows the shorter text from data-placeholder-short (the aria-label keeps the full one).
+(function () {
+  const search = document.getElementById('global-search-input');
+  if (!search || !search.dataset.placeholderShort) return;
+  const full = search.placeholder,
+    phone = window.matchMedia('(max-width:760px)');
+  const apply = () => (search.placeholder = phone.matches ? search.dataset.placeholderShort : full);
+  apply();
+  phone.addEventListener('change', apply);
+})();
 (function () {
   /* 2.3.0 (S2): recent searches are kept per user (an opaque key from the server) and cleared when signing out */
   const RECENT_KEY = 'fnctrl_recent_searches_' + (document.body.dataset.searchKey || 'anon'),

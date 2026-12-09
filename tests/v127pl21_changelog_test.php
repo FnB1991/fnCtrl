@@ -72,9 +72,10 @@ check('non-admin: 1.5.0 card shows only the user-facing item', isset($cards['1.5
 // v1.4.0-pl1: follow the real VERSION; a version with no user-visible change has no card and therefore no pill
 $installedFamily = preg_replace('/-.*$/', '', trim((string)src_file("$root/VERSION")));
 check('installed pill only on the installed version (VERSION family '.$installedFamily.')', isset($cards[$installedFamily]) ? (src_has($cards[$installedFamily], '<span class="pill success">installed</span>') && src_count($html, 'pill success') === 1) : src_count($html, 'pill success') === 0);
-check('date = latest APPLIED patch level of the version (1.2.7 -> 19-11-2026, failed 20-11 ignored)', src_has($cards['1.2.7'] ?? '', '<time>19-11-2026</time>'));
-check('1.2.6 date from its latest patch level (pl6 -> 17-11-2026)', src_has($cards['1.2.6'] ?? '', '<time>17-11-2026</time>'));
-check('version without updater record shows "date not recorded"', src_has($cards['1.2.5'] ?? '', '<time>date_not_recorded</time>'));
+check('date = latest APPLIED patch level of the version (1.2.7 -> 19-11-2026, failed 20-11 ignored)', src_has($cards['1.2.7'] ?? '', '>19-11-2026</time>'));
+check('1.2.6 date from its latest patch level (pl6 -> 17-11-2026)', src_has($cards['1.2.6'] ?? '', '>17-11-2026</time>'));
+// 2.11.x UI-27: no "date not recorded" label on every card; a version without an updater record shows no date
+check('version without updater record shows no date', isset($cards['1.2.5']) && !str_contains($cards['1.2.5'], '<time') && !str_contains($cards['1.2.5'], 'date_not_recorded'));
 check('texts shown in the user language (pt)', src_has($html, 'As confirmações de Marcar como carregado'));
 // admin re-render: every version, including fully-admin ones, gets a card, and admin-only items are visible
 $GLOBALS['__role'] = 'admin';
