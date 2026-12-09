@@ -1,4 +1,4 @@
-# fnControl — rollback
+# fnCtrl — rollback
 
 Rollback is never automatic against production data. Every step below is run by a person, after reading it.
 

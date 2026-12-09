@@ -4,7 +4,11 @@
 > document and does not change a rule described here without Felipe's approval. If something is not defined here,
 > ask before inventing it.
 >
-> **Version 2.0 — 2026-12-05. Describes fnCtrl 2.3.0 (`main`, commit `57856b6`).**
+> **Version 2.0 — 2026-12-05; header revised 2026-12-09 (2.10.1).** The business rules below were last revised for
+> fnCtrl 2.3.0 (commit `57856b6`). Features added since (2.4.0–2.10.1: online update download, SMTP e-mail, REST API
+> and webhooks, seal number and loading photos, proof of delivery, backup format 2 and the restore tool) are described
+> in `CHANGELOG.md`, `docs/API.md` and `release/production/`. Where those differ from this document, ask before
+> changing either.
 > Version 1.0 (2026-11-16, Portuguese) described the original design plan; it remains in the git history.
 > `CHANGELOG.md` holds the per-release technical history. Proposals and future work are kept out of this document
 > unless marked as such in §16.
