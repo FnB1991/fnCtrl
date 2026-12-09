@@ -51,7 +51,7 @@ admin_fnctrl_tabs('api-settings');
   <?php if ($tokens === []): ?><p class="muted"><?= h(t('api_tokens_none')) ?></p><?php else: ?>
   <div class="tablewrap"><table class="grid api-tokens-table"><thead><tr><th scope="col"><?= h(t('name')) ?></th><th scope="col"><?= h(t('api_token')) ?></th><th scope="col"><?= h(t('api_scopes')) ?></th><th scope="col"><?= h(t('api_last_used')) ?></th><th scope="col"><?= h(t('api_expires')) ?></th><th scope="col"><?= h(t('actions')) ?></th></tr></thead><tbody>
   <?php foreach ($tokens as $tk): $revoked = $tk['revoked_at'] !== null; ?>
-    <tr class="<?= $revoked ? 'muted' : '' ?>"><td data-label="<?= h(t('name')) ?>"><?= h(to_str($tk['name'])) ?></td><td data-label="<?= h(t('api_token')) ?>"><code><?= h(to_str($tk['token_prefix'])) ?>…</code></td><td data-label="<?= h(t('api_scopes')) ?>"><?= h(str_replace(' ', ', ', to_str($tk['scopes']))) ?></td><td data-label="<?= h(t('api_last_used')) ?>"><?= h(fmt_local(to_str_or_null($tk['last_used_at'] ?? null))) ?></td><td data-label="<?= h(t('api_expires')) ?>"><?= h($tk['expires_at'] !== null ? fmt_local(to_str($tk['expires_at'])) : t('api_never')) ?></td>
+    <tr class="<?= $revoked ? 'muted' : '' ?>"><td data-label="<?= h(t('name')) ?>"><?= h(to_str($tk['name'])) ?></td><td data-label="<?= h(t('api_token')) ?>"><code><?= h(to_str($tk['token_prefix'])) ?>…</code></td><td data-label="<?= h(t('api_scopes')) ?>"><?= h(implode(', ', array_diff(explode(' ', to_str($tk['scopes'])), [FN_API_SCOPE_OWN]))) ?><br><span class="muted"><?= h(api_token_has_scope($tk, FN_API_SCOPE_READ_ALL) ? '' : (api_token_has_scope($tk, FN_API_SCOPE_OWN) ? t('api_scope_own_label') : t('api_scope_legacy_label'))) ?></span></td><td data-label="<?= h(t('api_last_used')) ?>"><?= h(fmt_local(to_str_or_null($tk['last_used_at'] ?? null))) ?></td><td data-label="<?= h(t('api_expires')) ?>"><?= h($tk['expires_at'] !== null ? fmt_local(to_str($tk['expires_at'])) : t('api_never')) ?></td>
     <td data-label="<?= h(t('actions')) ?>"><?php if ($revoked): ?><span class="muted"><?= h(t('api_revoked')) ?></span><?php else: ?><form method="post" class="inline"><?= csrf_field() ?><input type="hidden" name="action" value="revoke_token"><input type="hidden" name="token_id" value="<?= to_int($tk['id']) ?>"><button class="btn-secondary btn-sm"><?= h(t('api_revoke')) ?></button></form><?php endif; ?></td></tr>
   <?php endforeach; ?>
   </tbody></table></div>
@@ -64,6 +64,8 @@ admin_fnctrl_tabs('api-settings');
     </div>
     <label class="dialog-check"><input type="checkbox" name="token_scopes[]" value="shipments:write" checked> <code>shipments:write</code> <?= h(t('api_scope_write')) ?></label>
     <label class="dialog-check"><input type="checkbox" name="token_scopes[]" value="shipments:read" checked> <code>shipments:read</code> <?= h(t('api_scope_read')) ?></label>
+    <label class="dialog-check"><input type="checkbox" name="token_scopes[]" value="shipments:read-all"> <code>shipments:read-all</code> <?= h(t('api_scope_read_all')) ?></label>
+    <p class="field-help"><?= h(t('api_scope_isolation_help')) ?></p>
     <div class="actions"><button class="primary"><?= h(t('api_token_create')) ?></button></div>
   </form>
 </section>

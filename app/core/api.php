@@ -13,7 +13,18 @@ require_once __DIR__ . '/typed.php';
  * signed) or can be read with GET /v1/shipments?updated_since=.
  */
 
-const FN_API_SCOPES = ['shipments:write', 'shipments:read'];
+const FN_API_SCOPES = ['shipments:write', 'shipments:read', 'shipments:read-all'];
+/*
+ * 2.11.0 (R5, owner decision O2): order isolation per token, stored as scope strings (no schema change).
+ * - shipments:own: set by fnCtrl on every token created from 2.11.0 without shipments:read-all. The token reads, lists,
+ *   downloads and cancels only the orders it created (api_inbound.token_id).
+ * - shipments:read-all: chosen explicitly when the token is created; it reads, lists and downloads every API order.
+ *   Cancelling stays limited to the token's own orders.
+ * - a token with neither (created before 2.11.0, "legacy") keeps its 2.10 behaviour: every API order.
+ * An order the token may not see answers exactly like an order that does not exist (404, same text).
+ */
+const FN_API_SCOPE_OWN = 'shipments:own';
+const FN_API_SCOPE_READ_ALL = 'shipments:read-all';
 const FN_API_RATE_PER_MINUTE = 60;
 const FN_API_MAX_BODY = 65536;
 const FN_WEBHOOK_EVENTS = ['shipment.received', 'shipment.printed', 'shipment.loaded', 'shipment.cancelled', 'shipment.corrected', 'shipment.loading_reverted', 'shipment.rejected', 'shipment.delivered', 'shipment.refused'];
@@ -43,8 +54,15 @@ function api_token_create(string $name, array $scopes, int $expiresDays, string 
         throw new RuntimeException(t('api_err_token_name'));
     }
     $scopes = array_values(array_intersect(FN_API_SCOPES, $scopes));
-    if ($scopes === []) {
+    if (array_diff($scopes, [FN_API_SCOPE_READ_ALL]) === []) {
         throw new RuntimeException(t('api_err_token_scopes'));
+    }
+    // 2.11.0: reading every order needs the read permission itself; without read-all the token is isolated
+    if (in_array(FN_API_SCOPE_READ_ALL, $scopes, true) && !in_array('shipments:read', $scopes, true)) {
+        throw new RuntimeException(t('api_err_token_read_all'));
+    }
+    if (!in_array(FN_API_SCOPE_READ_ALL, $scopes, true)) {
+        $scopes[] = FN_API_SCOPE_OWN;
     }
     if ($expiresDays < 0 || $expiresDays > 3650) {
         throw new RuntimeException(t('api_err_token_name'));
@@ -94,6 +112,24 @@ function api_token_find(string $token): ?array
 function api_token_has_scope(array $tok, string $scope): bool
 {
     return in_array($scope, explode(' ', to_str($tok['scopes'])), true);
+}
+/**
+ * 2.11.0 (R5): the token id whose orders this token is limited to, or null when it may use every API order.
+ * Legacy tokens (neither shipments:own nor shipments:read-all) are never limited. A shipments:read-all token is limited
+ * for writes (cancel) only.
+ * @param array<string,mixed> $tok
+ */
+function api_token_owner_limit(array $tok, bool $forWrite): ?int
+{
+    $own = api_token_has_scope($tok, FN_API_SCOPE_OWN);
+    $all = api_token_has_scope($tok, FN_API_SCOPE_READ_ALL);
+    if (!$own && !$all) {
+        return null;
+    }
+    if ($all && !$forWrite) {
+        return null;
+    }
+    return to_int($tok['id']);
 }
 
 /* ---------- settings ---------- */
@@ -271,7 +307,7 @@ function api_handle(string $method, string $path, string $body): never
         }
         if ($method === 'GET') {
             api_require_scope($tok, 'shipments:read');
-            api_list_orders();
+            api_list_orders(api_token_owner_limit($tok, false));
         }
         api_problem(405, 'method_not_allowed', 'Use GET or POST.', [], ['Allow: GET, POST']);
     }
@@ -280,7 +316,7 @@ function api_handle(string $method, string $path, string $body): never
         $sub = $m[2] ?? '';
         if ($sub === '' && $method === 'GET') {
             api_require_scope($tok, 'shipments:read');
-            $o = api_find($ref);
+            $o = api_find($ref, api_token_owner_limit($tok, false));
             if ($o === null) {
                 api_problem(404, 'not_found', 'No shipment or incoming order ' . $ref . '.');
             }
@@ -292,7 +328,7 @@ function api_handle(string $method, string $path, string $body): never
         }
         if ($sub === '/cmr.pdf' && $method === 'GET') {
             api_require_scope($tok, 'shipments:read');
-            $o = api_find($ref);
+            $o = api_find($ref, api_token_owner_limit($tok, false));
             if ($o === null || ($o['sh'] ?? null) === null) {
                 api_problem(404, 'not_found', 'No printed CMR for ' . $ref . '.');
             }
@@ -449,14 +485,15 @@ function api_create_order(array $tok, string $body): never
  * an incoming order (numeric id) or a shipment (SH) as the API shows it.
  * @return array<string,mixed>|null
  */
-function api_find(string $ref): ?array
+function api_find(string $ref, ?int $ownerTokenId = null): ?array
 {
     $pdo = db();
     if (ctype_digit($ref)) {
         $q = $pdo->prepare('SELECT * FROM api_inbound WHERE id=?');
         $q->execute([(int)$ref]);
         $in = fetch_row($q);
-        if ($in === null) {
+        // 2.11.0 (R5): another token's order answers exactly like a missing one
+        if ($in === null || ($ownerTokenId !== null && to_int($in['token_id']) !== $ownerTokenId)) {
             return null;
         }
         $s = $in['sh'] !== null ? get_shipment(to_str($in['sh'])) : null;
@@ -469,6 +506,9 @@ function api_find(string $ref): ?array
     $q = $pdo->prepare('SELECT * FROM api_inbound WHERE sh=? ORDER BY id DESC LIMIT 1');
     $q->execute([to_str($s['sh'])]);
     $in = fetch_row($q);
+    if ($in !== null && $ownerTokenId !== null && to_int($in['token_id']) !== $ownerTokenId) {
+        return null;
+    }
     // the API shows only shipments that came in through the API; other shipments stay private to the installation
     return $in !== null ? api_view($in, $s) : null;
 }
@@ -525,7 +565,7 @@ function api_view(?array $in, ?array $s): array
         'created_at' => $iso(to_str($in['created_at'])), 'updated_at' => $iso(to_str($in['updated_at'])),
     ];
 }
-function api_list_orders(): never
+function api_list_orders(?int $ownerTokenId = null): never
 {
     $since = trim(to_str($_GET['updated_since'] ?? ''));
     $ts = $since === '' ? 0 : strtotime($since);
@@ -534,8 +574,9 @@ function api_list_orders(): never
     }
     $limit = max(1, min(100, to_int($_GET['limit'] ?? 50)));
     $after = max(0, to_int($_GET['after_id'] ?? 0));
-    $q = db()->prepare('SELECT id FROM api_inbound WHERE updated_at>=? AND id>? ORDER BY id LIMIT ' . ($limit + 1));
-    $q->execute([gmdate('Y-m-d H:i:s', (int)$ts), $after]);
+    // 2.11.0 (R5): an isolated token lists only its own orders
+    $q = db()->prepare('SELECT id FROM api_inbound WHERE updated_at>=? AND id>?' . ($ownerTokenId !== null ? ' AND token_id=?' : '') . ' ORDER BY id LIMIT ' . ($limit + 1));
+    $q->execute($ownerTokenId !== null ? [gmdate('Y-m-d H:i:s', (int)$ts), $after, $ownerTokenId] : [gmdate('Y-m-d H:i:s', (int)$ts), $after]);
     $ids = $q->fetchAll(PDO::FETCH_COLUMN);
     $more = count($ids) > $limit;
     $ids = array_slice($ids, 0, $limit);
@@ -557,7 +598,7 @@ function api_cancel(array $tok, string $ref, string $body): never
         api_problem(422, 'reason_required', 'Send {"reason": "…"} (3-500 characters).');
     }
     $pdo = db();
-    $o = api_find($ref);
+    $o = api_find($ref, api_token_owner_limit($tok, true));
     if ($o === null) {
         api_problem(404, 'not_found', 'No shipment or incoming order ' . $ref . '.');
     }

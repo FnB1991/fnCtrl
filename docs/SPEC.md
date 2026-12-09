@@ -457,7 +457,8 @@ domains taken from the canonical base URL in `config.php`, never from the reques
   whether the account exists), invitation of new users (link valid 72 hours) and Email CMR (PDF with the full form,
   up to 5 addresses, optional blind copy to the sender, written in History). E-mail text is English.
 - **Integration API** (2.8.0, General Settings › API, `docs/API.md`): bearer tokens (SHA-256 stored, shown once,
-  scopes `shipments:write` / `shipments:read`, expiry, revocation), HTTPS only, 60 requests per minute per token,
+  scopes `shipments:write` / `shipments:read`, expiry, revocation; since 2.11.0 a new token sees and cancels only its
+  own orders unless created with `shipments:read-all`, older tokens unchanged), HTTPS only, 60 requests per minute per token,
   `Idempotency-Key` on create. API shipments wait in Incoming orders (`api_inbound`, status `awaiting_print`) until an
   operator prints them; the API only shows shipments that came in through it. Status changes go back by a signed
   webhook (HMAC-SHA256, retries for about a day, public HTTPS addresses only) or by polling `updated_since`.

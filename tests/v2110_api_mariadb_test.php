@@ -5,6 +5,8 @@ declare(strict_types=1);
  * 2.11.0: API and webhooks against a REAL MariaDB (behaviour):
  * - R6 webhook claim: parallel workers send each delivery exactly once; a worker that dies after its claim leaves the
  *   delivery pending, and it is sent once the claim has expired (at-least-once);
+ * - R5 order isolation: a new token reads, lists, downloads and cancels only its own orders; another token's order
+ *   answers like a missing one; shipments:read-all reads all but cancels only its own; legacy tokens are unchanged;
  * Same switches as tests/mariadb_integration_test.php. The API answers through FnApiTestResponse (FNCONTROL_API_TEST).
  */
 define('FNCONTROL_TEST_BOOTSTRAP', true);
@@ -159,5 +161,92 @@ $enqueue(1);
 $id = $rows('SELECT MAX(id) FROM webhook_deliveries');
 webhook_deliver_due(10, static fn (): int => 500);
 check('R6: a 500 answer counts one attempt and waits 1 minute (back-off unchanged)', $rows("SELECT COUNT(*) FROM webhook_deliveries WHERE id={$id} AND status='pending' AND attempts=1 AND last_code=500 AND next_attempt_at BETWEEN UTC_TIMESTAMP() + INTERVAL 50 SECOND AND UTC_TIMESTAMP() + INTERVAL 70 SECOND") === 1);
+
+// ------------------------------------------------------------------ R5 order isolation per token
+/** one API call; returns [status, body, headers] */
+function api_call(string $method, string $path, string $body = '', array $server = []): array
+{
+    $saved = $_SERVER;
+    $_SERVER = array_merge($_SERVER, ['HTTPS' => 'on'], $server);
+    try {
+        api_handle($method, $path, $body);
+    } catch (FnApiTestResponse $r) {
+        return [$r->status, $r->body, $r->headers];
+    } finally {
+        $_SERVER = $saved;
+    }
+    return [0, [], []];
+}
+$scopesOf = static fn (string $token): string => (string)$pdo->query('SELECT scopes FROM api_tokens WHERE token_hash=' . $pdo->quote(hash('sha256', $token)))->fetchColumn();
+$tokA = api_token_create('WMS A', ['shipments:write', 'shipments:read'], 365, 'owner');
+$tokB = api_token_create('WMS B', ['shipments:write', 'shipments:read'], 365, 'owner');
+$tokAll = api_token_create('Reporting', ['shipments:write', 'shipments:read', 'shipments:read-all'], 365, 'owner');
+$tokLegacy = api_token_create('Old WMS', ['shipments:write', 'shipments:read'], 365, 'owner');
+// a token created before 2.11.0 has only the scopes it was given
+$pdo->exec("UPDATE api_tokens SET scopes='shipments:write shipments:read' WHERE token_hash=" . $pdo->quote(hash('sha256', $tokLegacy)));
+check('R5 create: a new token is isolated by default (shipments:own added)', $scopesOf($tokA) === 'shipments:write shipments:read shipments:own', $scopesOf($tokA));
+check('R5 create: read-all is stored only when chosen, without shipments:own', $scopesOf($tokAll) === 'shipments:write shipments:read shipments:read-all', $scopesOf($tokAll));
+$refused = static function (array $scopes): string {
+    try {
+        api_token_create('X', $scopes, 365, 'owner');
+    } catch (RuntimeException $e) {
+        return $e->getMessage();
+    }
+    return '';
+};
+check('R5 create: read-all without shipments:read is refused', $refused(['shipments:write', 'shipments:read-all']) === t('api_err_token_read_all'));
+check('R5 create: read-all alone is refused (no real permission)', $refused(['shipments:read-all']) === t('api_err_token_scopes'));
+check('R5 create: shipments:own cannot be chosen by hand (fnCtrl sets it)', $refused(['shipments:own']) === t('api_err_token_scopes'));
+$H = static fn (string $t): array => ['HTTP_AUTHORIZATION' => 'Bearer ' . $t, 'CONTENT_TYPE' => 'application/json'];
+$newOrder = static function (string $tok, string $ext, string $key) use ($H): int {
+    $o = ['external_ref' => $ext, 'consignee' => ['company' => 'Acme GmbH', 'street' => 'Hauptstrasse 1', 'postcode_city' => '10115 Berlin', 'country_iso' => 'DE'], 'pallets' => 1, 'cartons' => 2, 'gross_weight_kg' => 10, 'references' => [['crn' => 'CRN-' . $ext, 'po' => 'PO-' . $ext]], 'planned_carrier' => 'DSV'];
+    [$st, $b] = api_call('POST', '/v1/shipments', (string)json_encode($o), $H($tok) + ['HTTP_IDEMPOTENCY_KEY' => $key]);
+    return $st === 201 ? (int)$b['id'] : 0;
+};
+$oA = $newOrder($tokA, 'A-1', 'same-key');
+$oB = $newOrder($tokB, 'B-1', 'same-key');
+$oB2 = $newOrder($tokB, 'B-2', 'b-2');
+$oL = $newOrder($tokLegacy, 'L-1', 'l-1');
+check('R5 setup: four orders created, the same Idempotency-Key works per token', $oA > 0 && $oB > 0 && $oB2 > 0 && $oL > 0 && $oA !== $oB);
+$form = api_inbound_form_values((array)api_inbound_open($oB2));
+$shB = save_shipment(['company' => $form['company'], 'street' => $form['street'], 'postcode_city' => $form['postcode_city'], 'country' => $form['country'], 'pallets' => $form['pallets'], 'ctn' => $form['ctn'], 'gross_kg' => $form['gross_kg'], 'goods' => $form['goods'], 'planned_carrier' => $form['planned_carrier'], 'instructions' => '', 'crn' => [1 => 'CRN-B-2'], 'po' => [1 => 'PO-B-2'], 'inbound_id' => $oB2, 'sh_mode' => 'auto'], null, bin2hex(random_bytes(16)));
+check('R5 setup: B\'s second order is printed as a shipment', $shB !== '' && api_find($shB) !== null);
+$missing = 999999;
+$same = static function (array $got, array $want, string $ref, string $wantRef): bool {
+    // the same answer as for a missing order, apart from the reference the caller typed
+    return $got[0] === 404 && $want[0] === 404 && $got[1] == json_decode(str_replace($wantRef, $ref, (string)json_encode($want[1])), true) && $got[2] == $want[2];
+};
+check('R5 read: A gets B\'s order by id as 404, identical to a missing order', $same(api_call('GET', '/v1/shipments/' . $oB, '', $H($tokA)), api_call('GET', '/v1/shipments/' . $missing, '', $H($tokA)), (string)$oB, (string)$missing));
+check('R5 read: A gets B\'s shipment by SH as 404, identical to a missing SH', $same(api_call('GET', '/v1/shipments/' . $shB, '', $H($tokA)), api_call('GET', '/v1/shipments/NL9999999999', '', $H($tokA)), $shB, 'NL9999999999'));
+check('R5 read: A gets B\'s CMR PDF as 404, identical to a missing one', $same(api_call('GET', '/v1/shipments/' . $shB . '/cmr.pdf', '', $H($tokA)), api_call('GET', '/v1/shipments/NL9999999999/cmr.pdf', '', $H($tokA)), $shB, 'NL9999999999'));
+[$st, $b] = api_call('GET', '/v1/shipments/' . $oA, '', $H($tokA));
+check('R5 read: A still reads its own order', $st === 200 && (int)$b['id'] === $oA);
+[$st, $b] = api_call('GET', '/v1/shipments/' . $shB, '', $H($tokB));
+check('R5 read: B reads its own shipment', $st === 200 && $b['sh'] === $shB);
+$listIds = static function (string $tok) use ($H): array {
+    [$st, $b] = api_call('GET', '/v1/shipments', '', $H($tok));
+    $ids = $st === 200 ? array_map(static fn (array $o): int => (int)$o['id'], (array)$b['data']) : [-1];
+    sort($ids);
+    return $ids;
+};
+check('R5 list: A lists only its own order', $listIds($tokA) === [$oA], json_encode($listIds($tokA)));
+check('R5 list: B lists only its own orders', $listIds($tokB) === [$oB, $oB2], json_encode($listIds($tokB)));
+check('R5 list: a read-all token lists every order', $listIds($tokAll) === [$oA, $oB, $oB2, $oL]);
+check('R5 list: a legacy token lists every order (unchanged)', $listIds($tokLegacy) === [$oA, $oB, $oB2, $oL]);
+$cancel = static fn (string $tok, string $ref): array => api_call('POST', '/v1/shipments/' . $ref . '/cancel', '{"reason":"Order withdrawn"}', $H($tok));
+check('R5 cancel: A cannot cancel B\'s order (404 like a missing one)', $same($cancel($tokA, (string)$oB), $cancel($tokA, (string)$missing), (string)$oB, (string)$missing));
+check('R5 cancel: A cannot cancel B\'s shipment (404 like a missing one)', $same($cancel($tokA, $shB), $cancel($tokA, 'NL9999999999'), $shB, 'NL9999999999'));
+check('R5 cancel: B\'s order and shipment are unchanged', (string)$pdo->query("SELECT status FROM api_inbound WHERE id={$oB}")->fetchColumn() === 'awaiting_print'
+    && (string)$pdo->query('SELECT cmr_status FROM shipments WHERE sh=' . $pdo->quote($shB))->fetchColumn() !== 'Cancelled');
+[$st, $b] = api_call('GET', '/v1/shipments/' . $oB, '', $H($tokAll));
+check('R5 read-all: reads another token\'s order', $st === 200 && (int)$b['id'] === $oB);
+[$st] = $cancel($tokAll, (string)$oB);
+check('R5 read-all: still cannot cancel another token\'s order', $st === 404 && (string)$pdo->query("SELECT status FROM api_inbound WHERE id={$oB}")->fetchColumn() === 'awaiting_print');
+[$st, $b] = api_call('GET', '/v1/shipments/' . $oB, '', $H($tokLegacy));
+check('R5 legacy: reads another token\'s order (unchanged)', $st === 200 && (int)$b['id'] === $oB);
+[$st, $b] = $cancel($tokB, $shB);
+check('R5 cancel: B cancels its own shipment', $st === 200 && $b['status'] === 'cancelled', json_encode($b));
+[$st, $b] = $cancel($tokLegacy, (string)$oB);
+check('R5 legacy: cancels another token\'s order (unchanged)', $st === 200 && $b['status'] === 'cancelled', json_encode($b));
 
 fn_harness_finish('v2110_api_mariadb');

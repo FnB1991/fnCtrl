@@ -28,13 +28,30 @@ WMS ──POST /v1/shipments──▶ Incoming orders ──operator prints─�
 | Base address | `https://<your fnCtrl address>/api/v1` (servers that do not send unknown paths to `index.php` can use `https://<address>/api.php?path=/v1/...`) |
 | Transport | HTTPS only |
 | Authentication | `Authorization: Bearer fnc_live_…` |
-| Permissions (scopes) | `shipments:write` (create, cancel), `shipments:read` (read, list, CMR PDF) |
+| Permissions (scopes) | `shipments:write` (create, cancel), `shipments:read` (read, list, CMR PDF), `shipments:read-all` (read every token's orders, see [Order isolation per token](#order-isolation-per-token)) |
 | Format | JSON, UTF-8. Dates and times in UTC, ISO 8601 (`2026-12-08T10:15:00Z`) |
 | Rate limit | 60 requests per minute per token (`429` with `Retry-After: 60`) |
 | Body size | at most 64 KB |
 | Errors | RFC 9457 `application/problem+json` (`type` is `about:blank`) with `status`, `code` and `detail` (and `errors` for `422`) |
 
 The API shows only shipments that came in through the API. Shipments typed in fnCtrl by an operator are not visible.
+
+### Order isolation per token
+
+Since 2.11.0 every new token is **isolated**: it reads, lists, downloads the CMR PDF of and cancels only the orders it
+sent itself. fnCtrl stores this as the scope `shipments:own`, added automatically when the token is created.
+
+| Token | Read, list, CMR PDF | Cancel |
+| --- | --- | --- |
+| New token (scopes include `shipments:own`) | its own orders | its own orders |
+| New token created with `shipments:read-all` (needs `shipments:read` too) | every API order | its own orders |
+| Token created before 2.11.0 (neither `shipments:own` nor `shipments:read-all`) | every API order (unchanged) | every API order (unchanged) |
+
+`shipments:read-all` is never granted implicitly: the administrator ticks it when the token is created. Existing tokens
+keep their behaviour after the update; to isolate one, create a new token and revoke the old one.
+
+An order of another token answers exactly like an order that does not exist (`404 not_found`, same text), so a token
+cannot find out whether an order id or SH exists. The `Idempotency-Key` of `POST /v1/shipments` was already per token.
 
 ## Endpoints
 
