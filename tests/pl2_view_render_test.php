@@ -141,6 +141,8 @@ function db_column_exists(string $table, string $column): bool
 }
 require_once dirname(__DIR__).'/app/core/planned_transport.php';
 require_once dirname(__DIR__).'/app/core/shipment_templates.php'; // 2.9.0: Duplicate / templates on New CMR
+require_once dirname(__DIR__).'/app/core/shipment_files.php'; // 2.9.0: loading photos on the detail page
+require_once dirname(__DIR__).'/app/core/pod.php'; // 2.9.0: proof of delivery on the detail page
 if (!defined('CMR_MULTI_MAX')) {
     define('CMR_MULTI_MAX', 50); // 2.9.0: documents.php is not loaded by this render test
 }

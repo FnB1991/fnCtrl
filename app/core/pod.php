@@ -143,7 +143,10 @@ function pod_record(string $sh, array $in, string $source, string $login, array 
     }
     pod_notify($s, $outcome, $name, $remarks);
 }
-/** the notification e-mail to the company address set in General settings (when e-mail and the address are set) */
+/**
+ * the notification e-mail to the company address set in General settings (when e-mail and the address are set)
+ * @param array<mixed> $s get_shipment() row
+ */
 function pod_notify(array $s, string $outcome, string $name, string $remarks): void
 {
     $to = trim(setting('pod_notify_email', ''));
@@ -160,7 +163,10 @@ function pod_notify(array $s, string $outcome, string $name, string $remarks): v
         error_log('[fnControl][pod] notification failed: ' . $e->getMessage());
     }
 }
-/** the QR code of the proof-of-delivery link, drawn as squares in box 19 of the CMR ($cal: printer calibration) */
+/**
+ * the QR code of the proof-of-delivery link, drawn as squares in box 19 of the CMR
+ * @param array{sx:float,sy:float,ox:float,oy:float} $cal printer calibration (cmr_print_transform)
+ */
 function pod_draw_qr(MiniPDF $pdf, string $link, array $cal): void
 {
     require_once dirname(__DIR__) . '/Lib/QR/qrlib.php';
@@ -183,7 +189,10 @@ function pod_draw_qr(MiniPDF $pdf, string $link, array $cal): void
     $pdf->text($x0 - 1.5, $y0 + 8, 'Scan to confirm', 6, false, 'right');
     $pdf->text($x0 - 1.5, $y0 + 11, 'delivery', 6, false, 'right');
 }
-/** the proof-of-delivery report of a shipment (PDF): shipment, outcome(s), signature and JPEG photos */
+/**
+ * the proof-of-delivery report of a shipment (PDF): shipment, outcome(s), signature and JPEG photos
+ * @param array<mixed> $s get_shipment() row
+ */
 function pod_pdf(array $s): MiniPDF
 {
     $sh = to_str($s['sh']);

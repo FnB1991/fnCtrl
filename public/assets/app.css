@@ -1495,6 +1495,22 @@ main:has(.loading-batch-bar:not(.is-empty)) .loading-table-wrap{padding-bottom:7
 .api-events{border:1px solid var(--line);border-radius:9px;padding:10px 14px;margin:0 0 12px}.api-events legend{font-weight:600;font-size:12px;padding:0 4px}.api-events .dialog-check{display:flex;align-items:center;gap:8px;margin:6px 0}.api-tokens-table td,.incoming-table td{vertical-align:top}
 .incoming-actions{white-space:nowrap}.incoming-actions .btn{margin-right:4px}.incoming-reject{display:inline-block;vertical-align:top}.incoming-reject>summary{list-style:none}.incoming-reject>summary::-webkit-details-marker{display:none}.incoming-reject[open]{display:block;margin-top:8px;white-space:normal}.incoming-reject form{min-width:220px}
 .login-forgot{display:block;margin:10px 0 0;text-align:center;font-size:13px;color:var(--accent)}
+/* 2.9.0: shipment templates, loading/delivery photos, proof of delivery */
+.template-picker{display:flex;flex-wrap:wrap;align-items:flex-end;gap:8px;margin:0 0 14px}.template-picker label{margin:0;min-width:240px}
+.shipments-list-actions{display:flex;flex-wrap:wrap;gap:6px}.print-single-copy{margin:8px 0 0;font-size:12px}.print-single-copy a{margin-right:8px}
+.inline-form{display:inline}.template-actions{white-space:nowrap}
+.detail-files{margin-top:18px;padding-top:14px;border-top:1px solid var(--line)}.detail-files h3{display:flex;align-items:center;gap:8px;font-size:14px}
+.photo-grid{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}.photo-grid img{width:160px;height:120px;object-fit:cover;border-radius:8px;border:1px solid var(--line)}
+.file-chip{display:inline-flex;align-items:center;min-height:44px;padding:8px 12px;border:1px solid var(--line);border-radius:8px;font-size:12px}
+.detail-file-form{display:flex;flex-wrap:wrap;align-items:flex-end;gap:8px}.detail-file-form label{margin:0}
+.pod-records{list-style:none;margin:8px 0;padding:0;display:grid;gap:10px}.pod-records li{padding:10px 12px;border:1px solid var(--line);border-radius:8px}.pod-remarks{white-space:pre-line}
+.pod-signature-img{margin-top:6px;width:180px;height:60px;object-fit:contain;background:var(--surface-bg-fff);border:1px solid var(--line);border-radius:6px}
+.pill.delivery-delivered{background:var(--ok-bg-dcfce7);color:var(--ok-text-166534)}.pill.delivery-delivered_with_reservations{background:var(--warn-bg-fef3c7);color:var(--warn-text-854d0e)}.pill.delivery-refused{background:var(--danger-bg-fee2e2);color:var(--danger-text-991b1b)}
+.pod-page .loginbox{max-width:560px;margin:4vh auto;padding:0 12px}.pod-title{font-size:21px;margin:0 0 12px}
+.pod-summary{display:grid;grid-template-columns:max-content 1fr;gap:4px 12px;margin:0 0 16px;font-size:13px}.pod-summary dt{color:var(--muted)}.pod-summary dd{margin:0}
+.pod-form{display:grid;gap:4px}.pod-outcome{border:1px solid var(--line);border-radius:8px;padding:10px 12px;margin:0 0 12px}.pod-outcome legend{font-weight:600;font-size:12px;padding:0 4px}
+.pod-signature{display:grid;gap:6px;margin:0 0 12px}.pod-signature-label{font-weight:600;font-size:12px}.pod-signature canvas{width:100%;height:auto;aspect-ratio:3/1;touch-action:none;background:var(--surface-bg-fff);border:1px dashed var(--neutral-border-d6d3d1);border-radius:8px}.pod-signature button{justify-self:start}
+.pod-footer{margin-top:16px;font-size:11px}
 /* 1.7.0 DM-2 dark theme: BEGIN. Runs to the end of the file. Active only under <html data-theme="dark">; the light theme above is untouched. Values: DM-2 technical plan Revision 6, Appendix A. */
 :root[data-theme="dark"]{
  --accent:#4CC4CD;

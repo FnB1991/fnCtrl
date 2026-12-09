@@ -89,7 +89,7 @@ final class MiniPDF
     public function jpeg(float $x, float $y, float $w, string $bytes, float $maxH = 0): float
     {
         $info = @getimagesizefromstring($bytes);
-        if (!is_array($info) || ($info[2] ?? 0) !== IMAGETYPE_JPEG || ($info['channels'] ?? 3) !== 3) {
+        if (!is_array($info) || $info[2] !== IMAGETYPE_JPEG || !in_array($info['channels'] ?? 3, [1, 3], true)) {
             return 0.0;
         }
         $h = $w * $info[1] / max(1, $info[0]);
@@ -98,7 +98,7 @@ final class MiniPDF
             $h = $maxH;
         }
         $name = 'Im' . (count($this->images) + 1);
-        $this->images[] = ['name' => $name, 'width' => $info[0], 'height' => $info[1], 'bytes' => $bytes];
+        $this->images[] = ['name' => $name, 'width' => $info[0], 'height' => $info[1], 'bytes' => $bytes, 'cs' => ($info['channels'] ?? 3) === 1 ? 'DeviceGray' : 'DeviceRGB'];
         $this->content .= 'q ' . $this->n($w * 72 / 25.4) . ' 0 0 ' . $this->n($h * 72 / 25.4) . ' ' . $this->n($x * 72 / 25.4) . ' ' . $this->n(($this->h - $y - $h) * 72 / 25.4) . ' cm /' . $name . " Do Q\n";
         return $h;
     }
@@ -143,7 +143,7 @@ final class MiniPDF
         $imageRefs = [];
         foreach ($this->images as $im) {
             $im = to_arr($im);
-            $obj = $add('<< /Type /XObject /Subtype /Image /Width '.to_str($im['width']).' /Height '.to_str($im['height']).' /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length '.(strlen(to_str($im['bytes'])))." >>\nstream\n".to_str($im['bytes'])."\nendstream");
+            $obj = $add('<< /Type /XObject /Subtype /Image /Width '.to_str($im['width']).' /Height '.to_str($im['height']).' /ColorSpace /'.to_str($im['cs'] ?? 'DeviceRGB').' /BitsPerComponent 8 /Filter /DCTDecode /Length '.(strlen(to_str($im['bytes'])))." >>\nstream\n".to_str($im['bytes'])."\nendstream");
             $imageRefs[] = '/'.to_str($im['name']).' '.$obj.' 0 R';
         }
         $xobjects = $imageRefs ? '/XObject << '.implode(' ', $imageRefs).' >>' : '';
