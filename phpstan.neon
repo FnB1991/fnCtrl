@@ -1,7 +1,8 @@
 # PHPStan for fnControl (no framework, no autoload: core functions are loaded by app/core/bootstrap.php).
-# Raised step by step (fix, then bump). 1.3.0: level 3, then 4. 2.4.0: level 5, then 6 (array value types documented; generic array<mixed> where the shape varies). 2.6.0: level 7 and 8 (false/null returns handled through the small wrappers in app/core/typed.php; no baseline, no ignores). 2.8.2: level 9 (strict mixed): values read from the request, the database, JSON and settings go through the typed accessors in app/core/typed.php (to_str, to_int, to_arr, ...); no baseline.
+# Raised step by step (fix, then bump). 1.3.0: level 3, then 4. 2.4.0: level 5, then 6 (array value types documented; generic array<mixed> where the shape varies). 2.6.0: level 7 and 8 (false/null returns handled through the small wrappers in app/core/typed.php; no baseline, no ignores). 2.8.2: level 9 (strict mixed): values read from the request, the database, JSON and settings go through the typed accessors in app/core/typed.php (to_str, to_int, to_arr, ...); no baseline. 2.9.3: level 10 (max): no implicit mixed anywhere (static caches typed, rows through fetch_rows()/fetch_row(),
+# casts of mixed values through to_str()/to_int()); no baseline.
 parameters:
-    level: 9
+    level: 10
     # v1.4.0-pl6: cache inside this site's storage/ (several sites on one server must not share /tmp/phpstan)
     tmpDir: storage/phpstan
     phpVersion: 80300

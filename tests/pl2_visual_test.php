@@ -25,7 +25,7 @@ $check('fixed layouts and percentage widths are desktop-only', src_has($desktopR
 $check('mobile loading and shipment cells reset to full width', src_has($css, '.shipments-table td,#loading-table td{width:100%!important;min-width:0!important}') && src_has($css, '#loading-table{table-layout:auto}'));
 $check('cancelled shipment shows only cancelled pill in shipments', src_has($ship, 'if($r[\'cmr_status\']===\'Cancelled\')') && src_has($ship, "t('status_cancelled')"));
 $check('cancelled detail omits loading-status card', src_has($detail, 'if($s[\'cmr_status\']===\'Cancelled\')') && src_has($detail, "t('status_cancelled')") && src_has($detail, "t('loading_status')"));
-$check('dashboard recent list gives cancelled shipment one cancelled pill', src_has($dashboard, '$status=$r[\'cmr_status\']===\'Cancelled\'?\'cancelled\':strtolower($r[\'loading_status\'])'));
+$check('dashboard recent list gives cancelled shipment one cancelled pill', src_has($dashboard, '$status=$r[\'cmr_status\']===\'Cancelled\'?\'cancelled\':strtolower(to_str($r[\'loading_status\']))'));
 $check('top-five numeric headings and cells right aligned with spacing', src_has($css, '.dashboard-ranking-table th:not(:first-child),.dashboard-ranking-table td:not(:first-child){width:96px;padding-left:12px;text-align:right;white-space:nowrap'));
 $check('normal buttons use 44px token and small buttons use 36px token', src_has($css, 'button:not(.icon-btn),.btn{height:var(--control-h);min-height:var(--control-h)') && src_has($css, '.btn-sm,button.small,button.btn-sm'));
 $check('dashboard seven-day array_slice retains strict-types-safe null length', src_has($dashboard, 'array_slice($chart,-7,null,true)'));

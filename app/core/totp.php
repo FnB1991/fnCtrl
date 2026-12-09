@@ -79,7 +79,7 @@ function totp_verify(string $secret, string $code, ?int $time = null, ?int $last
 function totp_secret_key_path(): string
 {
     if (PHP_SAPI === 'cli' && defined('FN_TEST_TOTP_KEY_PATH')) {
-        return (string)constant('FN_TEST_TOTP_KEY_PATH');
+        return to_str(constant('FN_TEST_TOTP_KEY_PATH'));
     }
     return dirname(__DIR__, 2).'/storage/secrets/totp.key';
 }
@@ -247,6 +247,7 @@ const FN_TOTP_MAX_FAILURES = 10;
 const FN_TOTP_LOCK_MINUTES = 15;
 function totp_lock_ready(): bool
 {
+    /** @var bool|null $ready */
     static $ready = null;
     return $ready ??= (function_exists('db_column_exists') && db_column_exists('users', 'totp_locked_until') && db_column_exists('users', 'totp_failed'));
 }

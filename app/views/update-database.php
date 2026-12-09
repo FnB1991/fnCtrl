@@ -6,6 +6,7 @@ require_once dirname(__DIR__) . '/pages/update-database.php';
 /**
  * Set up by app/pages/update-database.php (shared request setup, same scope):
  * @var string $backup
+ * @var array<mixed> $u
  * @var array<mixed> $current
  * @var string $error
  * @var list<string> $pending

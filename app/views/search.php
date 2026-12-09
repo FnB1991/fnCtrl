@@ -36,7 +36,7 @@ if (can('shipments.view')) {
     $total = (int)$c->fetchColumn();
     $st = db()->prepare("SELECT s.sh,s.company,s.cmr_status,s.loading_status FROM shipments s WHERE $where ORDER BY s.printed_at DESC LIMIT 10");
     $st->execute($args);
-    $groups['shipments'] = ['count' => $total,'rows' => $st->fetchAll(PDO::FETCH_ASSOC)];
+    $groups['shipments'] = ['count' => $total,'rows' => fetch_rows($st)];
 }
 if (can('customers.view')) {
     $where = '(company LIKE ? OR street LIKE ? OR postcode_city LIKE ? OR country LIKE ? OR country_iso LIKE ? OR vat_number LIKE ?)';
@@ -46,7 +46,7 @@ if (can('customers.view')) {
     $total = (int)$c->fetchColumn();
     $st = db()->prepare("SELECT id,company,street,postcode_city,country FROM customers WHERE $where ORDER BY company LIMIT 10");
     $st->execute($args);
-    $groups['customers'] = ['count' => $total,'rows' => $st->fetchAll(PDO::FETCH_ASSOC)];
+    $groups['customers'] = ['count' => $total,'rows' => fetch_rows($st)];
 }
 if (can('carriers.view')) {
     $where = '(name LIKE ? OR contact LIKE ? OR phone LIKE ? OR email LIKE ?)';
@@ -56,7 +56,7 @@ if (can('carriers.view')) {
     $total = (int)$c->fetchColumn();
     $st = db()->prepare("SELECT id,name,contact,phone,email FROM carriers WHERE $where ORDER BY name LIMIT 10");
     $st->execute($args);
-    $groups['carriers'] = ['count' => $total,'rows' => $st->fetchAll(PDO::FETCH_ASSOC)];
+    $groups['carriers'] = ['count' => $total,'rows' => fetch_rows($st)];
 }
 $found = array_sum(array_map(static fn ($g) => $g['count'], $groups));/* the heading names the query and the number of results */
 page_header(t('search_results_for', ['q' => $q,'n' => $found]));
@@ -74,17 +74,17 @@ foreach ($groups as $key => $group) {
             $url = app_url('detail', ['sh' => $r['sh']]);
             $primary = $r['sh'];
             $secondary = $r['company'];
-            $meta = history_status_text((string)$r['cmr_status']).' · '.history_status_text((string)$r['loading_status']);
+            $meta = history_status_text(to_str($r['cmr_status'])).' · '.history_status_text(to_str($r['loading_status']));
         } elseif ($key === 'customers') {
             $url = app_url('customers', ['edit' => $r['id']]);
             $primary = $r['company'];
-            $secondary = trim($r['street'].' · '.$r['postcode_city'], ' ·');
-            $meta = country_display_name((string)$r['country']);
+            $secondary = trim(to_str($r['street']).' · '.to_str($r['postcode_city']), ' ·');
+            $meta = country_display_name(to_str($r['country']));
         } else {
             $url = app_url('carriers', ['edit' => $r['id']]);
             $primary = $r['name'];
             $secondary = $r['contact'];
-            $meta = trim($r['phone'].' · '.$r['email'], ' ·');
+            $meta = trim(to_str($r['phone']).' · '.to_str($r['email']), ' ·');
         }
         echo '<a class="global-result" href="'.h($url).'"><span><b>'.h($primary).'</b><small>'.h($secondary).'</small></span><em>'.h($meta).'</em></a>';
     }

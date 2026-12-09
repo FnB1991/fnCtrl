@@ -102,29 +102,29 @@ function password_reset_request(string $identifier, string $ip): void
     $field = str_contains($identifier, '@') ? 'LOWER(email)' : 'LOWER(login)';
     $q = $pdo->prepare("SELECT id,login,display_name,email FROM users WHERE $field=? AND active=1 AND deleted_at IS NULL AND email<>'' LIMIT 2");
     $q->execute([mb_strtolower($identifier)]);
-    $rows = $q->fetchAll(PDO::FETCH_ASSOC);
+    $rows = fetch_rows($q);
     if (count($rows) !== 1) {
         // unknown, without e-mail, or an address shared by two accounts: nothing is sent
         return;
     }
     $u = $rows[0];
     $q = $pdo->prepare("SELECT COUNT(*) FROM password_links WHERE purpose='reset' AND user_id=? AND created_at>UTC_TIMESTAMP() - INTERVAL 1 HOUR");
-    $q->execute([(int)$u['id']]);
+    $q->execute([to_int($u['id'])]);
     if ((int)$q->fetchColumn() >= FN_PASSWORD_RESET_PER_USER_HOUR) {
-        history_insert_raw((string)$u['login'], 'Password reset limited', 'Too many requests for this account', $ip);
+        history_insert_raw(to_str($u['login']), 'Password reset limited', 'Too many requests for this account', $ip);
         return;
     }
-    $token = password_link_create((int)$u['id'], 'reset', $ip);
+    $token = password_link_create(to_int($u['id']), 'reset', $ip);
     try {
         mail_send([
-            'to' => [(string)$u['email']],
+            'to' => [to_str($u['email'])],
             'subject' => 'Reset your fnCtrl password',
-            'text' => password_link_mail_text('reset', (string)$u['display_name'], (string)$u['login'], $token),
+            'text' => password_link_mail_text('reset', to_str($u['display_name']), to_str($u['login']), $token),
         ]);
-        history_insert_raw((string)$u['login'], 'Password reset requested', 'Link sent by e-mail, valid 30 minutes', $ip);
+        history_insert_raw(to_str($u['login']), 'Password reset requested', 'Link sent by e-mail, valid 30 minutes', $ip);
     } catch (Throwable $e) {
         error_log('[fnControl][mail] password reset: ' . $e->getMessage());
-        history_insert_raw((string)$u['login'], 'E-mail failed', 'Password reset link: ' . mb_substr($e->getMessage(), 0, 200), $ip);
+        history_insert_raw(to_str($u['login']), 'E-mail failed', 'Password reset link: ' . mb_substr($e->getMessage(), 0, 200), $ip);
     }
 }
 /** sends the invitation of a new user; returns false when it could not be sent (the caller shows a temporary password) */

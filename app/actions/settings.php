@@ -15,7 +15,7 @@ csrf_check();
 try {
     /* the same rule as the first-access wizard; any other prefix makes pallet labels unscannable */
     if (array_key_exists('sh_prefix', $_POST)) {
-        $_POST['sh_prefix'] = strtoupper(trim((string)$_POST['sh_prefix']));
+        $_POST['sh_prefix'] = strtoupper(trim(to_str($_POST['sh_prefix'])));
         if (!preg_match('/^[A-Z]{1,4}$/', $_POST['sh_prefix'])) {
             throw new RuntimeException(t('setup_err_sh_prefix'));
         }
@@ -76,7 +76,7 @@ try {
     }
     // backup encryption key and retention. Only the Admin role may change the key (it decides who can read backups).
     if (($u['role'] ?? '') === 'admin' && array_key_exists('backup_public_key', $_POST)) {
-        $newKey = trim((string)$_POST['backup_public_key']);
+        $newKey = trim(to_str($_POST['backup_public_key']));
         if (!backup_public_key_valid($newKey)) {
             throw new RuntimeException(t('err_backup_key_invalid'));
         }$oldKey = setting('backup_public_key', '');

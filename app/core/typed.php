@@ -197,10 +197,22 @@ function fetch_rows(PDOStatement $st): array
 {
     $rows = [];
     foreach ($st->fetchAll(PDO::FETCH_ASSOC) as $row) {
-        if (is_array($row)) {
-            /** @var array<string,mixed> $row FETCH_ASSOC rows are keyed by column name */
-            $rows[] = $row;
-        }
+        /** @var array<string,mixed> $row FETCH_ASSOC rows are keyed by column name */
+        $rows[] = $row;
     }
     return $rows;
+}
+
+/**
+ * The next row of a statement as an associative array; null when there is none (PDOStatement::fetch() returns false).
+ * @return array<string,mixed>|null
+ */
+function fetch_row(PDOStatement $st): ?array
+{
+    $row = $st->fetch(PDO::FETCH_ASSOC);
+    if (!is_array($row)) {
+        return null;
+    }
+    /** @var array<string,mixed> $row FETCH_ASSOC rows are keyed by column name */
+    return $row;
 }

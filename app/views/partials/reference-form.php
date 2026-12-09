@@ -8,7 +8,9 @@ declare(strict_types=1);
 if (!isset($refState, $refFormAction, $refSaveLabel)) {
     return;
 }
-$a = $refState['analysis'];
+$refState = to_arr($refState);
+$refExamples = to_str_list($refState['examples'] ?? []);
+$a = $refState['analysis'] ?? null;
 $prefixView = setting('sh_prefix', 'NL');
 $ym = (new DateTimeImmutable('now', app_timezone()))->format('ym');
 ?>
@@ -18,7 +20,7 @@ $ym = (new DateTimeImmutable('now', app_timezone()))->format('ym');
   <fieldset class="reference-examples">
     <legend><?= h(t('ref_examples_label')) ?></legend>
     <?php for ($i = 1; $i <= 3; $i++): ?>
-      <label><?= h(t('ref_example_n', ['n' => $i])) ?><input name="ref_example_<?= $i ?>" maxlength="60" autocomplete="off" spellcheck="false" value="<?= h((string)($refState['examples'][$i - 1] ?? '')) ?>" placeholder="<?= h(t('ref_example_placeholder')) ?>"></label>
+      <label><?= h(t('ref_example_n', ['n' => $i])) ?><input name="ref_example_<?= $i ?>" maxlength="60" autocomplete="off" spellcheck="false" value="<?= h(to_str(($refExamples[$i - 1] ?? ''))) ?>" placeholder="<?= h(t('ref_example_placeholder')) ?>"></label>
     <?php endfor; ?>
   </fieldset>
   <fieldset class="reference-extra">
@@ -32,17 +34,17 @@ $ym = (new DateTimeImmutable('now', app_timezone()))->format('ym');
       <h3><?= h(t('ref_found')) ?></h3>
       <p class="reference-pattern"><?= h(ref_describe(to_arr($a['segments']))) ?></p>
       <?php if ($a['can_reference']):
-          $cfgView = ['mode' => 'reference', 'segments' => $a['segments'], 'extra' => true, 'examples' => $refState['examples'], 'legacy' => false];
-          $shFromRef = sh_from_reference((string)$refState['examples'][0], $cfgView, $prefixView); ?>
+          $cfgView = ['mode' => 'reference', 'segments' => $a['segments'], 'extra' => true, 'examples' => $refExamples, 'legacy' => false];
+          $shFromRef = sh_from_reference(to_str($refExamples[0]), $cfgView, $prefixView); ?>
         <fieldset>
           <legend><?= h(t('ref_mode_question')) ?></legend>
-          <label class="dialog-check"><input type="radio" name="ref_mode" value="reference" <?= $refState['mode'] === 'reference' ? 'checked' : '' ?>> <span><?= h(t('ref_mode_reference', ['example' => (string)$refState['examples'][0], 'sh' => $shFromRef])) ?></span></label>
+          <label class="dialog-check"><input type="radio" name="ref_mode" value="reference" <?= $refState['mode'] === 'reference' ? 'checked' : '' ?>> <span><?= h(t('ref_mode_reference', ['example' => to_str($refExamples[0]), 'sh' => $shFromRef])) ?></span></label>
           <label class="dialog-check"><input type="radio" name="ref_mode" value="sequential" <?= $refState['mode'] === 'sequential' ? 'checked' : '' ?>> <span><?= h(t('ref_mode_sequential', ['sh' => $prefixView . $ym . '-0001'])) ?></span></label>
         </fieldset>
       <?php else: ?>
         <p class="field-help"><?= h(t('ref_mode_sequential_only', ['sh' => $prefixView . $ym . '-0001'])) ?></p>
       <?php endif; ?>
-      <label class="reference-test"><?= h(t('ref_test_label')) ?><input name="ref_test" maxlength="60" autocomplete="off" spellcheck="false" value="<?= h((string)$refState['test']) ?>"></label>
+      <label class="reference-test"><?= h(t('ref_test_label')) ?><input name="ref_test" maxlength="60" autocomplete="off" spellcheck="false" value="<?= h(to_str($refState['test'])) ?>"></label>
       <?php if ($refState['test_ok'] !== null): ?>
         <p class="reference-test-result <?= $refState['test_ok'] ? 'ok' : 'bad' ?>" role="status"><?= h($refState['test_ok'] ? t('ref_test_ok') : t('ref_test_bad')) ?></p>
       <?php endif; ?>

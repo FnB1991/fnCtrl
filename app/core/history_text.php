@@ -21,6 +21,7 @@ require_once __DIR__ . '/typed.php';
 /** @return array<string,array{0:string,1:string}> event type => [label key, category session|system|operational] */
 function history_event_registry(): array
 {
+    /** @var array<string,array{0:string,1:string}>|null $r */
     static $r = null;
     if ($r !== null) {
         return $r;
@@ -270,6 +271,7 @@ function history_payload_text(?string $raw, string $event = ''): string
 /** Plain stored phrases that appear as before/after values. */
 function history_scalar_text(string $value, string $event = ''): string
 {
+    /** @var array<string,string> $map */
     static $map = [
         'System settings updated' => 'hd_system_settings_updated','Manual maintenance enabled' => 'hd_manual_maintenance_enabled',
         'Manual maintenance disabled' => 'hd_manual_maintenance_disabled','TOTP enabled' => 'hd_totp_enabled','Page setup CMR' => 'hd_page_setup_cmr',
@@ -436,6 +438,7 @@ function history_detail_template_text(string $d, string $event, array $row = [])
         return t('hd_bulk_verification');
     }
     // Sessions and security
+    /** @var array<string,string> $fixed */
     static $fixed = [
         'Successful login' => 'hd_successful_login','User logged out' => 'hd_user_logged_out','Inactivity/absolute timeout' => 'hd_session_timeout',
         'IP/login threshold reached (5 failures in 15 minutes)' => 'hd_blocked_pair','IP threshold reached (20 failures in 15 minutes)' => 'hd_blocked_ip',

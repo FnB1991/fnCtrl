@@ -29,8 +29,8 @@ if (!$group) {
     $q = db()->prepare("SELECT sh,company,country_iso,pallets,planned_carrier,{$plannedTruckSql}cmr_status,loading_status FROM shipments WHERE sh IN ($placeholders)");
     $q->execute($shList);
     $rowsBySh = [];
-    foreach ($q->fetchAll(PDO::FETCH_ASSOC) as $row) {
-        $rowsBySh[$row['sh']] = $row;
+    foreach (fetch_rows($q) as $row) {
+        $rowsBySh[to_str($row['sh'])] = $row;
     }
     $valid = [];
     foreach ($shList as $candidate) {
@@ -62,7 +62,7 @@ page_header($pageTitle);
  <?php if (!$group):?>
  <div class="scan-summary"><div><b><?=h($shipments[0]['company'])?></b> <span class="muted">(<?=h(to_str($shipments[0]['country_iso']))?>)</span></div><div class="scan-progress" aria-live="polite"><span data-scan-count><?=$state['scanned']?></span> / <span data-scan-total><?=$state['total']?></span> <?=h(t('th_pallets'))?></div></div>
  <?php else:?>
- <div class="scan-summary scan-summary-group"><ul class="scan-group-list"><?php foreach ($shipments as $ship):?><li><b><?=h($ship['sh'])?></b> · <?=h($ship['company'])?> <span class="muted">(<?=h((string)$ship['country_iso'])?>)</span></li><?php endforeach;?></ul><div class="scan-progress" aria-live="polite"><span data-scan-count><?=$state['scanned']?></span> / <span data-scan-total><?=$state['total']?></span> <?=h(t('th_pallets'))?></div></div>
+ <div class="scan-summary scan-summary-group"><ul class="scan-group-list"><?php foreach ($shipments as $ship):?><li><b><?=h($ship['sh'])?></b> · <?=h($ship['company'])?> <span class="muted">(<?=h(to_str($ship['country_iso']))?>)</span></li><?php endforeach;?></ul><div class="scan-progress" aria-live="polite"><span data-scan-count><?=$state['scanned']?></span> / <span data-scan-total><?=$state['total']?></span> <?=h(t('th_pallets'))?></div></div>
  <?php endif;?>
  <div id="scan-status" class="scan-status" role="status" aria-live="assertive"><?=h(t('scan_ready'))?></div>
  <div class="scan-camera">
@@ -88,7 +88,7 @@ page_header($pageTitle);
   <div class="formgrid">
    <label><?=h(t('actual_carrier'))?><select name="carrier_choice" required><option value=""><?=h(t('select_carrier'))?></option><?php foreach ($activeCarriers as $carrier):?><option value="<?=h($carrier)?>" <?=(!$group && $carrier === to_str($shipments[0]['planned_carrier'])) ? 'selected' : ''?>><?=h($carrier)?></option><?php endforeach;?><option value="__other__"><?=h(t('other'))?></option></select></label>
    <label data-other-carrier hidden><?=h(t('other_carrier'))?><input name="other_carrier" maxlength="150" disabled></label>
-   <?php $truckPrefill = array_values(array_unique(array_map(static fn ($ship) => (string)($ship['planned_truck_plate'] ?? ''), $shipments)));
+   <?php $truckPrefill = array_values(array_unique(array_map(static fn ($ship) => to_str(($ship['planned_truck_plate'] ?? '')), $shipments)));
 $truckPrefill = count($truckPrefill) === 1 ? $truckPrefill[0] : '';?><label><?=h(t('truck_plate'))?><input name="truck_plate" maxlength="40" autocomplete="off" value="<?=h($truckPrefill)?>"></label><label><?=h(t('seal_number'))?><input name="seal_number" maxlength="40" autocomplete="off"></label><?php if (loading_photos_enabled()):?><label><?=h(t('loading_photos'))?><input type="file" name="loading_photos[]" accept="image/jpeg,image/png,image/webp" capture="environment" multiple><small class="field-help"><?=h(t('loading_photos_help', ['max' => (string)LOADING_PHOTOS_MAX]))?></small></label><?php endif;?>
    <?php /* "Loaded by" picker, only with loading.assign_responsible (Admin by default); without it the server records the signed-in user */ if ($responsibilityUsers):?><label><?=h(t('loaded_by'))?><select name="responsible"><?php foreach ($responsibilityUsers as $responsibleUser):?><option value="<?=h(to_arr($responsibleUser)['login'])?>" <?=to_arr($responsibleUser)['login'] === $u['login'] ? 'selected' : ''?>><?=h(to_str(to_arr($responsibleUser)['login']).' · '.to_str(to_arr($responsibleUser)['display_name']))?></option><?php endforeach;?></select></label><?php endif;?>
   </div>

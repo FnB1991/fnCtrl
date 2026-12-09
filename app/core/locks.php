@@ -27,8 +27,13 @@ const FN_LOCK_NAME_MAX = 47;
 /** The schema (database) a connection works in: the configured name for db(), DATABASE() for any other connection. */
 function db_schema_name(PDO $pdo): string
 {
+    /** @var WeakMap<PDO,string>|null $map */
     static $map = null;
-    $map ??= new WeakMap();
+    if ($map === null) {
+        /** @var WeakMap<PDO,string> $fresh */
+        $fresh = new WeakMap();
+        $map = $fresh;
+    }
     if (isset($map[$pdo])) {
         return $map[$pdo];
     }
@@ -98,8 +103,14 @@ function db_lock_legacy_window(?int $now = null, ?int $changedAt = null): bool
 /** @return WeakMap<PDO, array<string, list<list<string>>>> the locks each connection holds, per logical name (a stack per nested call) */
 function db_named_lock_registry(): WeakMap
 {
+    /** @var WeakMap<PDO, array<string, list<list<string>>>>|null $held */
     static $held = null;
-    return $held ??= new WeakMap();
+    if ($held === null) {
+        /** @var WeakMap<PDO, array<string, list<list<string>>>> $fresh */
+        $fresh = new WeakMap();
+        $held = $fresh;
+    }
+    return $held;
 }
 
 /**

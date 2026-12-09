@@ -4,6 +4,9 @@ declare(strict_types=1);
 // What's new — one entry per version (patch levels grouped inside). Only changes that everyday users notice;
 // admin-only screens and technical fixes are intentionally left out. Dates come from the updater history.
 return [
+ ['version' => '2.9.3','date' => null,'items' => [
+  ['type' => 'improved','en' => 'Stricter internal code checks (PHPStan level 10); no visible change.','pt' => 'Verificações internas de código mais rigorosas (PHPStan nível 10); nenhuma mudança visível.','nl' => 'Strengere interne codecontroles (PHPStan niveau 10); geen zichtbare wijziging.','audience' => 'admin'],
+ ]],
  ['version' => '2.9.2','date' => null,'items' => [
   ['type' => 'fixed','en' => 'Confirming the loading of several shipments at once works again; before, it stopped with an error after the first shipment.','pt' => 'Confirmar o carregamento de vários envios de uma vez voltou a funcionar; antes parava com um erro depois do primeiro envio.','nl' => 'Het laden van meerdere zendingen tegelijk bevestigen werkt weer; eerder stopte het met een fout na de eerste zending.'],
   ['type' => 'fixed','en' => 'Revert loading is no longer possible once a delivery is recorded, and it now also clears the seal number.','pt' => 'Desfazer o carregamento não é mais possível depois de registrada a entrega, e agora também limpa o número do lacre.','nl' => 'Laden ongedaan maken kan niet meer zodra een levering is geregistreerd, en het wist nu ook het zegelnummer.'],

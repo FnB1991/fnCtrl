@@ -395,7 +395,7 @@ function ref_infer(array $examples, ?int $currentYear = null): array
     // and a digit run with one embedded letter ('m') count as the same kind -- one example can read "700120" while
     // another reads "3D0035" at the same position, and that's still a consistent shape, not a mismatch.
     $canon = static fn (string $k): string => $k === 'm' ? 'd' : $k;
-    $shape = static fn (array $t): string => implode('', array_map(static fn (array $tok) => $canon($tok['k']), $t));
+    $shape = static fn (array $t): string => implode('', array_map(static fn (mixed $tok) => $canon(to_str(to_arr($tok)['k'] ?? '')), $t));
     if ($shape($tokens[0]) !== $shape($tokens[1]) || $shape($tokens[0]) !== $shape($tokens[2])) {
         return ['ok' => false, 'error' => 'ref_err_inconsistent'];
     }

@@ -72,7 +72,7 @@ try {
     if (!empty($GLOBALS['FN_LAST_CUSTOMER_CREATED'])) {
         flash('ok', t('customer_auto_saved', ['company' => to_str($_POST['company'] ?? '')]));
     } elseif (customer_online_verification_enabled() && empty($_POST['customer_verified_source']) && find_matching_customer(customer_snapshot($_POST)) === null) {
-        flash('warn', !empty($verification['message']) ? (string)$verification['message'] : t('customer_verify_unavailable'));
+        flash('warn', !empty(to_arr($verification ?? null)['message']) ? to_str(to_arr($verification ?? null)['message']) : t('customer_verify_unavailable'));
     }
     // a planned-transport-only correction keeps the revision and CMR date, so it is not sent to printing
     $plannedOnly = ($GLOBALS['FN_LAST_CORRECTION_KIND'] ?? '') === 'planned';

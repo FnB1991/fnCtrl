@@ -243,8 +243,8 @@ function pallet_scan_record_group(PDO $pdo, array $shList, string $raw, string $
         $s = $pdo->prepare("SELECT sh,cmr_status,loading_status FROM shipments WHERE sh IN ($placeholders) FOR UPDATE");
         $s->execute($shList);
         $shipMap = [];
-        foreach ($s->fetchAll(PDO::FETCH_ASSOC) as $row) {
-            $shipMap[$row['sh']] = $row;
+        foreach (fetch_rows($s) as $row) {
+            $shipMap[to_str($row['sh'])] = $row;
         }
         $result = 'invalid';
         $palletCode = null;

@@ -15,6 +15,7 @@ function h(mixed $v): string
 /** Check an optional schema column without assuming a migration has completed. */
 function db_column_exists(string $table, string $column): bool
 {
+    /** @var array<string,bool> $cache */
     static $cache = [];
     if (!preg_match('/^[A-Za-z0-9_]+$/', $table) || !preg_match('/^[A-Za-z0-9_]+$/', $column)) {
         return false;
@@ -39,7 +40,7 @@ function db_column_exists(string $table, string $column): bool
  */
 function active_responsibility_users(): array
 {
-    return pdo_query(db(), "SELECT login,display_name FROM users WHERE active=1 AND deleted_at IS NULL ORDER BY display_name,login")->fetchAll(PDO::FETCH_ASSOC);
+    return fetch_rows(pdo_query(db(), "SELECT login,display_name FROM users WHERE active=1 AND deleted_at IS NULL ORDER BY display_name,login"));
 }
 
 /**
@@ -125,12 +126,13 @@ function qty_label(int $n, ?string $lang = null): string
     if ($lang === current_lang()) {
         $template = t($key, ['n' => '{n}']);
     } else {
+        /** @var array<string,array<mixed>> $catalogs */
         static $catalogs = [];
         if (!isset($catalogs[$lang])) {
             $catalogs[$lang] = in_array($lang, ['en','pt','nl'], true)
-                ? (require dirname(__DIR__, 2) . '/lang/' . $lang . '.php') : [];
+                ? to_arr(require dirname(__DIR__, 2) . '/lang/' . $lang . '.php') : [];
         }
-        $template = (string)($catalogs[$lang][$key] ?? ($n === 1 ? '1 carton' : '{n} cartons'));
+        $template = to_str(($catalogs[$lang][$key] ?? ($n === 1 ? '1 carton' : '{n} cartons')));
     }
     return str_replace('{n}', (string)$n, $template);
 }
@@ -360,11 +362,11 @@ function upload_setting_replace(string $key, string $newRelative): void
  */
 function t(string $key, array $vars = []): string
 {
-    global $T;
+    $T = to_arr($GLOBALS['T'] ?? null);
     $n = $vars['count'] ?? $vars['n'] ?? null;
     if ($n !== null && to_str($n) === '1' && isset($T[$key.'_one'])) {
         $key .= '_one';
-    } $value = (string)($T[$key] ?? $key);
+    } $value = to_str(($T[$key] ?? $key));
     foreach ($vars as $k => $v) {
         $value = str_replace('{'.$k.'}', to_str($v), $value);
     } return $value;
@@ -387,9 +389,12 @@ function require_post(): void
  */
 function country_table(): array
 {
+    /** @var array<string, array{string, list<string>}>|null $table */
     static $table = null;
     if ($table === null) {
-        $table = require dirname(__DIR__) . '/data/countries.php';
+        /** @var array<string, array{string, list<string>}> $loaded app/data/countries.php returns the table */
+        $loaded = require dirname(__DIR__) . '/data/countries.php';
+        $table = $loaded;
     }
     return $table;
 }
@@ -420,6 +425,7 @@ function country_key(string $country): string
  */
 function country_iso_map(): array
 {
+    /** @var array<string,string>|null $map */
     static $map = null;
     if ($map === null) {
         $map = [];
@@ -724,7 +730,7 @@ function audit_party_change(string $kind, int $id, ?array $before, ?array $after
             $out[$field] = array_key_exists($field, $row) ? $row[$field] : null;
         }
         if ($out['active'] !== null) {
-            $out['active'] = (int)$out['active'];
+            $out['active'] = to_int($out['active']);
         }
         return $out;
     };
@@ -882,6 +888,7 @@ function format_weight(mixed $value, bool $unit = true): string
 /** @return array<mixed> */
 function display_user_identity(string $login): array
 {
+    /** @var array<string,array{name:string,login:string}> $cache */
     static $cache = [];
     if (isset($cache[$login])) {
         return $cache[$login];

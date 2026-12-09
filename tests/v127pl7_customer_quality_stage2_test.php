@@ -14,7 +14,7 @@ $cli = $read('bin/fncontrol-verify-customers.php');
 $js = $read('public/assets/customer-review.js');
 $checks = [
  ['bulk OSM helper and reverification window',src_has($quality, 'function customer_bulk_verify_batch') && src_has($quality, 'verified_at IS NULL OR verified_at < DATE_SUB')],
- ['bulk OSM queues suggestions without auto-applying them',src_has($quality, 'customer_review_enqueue((int)$row') && src_has($quality, 'address_suggestion')],
+ ['bulk OSM queues suggestions without auto-applying them',src_has($quality, 'customer_review_enqueue(to_int($row') && src_has($quality, 'address_suggestion')],
  ['CLI is explicit and locked',src_has($cli, "PHP_SAPI!=='cli'") && src_has($cli, 'bulk.lock')],
  ['review queue page and batch endpoint exist',is_file(dirname(__DIR__).'/app/views/customers-review.php') && src_has((string)src_file(dirname(__DIR__).'/app/core/endpoints.php'), "'customers-verify-batch' =>")], // routing itself: tests/front_controller_behaviour_test.php
  ['review queue supports individual and batch decisions',src_has($review, 'bulk_resolve') && src_has($review, 'decision') && src_has($quality, 'function customer_review_apply_item')],

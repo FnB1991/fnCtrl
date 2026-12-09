@@ -310,7 +310,7 @@ function render_labels_pdf(array $s, array $palletCodes, bool $isSample = false)
             while ($pdf->GetStringWidth($iso) > 21 && $isoSize > 20) {
                 $isoSize -= 1;
                 $pdf->SetFont('Arial', 'B', $isoSize);
-            }$w = $pdf->GetStringWidth($iso);
+            }$w = to_float($pdf->GetStringWidth($iso));
             $pdf->Text(136 - $w / 2, 29 + $isoSize * 0.3528 * 0.35, $iso);
             $pdf->Line(4, 40, 148, 40);
 
@@ -324,9 +324,9 @@ function render_labels_pdf(array $s, array $palletCodes, bool $isSample = false)
             $suffixEncoded = $suffix;
             do {
                 $pdf->SetFont('Arial', 'B', $wholeSize);
-                $wholeWidth = $pdf->GetStringWidth($wholeEncoded);
+                $wholeWidth = to_float($pdf->GetStringWidth($wholeEncoded));
                 $pdf->SetFont('Arial', 'B', $suffixSize);
-                $suffixWidth = $pdf->GetStringWidth($suffixEncoded);
+                $suffixWidth = to_float($pdf->GetStringWidth($suffixEncoded));
                 if ($wholeWidth + $suffixWidth <= 47) {
                     break;
                 }
@@ -512,7 +512,7 @@ function page_setup_cmr_values(array $post): array
     }
     // 2.7.2: the SH prefix pre-printed on the CMR form (0-4 capital letters; empty = the full number is printed)
     if (array_key_exists('cmr_sh_preprinted_prefix', $post)) {
-        $pre = strtoupper(trim((string)$post['cmr_sh_preprinted_prefix']));
+        $pre = strtoupper(trim(to_str($post['cmr_sh_preprinted_prefix'])));
         if (!preg_match('/^[A-Z]{0,4}$/', $pre)) {
             throw new RuntimeException(t('err_page_setup_invalid'));
         }
@@ -520,12 +520,12 @@ function page_setup_cmr_values(array $post): array
     }
     // CQ-05: the goods text used when the New CMR form leaves it empty (empty here = the built-in default)
     if (array_key_exists('cmr_default_goods', $post)) {
-        $goods = trim((string)$post['cmr_default_goods']);
+        $goods = trim(to_str($post['cmr_default_goods']));
         if (mb_strlen($goods) > 200) {
             throw new RuntimeException(t('err_page_setup_invalid'));
         }$out['cmr_default_goods'] = $goods;
     }
-    $city = trim((string)($post['place_city'] ?? ''));
+    $city = trim(to_str(($post['place_city'] ?? '')));
     if (mb_strlen($city) > 80) {
         throw new RuntimeException(t('err_page_setup_invalid'));
     }

@@ -309,16 +309,17 @@ function shipment_correction_diff(array $old, array $oldRefs, array $snapshot, a
     $kg = static fn (mixed $v): string => ($v === null || trim(to_str($v)) === '') ? '' : number_format(to_float($v), 2, '.', '');
     $goods = shipment_goods($d);
     $refList = static function (array $rows, string $typedKey): array {
-        usort($rows, static fn (array $a, array $b): int => (int)$a['position'] <=> (int)$b['position']);
+        usort($rows, static fn (mixed $a, mixed $b): int => to_int(to_arr($a)['position'] ?? 0) <=> to_int(to_arr($b)['position'] ?? 0));
         $key = [];
         $shown = [];
         foreach ($rows as $r) {
-            $typed = trim((string)($r[$typedKey] ?? ''));
-            $value = trim((string)($r['ref_value'] ?? ''));
-            $po = trim((string)($r['po'] ?? ''));
+            $r = to_arr($r);
+            $typed = trim(to_str(($r[$typedKey] ?? '')));
+            $value = trim(to_str(($r['ref_value'] ?? '')));
+            $po = trim(to_str(($r['po'] ?? '')));
             // compared on the canonical value (what the correction form shows and posts back), not on the typed
             // display text: an unchanged reference must not count as a change because its display form differs
-            $key[] = (string)($r['ref_type'] ?? '').'|'.$value.'|'.$po;
+            $key[] = to_str(($r['ref_type'] ?? '')).'|'.$value.'|'.$po;
             $shown[] = ($value !== '' ? $value : $typed).($po !== '' ? ' (PO '.$po.')' : '');
         }
         return [implode("\n", $key), implode(', ', $shown)];
@@ -565,7 +566,7 @@ function shipment_save_locked(PDO $pdo, array $d, ?string $editSh, array $actor,
         }
         $curRefsQ = $pdo->prepare('SELECT position,crn,crn_display,po,ref_type,ref_value FROM shipment_refs WHERE sh=? AND active=1 ORDER BY position FOR UPDATE');
         $curRefsQ->execute([$editSh]);
-        $curRefs = $curRefsQ->fetchAll(PDO::FETCH_ASSOC);
+        $curRefs = fetch_rows($curRefsQ);
         $curVat = null;
         if (to_int($cur['customer_id'] ?? 0) > 0 && db_column_exists('customers', 'vat_number')) {
             $vq = $pdo->prepare('SELECT vat_number FROM customers WHERE id=?');
@@ -693,16 +694,16 @@ function shipment_resolve_customer(PDO $pdo, array $d, ?string $editSh, ?array $
                 $params = [$snapshot['company'],normalize_address_commas(to_str($snapshot['street'])),normalize_address_commas(to_str($snapshot['postcode_city'])),$snapshot['country'],$snapshot['country_iso']];
                 if (db_column_exists('customers', 'vat_number') && array_key_exists('customer_vat_number', $d)) {
                     $sets[] = 'vat_number=?';
-                    $params[] = trim((string)$d['customer_vat_number']);
+                    $params[] = trim(to_str($d['customer_vat_number']));
                 }
                 if (db_column_exists('customers', 'verified_at')) {
                     $sets[] = 'verified_at=?';
-                    $v = trim((string)($d['customer_verified_at'] ?? ''));
+                    $v = trim(to_str(($d['customer_verified_at'] ?? '')));
                     $params[] = $v !== '' ? $v : null;
                 }
                 if (db_column_exists('customers', 'verified_source')) {
                     $sets[] = 'verified_source=?';
-                    $v = trim((string)($d['customer_verified_source'] ?? ''));
+                    $v = trim(to_str(($d['customer_verified_source'] ?? '')));
                     $params[] = $v !== '' ? $v : null;
                 }
                 if (db_column_exists('customers', 'identity_key')) {
@@ -791,6 +792,7 @@ function shipment_write_refs_and_pallets(PDO $pdo, string $sh, array $refs, int 
 //                                   NOT write another shipment and should return this $sh as-is
 function shipment_create_attempts_table_exists(PDO $pdo): bool
 {
+    /** @var bool|null $exists */
     static $exists = null;
     if ($exists !== null) {
         return $exists;
@@ -882,18 +884,18 @@ function shipment_record_attempt_failed(string $token, string $errorMessage): vo
     } catch (Throwable $e) { /* diagnostics only; never let a failure here mask the real error being thrown */
     }
 }
-/** @return array<mixed> */
+/** @return array<string,mixed>|null */
 function get_shipment(string $sh): ?array
 {
     $q = db()->prepare('SELECT * FROM shipments WHERE sh=?');
     $q->execute([$sh]);
-    $s = to_arr($q->fetch());
-    if (!$s) {
+    $s = fetch_row($q);
+    if ($s === null) {
         return null;
     }
     $q = db()->prepare('SELECT * FROM shipment_refs WHERE sh=? AND active=1 ORDER BY position');
     $q->execute([$sh]);
-    $s['refs'] = $q->fetchAll();
+    $s['refs'] = fetch_rows($q);
     return $s;
 }
 // 2026-11-24: $eventId lets several shipments loaded together (see mark_loaded_batch()) share one loading_event_id,

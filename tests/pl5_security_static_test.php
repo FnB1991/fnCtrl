@@ -9,7 +9,7 @@ $checks = [];
 $bootstrap = $read('app/core/bootstrap.php');
 $checks['CSP nonce helper remains compatible'] = src_has($bootstrap, "base64_encode(random_bytes(16))") && src_has($bootstrap, 'function csp_nonce()');
 $checks['CSP Report-Only script-src is self only'] = src_has($bootstrap, "script-src 'self'") && !str_contains($bootstrap, "script-src 'self' 'nonce-");
-$checks['CSP enforcement is configured from config.php, not CSP_ENFORCE'] = src_has($bootstrap, '$GLOBALS[\'CONFIG\'][\'csp_enforce\'] ?? true') && !str_contains($bootstrap, 'CSP_ENFORCE');
+$checks['CSP enforcement is configured from config.php, not CSP_ENFORCE'] = src_has($bootstrap, '$bootConfig[\'csp_enforce\'] ?? true') && !str_contains($bootstrap, 'CSP_ENFORCE');
 $checks['CSP enforcement policy retains frame-ancestors self'] = src_has($bootstrap, "frame-ancestors 'self'") && src_has($bootstrap, "header('Content-Security-Policy: ' . \$cspPolicy)");
 foreach (['Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=()','Cross-Origin-Opener-Policy: same-origin','X-Robots-Tag: noindex, nofollow','X-XSS-Protection: 0'] as $header) {
     $checks['security header '.$header] = src_has($bootstrap, $header);

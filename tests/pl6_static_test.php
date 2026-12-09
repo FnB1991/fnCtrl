@@ -6,7 +6,7 @@ $root = dirname(__DIR__);
 $read = static fn (string $path): string => (string)src_file($root.'/'.$path);
 $checks = [];
 $bootstrap = $read('app/core/bootstrap.php');
-$checks['CSP defaults to enforcement when config key is absent'] = src_has($bootstrap, '$GLOBALS[\'CONFIG\'][\'csp_enforce\'] ?? true');
+$checks['CSP defaults to enforcement when config key is absent'] = src_has($bootstrap, '$bootConfig[\'csp_enforce\'] ?? true');
 $checks['CSP Report-Only script-src is self only and has no nonce'] = src_has($bootstrap, "script-src 'self'") && !str_contains($bootstrap, "script-src 'self' 'nonce-");
 $checks['CSP policy includes frame-ancestors self'] = src_has($bootstrap, "frame-ancestors 'self'");
 $checks['csp_nonce remains available'] = src_has($bootstrap, 'function csp_nonce(): string');

@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 require_once __DIR__ . '/_source_match.php';
+require_once dirname(__DIR__) . '/app/core/typed.php';
 // v2.0.0: changelog items may carry an optional 'audience'=>'admin' tag (default 'user' when absent).
 // Non-admins see only user-facing items; admins see everything, including admin-only items and versions.
 $root = dirname(__DIR__);
