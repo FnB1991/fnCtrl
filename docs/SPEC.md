@@ -452,7 +452,9 @@ domains taken from the canonical base URL in `config.php`, never from the reques
   In 2.8.0 it also removes old API rate-limit rows, old webhook deliveries and expired password links;
   `--webhooks` only sends webhook deliveries that wait for a retry (suggested every 5 minutes when used).
 - **E-mail** (2.8.0, General Settings › Email): SMTP through the company's own server (STARTTLS, SSL/TLS or none; AUTH
-  PLAIN/LOGIN; password stored encrypted like the 2FA secrets). Each feature is switched on separately: "Forgot
+  PLAIN/LOGIN; password stored encrypted like the 2FA secrets; since 2.11.0 a user name needs STARTTLS or SSL/TLS, "none"
+  is only for a relay without sign-in, and an older configuration with both is refused when sending and shown red in
+  System health). Each feature is switched on separately: "Forgot
   password?" (one-time link, 30 minutes, at most 3 per user and 10 per IP address per hour, the answer never says
   whether the account exists), invitation of new users (link valid 72 hours) and Email CMR (PDF with the full form,
   up to 5 addresses, optional blind copy to the sender, written in History). E-mail text is English.
