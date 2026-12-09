@@ -22,5 +22,7 @@ if (in_array('--webhooks', $argv ?? [], true)) {
 }
 privacy_housekeeping();
 api_housekeeping();
+// 2.9.0: proof-of-delivery records and delivery files are kept 2 years
+echo 'Proof-of-delivery records removed: ' . pod_purge_old() . "\n";
 save_setting('privacy_housekeeping_at', (string)time());
 echo "Privacy housekeeping done\n";

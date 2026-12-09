@@ -47,6 +47,8 @@ function fn_guarded_endpoints(): array
         'pdf-cmr' => 'endpoint_pdf_cmr',
         'pdf-cmr-multi' => 'endpoint_pdf_cmr_multi',
         'shipment-file' => 'endpoint_shipment_file',
+        'pod-signature' => 'endpoint_pod_signature',
+        'pdf-pod' => 'endpoint_pdf_pod',
         'pdf-labels' => 'endpoint_pdf_labels',
         'calibration' => 'endpoint_calibration',
         'pdf-label-test' => 'endpoint_label_test_pdf',
@@ -384,6 +386,36 @@ function endpoint_shipment_file(): void
         exit(t('err_file_not_found'));
     }
     shipment_file_send($file);
+}
+
+/** 2.9.0: the signature drawn by the receiver on the proof-of-delivery page */
+function endpoint_pod_signature(): void
+{
+    require_perm('shipments.view');
+    $q = db()->prepare('SELECT sh,signature_path FROM shipment_pod WHERE id=?');
+    $q->execute([to_int($_GET['id'] ?? 0)]);
+    $r = $q->fetch(PDO::FETCH_ASSOC);
+    $path = is_array($r) ? to_str($r['signature_path']) : '';
+    $file = shipment_files_dir() . '/' . $path;
+    if ($path === '' || str_contains($path, '..') || !is_file($file)) {
+        http_response_code(404);
+        header('Content-Type: text/plain; charset=utf-8');
+        exit(t('err_file_not_found'));
+    }
+    shipment_file_send(['path' => $file, 'mime' => str_ends_with($path, '.png') ? 'image/png' : 'image/jpeg']);
+}
+
+/** 2.9.0: the proof-of-delivery report of a shipment as PDF */
+function endpoint_pdf_pod(): void
+{
+    require_perm('shipments.view');
+    $s = get_shipment(to_str($_GET['sh'] ?? ''));
+    if (!$s || !pod_ready()) {
+        http_response_code(404);
+        header('Content-Type: text/plain; charset=utf-8');
+        exit(t('err_shipment_not_found'));
+    }
+    pod_pdf($s)->output('POD-' . to_str($s['sh']) . '.pdf');
 }
 
 /** 2.9.0: the CMRs of several shipments in one PDF (?sh=SH1,SH2,..., at most CMR_MULTI_MAX) */

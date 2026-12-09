@@ -192,6 +192,10 @@ function cmr_pdf_layer(MiniPDF $pdf, array $s, bool $withForm): void
         [$sx, $sy] = cmr_apply_transform($cal, 112.0, 95.0);
         $pdf->text($sx, $sy, 'Seal no.: '.$seal, 9, true, 'left', 86);
     }
+    // 2.9.0: the QR code of the proof-of-delivery page in box 19, when proof of delivery is switched on
+    if (function_exists('pod_active') && pod_active() && to_str($s['cmr_status'] ?? 'Printed') !== 'Cancelled') {
+        pod_draw_qr($pdf, pod_link(to_str($s['sh'])), $cal);
+    }
 }
 /**
  * 2.8.0: the frame of an international consignment note (CMR) with its box numbers and English titles, for a CMR sent

@@ -32,6 +32,14 @@ try {
         shipment_file_store($postSh, 'loading', shipment_file_uploads($_FILES, 'loading_photos', 'loading', LOADING_PHOTOS_MAX), to_str($photoUser['login']));
         flash('ok', t('files_uploaded'));
         redirect(app_url('detail', ['sh' => $postSh]));
+    } elseif (($_POST['action'] ?? '') === 'record_pod') {
+        $podUser = require_perm('shipments.pod');
+        if (!pod_active()) {
+            throw new RuntimeException(t('err_feature_off'));
+        }
+        pod_record($postSh, $_POST, 'office', to_str($podUser['login']), shipment_file_uploads($_FILES, 'pod_files', 'pod', POD_DOCUMENTS_MAX), client_ip() ?? '');
+        flash('ok', t('pod_recorded'));
+        redirect(app_url('detail', ['sh' => $postSh]));
     } elseif (($_POST['action'] ?? '') === 'save_template') {
         $templateUser = require_perm('shipments.templates');
         shipment_template_save_from(to_str($_POST['template_name'] ?? ''), $postSh, to_str($templateUser['login']));

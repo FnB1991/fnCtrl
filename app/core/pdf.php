@@ -85,6 +85,23 @@ final class MiniPDF
     {
         $this->content .= "q ".$this->n($rgb[0])." ".$this->n($rgb[1])." ".$this->n($rgb[2])." rg ".$this->n($x * 72 / 25.4)." ".$this->n(($this->h - $y - $h) * 72 / 25.4)." ".$this->n($w * 72 / 25.4)." ".$this->n($h * 72 / 25.4)." re f Q\n";
     }
+    /** 2.9.0: a JPEG image (signature, delivery photo) placed at x/y with width w; the height follows the image ratio */
+    public function jpeg(float $x, float $y, float $w, string $bytes, float $maxH = 0): float
+    {
+        $info = @getimagesizefromstring($bytes);
+        if (!is_array($info) || ($info[2] ?? 0) !== IMAGETYPE_JPEG || ($info['channels'] ?? 3) !== 3) {
+            return 0.0;
+        }
+        $h = $w * $info[1] / max(1, $info[0]);
+        if ($maxH > 0 && $h > $maxH) {
+            $w = $w * $maxH / $h;
+            $h = $maxH;
+        }
+        $name = 'Im' . (count($this->images) + 1);
+        $this->images[] = ['name' => $name, 'width' => $info[0], 'height' => $info[1], 'bytes' => $bytes];
+        $this->content .= 'q ' . $this->n($w * 72 / 25.4) . ' 0 0 ' . $this->n($h * 72 / 25.4) . ' ' . $this->n($x * 72 / 25.4) . ' ' . $this->n(($this->h - $y - $h) * 72 / 25.4) . ' cm /' . $name . " Do Q\n";
+        return $h;
+    }
     /** 2.9.0: number of finished pages plus the one being drawn */
     public function pageCount(): int
     {

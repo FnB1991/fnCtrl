@@ -26,7 +26,9 @@ const FN_LICENSE_TRIAL_USERS = 3;
 const FN_LICENSE_WARN_DAYS = 30;
 const FN_LICENSE_GRACE_DAYS = 14;
 const FN_LICENSE_PLANS = ['cmr', 'cmr_labels'];
-const FN_LICENSE_MODULES = ['dock', 'verification', 'analytics'];
+// 2.9.0: 'pod' (proof of delivery) and 'api' (integration API, webhooks, Incoming orders). A licence naming a module this
+// version does not know is refused, so a licence with pod/api must only be issued once the installation runs 2.9.0.
+const FN_LICENSE_MODULES = ['dock', 'verification', 'analytics', 'pod', 'api'];
 /** Permissions that create or change data: refused while read-only. Reprinting (shipments.print) stays allowed. */
 const FN_LICENSE_WRITE_PERMS = ['shipments.create', 'shipments.assign_responsible', 'shipments.correct', 'shipments.cancel', 'loading.confirm', 'loading.assign_responsible', 'loading.manual_entry', 'customers.edit', 'customers.review', 'customers.merge', 'carriers.edit'];
 /** Never a valid licence domain (characters a domain cannot have): returned when the request's host is not the canonical one. */
@@ -187,14 +189,14 @@ function license_verify_text(string $text, array $keys, string $installCode, ?st
  */
 function license_compute_state(?array $lic, int $trialStart, int $now, string $today): array
 {
-    $all = ['cmr' => true, 'labels' => true, 'dock' => true, 'verification' => true, 'analytics' => true];
+    $all = ['cmr' => true, 'labels' => true, 'dock' => true, 'verification' => true, 'analytics' => true, 'pod' => true, 'api' => true];
     if ($lic === null) {
         $end = $trialStart + FN_LICENSE_TRIAL_DAYS * 86400;
         $left = (int)ceil(($end - $now) / 86400);
         return ['status' => $now < $end ? 'trial' : 'readonly', 'licensed' => false, 'writable' => $now < $end, 'features' => $all,
             'max_users' => FN_LICENSE_TRIAL_USERS, 'days_left' => max(0, $left), 'until' => gmdate('Y-m-d', $end), 'data' => null];
     }
-    $features = ['cmr' => true, 'labels' => $lic['plan'] === 'cmr_labels', 'dock' => in_array('dock', to_arr($lic['modules']), true), 'verification' => in_array('verification', to_arr($lic['modules']), true), 'analytics' => in_array('analytics', to_arr($lic['modules']), true)];
+    $features = ['cmr' => true, 'labels' => $lic['plan'] === 'cmr_labels', 'dock' => in_array('dock', to_arr($lic['modules']), true), 'verification' => in_array('verification', to_arr($lic['modules']), true), 'analytics' => in_array('analytics', to_arr($lic['modules']), true), 'pod' => in_array('pod', to_arr($lic['modules']), true), 'api' => in_array('api', to_arr($lic['modules']), true)];
     $days = (int)floor((strtotime(to_str($lic['until']) . ' 00:00:00 UTC') - strtotime($today . ' 00:00:00 UTC')) / 86400);
     $status = $days > FN_LICENSE_WARN_DAYS ? 'licensed' : ($days >= 0 ? 'expiring' : ($days >= -FN_LICENSE_GRACE_DAYS ? 'grace' : 'readonly'));
     return ['status' => $status, 'licensed' => true, 'writable' => $status !== 'readonly', 'features' => $features,
@@ -252,11 +254,11 @@ function license_state(): array
         $driverCode = ($e instanceof PDOException && is_array($e->errorInfo)) ? ($e->errorInfo[1] ?? null) : null;
         $notConfiguredYet = $sqlstate === '42S02' || $driverCode === 1146;
         if ($notConfiguredYet) {
-            $state = ['status' => 'unknown', 'licensed' => false, 'writable' => true, 'features' => ['cmr' => true, 'labels' => true, 'dock' => true, 'verification' => true, 'analytics' => true],
+            $state = ['status' => 'unknown', 'licensed' => false, 'writable' => true, 'features' => ['cmr' => true, 'labels' => true, 'dock' => true, 'verification' => true, 'analytics' => true, 'pod' => true, 'api' => true],
                 'max_users' => PHP_INT_MAX, 'days_left' => 0, 'until' => '', 'data' => null, 'install_code' => '', 'error' => ''];
         } else {
             error_log('[fnControl][license] state check failed, blocking immediately: ' . get_class($e) . ': ' . $e->getMessage());
-            $state = ['status' => 'readonly', 'licensed' => false, 'writable' => false, 'features' => ['cmr' => false, 'labels' => false, 'dock' => false, 'verification' => false, 'analytics' => false],
+            $state = ['status' => 'readonly', 'licensed' => false, 'writable' => false, 'features' => ['cmr' => false, 'labels' => false, 'dock' => false, 'verification' => false, 'analytics' => false, 'pod' => false, 'api' => false],
                 'max_users' => 0, 'days_left' => 0, 'until' => '', 'data' => null, 'install_code' => '', 'error' => 'license_err_check_failed'];
         }
     }
