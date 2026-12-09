@@ -69,7 +69,8 @@ $GLOBALS['FN_CUSTOMER_HTTP_MOCK'] = function (string $url, array $headers, int $
 $calls = [];
 $r = customer_verify_online(['company' => '7Digits B.V.','street' => 'Boezemweg 21A','postcode_city' => '2641 KG - Pijnacker','country' => 'Netherlands','country_iso' => 'NL']);
 $checks['valid postcode is kept and the OSM postcode is only flagged (pl11)'] = $r['differences'] === [] && $r['suggestion']['postcode_city'] === '2641 KG - Pijnacker' && ($r['notes']['postcode_found'] ?? '') === '2642 KG';
-$checks['User-Agent is identifiable and timeout is five seconds'] = in_array('User-Agent: fnControl/1.2.6-pl4 (cmr.fnsolutions.online)', $calls[0][1], true) && $calls[0][2] === 5;
+// 2.10.1 (R13): fnCtrl/<VERSION> (<host of app.base_url>), no longer a fixed old version and the supplier's host
+$checks['User-Agent is identifiable and timeout is five seconds'] = in_array('User-Agent: ' . customer_http_user_agent(), $calls[0][1], true) && str_starts_with(customer_http_user_agent(), 'fnCtrl/' . trim((string)file_get_contents(dirname(__DIR__) . '/VERSION'))) && $calls[0][2] === 5;
 $GLOBALS['FN_CUSTOMER_HTTP_MOCK'] = function (string $url, array $headers, int $timeout) use (&$calls): array {
     $calls[] = [$url,$headers,$timeout];
     return ['ok' => false,'status' => 0,'body' => '','error' => 'timeout'];

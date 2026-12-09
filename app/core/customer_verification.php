@@ -10,12 +10,24 @@ function customer_verification_transport_available(): bool
     return function_exists('curl_init') || (function_exists('file_get_contents') && filter_var(ini_get('allow_url_fopen'), FILTER_VALIDATE_BOOLEAN));
 }
 /**
+ * 2.10.1 (R13): identifies this installation to the public address services (OpenStreetMap Nominatim asks for it):
+ * "fnCtrl/<version> (<host of app.base_url>)". It used to be a fixed old version and the supplier's own host name.
+ */
+function customer_http_user_agent(): string
+{
+    $v = @file_get_contents(dirname(__DIR__, 2) . '/VERSION');
+    $version = trim($v === false ? '' : $v);
+    $host = strtolower(to_str(parse_url(to_str(config_value('app', 'base_url') ?? ''), PHP_URL_HOST) ?? ''));
+    $host = preg_match('/^[a-z0-9.-]{1,253}$/', $host) === 1 ? $host : '';
+    return 'fnCtrl/' . ($version !== '' ? $version : 'unknown') . ($host !== '' ? ' (' . $host . ')' : '');
+}
+/**
  * @param list<string> $headers
  * @return array<mixed>
  */
 function customer_http_get(string $url, array $headers = [], int $timeout = 5): array
 {
-    $headers[] = 'User-Agent: fnControl/1.2.6-pl4 (cmr.fnsolutions.online)';
+    $headers[] = 'User-Agent: ' . customer_http_user_agent();
     if (isset($GLOBALS['FN_CUSTOMER_HTTP_MOCK']) && is_callable($GLOBALS['FN_CUSTOMER_HTTP_MOCK'])) {
         return (array)($GLOBALS['FN_CUSTOMER_HTTP_MOCK'])($url, $headers, $timeout);
     }
