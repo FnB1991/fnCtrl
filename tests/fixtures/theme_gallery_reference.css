@@ -1083,8 +1083,8 @@ a.btn,.btn,button.primary,.btn-primary,.btn-secondary,.btn-danger,.btn-danger-so
  .shipments-table td.shipment-actions-cell>*,#loading-table td>.loading-carrier-actions{grid-column:2}}
 /* users cards: label and value were glued ("Loginfelipe") and the last-login date ran off the card */
 @media(max-width:899px){.users-table tbody td::before{display:block}.users-table tbody td,.users-table tbody td *{white-space:normal}}
-/* Check customers: card layout on phones instead of a 7-column table scrolled sideways */
-@media(max-width:700px){.customer-review-table colgroup{display:none}.customer-review-table thead{display:none}
+/* Check customers: card layout on phones and tablets (below 900px, UI-21) instead of a 7-column table scrolled sideways */
+@media(max-width:899px){.customer-review-table colgroup{display:none}.customer-review-table thead{display:none}
  .customer-review-table,.customer-review-table tbody,.customer-review-table tr,.customer-review-table td{display:block;width:100%!important;min-width:0!important}
  .customer-review-table tr{border:1px solid var(--line,#D9E1E8);border-radius:12px;margin:0 0 10px;padding:8px 12px;background:var(--surface,#fff)}
  .customer-review-table td{border:0!important;padding:4px 0!important;overflow-wrap:anywhere}
@@ -1356,3 +1356,141 @@ main:has(.loading-batch-bar:not(.is-empty)) .loading-table-wrap{padding-bottom:7
 .pod-footer{margin-top:16px;font-size:11px}
 /* 2.9.1: required mark stays on the label line in dialog forms (the label was a grid, so the mark became its own row) */
 .dialog-form label:not(.dialog-check){display:flex;flex-wrap:wrap;align-items:baseline;column-gap:0;row-gap:6px}.dialog-form label:not(.dialog-check)>:is(input,select,textarea,small,div,span:not(.req-mark)){flex:1 0 100%;min-width:0}
+/* 2.11.x UI remediation (FNCTRL_UI_QUALITY_AUDIT UI-02, UI-03, UI-06, UI-17): one text policy for data tables.
+   Fixed table layout gave every column a share of the width regardless of its content, so unbreakable values
+   (logins, phone numbers, dates) painted over the next column and break-anywhere wrapping split real words
+   ("The Netherland/s", "Logistikgesellschaft"). On wide screens these tables now size their columns from their
+   content (the percentage widths stay as preferences), words wrap only at word boundaries, identifiers break at
+   their separators (h_wbr() adds <wbr>), and values that must stay whole carry .nowrap or .date-cell. */
+.nowrap{white-space:nowrap}
+@media(min-width:900px){
+ .users-table,.customers-table,.carriers-table,.history-table,#loading-table{table-layout:auto}
+ .users-table th,.users-table td,.customers-table th,.customers-table td,.carriers-table th,.carriers-table td,
+ .history-table th,.history-table td,#loading-table td,#loading-table .loading-customer{overflow-wrap:break-word;word-break:normal}
+ .users-table td.date-cell,.history-table td.date-cell,.carriers-table td:nth-child(3){white-space:nowrap}
+ .carriers-table td:nth-child(4){white-space:normal;overflow:visible;text-overflow:clip}
+ .loading-carrier-name{white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:break-word}
+ .history-table .history-event-id code{white-space:normal;overflow-wrap:break-word}
+ #loading-table .loading-carrier-actions{flex-wrap:wrap}
+ #loading-table .loading-crn{white-space:nowrap}
+ /* UI-24: Carriers columns follow their content: name and email get the room an empty Notes column used to hold */
+ .carriers-table th:nth-child(-n+5),.carriers-table td:nth-child(-n+5){width:auto}
+ .carriers-table :is(th,td):first-child{width:30%}
+ .carriers-table :is(th,td):is(:nth-child(6),:nth-child(7)){width:1%;white-space:nowrap}
+ #loading-table .loading-carrier-name{flex:1 1 12em;min-width:0}
+}
+.dashboard-ranking-table{table-layout:auto}
+.dashboard-ranking-table th:first-child,.dashboard-ranking-table td:first-child{width:auto;overflow-wrap:break-word}
+.dashboard-ranking-table th:not(:first-child),.dashboard-ranking-table td:not(:first-child){width:1%}
+@media(max-width:899px){.dashboard-ranking-table th,.dashboard-ranking-table td{padding-left:8px;padding-right:8px}}
+/* 2.11.x UI remediation (UI-05, UI-21, UI-25): secondary tables (incoming orders, templates, API tokens, update history,
+   database details, trusted computers) stack into labelled cards below 900px, like the main lists, instead of scrolling
+   sideways with their actions off-screen. Each cell carries data-label; the header row stays for screen readers. */
+@media(max-width:899px){
+ .stack-table{min-width:0!important;width:100%}
+ .stack-table thead{display:block;position:absolute;width:1px;height:1px;margin:-1px;padding:0;border:0;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap}
+ .stack-table,.stack-table tbody{display:block}
+ .stack-table tbody tr{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,130px),1fr));gap:4px 14px;margin:0 0 10px;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--surface)}
+ .stack-table tbody td{display:block;min-width:0;border:0!important;padding:4px 0!important;background:transparent!important;white-space:normal;overflow-wrap:break-word}
+ .stack-table tbody td[data-label]::before{content:attr(data-label);display:block;margin-bottom:2px;font-size:var(--fs-xs,12px);font-weight:650;color:var(--muted)}
+ .stack-table tbody td.date-cell{white-space:nowrap}
+ .stack-table tbody td:last-child:is(.incoming-actions,.template-actions),.stack-table tbody td:has(>form:only-child button){grid-column:1/-1}
+ .stack-table .incoming-actions,.stack-table .template-actions{display:flex;flex-wrap:wrap;gap:8px;white-space:normal}
+ .stack-table .incoming-actions::before,.stack-table .template-actions::before{flex:1 0 100%}
+ .stack-table .incoming-actions .btn,.stack-table .template-actions .btn,.stack-table td>form button{min-height:44px}
+ .stack-table .incoming-reject[open]{flex:1 0 100%}
+ .stack-table .incoming-reject form{display:grid;gap:8px}
+ .tablewrap:has(>.stack-table){overflow:visible}
+}
+@media(min-width:900px) and (max-width:1279px){.incoming-actions{white-space:normal}.incoming-actions>.btn{margin:0 4px 4px 0}}
+/* 2.11.x UI remediation (UI-06, UI-07, UI-19): the label preview keeps the SH number and the date whole (a split
+   shipment number reads as a different number) and wraps the consignee name only between words. The SH column keeps
+   its content width and the company block on the left gives way instead; the placeholder still wraps at its spaces. */
+.label-v2-sh{flex:0 0 auto}
+.label-v2-sh b{overflow-wrap:normal;word-break:normal}
+.label-v2-recipient>div:first-child b,.label-v2-head>div:first-child b{overflow-wrap:break-word}
+.label-v2-bottom{grid-template-columns:minmax(0,1fr) minmax(0,1.25fr) minmax(0,1fr) auto}
+.label-v2-bottom #preview-date{white-space:nowrap;overflow-wrap:normal}
+/* 2.11.x UI remediation (UI-08): the Customers Import / Export menu opened from the button's left edge, so with the
+   longer PT / NL label it ran past the right edge of a phone. app.js now opens it from the button's right edge
+   (.align-end) whenever the left-aligned menu would leave the screen; it never grows wider than the screen. */
+.import-export-dropdown{max-width:calc(100vw - 24px)}
+.import-export-dropdown.align-end{left:auto;right:0}
+/* 2.11.x UI remediation (UI-09): between 761 and 899px the light theme's top bar is white, where the white-and-mint
+   mark image (made for the navy bar) lost its "F". The top bar mark is now inline (render_mobile_brand_mark()): the
+   F follows the bar's text colour and the N switches to the approved teal where the bar is light. */
+.mobile-brand-mark{flex:0 0 auto;width:26px;height:26px}
+.mobile-brand-f{fill:currentColor}
+.mobile-brand-mint{fill:var(--brand-mint-bright)}
+.mobile-brand-n{fill:var(--mobile-brand-n,var(--brand-mint-bright))}
+@media(min-width:761px) and (max-width:899px){.mobile-brand{--mobile-brand-n:var(--accent)}}
+/* 2.11.x UI remediation (UI-10): without the camera the scan result flash is fixed to the bottom of the window; below
+   900px it now sits above the bottom navigation (same offset as the Outbound batch bar) instead of under it. */
+@media(max-width:899px){.scan-viewport:has(video[hidden]) .scan-flash{bottom:calc(76px + env(safe-area-inset-bottom))}}
+/* 2.11.x UI remediation (UI-11): New CMR validation messages as a list (each field is also marked beside it) */
+.form-error-summary p{margin:0 0 6px}.form-error-summary ul{margin:0;padding-left:20px}.form-error-summary li+li{margin-top:2px}
+/* 2.11.x UI remediation (UI-12): Roles & permissions on phones. The sticky permission column kept its 220px desktop
+   width, so only a cut-off "Adm" header was visible; on narrow screens it shrinks to the space left and wraps, and the role
+   columns are narrower, so Admin, Operator and Viewer fit beside it (the matrix still scrolls when there are more
+   roles). The greyed Admin header uses a darker text token (contrast 5.1:1 instead of 3.47:1). */
+.role-matrix thead .admin-role-col{color:#586273}
+@media(max-width:600px){
+ .role-matrix{min-width:0}
+ .role-matrix thead th:first-child,.role-matrix tbody th:first-child{min-width:9em;white-space:normal;overflow-wrap:break-word}
+ .role-matrix th,.role-matrix td{padding:8px 4px}
+ .role-matrix thead th:first-child,.role-matrix tbody th:first-child,.role-matrix .matrix-group th{padding-left:8px}
+ .role-matrix td{min-width:52px}
+ .role-matrix thead th:not(:first-child){white-space:normal;overflow-wrap:break-word;font-size:var(--fs-xs,12px)}
+}
+/* 2.11.x UI remediation (UI-14): the Analytics filters hold the longest option texts of the app ("Todas as
+   transportadoras", "Werkelijke vervoerder"); their columns now start at 220px instead of 160px, so the selected value
+   is readable in PT and NL (the row wraps to fewer columns instead). */
+#reports-filterbar{grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr))}
+/* 2.11.x UI remediation (UI-15): in the filter rows (Shipments, Analytics, History) text inputs were 44px, selects 41px
+   and date inputs 45px, so the labels did not line up. All of them now use the standard control height. */
+.searchbar input:not([type=checkbox]):not([type=radio]):not([type=hidden]),.searchbar select{height:var(--control-h,44px);min-height:var(--control-h,44px)}
+/* 2.11.x UI remediation (UI-16): where Shipments (900-1199px) and Outbound (900-1279px) show compact cards, the even-row
+   stripe was still painted per cell, leaving grey tiles with white gaps; the card keeps one uniform background, as the
+   phone cards already do below 900px. */
+@media(min-width:900px) and (max-width:1199px){.shipments-table tbody tr td{background:transparent!important}}
+@media(min-width:900px) and (max-width:1279px){#loading-table tbody tr td{background:transparent!important}}
+/* 2.11.x UI remediation (UI-17): "32 · 1,240 cartons" stays on one line instead of leaving "32 ·" alone */
+.shipment-qty-inline{flex-wrap:nowrap;white-space:nowrap}
+/* 2.11.x UI remediation (UI-18): the dashboard "View all" link keeps its words together; the heading wraps instead */
+.dashboard-section-heading a{flex:0 0 auto;white-space:nowrap}.dashboard-section-heading h2{min-width:0}
+/* 2.11.x UI remediation (UI-20): the phone "More" sheet scrolled as a whole, so language, theme, Change password and
+   Log out sat below the fold behind the bottom bar. The sheet may now use the screen height above the bottom bar, the
+   account part always stays visible at its foot, and only the page links scroll, with a shadow showing there is more. */
+@media(max-width:899px){
+ .mobile-more[open]>.mobile-more-sheet{display:flex}
+ .mobile-more-sheet{flex-direction:column;max-height:min(calc(100dvh - 100px - env(safe-area-inset-bottom)),720px);overflow:visible}
+ .mobile-more-sheet>*{flex:0 0 auto}
+ .mobile-more-sheet>.mobile-more-links{flex:1 1 auto;min-height:88px;overflow-y:auto;overscroll-behavior:contain;
+  background:linear-gradient(#fff 30%,transparent) top/100% 24px no-repeat local,linear-gradient(transparent,#fff 70%) bottom/100% 24px no-repeat local,
+  radial-gradient(farthest-side at 50% 0,#14263d33,transparent) top/100% 10px no-repeat scroll,radial-gradient(farthest-side at 50% 100%,#14263d33,transparent) bottom/100% 10px no-repeat scroll}
+}
+/* 2.11.x UI remediation (UI-22): on phones the shipment page's pallet table scrolled 5-20px sideways because its
+   headers ("Scanned at / by") could not wrap; on phones they now wrap between words. */
+@media(max-width:600px){table.grid.detail-table th{white-space:normal}}
+/* 2.11.x UI remediation (UI-23): on phones the General Settings tab strip scrolls sideways; the tabs' -1px bottom margin
+   (which lets the active underline cover the strip's border) also made it scroll 1px vertically. There the strip's line
+   is drawn as an inset shadow under the tabs instead, so the tabs need no negative margin. */
+@media(max-width:760px){.admin-fnctrl-tabs{border-bottom:0;box-shadow:inset 0 -1px 0 var(--line)}.admin-fnctrl-tabs a{margin-bottom:0}}
+/* 2.11.x UI remediation (UI-26): sign-in language switch. The "|" separator was text inside the next link (pulled back
+   with a negative margin), so it sat off-centre and took the active link's underline. It is now a 1em rule centred
+   between the links, outside their text. Footer segments ("© 2026 FNB") are kept whole with .nowrap in the markup. */
+body.login .login-langs a{position:relative}
+body.login .login-langs a+a:before{content:'';position:absolute;left:0;top:50%;height:1em;margin:0;border-left:1px solid var(--muted-strong);transform:translateY(-50%)}
+/* 2.11.x UI remediation (UI-02): phone user cards split the login mid-word ("warehouse.operator.nig/htshift");
+   logins now break at their dots (<wbr> from h_wbr()) and other values only between words. */
+@media(max-width:899px){.users-table tbody td,.login-attempts-table tbody td{overflow-wrap:break-word}}
+@media(max-width:600px){.label-v2-bottom{grid-template-columns:minmax(0,1fr) minmax(0,1.3fr)}}
+.live-label{container-type:inline-size}
+@container (max-width:340px){
+ .label-v2-head>div:first-child b{font-size:13px}
+ .label-v2-sh{min-width:0}.label-v2-sh b{font-size:15px}
+ .label-v2-recipient>div:first-child b{font-size:14px}
+ .label-v2-country{width:52px;height:44px;font-size:22px}
+ .label-v2-middle{grid-template-columns:minmax(0,1fr) 58px minmax(0,1.5fr)}.label-v2-middle>div:first-child b{font-size:17px;white-space:nowrap}
+ .label-v2-bottom{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.label-v2-bottom b,.label-v2-bottom>div:nth-child(2) b{font-size:13px}
+}

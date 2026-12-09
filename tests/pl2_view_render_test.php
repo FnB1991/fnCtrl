@@ -249,6 +249,10 @@ function h(mixed $v): string
 {
     return htmlspecialchars((string)$v, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
 }
+function h_wbr(mixed $v): string
+{
+    return (string)preg_replace('/([.@_-])(?=.)/u', '$1<wbr>', h($v));
+}
 function csp_nonce(): string
 {
     return 'pl2-render-test-nonce';
@@ -436,7 +440,10 @@ if ($view === 'dashboard') {
                 && src_has($html, 'data-cmr-bind="g_desc"')
                 && !str_contains($html, 'data-cmr-bind="g_v3"')
                 && !str_contains($html, 'data-cmr-bind="g_u3"')
-                && src_has($html, 'font-weight:700');
+                // 2.11.x UI-01: the field box (left top width height font weight) travels in data-box, applied by
+                // shipment-form.js through the CSSOM, so it also works when the view is loaded as a fragment.
+                && preg_match('/data-cmr-bind="[A-Za-z0-9_]+" data-align="[a-z]*" data-box="[0-9.]+ [0-9.]+ [0-9.]+ [0-9.]+ [0-9.]+ 700"/', $html) === 1
+                && !preg_match('/<style\b/i', $html);
         }
         if ($name === 'customers') {
             $ok = $ok && src_has($html, 'assets/customers.js?v=fixture');

@@ -323,6 +323,10 @@ function h(mixed $v): string
 {
     return htmlspecialchars((string)$v, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
 }
+function h_wbr(mixed $v): string
+{
+    return (string)preg_replace('/([.@_-])(?=.)/u', '$1<wbr>', h($v));
+}
 function csp_nonce(): string
 {
     return 'admin-test-nonce';
