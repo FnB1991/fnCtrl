@@ -39,7 +39,8 @@
 | 2.8.1 → 2.8.3 | Yes | PATCH, direct, no migration, no new permission (front controller loads `typed.php` first). Recommended path. |
 | 2.8.2 → 2.8.3 | Yes, after a manual fix | Replace `public/index.php` by hand first (System update does not open on 2.8.2), then apply the package. |
 | 2.8.3 → 2.9.0 | Yes | MINOR, direct, one additive migration (`031_print_templates_pod.sql`), two new permissions (`shipments.templates`, `shipments.pod`, granted to Operator), licence modules `pod` and `api`. New features off by default; the API now also needs the licence module `api`. |
-| 2.9.0 → 2.9.1 | Yes | PATCH, direct, no migration, no new permission (layout fixes). Current `UPGRADE.md` |
+| 2.9.0 → 2.9.1 | Yes | PATCH, direct, no migration, no new permission (layout fixes). |
+| 2.9.1 → 2.9.2 | Yes | PATCH, direct, no migration, no new permission (batch loading fix, revert loading rules, QR deprecation). Current `UPGRADE.md` |
 | 2.3.0 → 2.4.1 | Yes | One package that also carries 2.4.0, for an installation that did not apply 2.4.0; same notes as 2.4.0 |
 | Skipping two or more MINOR versions in one package | Not built or tested | The update engine's `requires` check (exact-string match, see `VERSIONING_POLICY.md` §5) refuses this by construction; always apply the latest package for each intermediate version |
 
@@ -105,6 +106,7 @@ flag (fnAdmin 1.5.4 and later); without it the Licence page shows no Updates row
 | 2.8.1 | None | No schema change, no new permission rows. Still 31 migrations |
 | 2.8.2 | None | No schema change, no new permission rows. Still 31 migrations |
 | 2.8.3 | None | No schema change, no new permission rows. Still 31 migrations |
+| 2.9.2 | None | No schema change, no new permission rows. Still 32 migrations |
 | 2.9.1 | None | No schema change, no new permission rows. Still 32 migrations |
 | 2.9.0 | `031_print_templates_pod.sql` | Additive: tables `shipment_templates`, `shipment_files`, `shipment_pod`; columns `shipments.seal_number`, `delivery_status`, `delivered_at` (new permissions `shipments.templates`, `shipments.pod` take their defaults from the catalogue; no rows). 32 migrations |
 

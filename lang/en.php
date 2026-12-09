@@ -698,6 +698,7 @@ return [
     'err_actual_carrier' => 'Actual carrier is required.',
     'err_unavailable_loading' => 'Shipment is not available for loading.',
     'err_reason_required' => 'Reason is required.',
+    'err_revert_delivered' => 'A delivery is already recorded for this shipment, so its loading cannot be undone.',
     'err_not_loaded' => 'Shipment is not Loaded.',
     'err_cancelled_pending' => 'A cancelled shipment cannot be returned to Pending.',
     'err_cancel_reason' => 'Cancellation reason is required.',

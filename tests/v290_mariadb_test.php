@@ -177,6 +177,20 @@ try {
 check('POD: the receiver can answer only once', $again);
 pod_record($sh, ['outcome' => 'delivered', 'receiver_name' => 'Hans Muller', 'remarks' => 'Damage settled'], 'office', 'owner');
 check('POD: the office can still record; the latest decides', (array)get_shipment($sh) !== [] && ((array)get_shipment($sh))['delivery_status'] === 'delivered' && count(pod_records($sh)) === 2);
+// 2.9.2: a recorded delivery blocks undoing the loading
+$revertBlocked = false;
+try {
+    revert_loaded($sh, 'Test revert after delivery');
+} catch (RuntimeException $e) {
+    $revertBlocked = $e->getMessage() === t('err_revert_delivered');
+}
+check('2.9.2: loading cannot be reverted once a delivery is recorded', $revertBlocked && ((array)get_shipment($sh))['loading_status'] === 'Loaded');
+// 2.9.2: reverting a loading also clears the seal number
+$sh2 = save_shipment(['company' => 'Acme GmbH', 'street' => 'Hauptstrasse 1', 'postcode_city' => '10115 Berlin', 'country' => 'DE', 'pallets' => 1, 'ctn' => 2, 'gross_kg' => 20, 'goods' => 'Parts', 'instructions' => '', 'planned_carrier' => 'DSV', 'crn' => [1 => 'SEAL-2'], 'po' => [], 'sh_mode' => 'auto'], null, bin2hex(random_bytes(16)));
+mark_loaded($sh2, ['loaded_carrier' => 'DSV', 'truck_plate' => '', 'seal_number' => 'SL 9', 'load_notes' => '', 'loaded_at_local' => (new DateTimeImmutable('now', app_timezone()))->format('Y-m-d\TH:i'), 'confirm_incomplete' => '1']);
+revert_loaded($sh2, 'Wrong truck');
+$s2 = (array)get_shipment($sh2);
+check('2.9.2: reverting the loading clears the seal number', $s2['loading_status'] === 'Pending' && ($s2['seal_number'] ?? '') === '');
 $podPdf = pod_pdf((array)get_shipment($sh))->bytes();
 check('POD PDF: produced with outcomes and the signature image', str_starts_with($podPdf, '%PDF-') && str_contains($podPdf, 'Delivered with reservations') && str_contains($podPdf, '/Subtype /Image'));
 $pdo->exec('UPDATE shipment_pod SET created_at=UTC_TIMESTAMP()-INTERVAL 800 DAY');

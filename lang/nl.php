@@ -698,6 +698,7 @@ return [
     'err_actual_carrier' => 'De daadwerkelijke vervoerder is verplicht.',
     'err_unavailable_loading' => 'Zending is niet beschikbaar om te laden.',
     'err_reason_required' => 'Reden is verplicht.',
+    'err_revert_delivered' => 'Voor deze zending is al een levering vastgelegd; het laden kan niet ongedaan worden gemaakt.',
     'err_not_loaded' => 'Zending is niet geladen.',
     'err_cancelled_pending' => 'Een geannuleerde zending kan niet terug naar Pending.',
     'err_cancel_reason' => 'Reden voor annulering is verplicht.',

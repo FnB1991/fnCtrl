@@ -1,4 +1,11 @@
-# fnCtrl — upgrade an existing installation to 2.9.1
+# fnCtrl — upgrade an existing installation to 2.9.2
+
+**2.9.2** is a PATCH release on top of 2.9.1: batch loading of two or more shipments no longer fails, Revert loading is
+refused once a delivery is recorded and clears the seal number, QR code deprecation notice removed, login pattern in
+the user dialog fixed. **No migration, no new permission.** Package `fnctrl-update-2.9.1-to-2.9.2`; it requires
+exactly **2.9.1**. Maintenance mode as for every release.
+
+## 2.9.1
 
 **2.9.1** is a PATCH release on top of 2.9.0: layout fixes (General Settings switches, required mark in dialogs).
 CSS and one view only. **No migration, no new permission.** Package `fnctrl-update-2.9.0-to-2.9.1`; it requires

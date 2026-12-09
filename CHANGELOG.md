@@ -1,5 +1,21 @@
 # Changelog
 
+## 2.9.2
+
+PATCH release. Package: `2.9.1 → 2.9.2`. **No migration, no new permission.** Fixes found in a full check of the
+application before raising PHPStan to level 10.
+
+Fixed
+- Outbound loading: confirming two or more shipments in one batch failed with a database error (duplicate history
+  event id) after the first shipment had already been marked loaded. Every shipment in a batch now gets its own
+  history event; the batch keeps one shared loading id.
+- Revert loading is no longer offered, and is refused by the server, once a delivery is recorded for the shipment.
+- Revert loading now also clears the seal number.
+- QR codes (CMR, proof of delivery) no longer raise a PHP deprecation notice ("implicit conversion from float to int")
+  in the bundled PHP QR Code library.
+- User dialog: the login field pattern was rejected by current browsers (console error) and therefore not checked
+  in the browser; it is valid again.
+
 ## 2.9.1
 
 PATCH release. Package: `2.9.0 → 2.9.1`. **No migration, no new
