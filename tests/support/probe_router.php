@@ -190,7 +190,21 @@ function customer_bulk_verify_batch(int $limit, int $after, bool $cli): array
     probe_call('customer_bulk_verify_batch', [$limit, $after]);
     return probe_return('customer_bulk_verify_batch', ['processed' => 0, 'done' => true]);
 }
-function cmr_pdf(string $sh): never
+// 2.9.0: loading photos are off in these scenarios
+const LOADING_PHOTOS_MAX = 5;
+function loading_photos_enabled(): bool
+{
+    return false;
+}
+function shipment_file_uploads(array $files, string $field, string $kind, int $max): array
+{
+    return [];
+}
+function shipment_file_store(string $sh, string $kind, array $uploads, string $login): array
+{
+    return [];
+}
+function cmr_pdf(string $sh, int $onlyCopy = 0): never
 {
     probe_call('cmr_pdf', [$sh]);
     echo 'pdf';

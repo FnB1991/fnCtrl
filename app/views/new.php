@@ -12,6 +12,7 @@ require_once dirname(__DIR__) . '/pages/new.php';
  * @var array<mixed> $u
  * @var array<mixed> $values
  * @var int $inboundId
+ * @var string $prefillNotice
  */
 $values['goods'] = trim(to_str($values['goods'] ?? '')) !== '' ? to_str($values['goods']) : shipment_default_goods();
 $selectedResponsible = to_str($_POST['responsible'] ?? $u['login']);
@@ -29,6 +30,18 @@ if (!$partial) {
     page_header($edit !== '' ? t('correct_shipment_title', ['sh' => $edit]) : t('new_cmr'));
     if ($inboundId > 0) {
         echo '<div class="alert" role="status">'.h(t('inbound_open_notice', ['id' => (string)$inboundId])).'</div>';
+    }
+    if ($prefillNotice !== '') {
+        echo '<div class="alert" role="status">'.h($prefillNotice).'</div>';
+    }
+    // 2.9.0: start from a saved shipment template
+    $templateChoices = ($edit === '' && $inboundId === 0) ? shipment_template_list() : [];
+    if ($templateChoices !== []) {
+        echo '<form method="get" action="index.php" class="template-picker"><input type="hidden" name="p" value="new"><label>'.h(t('template_start_from')).'<select name="template">';
+        foreach ($templateChoices as $tc) {
+            echo '<option value="'.$tc['id'].'">'.h($tc['name'].($tc['company'] !== '' ? ' · '.$tc['company'] : '')).'</option>';
+        }
+        echo '</select></label><button class="btn-secondary">'.h(t('template_use')).'</button>'.(can('shipments.templates') ? ' <a href="'.h(app_url('shipment-templates')).'">'.h(t('shipment_templates')).'</a>' : '').'</form>';
     }
 }
 /* no built-in sender any more (sale version ships without company data): warn while the sender is empty */

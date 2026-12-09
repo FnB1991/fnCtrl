@@ -373,7 +373,9 @@ function initLoadingBatchDialog() {
         title.textContent = (
           document.body.dataset.loadingBatchDialogTitle || window.fnI18n('js_confirm_loading_n')
         ).replace('{n}', String(checked.length));
-      form.querySelectorAll('input[name="truck_plate"],textarea[name="load_notes"]').forEach((el) => (el.value = ''));
+      form
+        .querySelectorAll('input[name="truck_plate"],input[name="seal_number"],textarea[name="load_notes"]')
+        .forEach((el) => (el.value = ''));
       /* v2.2.0: pre-fill the truck plate when every selected shipment has the same planned truck plate */ const trucks =
         [...new Set(checked.map((c) => c.dataset.batchTruck || ''))];
       if (trucks.length === 1 && trucks[0] !== '' && form.elements.truck_plate)
@@ -1415,3 +1417,15 @@ document.addEventListener('change', async (event) => {
     }
   } catch (_error) {}
 });
+// 2.9.0: install as a phone app (PWA) when an administrator switched it on; switching it off removes the service worker.
+(() => {
+  if (!('serviceWorker' in navigator)) return;
+  if (document.body && document.body.dataset.pwa === '1') {
+    navigator.serviceWorker.register('sw.js').catch(() => {});
+  } else if (document.body && document.body.dataset.pwa === '0') {
+    navigator.serviceWorker
+      .getRegistrations()
+      .then((regs) => regs.forEach((r) => r.unregister()))
+      .catch(() => {});
+  }
+})();

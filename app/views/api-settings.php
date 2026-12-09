@@ -18,6 +18,10 @@ if ($ready) {
 }
 $base = rtrim(to_str(config_value('app', 'base_url') ?? ''), '/');
 page_header(t('settings_tab_api'));
+// 2.9.0: the API is a licensed module; without it the switch below has no effect
+if (!license_feature('api')) {
+    echo '<div class="alert error" role="status">'.h(t('license_module_missing', ['module' => t('license_module_api')])).'</div>';
+}
 admin_fnctrl_tabs('api-settings');
 ?>
 <?php if (!$ready): ?><div class="alert error"><?= h(t('api_err_not_installed')) ?></div><?php else: ?>

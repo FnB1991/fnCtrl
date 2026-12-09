@@ -47,7 +47,7 @@ $withPost = array_values(array_filter($views, static fn (string $f): bool => str
 check('no view handles POST any more (no REQUEST_METHOD check in app/views)', $withPost === [], implode(', ', array_map('basename', $withPost)));
 
 $actions = glob($root . '/app/actions/*.php') ?: [];
-check('19 page actions exist', count($actions) === 19, (string)count($actions));
+check('20 page actions exist (2.9.0: shipment-templates)', count($actions) === 20, (string)count($actions));
 foreach ($actions as $a) {
     $route = basename($a, '.php');
     check("action $route has a view", is_file("$root/app/views/$route.php"));

@@ -2,6 +2,14 @@
 
 Rollback is never automatic against production data. Every step below is run by a person, after reading it.
 
+## 2.9.0 → 2.8.3
+
+Files: "rollback latest files" on the System update page. Migration 031 is additive and stays: 2.8.3 ignores the new
+tables and columns, so no database restore is needed. Before rolling back, switch off proof of delivery and loading
+photos (General Settings) so no new records are made; they are kept and reappear after a new 2.9.0 update. If the
+licence already names the module `pod` or `api`, 2.8.3 refuses it: issue a licence without those modules first.
+Uploaded files stay in `storage/shipment-files/`.
+
 ## 2.8.3 → 2.8.1 / 2.8.2
 
 Files only: 2.8.3 has no migration. Use "rollback latest files" on the System update page. Do not roll back to 2.8.2

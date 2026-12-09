@@ -204,6 +204,7 @@ require $argv[1] . '/tests/_fn_shipment_sqlite_shim.php';
 function db(): PDO { return $GLOBALS['pdo']; }
 $T = require $argv[1] . '/lang/en.php';
 require $argv[1] . '/app/core/helpers.php';
+$GLOBALS['_settings_cache'] = []; // 2.9.0: the export reads the CSV separator setting
 require $argv[1] . '/app/core/reports.php';
 $pdo = new FnShipmentSqlitePdo('sqlite::memory:', null, null, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC]);
 $GLOBALS['pdo'] = $pdo;

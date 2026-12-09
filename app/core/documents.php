@@ -5,7 +5,25 @@ require_once __DIR__ . '/typed.php';
 require_once __DIR__ . '/authz.php';
 require_once __DIR__ . '/settings_values.php';
 
-function cmr_pdf(string $sh): never
+/** 2.9.0: the copies of a plain-paper CMR: number => [mark, colour]. Colours follow the usual CMR copy colours. */
+const CMR_COPY_MARKS = [
+    1 => ['1  Copy for sender', [0.80, 0.10, 0.10]],
+    2 => ['2  Copy for consignee', [0.10, 0.30, 0.80]],
+    3 => ['3  Copy for carrier', [0.10, 0.55, 0.20]],
+    4 => ['4  File copy', [0.0, 0.0, 0.0]],
+];
+/** 2.9.0: the most CMRs in one combined PDF */
+const CMR_MULTI_MAX = 50;
+/**
+ * 2.9.0: how the CMR is printed. 'preprinted' = text only, on pre-printed CMR forms (with printer calibration);
+ * 'plain' = the whole form on plain A4 paper, one colour-marked page per copy. Existing installations keep
+ * 'preprinted' (the default); new installations start with 'plain' (app/core/install.php).
+ */
+function cmr_print_mode(): string
+{
+    return setting('cmr_print_mode', 'preprinted') === 'plain' ? 'plain' : 'preprinted';
+}
+function cmr_pdf(string $sh, int $onlyCopy = 0): never
 {
     $s = get_shipment($sh);
     if (!$s) {
@@ -15,7 +33,59 @@ function cmr_pdf(string $sh): never
     }if (strtotime(to_str($s['printed_at']).' UTC') < time() - (int)setting('reprint_search_days', '90') * 86400) {
         throw new RuntimeException(t('err_reprint_window'));
     }
-    cmr_pdf_document($s, false)->output('CMR-'.$sh.'.pdf');
+    cmr_pdf_print($s, null, $onlyCopy)->output('CMR-'.$sh.($onlyCopy > 0 ? '-copy'.$onlyCopy : '').'.pdf');
+}
+/**
+ * 2.9.0: one PDF with the CMRs of several shipments (at most CMR_MULTI_MAX), in the given order, each with all its
+ * copies. Unknown, cancelled or out-of-window shipments are skipped. Null when none is left.
+ * @param list<string> $shs
+ * @return array{pdf:MiniPDF,printed:list<string>}|null
+ */
+function cmr_pdf_multi(array $shs): ?array
+{
+    $pdf = null;
+    $printed = [];
+    $window = time() - (int)setting('reprint_search_days', '90') * 86400;
+    foreach (array_slice(array_values(array_unique($shs)), 0, CMR_MULTI_MAX) as $sh) {
+        $s = get_shipment($sh);
+        if (!$s || to_str($s['cmr_status']) !== 'Printed' || strtotime(to_str($s['printed_at']).' UTC') < $window) {
+            continue;
+        }
+        $pdf = cmr_pdf_print($s, $pdf);
+        $printed[] = to_str($s['sh']);
+    }
+    return $pdf ? ['pdf' => $pdf,'printed' => $printed] : null;
+}
+/**
+ * 2.9.0: the printable CMR of a shipment in the configured print mode, added to $pdf (or a new document). With
+ * $onlyCopy (1-4) only that copy is printed, for a reprint of one lost copy.
+ * @param array<mixed> $s get_shipment() row with refs
+ */
+function cmr_pdf_print(array $s, ?MiniPDF $pdf = null, int $onlyCopy = 0): MiniPDF
+{
+    $pdf ??= new MiniPDF(210, 297);
+    $copies = max(1, min(4, (int)setting('cmr_copies', '1')));
+    $list = ($onlyCopy >= 1 && $onlyCopy <= 4) ? [$onlyCopy] : range(1, $copies);
+    if (cmr_print_mode() === 'preprinted') {
+        $pdf->addPage();
+        cmr_pdf_layer($pdf, $s, false);
+        $pdf->repeatCurrentPage(count($list));
+        return $pdf;
+    }
+    foreach ($list as $copy) {
+        $pdf->addPage();
+        cmr_draw_form($pdf);
+        cmr_pdf_layer($pdf, $s, true);
+        cmr_draw_copy_mark($pdf, $copy);
+    }
+    return $pdf;
+}
+/** 2.9.0: the colour mark of a plain-paper CMR copy: a coloured bar on the left edge and the copy title on top */
+function cmr_draw_copy_mark(MiniPDF $pdf, int $copy): void
+{
+    [$label, $rgb] = CMR_COPY_MARKS[$copy] ?? CMR_COPY_MARKS[4];
+    $pdf->fillRect(12, 10, 3, 275, $rgb);
+    $pdf->colorText(200, 7, $label, $rgb, 9, true, 'right');
 }
 /**
  * 2.8.0: the CMR of a shipment as PDF bytes. With $withForm the consignment-note form itself (frame, box numbers and
@@ -36,16 +106,30 @@ function cmr_pdf_bytes(string $sh, bool $withForm = true): ?string
  */
 function cmr_pdf_document(array $s, bool $withForm): MiniPDF
 {
+    $pdf = new MiniPDF(210, 297);
+    if ($withForm) {
+        cmr_draw_form($pdf);
+    }
+    cmr_pdf_layer($pdf, $s, $withForm);
+    $copies = $withForm ? 1 : max(1, min(4, (int)setting('cmr_copies', '1')));
+    if ($copies > 1) {
+        $pdf->repeatCurrentPage($copies);
+    }
+    return $pdf;
+}
+/**
+ * the CMR text of a shipment on the current page. $withForm: the form is drawn (plain paper), so the SH is printed
+ * in full and no printer calibration applies.
+ * @param array<mixed> $s get_shipment() row with refs
+ */
+function cmr_pdf_layer(MiniPDF $pdf, array $s, bool $withForm): void
+{
     $cfg = setting('cmr_position_file', 'app/data/cmr_field_positions_mm.csv');
     $path = dirname(__DIR__, 2).'/'.$cfg;
     $rows = parse_csv_rows($path);
     $pos = [];
     foreach ($rows as $r) {
         $pos[to_str(to_arr($r)['field'])] = $r;
-    }
-    $pdf = new MiniPDF(210, 297);
-    if ($withForm) {
-        cmr_draw_form($pdf);
     }
     // 2.7.2: every country on the CMR is the full English name ("NL" -> "The Netherlands"); box 4 is the sender's country
     $senderCountry = country_print_name(setting('sender_country', ''));
@@ -102,11 +186,16 @@ function cmr_pdf_document(array $s, bool $withForm): MiniPDF
         $align = str_contains(strtolower($font), 'right aligned') ? 'right' : (str_contains(strtolower($font), 'centred') ? 'center' : 'left');
         $pdf->text($x, $y + $height * 0.73, to_str($data[$key]), $size, $bold, $align, $width);
     }
-    $copies = $withForm ? 1 : max(1, min(4, (int)setting('cmr_copies', '1')));
-    if ($copies > 1) {
-        $pdf->repeatCurrentPage($copies);
+    // 2.9.0: the seal number in box 18 (carrier's reservations and observations), when switched on in Page setup
+    $seal = trim(to_str($s['seal_number'] ?? ''));
+    if ($seal !== '' && setting('cmr_print_seal', '0') === '1') {
+        [$sx, $sy] = cmr_apply_transform($cal, 112.0, 95.0);
+        $pdf->text($sx, $sy, 'Seal no.: '.$seal, 9, true, 'left', 86);
     }
-    return $pdf;
+    // 2.9.0: the QR code of the proof-of-delivery page in box 19, when proof of delivery is switched on
+    if (function_exists('pod_active') && pod_active() && to_str($s['cmr_status'] ?? 'Printed') !== 'Cancelled') {
+        pod_draw_qr($pdf, pod_link(to_str($s['sh'])), $cal);
+    }
 }
 /**
  * 2.8.0: the frame of an international consignment note (CMR) with its box numbers and English titles, for a CMR sent
@@ -402,6 +491,18 @@ function page_setup_cmr_values(array $post): array
         throw new RuntimeException(t('err_page_setup_invalid'));
     }
     $out['cmr_copies'] = (string)(int)$copies;
+    // 2.9.0: print the seal number (entered at loading) in box 18 of a CMR printed after loading
+    if (array_key_exists('cmr_print_seal', $post)) {
+        $out['cmr_print_seal'] = to_str($post['cmr_print_seal']) === '1' ? '1' : '0';
+    }
+    // 2.9.0: pre-printed forms (text only) or the whole form on plain A4 paper
+    if (array_key_exists('cmr_print_mode', $post)) {
+        $mode = to_str($post['cmr_print_mode']);
+        if (!in_array($mode, ['preprinted', 'plain'], true)) {
+            throw new RuntimeException(t('err_page_setup_invalid'));
+        }
+        $out['cmr_print_mode'] = $mode;
+    }
     foreach (['cmr_offset_x_mm' => [-50.0,50.0],'cmr_offset_y_mm' => [-50.0,50.0],'cmr_scale_x' => [0.5,2.0],'cmr_scale_y' => [0.5,2.0]] as $k => [$min,$max]) {
         $v = str_replace(',', '.', trim(to_str($post[$k] ?? '')));
         if ($v === '' || !is_numeric($v) || (float)$v < $min || (float)$v > $max) {

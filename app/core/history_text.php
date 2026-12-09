@@ -59,6 +59,9 @@ function history_event_registry(): array
         'Cancelled' => 'event_cancelled','Cancelled After Loading' => 'event_cancelled_after_loading','Reprint requested' => 'event_reprint_requested',
         'CMR PDF prepared' => 'event_cmr_pdf_prepared','Labels generated' => 'event_labels_generated','Loaded' => 'event_loaded',
         'Loaded with unscanned pallets' => 'event_loaded_unscanned','Loading reverted' => 'event_loading_reverted','Loading scan cancelled' => 'event_loading_scan_cancelled',
+        // 2.9.0
+        'Shipment template saved' => 'event_template_saved','Shipment template deleted' => 'event_template_deleted','Loading photos added' => 'event_loading_photos_added',
+        'Delivery photos added' => 'event_delivery_photos_added','Proof of delivery uploaded' => 'event_pod_uploaded','Delivery confirmed' => 'event_delivery_confirmed','Delivery refused' => 'event_delivery_refused',
         'Customer created' => 'event_customer_created','Customer updated' => 'event_customer_updated','Customer active changed' => 'event_customer_active_changed',
         'Customer reused' => 'event_customer_reused','Customer address normalized' => 'event_customer_address_normalized',
         'Customer verified' => 'event_customer_verified','Customer verification failed' => 'event_customer_verification_failed',

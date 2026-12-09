@@ -905,7 +905,7 @@ function get_shipment(string $sh): ?array
  */
 function loading_input_length_guard(array $d): void
 {
-    foreach (['load_notes' => [500,'load_notes'],'truck_plate' => [40,'truck_plate'],'loaded_carrier' => [150,'loading_carrier']] as $key => [$max,$label]) {
+    foreach (['load_notes' => [500,'load_notes'],'truck_plate' => [40,'truck_plate'],'seal_number' => [40,'seal_number'],'loaded_carrier' => [150,'loading_carrier']] as $key => [$max,$label]) {
         if (mb_strlen(trim(to_str($d[$key] ?? '')), 'UTF-8') > $max) {
             throw new RuntimeException(t('err_field_too_long', ['field' => t($label),'max' => (string)$max]));
         }
@@ -975,12 +975,18 @@ function mark_loaded(string $sh, array $d, ?string $eventId = null): void
             $set .= ',loaded_recorded_by=?';
             $params[] = $recordedBy;
         }
+        // 2.9.0: seal number of the truck or trailer (optional; same normalisation as a plate)
+        $sealNumber = shipment_plate_normalize(to_str($d['seal_number'] ?? ''));
+        if (db_column_exists('shipments', 'seal_number')) {
+            $set .= ',seal_number=?';
+            $params[] = $sealNumber;
+        }
         $params[] = $sh;
         $pdo->prepare('UPDATE shipments SET '.$set.' WHERE sh=?')->execute($params);
         $recordedQ = $pdo->prepare('SELECT loaded_recorded_at FROM shipments WHERE sh=?');
         $recordedQ->execute([$sh]);
         $recordedAt = (string)$recordedQ->fetchColumn();
-        $historyAfter = ['loaded_at' => $loadedSql,'loaded_recorded_at' => $recordedAt,'loaded_at_local' => $local->format('Y-m-d H:i'),'loaded_carrier' => trim(to_str($d['loaded_carrier'])),'truck_plate' => $truckPlate,'load_notes' => trim(to_str($d['load_notes'] ?? '')),'loaded_by' => $responsible];
+        $historyAfter = ['loaded_at' => $loadedSql,'loaded_recorded_at' => $recordedAt,'loaded_at_local' => $local->format('Y-m-d H:i'),'loaded_carrier' => trim(to_str($d['loaded_carrier'])),'truck_plate' => $truckPlate,'load_notes' => trim(to_str($d['load_notes'] ?? '')),'loaded_by' => $responsible] + ($sealNumber !== '' ? ['seal_number' => $sealNumber] : []);
         $historyDetails = 'Loading registered; actual time and recorded time stored'.($responsible !== $recordedBy ? '; '.'[responsibility:'.$responsible.'|recorded:'.$recordedBy.']' : '');
         add_history($sh, 'Loaded', ['planned_carrier' => to_str($s['planned_carrier'] ?? '')], $historyAfter, to_int($s['rev']), $historyDetails, 'web', $id);
         if ($scanTotal > 0 && $scanDone < $scanTotal) {

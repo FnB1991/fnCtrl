@@ -113,11 +113,12 @@ if ($exporting) {
     header('Content-Type:text/csv; charset=utf-8');
     header('Content-Disposition:attachment; filename="shipments-export.csv"');
     $out = output_stream();
-    fputcsv($out, ['SH',t('th_customer'),'CRN',t('th_cmr'),t('th_loading'),t('th_pallets'),t('qty'),t('loading_carrier'),t('th_date'),t('loaded_at')]);
+    csv_export_begin($out);
+    csv_export_row($out, ['SH',t('th_customer'),'CRN',t('th_cmr'),t('th_loading'),t('th_pallets'),t('qty'),t('loading_carrier'),t('th_date'),t('loaded_at')]);
     foreach ($st as $r) {
         $carrier = to_arr($r)['loading_status'] === 'Loaded' && trim(to_str(to_arr($r)['loaded_carrier'] ?? '')) !== '' ? to_arr($r)['loaded_carrier'] : (to_arr($r)['planned_carrier'] ?: t('to_define'));
         $values = [to_arr($r)['sh'],to_arr($r)['company'],to_arr($r)['crns'],t('status_'.strtolower(to_str(to_arr($r)['cmr_status']))),t('status_'.strtolower(to_str(to_arr($r)['loading_status']))),to_str(to_arr($r)['pallets']),qty_label(to_int(to_arr($r)['ctn'])),$carrier,to_str(to_arr($r)['cmr_date']),fmt_local(to_str_or_null(to_arr($r)['loaded_at'] ?? null))];
-        fputcsv($out, array_map('csv_safe_cell', $values));
+        csv_export_row($out, $values);
     }
     exit;
 }
@@ -133,7 +134,8 @@ page_header(t('shipments'));
 </form>
 <?php if ($activeFilterLabel !== ''):?><p class="active-shipment-filter"><strong><?=h($activeFilterLabel)?></strong> · <a href="<?=h(app_url('shipments'))?>"><?=h(t('clear_filters'))?></a></p><?php endif;?>
 <?php if ($usingDefaultWindow):?><p class="muted shipments-default-window-notice"><?=h(t('shipments_default_window_notice', ['days' => (string)$reprintSearchDays]))?></p><?php endif;?>
-<?php if (can('shipments.export')):?><p><a class="btn btn-secondary" href="<?=h(app_url('shipments', ['q' => $q,'status' => $status,'date_field' => $dateField,'from' => $dateFrom,'to' => $dateTo,'period' => $period,'export' => 1]))?>"><?=h(t('export_csv'))?></a></p><?php endif;?>
+<?php /* 2.9.0: the CMRs of the printed shipments on this page in one PDF */ $multiCmr = array_slice(array_values(array_map(static fn ($r): string => to_str(to_arr($r)['sh']), array_filter($rows, static fn ($r): bool => to_arr($r)['cmr_status'] === 'Printed'))), 0, CMR_MULTI_MAX); ?>
+<?php if (can('shipments.export') || ($multiCmr && can('shipments.print')) || (can('shipments.templates') && shipment_templates_ready())):?><p class="shipments-list-actions"><?php if (can('shipments.templates') && shipment_templates_ready()):?><a class="btn btn-secondary" href="<?=h(app_url('shipment-templates'))?>"><?=h(t('shipment_templates'))?></a> <?php endif;?><?php if (can('shipments.export')):?><a class="btn btn-secondary" href="<?=h(app_url('shipments', ['q' => $q,'status' => $status,'date_field' => $dateField,'from' => $dateFrom,'to' => $dateTo,'period' => $period,'export' => 1]))?>"><?=h(t('export_csv'))?></a><?php endif;?><?php if ($multiCmr && can('shipments.print')):?> <a class="btn btn-secondary" href="<?=h(app_url('pdf-cmr-multi', ['sh' => implode(',', $multiCmr)]))?>" target="_blank" rel="noopener"><?=h(t('cmr_multi_print', ['n' => (string)count($multiCmr)]))?></a><?php endif;?></p><?php endif;?>
 <div id="shipments-page" data-loading="<?=h(t('loading'))?>" data-request-failed="<?=h(t('request_failed'))?>" data-correct="<?=h(t('correct'))?>" data-history="<?=h(t('history_link'))?>" data-summary-reprint="<?=h(t('confirm_reprint_details', ['sh' => '{sh}','customer' => '{customer}','pallets' => '{pallets}']))?>" data-summary-cancel="<?=h(t('confirm_cancel_details', ['sh' => '{sh}','customer' => '{customer}','pallets' => '{pallets}']))?>">
 <div class="tablewrap shipments-table-wrap"><table class="grid shipments-table"><caption class="sr-only"><?=h(t('shipments'))?></caption><thead><tr>
 <th><?=h(t('th_sh_rev'))?></th><th><?=h(t('th_customer'))?></th><th><?=h(t('th_reference'))?></th><th><?=h(t('status'))?></th><th title="<?=h(t('th_pallets').' · '.t('th_qty'))?>"><?=h(t('pallets_qty_short'))?></th><th><?=h(t('th_date'))?></th><th class="col-actions"><?=h(t('actions'))?></th>
@@ -142,7 +144,7 @@ page_header(t('shipments'));
 <td data-label="SH"><span class="sh-cell"><a class="sh-link" href="<?=h(app_url('detail', ['sh' => $r['sh']]))?>"><b><?=h($r['sh'])?></b></a> <span class="muted shipment-revision">Rev <?=$r['rev']?></span></span></td>
 <td class="shipment-customer" data-label="<?=h(t('th_customer'))?>"><span class="shipment-customer-name"><?=h($r['company'])?></span><small class="muted"><?=h($r['country_iso'])?></small></td>
 <td data-label="<?=h(t('th_reference'))?>" class="small shipment-reference"><div class="shipment-ref-list"><?php foreach ($referenceItems as $reference):?><span><?=h($reference)?></span><?php endforeach;?></div></td>
-<td data-label="<?=h(t('status'))?>"><div class="shipment-status-stack"><?php if ($r['cmr_status'] === 'Cancelled'):?><span class="pill cancelled"><?=h(t('status_cancelled'))?></span><?php else:?><span class="pill <?=strtolower($r['cmr_status'])?>"><?=h(t('status_'.strtolower($r['cmr_status'])))?></span><span class="pill <?=strtolower($r['loading_status'])?>"><?=h(t('status_'.strtolower($r['loading_status'])))?></span><?php endif;?></div></td>
+<td data-label="<?=h(t('status'))?>"><div class="shipment-status-stack"><?php if ($r['cmr_status'] === 'Cancelled'):?><span class="pill cancelled"><?=h(t('status_cancelled'))?></span><?php else:?><span class="pill <?=strtolower($r['cmr_status'])?>"><?=h(t('status_'.strtolower($r['cmr_status'])))?></span><span class="pill <?=strtolower($r['loading_status'])?>"><?=h(t('status_'.strtolower($r['loading_status'])))?></span><?php if (to_str($r['delivery_status'] ?? 'not_delivered') !== 'not_delivered'):?><span class="pill delivery-<?=h(to_str($r['delivery_status']))?>"><?=h(t('delivery_status_'.to_str($r['delivery_status'])))?></span><?php endif;?><?php endif;?></div></td>
 <td data-label="<?=h(t('th_pallets'))?> · <?=h(t('th_qty'))?>" class="shipment-quantity"><div class="shipment-qty-inline"><strong><?=h((string)$r['pallets'])?></strong><span>·</span><span><?=h(qty_label((int)$r['ctn']))?></span></div></td>
 <td data-label="<?=h(t('th_date'))?>" class="shipment-date"><div class="shipment-date-stack"><span><?=h($r['cmr_date'] ? date('d-m-Y', strtotime($r['cmr_date'])) : '—')?></span><small class="muted date-cell"><?=h(fmt_local($r['printed_at']))?></small><?php if (!empty($r['loaded_at'])):?><small class="muted date-cell loaded-cell"><span><?=h(t('loaded_at'))?>:</span> <span class="nowrap-date"><?=h(fmt_local($r['loaded_at']))?></span></small><?php endif;?></div></td>
 <td data-label="<?=h(t('actions'))?>" class="shipment-actions-cell"><div class="shipment-actionbar">

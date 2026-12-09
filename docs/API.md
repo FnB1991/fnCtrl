@@ -14,10 +14,12 @@ WMS ──POST /v1/shipments──▶ Incoming orders ──operator prints─�
 ## Switching it on
 
 1. Run database update 030 (General Settings › Database).
-2. General Settings › API: tick **Switch the API on**.
-3. Create a token. It is shown **once**; fnCtrl keeps only its SHA-256 fingerprint. Give it to the calling system and
+2. From fnCtrl 2.9.0 the licence must include the module **API & Webhooks** (`api`); without it the API answers as
+   switched off and General Settings › API says so.
+3. General Settings › API: tick **Switch the API on**.
+4. Create a token. It is shown **once**; fnCtrl keeps only its SHA-256 fingerprint. Give it to the calling system and
    store it as a secret. Revoke it in the same screen; a revoked token is refused at once.
-4. Optional: set a webhook address (https) and choose the events.
+5. Optional: set a webhook address (https) and choose the events.
 
 ## Basics
 
@@ -93,7 +95,8 @@ One order, by the `id` returned on creation or by its SH number once printed.
 
 Statuses: `awaiting_print`, `rejected` (by an operator, `status_reason` says why), `cancelled`, `printed`, `loading`,
 `loaded`. After printing the answer also has `sh`, `cmr_date`, `revision`, `printed_at`, `loaded_at`, `loaded_by`,
-`truck_plate`, `cancelled_at`, `cancel_reason`.
+`truck_plate`, `cancelled_at`, `cancel_reason`. From 2.9.0 also `seal_number` (or `null`), `delivery_status`
+(`not_delivered`, `delivered`, `delivered_with_reservations`, `refused`) and `delivered_at` (or `null`).
 
 ### `GET /v1/shipments?updated_since=2026-12-08T00:00:00Z&limit=50&after_id=0` (scope `shipments:read`)
 Orders changed since a time, oldest id first, at most 100 per page. Use `next_after_id` from the answer for the next
@@ -119,6 +122,8 @@ When a webhook address is set, fnCtrl sends a `POST` with a JSON body for the ch
 | `shipment.loading_reverted` | a confirmed loading was undone |
 | `shipment.cancelled` | the order or shipment was cancelled |
 | `shipment.rejected` | an operator rejected the order in Incoming orders |
+| `shipment.delivered` | proof of delivery recorded as delivered or delivered with reservations (2.9.0, licence module `pod`) |
+| `shipment.refused` | proof of delivery recorded as refused (2.9.0, licence module `pod`) |
 | `ping` | test event from General Settings › API |
 
 ```json

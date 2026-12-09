@@ -386,6 +386,8 @@ function install_run(string $root, array $in, callable $log, bool $demo = false)
     }
     // 2.7.2: a new installation prints the full SH number (no prefix pre-printed on the form); existing ones keep "NL"
     save_setting('cmr_sh_preprinted_prefix', '');
+    // 2.9.0: a new installation prints the whole CMR form on plain A4 paper; existing ones keep pre-printed forms
+    save_setting('cmr_print_mode', 'plain');
     if (trim(to_str($in['sender_name'] ?? '')) !== '' && trim(to_str($in['place_city'] ?? '')) !== '') {
         $companyDone = true;
     }

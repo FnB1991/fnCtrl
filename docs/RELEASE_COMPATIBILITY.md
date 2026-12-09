@@ -36,8 +36,9 @@
 | 2.7.2 → 2.8.0 | Yes | MINOR, direct, one additive migration (`030_email_and_api.sql`: `users.email`, `customers.email`, tables `password_links`, `api_tokens`, `api_requests`, `api_inbound`, `webhook_deliveries`, permission `shipments.email` denied for non-admin roles); one new permission. E-mail (SMTP) and the integration API, both off until switched on. |
 | 2.8.0 → 2.8.1 | Yes | PATCH, direct, no migration, no new permission (e-mail line endings CRLF instead of CR CR LF). |
 | 2.8.1 → 2.8.2 | Yes | PATCH, direct, no migration, no new permission (PHPStan level 9 typing). **Withdrawn: every page except sign-in answers HTTP 500; use 2.8.3.** |
-| 2.8.1 → 2.8.3 | Yes | PATCH, direct, no migration, no new permission (front controller loads `typed.php` first). Recommended path. Current `UPGRADE.md` |
+| 2.8.1 → 2.8.3 | Yes | PATCH, direct, no migration, no new permission (front controller loads `typed.php` first). Recommended path. |
 | 2.8.2 → 2.8.3 | Yes, after a manual fix | Replace `public/index.php` by hand first (System update does not open on 2.8.2), then apply the package. |
+| 2.8.3 → 2.9.0 | Yes | MINOR, direct, one additive migration (`031_print_templates_pod.sql`), two new permissions (`shipments.templates`, `shipments.pod`, granted to Operator), licence modules `pod` and `api`. New features off by default; the API now also needs the licence module `api`. Current `UPGRADE.md` |
 | 2.3.0 → 2.4.1 | Yes | One package that also carries 2.4.0, for an installation that did not apply 2.4.0; same notes as 2.4.0 |
 | Skipping two or more MINOR versions in one package | Not built or tested | The update engine's `requires` check (exact-string match, see `VERSIONING_POLICY.md` §5) refuses this by construction; always apply the latest package for each intermediate version |
 
@@ -103,6 +104,7 @@ flag (fnAdmin 1.5.4 and later); without it the Licence page shows no Updates row
 | 2.8.1 | None | No schema change, no new permission rows. Still 31 migrations |
 | 2.8.2 | None | No schema change, no new permission rows. Still 31 migrations |
 | 2.8.3 | None | No schema change, no new permission rows. Still 31 migrations |
+| 2.9.0 | `031_print_templates_pod.sql` | Additive: tables `shipment_templates`, `shipment_files`, `shipment_pod`; columns `shipments.seal_number`, `delivery_status`, `delivered_at` (new permissions `shipments.templates`, `shipments.pod` take their defaults from the catalogue; no rows). 32 migrations |
 
 **Process note (added 2026-11-25):** the line above was wrong for several commits because a later change added a
 migration to an already-labelled "1.8.0" branch without this file being revisited. Before any release is tagged

@@ -16,7 +16,7 @@ require_once __DIR__ . '/typed.php';
 const FN_API_SCOPES = ['shipments:write', 'shipments:read'];
 const FN_API_RATE_PER_MINUTE = 60;
 const FN_API_MAX_BODY = 65536;
-const FN_WEBHOOK_EVENTS = ['shipment.received', 'shipment.printed', 'shipment.loaded', 'shipment.cancelled', 'shipment.corrected', 'shipment.loading_reverted', 'shipment.rejected'];
+const FN_WEBHOOK_EVENTS = ['shipment.received', 'shipment.printed', 'shipment.loaded', 'shipment.cancelled', 'shipment.corrected', 'shipment.loading_reverted', 'shipment.rejected', 'shipment.delivered', 'shipment.refused'];
 const FN_WEBHOOK_TIMEOUT = 5;
 const FN_WEBHOOK_MAX_ATTEMPTS = 8;
 
@@ -26,7 +26,8 @@ function api_ready(): bool
 }
 function api_enabled(): bool
 {
-    return setting('api_enabled', '0') === '1' && api_ready();
+    // 2.9.0: the integration API is a licensed module ('api')
+    return setting('api_enabled', '0') === '1' && api_ready() && license_feature('api');
 }
 
 /* ---------- tokens ---------- */
@@ -495,6 +496,9 @@ function api_view(?array $in, ?array $s): array
             'cmr_date' => to_str($s['cmr_date']), 'revision' => to_int($s['rev']),
             'printed_at' => $iso(to_str($s['printed_at'])), 'loaded_at' => $iso(to_str_or_null($s['loaded_at'] ?? null)), 'loaded_by' => isset($s['loaded_by']) ? display_user_identity(to_str($s['loaded_by']))['name'] : null,
             'truck_plate' => $s['truck_plate'] ?? null,
+            // 2.9.0: seal number (loading) and delivery outcome (proof of delivery)
+            'seal_number' => to_str($s['seal_number'] ?? ''),
+            'delivery_status' => to_str($s['delivery_status'] ?? 'not_delivered'), 'delivered_at' => $iso(to_str_or_null($s['delivered_at'] ?? null)),
             'cancelled_at' => $iso(to_str_or_null($s['cancelled_at'] ?? null)), 'cancel_reason' => $s['cancel_reason'] ?? null,
             'created_at' => $in !== null ? $iso(to_str($in['created_at'])) : $iso(to_str($s['printed_at'])),
             'updated_at' => $in !== null ? $iso(to_str($in['updated_at'])) : $iso(to_str($s['last_change_at'] ?? $s['printed_at'])),

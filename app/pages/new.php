@@ -69,3 +69,17 @@ if ($edit === '') {
         $values = array_merge($values, api_inbound_form_values($inboundRow));
     }
 }
+// 2.9.0: "Duplicate" (?duplicate=SH) and shipment templates (?template=ID) prefill the consignee, cargo and carrier
+$prefillNotice = '';
+if ($edit === '' && $inboundId === 0 && ($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'POST') {
+    $duplicateSh = trim(to_str($_GET['duplicate'] ?? ''));
+    $duplicateSource = $duplicateSh !== '' ? get_shipment($duplicateSh) : null;
+    $template = shipment_template_get(to_int($_GET['template'] ?? 0));
+    if ($duplicateSource) {
+        $values = array_merge($values, shipment_copy_values($duplicateSource));
+        $prefillNotice = t('duplicate_notice', ['sh' => to_str($duplicateSource['sh'])]);
+    } elseif ($template !== null) {
+        $values = array_merge($values, $template['values']);
+        $prefillNotice = t('template_notice', ['name' => $template['name']]);
+    }
+}

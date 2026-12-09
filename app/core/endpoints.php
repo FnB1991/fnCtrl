@@ -45,6 +45,10 @@ function fn_guarded_endpoints(): array
         'print-labels' => 'endpoint_legacy_print_page',
         'both' => 'endpoint_legacy_print_page',
         'pdf-cmr' => 'endpoint_pdf_cmr',
+        'pdf-cmr-multi' => 'endpoint_pdf_cmr_multi',
+        'shipment-file' => 'endpoint_shipment_file',
+        'pod-signature' => 'endpoint_pod_signature',
+        'pdf-pod' => 'endpoint_pdf_pod',
         'pdf-labels' => 'endpoint_pdf_labels',
         'calibration' => 'endpoint_calibration',
         'pdf-label-test' => 'endpoint_label_test_pdf',
@@ -264,6 +268,7 @@ function loading_request_data(array $post): array
     return [
         'loaded_carrier' => $carrier,
         'truck_plate' => trim(to_str($post['truck_plate'] ?? '')),
+        'seal_number' => trim(to_str($post['seal_number'] ?? '')),
         'load_notes' => trim(to_str($post['load_notes'] ?? '')),
         'loaded_at_local' => trim(to_str($post['loaded_at_local'] ?? '')),
         'responsible' => to_str($post['responsible'] ?? ''),
@@ -278,7 +283,11 @@ function endpoint_loading_save(): void
     try {
         $data = loading_request_data($_POST);
         $data['confirm_incomplete'] = to_str($_POST['confirm_incomplete'] ?? '');
-        mark_loaded(trim(to_str($_POST['sh'] ?? '')), $data);
+        // 2.9.0: loading photos are checked before the loading is saved and stored after it
+        $photos = loading_photos_enabled() ? shipment_file_uploads($_FILES, 'loading_photos', 'loading', LOADING_PHOTOS_MAX) : [];
+        $loadSh = trim(to_str($_POST['sh'] ?? ''));
+        mark_loaded($loadSh, $data);
+        shipment_file_store($loadSh, 'loading', $photos, to_str((current_user() ?? [])['login'] ?? ''));
         flash('ok', t('shipment_marked_loaded'));
         fn_json_exit(['ok' => true]);
     } catch (Throwable $e) {
@@ -295,7 +304,11 @@ function endpoint_loading_save_batch(): void
     csrf_check();
     try {
         $data = loading_request_data($_POST);
+        $photos = loading_photos_enabled() ? shipment_file_uploads($_FILES, 'loading_photos', 'loading', LOADING_PHOTOS_MAX) : [];
         $result = mark_loaded_batch((array)($_POST['sh'] ?? []), $data);
+        foreach (to_str_list($result['loaded']) as $loadedSh) {
+            shipment_file_store($loadedSh, 'loading', $photos, to_str((current_user() ?? [])['login'] ?? ''));
+        }
         flash('ok', t('shipments_marked_loaded', ['n' => (string)count(to_arr($result['loaded']))]));
         fn_json_exit(['ok' => true, 'loaded' => $result['loaded']]);
     } catch (BatchLoadException $e) {
@@ -359,7 +372,67 @@ function endpoint_legacy_print_page(): void
 function endpoint_pdf_cmr(): void
 {
     require_perm('shipments.print');
-    cmr_pdf(to_str($_GET['sh'] ?? ''));
+    cmr_pdf(to_str($_GET['sh'] ?? ''), max(0, min(4, to_int($_GET['copy'] ?? 0))));
+}
+
+/** 2.9.0: a stored loading/delivery photo or proof-of-delivery document of a shipment (signed-in users with shipments.view) */
+function endpoint_shipment_file(): void
+{
+    require_perm('shipments.view');
+    $file = shipment_file_get(to_int($_GET['id'] ?? 0));
+    if ($file === null) {
+        http_response_code(404);
+        header('Content-Type: text/plain; charset=utf-8');
+        exit(t('err_file_not_found'));
+    }
+    shipment_file_send($file);
+}
+
+/** 2.9.0: the signature drawn by the receiver on the proof-of-delivery page */
+function endpoint_pod_signature(): void
+{
+    require_perm('shipments.view');
+    $q = db()->prepare('SELECT sh,signature_path FROM shipment_pod WHERE id=?');
+    $q->execute([to_int($_GET['id'] ?? 0)]);
+    $r = $q->fetch(PDO::FETCH_ASSOC);
+    $path = is_array($r) ? to_str($r['signature_path']) : '';
+    $file = shipment_files_dir() . '/' . $path;
+    if ($path === '' || str_contains($path, '..') || !is_file($file)) {
+        http_response_code(404);
+        header('Content-Type: text/plain; charset=utf-8');
+        exit(t('err_file_not_found'));
+    }
+    shipment_file_send(['path' => $file, 'mime' => str_ends_with($path, '.png') ? 'image/png' : 'image/jpeg']);
+}
+
+/** 2.9.0: the proof-of-delivery report of a shipment as PDF */
+function endpoint_pdf_pod(): void
+{
+    require_perm('shipments.view');
+    $s = get_shipment(to_str($_GET['sh'] ?? ''));
+    if (!$s || !pod_ready()) {
+        http_response_code(404);
+        header('Content-Type: text/plain; charset=utf-8');
+        exit(t('err_shipment_not_found'));
+    }
+    pod_pdf($s)->output('POD-' . to_str($s['sh']) . '.pdf');
+}
+
+/** 2.9.0: the CMRs of several shipments in one PDF (?sh=SH1,SH2,..., at most CMR_MULTI_MAX) */
+function endpoint_pdf_cmr_multi(): void
+{
+    require_perm('shipments.print');
+    $shs = array_values(array_filter(array_map('trim', explode(',', to_str($_GET['sh'] ?? ''))), static fn (string $v): bool => $v !== ''));
+    $result = cmr_pdf_multi(array_slice($shs, 0, CMR_MULTI_MAX));
+    if ($result === null) {
+        http_response_code(404);
+        header('Content-Type: text/plain; charset=utf-8');
+        exit(t('err_cmr_multi_none'));
+    }
+    foreach ($result['printed'] as $sh) {
+        add_print_history_once($sh, 'CMR PDF prepared');
+    }
+    $result['pdf']->output('CMR-'.count($result['printed']).'-shipments.pdf');
 }
 
 function endpoint_pdf_labels(): void

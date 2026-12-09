@@ -38,6 +38,8 @@ page_header(t('print_docs_title', ['sh' => $sh]));
   </li>
  <?php endforeach;?>
  </ol>
+ <?php /* 2.9.0: one lost copy can be printed again on its own */ $cmrCopies = max(1, min(4, (int)setting('cmr_copies', '1')));
+if ($only !== 'labels' && $cmrCopies > 1):?><p class="print-single-copy muted"><?=h(t('cmr_reprint_one_copy'))?> <?php for ($c = 1;$c <= $cmrCopies;$c++):?><a href="<?=h(app_url('pdf-cmr', ['sh' => $sh,'copy' => $c]))?>" target="_blank" rel="noopener"><?=h(t('cmr_copy_n', ['n' => (string)$c]))?></a> <?php endfor;?></p><?php endif;?>
  <div class="actions"><a class="btn btn-secondary" href="<?=h(app_url('shipments'))?>"><?=h(t('shipments'))?></a><a class="btn btn-secondary" href="<?=h(app_url('new'))?>"><?=h(t('new_cmr'))?></a><?php /* after printing, the next step is loading */ if ($s['cmr_status'] === 'Printed' && $s['loading_status'] !== 'Loaded' && can('loading.confirm')):?><a class="btn btn-secondary" href="<?=h(app_url('loading-scan', ['sh' => $sh]))?>"><?=h(t('print_docs_next_scan'))?></a><?php endif;?></div>
 </section>
 <script src="<?=h(asset_url('assets/print-docs.js'))?>"></script>
