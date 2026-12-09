@@ -287,6 +287,37 @@ window.fnI18n =
       el.style.fontSize = font + 'px';
       el.style.fontWeight = weight;
     });
+    // UI-11: server-side validation errors arrive as data-field-errors ({"company": "message", "crn[1]": ...}). Each
+    // field is marked aria-invalid and gets its message right below it, linked through aria-describedby, so the
+    // operator does not have to match the list at the top of the page to the fields.
+    let fieldErrors = {};
+    try {
+      fieldErrors = JSON.parse(cfg.fieldErrors || '{}') || {};
+    } catch (e) {
+      fieldErrors = {};
+    }
+    let firstInvalid = null;
+    Object.keys(fieldErrors).forEach((name, n) => {
+      const field = form.querySelector('[name="' + CSS.escape(name) + '"]');
+      if (!field) return;
+      const note = doc.createElement('small');
+      note.className = 'field-error';
+      note.id = 'field-error-' + n;
+      note.textContent = String(fieldErrors[name]);
+      field.setAttribute('aria-invalid', 'true');
+      field.setAttribute('aria-describedby', ((field.getAttribute('aria-describedby') || '') + ' ' + note.id).trim());
+      field.insertAdjacentElement('afterend', note);
+      field.addEventListener(
+        'input',
+        () => {
+          field.removeAttribute('aria-invalid');
+          note.remove();
+        },
+        { once: true }
+      );
+      firstInvalid = firstInvalid || field;
+    });
+    if (firstInvalid && cfg.partial !== '1') firstInvalid.focus({ preventScroll: true });
     function updateCmr() {
       form.querySelectorAll('[data-cmr-bind]').forEach((el) => {
         let fn = cmrBindings[el.dataset.cmrBind];

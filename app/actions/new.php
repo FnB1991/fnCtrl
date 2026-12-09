@@ -94,7 +94,13 @@ try {
     $only = $action === 'cmr' ? 'cmr' : ($action === 'labels' ? 'labels' : '');
     redirect(app_url('print-docs', ['sh' => $sh,'only' => $only,'first' => 1,'auto' => 1]));
 } catch (Throwable $e) {
-    if ($partial) {
+    if ($e instanceof ShipmentValidationException) {
+        // 2.11.x UI-11: the view lists every message and marks each field; no run-on paragraph in a flash message
+        $formErrors = ['messages' => $e->messages, 'fields' => $e->fields];
+        if ($partial) {
+            http_response_code(422);
+        }
+    } elseif ($partial) {
         http_response_code(422);
         $partialError = user_error_message($e, 'new-cmr');
     } else {
