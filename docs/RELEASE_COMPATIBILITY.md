@@ -41,7 +41,8 @@
 | 2.8.3 → 2.9.0 | Yes | MINOR, direct, one additive migration (`031_print_templates_pod.sql`), two new permissions (`shipments.templates`, `shipments.pod`, granted to Operator), licence modules `pod` and `api`. New features off by default; the API now also needs the licence module `api`. |
 | 2.9.0 → 2.9.1 | Yes | PATCH, direct, no migration, no new permission (layout fixes). |
 | 2.9.1 → 2.9.2 | Yes | PATCH, direct, no migration, no new permission (batch loading fix, revert loading rules, QR deprecation). |
-| 2.9.2 → 2.9.3 | Yes | PATCH, direct, no migration, no new permission (PHPStan level 10 typing, no behaviour change). Current `UPGRADE.md` |
+| 2.9.2 → 2.9.3 | Yes | PATCH, direct, no migration, no new permission (PHPStan level 10 typing, no behaviour change). |
+| 2.9.3 → 2.10.0 | Yes | MINOR, direct, no migration, no new permission; one optional setting `backup_include_files` (default on, no schema change). Backup format 2, restore tool, staged loading photos and POD files. Current `UPGRADE.md` |
 | 2.3.0 → 2.4.1 | Yes | One package that also carries 2.4.0, for an installation that did not apply 2.4.0; same notes as 2.4.0 |
 | Skipping two or more MINOR versions in one package | Not built or tested | The update engine's `requires` check (exact-string match, see `VERSIONING_POLICY.md` §5) refuses this by construction; always apply the latest package for each intermediate version |
 
@@ -107,6 +108,7 @@ flag (fnAdmin 1.5.4 and later); without it the Licence page shows no Updates row
 | 2.8.1 | None | No schema change, no new permission rows. Still 31 migrations |
 | 2.8.2 | None | No schema change, no new permission rows. Still 31 migrations |
 | 2.8.3 | None | No schema change, no new permission rows. Still 31 migrations |
+| 2.10.0 | None | No schema change, no new permission rows (new setting row `backup_include_files` only when saved). Still 32 migrations |
 | 2.9.3 | None | No schema change, no new permission rows. Still 32 migrations |
 | 2.9.2 | None | No schema change, no new permission rows. Still 32 migrations |
 | 2.9.1 | None | No schema change, no new permission rows. Still 32 migrations |

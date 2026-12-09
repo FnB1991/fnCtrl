@@ -34,6 +34,12 @@ Skipped unless these are set; the user needs `CREATE`/`DROP` on databases named 
 MariaDB 11.8 service). The test copies `app/`, `sql/`, `lang/`, `data/` and `VERSION` to a temporary folder, so the
 installation never writes into the working tree, and drops its databases at the end.
 
+`tests/v2100_data_integrity_mariadb_test.php` (2.10.0) uses the same switches: backup format 2 and restore into an
+empty database, a format-1 dump from the 2.9.3 writer (`tests/fixtures/backup_v293_writer.php`) failing the
+documented way and restored by the tool, the files archive, faults during backup and photo storage
+(`fn_test_fault()`, active only under `FNCONTROL_TEST_BOOTSTRAP`), six concurrent proof-of-delivery submissions, and
+the orphan quarantine.
+
 ### Browser tests locally
 
     pip install playwright==1.48.0

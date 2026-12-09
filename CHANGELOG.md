@@ -1,5 +1,44 @@
 # Changelog
 
+## 2.10.0
+
+MINOR release. Package: `2.9.3 → 2.10.0`. **No migration, no new permission.** One new optional setting
+(`backup_include_files`, default on; stored in `settings`, no schema change). Focus: data integrity and recovery.
+
+Added
+- `bin/fncontrol-restore.php`: checks a backup (`--verify-only`) and restores it into an **empty** database
+  (`--target-db <database>`, default the database in `config.php`, which then also requires maintenance mode). It never
+  drops or overwrites anything, restores the files archive (`--files`, `--files-dir`) without overwriting a different
+  file, and the 2FA key only with `--restore-secrets`. It also restores format-1 dumps written by 2.9.3 and older
+  (foreign key checks off, non-strict `sql_mode`, utf8mb4, history triggers re-created). A JSON report goes to
+  `storage/logs/`. There is no restore in the web interface, and the server never decrypts a backup.
+- Backup set: `<name>.manifest.json` (format, tables, row counts, triggers, last migration, SHA-256) next to every dump;
+  the daily backup also writes `<name>.files.tar.gz[.fncb]` with shipment photos, POD signatures and documents and the
+  label logo. `storage/secrets/totp.key` is included **only when the set is encrypted**.
+- General Settings › System: "Include photos and documents in the daily backup" (on by default).
+- System health: latest backup complete, backup folder size, history triggers present, shipment files missing,
+  2FA key not backed up.
+- `bin/fncontrol-backup.php --verify <file>`; `bin/fncontrol-housekeeping.php --check-files`.
+- Daily housekeeping moves shipment files that no record points to (older than 24 hours) to
+  `storage/shipment-files/.orphaned/<date>/` and deletes them after 30 days.
+
+Changed
+- Backup format 2: one consistent snapshot (`START TRANSACTION WITH CONSISTENT SNAPSHOT, READ ONLY`) on its own
+  connection, `SET NAMES utf8mb4`, foreign key checks off during the load, generated columns left out, history
+  triggers included (without `DEFINER`), an end marker, written to `.partial` and renamed when complete; rows are read
+  unbuffered. Only one backup runs at a time.
+- Loading photos and proof of delivery: files are staged first and committed inside the same locked transaction as the
+  record. If a photo cannot be saved, the whole loading (or delivery) is refused and nothing is recorded; a staged file
+  is removed when the record fails. Proof of delivery re-checks the shipment inside the lock, so two receivers at the
+  same time record one delivery. The webhook and e-mail are sent only after the commit.
+- `bin/fncontrol-backup-decrypt.php` checks the decrypted dump (gzip and end marker) and exits with 8 if it is damaged.
+- `bin/fncontrol-backup.php` exits with 2 when the database dump succeeded but the files archive failed.
+
+Fixed
+- A backup written by 2.9.3 and older could not be restored as documented: foreign key error 150 (alphabetical table
+  order), error 1906 on the generated column `shipment_refs.crn_unique`, double-encoded text with a non-utf8mb4 client,
+  and the history triggers were missing. Format-2 backups restore with plain `mysql` as well as with the new tool.
+
 ## 2.9.3
 
 PATCH release. Package: `2.9.2 → 2.9.3`. **No migration, no new permission, no visible change.** PHPStan raised from

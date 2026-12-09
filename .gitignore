@@ -25,6 +25,7 @@
 !/storage/updates/.gitkeep
 !/storage/updates/.htaccess
 /storage/backups/
+/storage/shipment-files/
 /storage/migrations/*
 !/storage/migrations/.gitkeep
 /storage/verification/*
