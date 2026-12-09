@@ -26,15 +26,32 @@ WMS ──POST /v1/shipments──▶ Incoming orders ──operator prints─�
 | Item | Value |
 | --- | --- |
 | Base address | `https://<your fnCtrl address>/api/v1` (servers that do not send unknown paths to `index.php` can use `https://<address>/api.php?path=/v1/...`) |
-| Transport | HTTPS only |
+| Transport | HTTPS only (behind a reverse proxy, `X-Forwarded-Proto: https` counts only from a trusted proxy, since 2.11.0) |
 | Authentication | `Authorization: Bearer fnc_live_…` |
-| Permissions (scopes) | `shipments:write` (create, cancel), `shipments:read` (read, list, CMR PDF) |
+| Permissions (scopes) | `shipments:write` (create, cancel), `shipments:read` (read, list, CMR PDF), `shipments:read-all` (read every token's orders, see [Order isolation per token](#order-isolation-per-token)) |
 | Format | JSON, UTF-8. Dates and times in UTC, ISO 8601 (`2026-12-08T10:15:00Z`) |
 | Rate limit | 60 requests per minute per token (`429` with `Retry-After: 60`) |
 | Body size | at most 64 KB |
 | Errors | RFC 9457 `application/problem+json` (`type` is `about:blank`) with `status`, `code` and `detail` (and `errors` for `422`) |
 
 The API shows only shipments that came in through the API. Shipments typed in fnCtrl by an operator are not visible.
+
+### Order isolation per token
+
+Since 2.11.0 every new token is **isolated**: it reads, lists, downloads the CMR PDF of and cancels only the orders it
+sent itself. fnCtrl stores this as the scope `shipments:own`, added automatically when the token is created.
+
+| Token | Read, list, CMR PDF | Cancel |
+| --- | --- | --- |
+| New token (scopes include `shipments:own`) | its own orders | its own orders |
+| New token created with `shipments:read-all` (needs `shipments:read` too) | every API order | its own orders |
+| Token created before 2.11.0 (neither `shipments:own` nor `shipments:read-all`) | every API order (unchanged) | every API order (unchanged) |
+
+`shipments:read-all` is never granted implicitly: the administrator ticks it when the token is created. Existing tokens
+keep their behaviour after the update; to isolate one, create a new token and revoke the old one.
+
+An order of another token answers exactly like an order that does not exist (`404 not_found`, same text), so a token
+cannot find out whether an order id or SH exists. The `Idempotency-Key` of `POST /v1/shipments` was already per token.
 
 ## Endpoints
 
@@ -100,7 +117,9 @@ Statuses: `awaiting_print`, `rejected` (by an operator, `status_reason` says why
 
 ### `GET /v1/shipments?updated_since=2026-12-08T00:00:00Z&limit=50&after_id=0` (scope `shipments:read`)
 Orders changed since a time, oldest id first, at most 100 per page. Use `next_after_id` from the answer for the next
-page while `has_more` is true. Polling every few minutes is the alternative to the webhook.
+page while `has_more` is true. Polling every few minutes is the alternative to the webhook. An isolated token (see
+above) lists only its own orders. Since 2.11.0 a page is read with a fixed number of database queries, whatever its size;
+the JSON of each order is the same as `GET /v1/shipments/{id}`.
 
 ### `POST /v1/shipments/{id or SH}/cancel` (scope `shipments:write`)
 Body `{"reason": "Order withdrawn by customer"}` (3–500 characters). An order waiting in Incoming orders, or a printed
@@ -149,7 +168,23 @@ Answer with any `2xx` within 5 seconds. Other answers and timeouts are retried a
 minutes (8 attempts), then the delivery is marked failed and written in History. Deliveries are sent right after the
 change; retries are sent by the housekeeping task, so schedule `php bin/fncontrol-housekeeping.php --webhooks` every 5
 minutes when you use the webhook. The address must be a public HTTPS server (no private or reserved network).
+
+**Which addresses are accepted (2.11.0).** The request runs on the fnCtrl server, so the receiver must be a public
+HTTPS server. fnCtrl resolves the host name once per delivery (A and AAAA records); if any address is not public, the
+delivery is refused and retried like any other failure. The connection then goes to the address that was checked, with
+the host name kept for SNI, the certificate check and the `Host` header, and without a proxy or redirect. A DNS answer
+that changes between check and connection (DNS rebinding) therefore cannot point the request inside. Refused: IPv4
+`0/8`, `10/8`, `100.64/10`, `127/8`, `169.254/16`, `172.16/12`, `192.0.0/24`, `192.0.2/24`, `192.88.99/24`, `192.168/16`,
+`198.18/15`, `198.51.100/24`, `203.0.113/24`, `224/4`, `240/4`; IPv6 outside `2000::/3` (this covers `::1`, IPv4-mapped
+and IPv4-compatible addresses, NAT64 `64:ff9b::/96`, `fc00::/7`, `fe80::/10`, multicast) and `2001::/23`, `2001:db8::/32`,
+`2002::/16`, `3fff::/20`. An address typed as such an IP is refused when the settings are saved.
 The same event can arrive more than once: use `id` to ignore repeats.
+
+**Delivery guarantee (2.11.0): at least once.** Before sending, a worker claims the delivery with one atomic update that
+reserves it for 10 minutes; only the worker that got the claim sends it, so the end of a web request and the cron task
+never send the same delivery at the same moment. If the sending process stops after the claim (server restart, PHP
+timeout), the delivery stays pending and is sent again by the next run once the 10 minutes have passed. A receiver
+that answered `2xx` but whose answer was lost can therefore see the same `X-fnCtrl-Delivery` and `id` again.
 
 ## Errors
 

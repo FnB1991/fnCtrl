@@ -49,6 +49,9 @@ privacy_housekeeping();
 api_housekeeping();
 // 2.9.0: proof-of-delivery records and delivery files are kept 2 years
 echo 'Proof-of-delivery records removed: ' . pod_purge_old() . "\n";
+// 2.11.0 (O3): loading photos are kept 365 days (row first, then the file)
+$photos = loading_photos_purge_old();
+echo 'Loading photos removed (older than ' . LOADING_PHOTOS_RETENTION_DAYS . ' days): ' . $photos['removed'] . ($photos['file_errors'] > 0 ? ', files that could not be deleted: ' . $photos['file_errors'] . ' (see the server log)' : '') . "\n";
 // 2.10.0: files without a row go to quarantine (storage/shipment-files/.orphaned/<date>/) for 30 days
 $sweep = shipment_files_orphan_sweep();
 echo 'Orphan files moved to quarantine: ' . count($sweep['moved']) . ', quarantine folders deleted: ' . $sweep['quarantine_deleted'] . "\n";

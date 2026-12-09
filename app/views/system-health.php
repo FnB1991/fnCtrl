@@ -52,6 +52,10 @@ if (shipment_files_ready()) {
     $missingFiles = count(shipment_files_missing());
     $add(t('health_shipment_files_missing'), $missingFiles === 0 ? 'ok' : 'warn', (string)$missingFiles, $missingFiles === 0 ? '' : t('health_shipment_files_missing_hint'));
 }
+// 2.11.0 (R11): e-mail sign-in without encryption (saved before 2.11.0) is refused when sending
+if (mail_configured() && mail_insecure_auth()) {
+    $add(t('health_mail_auth'), 'error', t('health_mail_auth_plain'), t('health_mail_auth_hint'));
+}
 // storage
 $free = @disk_free_space($root.'/storage');
 $add(t('health_disk'), $free === false ? 'warn' : ($free < 512 * 1048576 ? 'error' : ($free < 2 * 1073741824 ? 'warn' : 'ok')), $free === false ? '—' : number_format((float)$free / 1073741824, 1).' GB', '');

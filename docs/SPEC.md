@@ -4,9 +4,9 @@
 > document and does not change a rule described here without Felipe's approval. If something is not defined here,
 > ask before inventing it.
 >
-> **Version 2.0 — 2026-12-05; header revised 2026-12-09 (2.10.1).** The business rules below were last revised for
-> fnCtrl 2.3.0 (commit `57856b6`). Features added since (2.4.0–2.10.1: online update download, SMTP e-mail, REST API
-> and webhooks, seal number and loading photos, proof of delivery, backup format 2 and the restore tool) are described
+> **Version 2.0 — 2026-12-05; header revised 2026-12-09 (2.11.0).** The business rules below were last revised for
+> fnCtrl 2.3.0 (commit `57856b6`). Features added since (2.4.0–2.11.0: online update download, SMTP e-mail, REST API
+> and webhooks with per-token isolation, seal number and loading photos, proof of delivery, backup format 2 and the restore tool) are described
 > in `CHANGELOG.md`, `docs/API.md` and `release/production/`. Where those differ from this document, ask before
 > changing either.
 > Version 1.0 (2026-11-16, Portuguese) described the original design plan; it remains in the git history.
@@ -56,7 +56,8 @@ workbook and covers:
 
 - Hosting: any PHP 8.3+ / MariaDB host; the reference setup is CloudPanel (Nginx + PHP-FPM). Document root is
   `public/`. Behind a reverse proxy or Cloudflare, client IP and HTTPS are taken only from configured trusted
-  proxies (`trusted_proxies` setting).
+  proxies (`trusted_proxies` setting; since 2.11.0 exact addresses or IPv4/IPv6 CIDR ranges, and `X-Forwarded-Proto`
+  only from those proxies).
 - Interface languages: English, Portuguese and Dutch. **CMR and pallet labels are always printed in English**
   (international documents); there is no document-language setting. Text typed by users is never translated.
 - eCMR (electronic CMR): not implemented. Shipment data is stored completely so that it remains possible later.
@@ -452,12 +453,21 @@ domains taken from the canonical base URL in `config.php`, never from the reques
   In 2.8.0 it also removes old API rate-limit rows, old webhook deliveries and expired password links;
   `--webhooks` only sends webhook deliveries that wait for a retry (suggested every 5 minutes when used).
 - **E-mail** (2.8.0, General Settings › Email): SMTP through the company's own server (STARTTLS, SSL/TLS or none; AUTH
-  PLAIN/LOGIN; password stored encrypted like the 2FA secrets). Each feature is switched on separately: "Forgot
-  password?" (one-time link, 30 minutes, at most 3 per user and 10 per IP address per hour, the answer never says
-  whether the account exists), invitation of new users (link valid 72 hours) and Email CMR (PDF with the full form,
+  PLAIN/LOGIN; password stored encrypted like the 2FA secrets; since 2.11.0 a user name needs STARTTLS or SSL/TLS, "none"
+  is only for a relay without sign-in, and an older configuration with both is refused when sending and shown red in
+  System health). Each feature is switched on separately: "Forgot
+  password?" (one-time link, 30 minutes, at most 3 per user and 10 requests per IP address per hour, the answer never
+  says whether the account exists; since 2.11.0 every request counts towards the IP limit, also for unknown names, and
+  the e-mail is sent after the answer on PHP-FPM/LiteSpeed so the answer time does not reveal the account), invitation of new users (link valid 72 hours) and Email CMR (PDF with the full form,
   up to 5 addresses, optional blind copy to the sender, written in History). E-mail text is English.
+- **Loading photos and proof of delivery** (2.9.0, both off by default): files in `storage/shipment-files/`
+  (outside the web root). Since 2.11.0 loading photos are kept 365 days and proof-of-delivery records (name, signature,
+  photos) 2 years; housekeeping removes the row first and the file after it, never during maintenance. The public POD
+  page accepts at most 20 posts per IP address per hour (`429` after that), and the IP kept with a record is truncated
+  like History IPs (IPv4 /24, IPv6 /64).
 - **Integration API** (2.8.0, General Settings › API, `docs/API.md`): bearer tokens (SHA-256 stored, shown once,
-  scopes `shipments:write` / `shipments:read`, expiry, revocation), HTTPS only, 60 requests per minute per token,
+  scopes `shipments:write` / `shipments:read`, expiry, revocation; since 2.11.0 a new token sees and cancels only its
+  own orders unless created with `shipments:read-all`, older tokens unchanged), HTTPS only, 60 requests per minute per token,
   `Idempotency-Key` on create. API shipments wait in Incoming orders (`api_inbound`, status `awaiting_print`) until an
   operator prints them; the API only shows shipments that came in through it. Status changes go back by a signed
   webhook (HMAC-SHA256, retries for about a day, public HTTPS addresses only) or by polling `updated_since`.

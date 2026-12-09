@@ -50,6 +50,19 @@ written. Without a database: `tests/v2101_backup_health_test.php` (System health
 database write on GET, through the real front controller), `tests/v2101_user_agent_test.php`,
 `tests/v2101_doc_versions_test.php`.
 
+`tests/v2110_api_mariadb_test.php` (2.11.0) uses the same switches: six parallel webhook workers (40 deliveries, each
+sent once), a worker that stops after its claim (fault point `webhook_claimed`) and the expiry of the claim, API order
+isolation between tokens (read, list, CMR PDF, cancel; legacy and `shipments:read-all` tokens), the order list
+(golden comparison with the single-order view and a statement count), webhook settings with private addresses and
+`X-Forwarded-Proto` from trusted and untrusted addresses. `tests/v2110_security_mariadb_test.php`: password-reset
+timing against a slow local SMTP server (`$GLOBALS['FN_TEST_AFTER_RESPONSE']`) and the per-IP limit, proof-of-delivery
+IP truncation and rate limit (also through `public/pod.php`), loading-photo retention (deletion order through the fault
+point `shipment_file_unlink`, missing files, filesystem errors, crafted paths and links, maintenance) and the licence
+offline e-mails. Without a database: `tests/v2110_webhook_ssrf_test.php` (every refused range, DNS rebinding stub
+through `$GLOBALS['FN_TEST_WEBHOOK_RESOLVE']`, a local HTTPS receiver with its own certificate authority on the cURL and
+the stream path), `tests/v2110_mail_auth_test.php` (SMTP AUTH only after STARTTLS, against the fake server in STARTTLS
+mode) and `tests/client_ip_test.php` (CIDR ranges).
+
 ### Browser tests locally
 
     pip install playwright==1.48.0

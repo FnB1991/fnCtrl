@@ -3,8 +3,8 @@
 declare(strict_types=1);
 /*
  * 2.8.0: outgoing e-mail without a database. Addresses and lists, the MIME message (headers, attachment, no header
- * injection) and the SMTP dialogue against a local one-connection server (tests/support/fake_smtp.php): AUTH LOGIN,
- * envelope, dot-stuffing, and a refused recipient.
+ * injection) and the SMTP dialogue against a local one-connection server (tests/support/fake_smtp.php): relay without
+ * AUTH (2.11.0: AUTH LOGIN is covered after STARTTLS in tests/v2110_mail_auth_test.php), envelope, dot-stuffing, and a refused recipient.
  */
 require __DIR__ . '/_harness.php';
 $root = dirname(__DIR__);
@@ -69,10 +69,12 @@ function fake_smtp_send(string $mode, array $mail): array
     @unlink($log);
     return [$error, $seen];
 }
-$set(['smtp_encryption' => 'none', 'smtp_username' => 'mailer', 'smtp_password_enc' => totp_encrypt_secret('s3cret-pass')]);
+// 2.11.0 (R11): AUTH needs encryption, so the plain session here is a relay without sign-in; AUTH LOGIN after STARTTLS
+// is tested in tests/v2110_mail_auth_test.php
+$set(['smtp_encryption' => 'none', 'smtp_username' => '', 'smtp_password_enc' => totp_encrypt_secret('s3cret-pass')]);
 [$err, $seen] = fake_smtp_send('', ['to' => ['a@x.test'], 'bcc' => ['me@x.test'], 'subject' => 'Test', 'text' => "Hello\n.\nEnd"]);
 check('SMTP: delivered without an error', $err === '', $err);
-check('SMTP: AUTH LOGIN with the stored (encrypted) password', str_contains($seen, "AUTH LOGIN\r\n" . base64_encode('mailer') . "\r\n" . base64_encode('s3cret-pass') . "\r\n"));
+check('SMTP: a relay without user name sends no AUTH and never the password', !str_contains($seen, 'AUTH') && !str_contains($seen, base64_encode('s3cret-pass')));
 check('SMTP: envelope has the sender and both recipients (Bcc only in the envelope)', str_contains($seen, 'MAIL FROM:<noreply@example.test>') && str_contains($seen, 'RCPT TO:<a@x.test>') && str_contains($seen, 'RCPT TO:<me@x.test>') && !str_contains($seen, 'Bcc:'));
 check('SMTP: message ends with CRLF.CRLF and QUIT follows', str_contains($seen, "\r\n.\r\nQUIT"));
 [$err, $seen] = fake_smtp_send('reject-rcpt', ['to' => ['a@x.test'], 'subject' => 'Test', 'text' => 'x']);

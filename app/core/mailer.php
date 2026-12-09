@@ -16,6 +16,11 @@ const FN_MAIL_SETTINGS = ['smtp_host', 'smtp_port', 'smtp_encryption', 'smtp_use
 const FN_MAIL_FEATURES = ['mail_feature_reset', 'mail_feature_invite', 'mail_feature_cmr'];
 const FN_MAIL_TIMEOUT = 15;
 
+/** 2.11.0 (R11): the saved settings would send the SMTP user name and password without encryption */
+function mail_insecure_auth(): bool
+{
+    return setting('smtp_encryption', 'starttls') === 'none' && trim(setting('smtp_username', '')) !== '';
+}
 /** the SMTP server is set up (host and sender address) */
 function mail_configured(): bool
 {
@@ -83,6 +88,10 @@ function mail_settings_save(array $post): array
     }
     $name = trim(str_replace(["\r", "\n"], ' ', to_str($post['mail_from_name'] ?? '')));
     $user = trim(str_replace(["\r", "\n"], '', to_str($post['smtp_username'] ?? '')));
+    // 2.11.0 (R11): a user name means AUTH, and the password must never cross the network in clear text
+    if ($user !== '' && $enc === 'none') {
+        throw new RuntimeException(t('mail_err_auth_plain'));
+    }
     $values = ['smtp_host' => $host, 'smtp_port' => (string)(int)$port, 'smtp_encryption' => $enc, 'smtp_username' => mb_substr($user, 0, 190),
         'mail_from' => $from, 'mail_from_name' => mb_substr($name, 0, 120), 'mail_reply_to' => $replyTo];
     foreach (FN_MAIL_FEATURES as $f) {
@@ -191,6 +200,10 @@ function smtp_deliver(string $from, array $recipients, string $message): void
     $host = setting('smtp_host', '');
     $port = (int)setting('smtp_port', '587');
     $enc = setting('smtp_encryption', 'starttls');
+    // 2.11.0 (R11): a configuration saved before 2.11.0 with a user name and no encryption is refused before connecting
+    if (mail_insecure_auth()) {
+        throw new RuntimeException(t('mail_err_auth_plain'));
+    }
     $ctx = stream_context_create(['ssl' => ['verify_peer' => true, 'verify_peer_name' => true, 'peer_name' => $host, 'SNI_enabled' => true]]);
     $remote = ($enc === 'ssl' ? 'ssl://' : 'tcp://') . $host . ':' . $port;
     $errno = 0;

@@ -17,6 +17,8 @@ require_once __DIR__ . '/error_report.php';
  * - 2.7.0: a signed update offered for this version is kept in the setting update_offer and shown on System update,
  *   where an admin downloads it (update_online.php); the package is checked like an uploaded one before anything changes.
  * - no valid contact for 3 days -> warning for admins; for 7 days -> blocked until fnAdmin answers again.
+ * - 2.11.0: on day 3 and on day 6 without contact the active administrators with an e-mail address get one e-mail each
+ *   (when e-mail is set up), so a broken connection is noticed before the block (license_offline_notify()).
  */
 
 const FN_LICENSE_ONLINE_TTL = 30;           // seconds between page-triggered checks after a good answer
@@ -25,6 +27,8 @@ const FN_LICENSE_ONLINE_WARN_DAYS = 3;
 const FN_LICENSE_ONLINE_BLOCK_DAYS = 7;
 const FN_LICENSE_ONLINE_SKEW = 600;
 const FN_LICENSE_BLOCK_STATUSES = ['revoked', 'suspended', 'unknown'];
+/** 2.11.0 (R14): administrators get one e-mail after this many days without a valid answer (when e-mail is set up) */
+const FN_LICENSE_OFFLINE_MAIL_DAYS = [3, 6];
 
 /** The check URL: fixed by the author (a fake server cannot sign answers anyway). Tests may point it elsewhere. */
 function license_online_url(): string
@@ -268,11 +272,13 @@ function license_online_check(bool $force = false, ?string $url = null): string
         [$http, $body] = license_online_post($url ?? license_online_url(), (string)$req);
         if ($http !== 200) {
             save_setting('license_online_error', $http === 0 ? 'no connection' : 'HTTP ' . to_str($http));
+            license_offline_notify(time());
             return 'error:' . ($http === 0 ? 'connection' : 'http-' . to_str($http));
         }
         $v = license_online_verify(to_str($body), product_license_public_keys(), $lic, $install, $nonce, time());
         if (!$v['ok']) {
             save_setting('license_online_error', 'invalid answer (' . $v['error'] . ')');
+            license_offline_notify(time());
             return 'error:' . $v['error'];
         }
         $d = $v['data'];
@@ -308,6 +314,84 @@ function license_online_check(bool $force = false, ?string $url = null): string
     } catch (Throwable $e) {
         error_log('[fnControl][license-online] ' . $e->getMessage());
         return 'error:exception';
+    }
+}
+
+/**
+ * 2.11.0 (R14): after a failed licence check, e-mails the active administrators once when the last valid answer is
+ * 3 days old and once more at 6 days (the installation is blocked after 7). Sent only when e-mail is set up; nothing is
+ * sent again for the same threshold in the same offline period (setting license_offline_mail = "<ok_at>:<days>",
+ * claimed with an atomic compare-and-set so parallel checks send one e-mail). A failed send releases the claim, so
+ * the next check tries again. Returns what happened (for tests and the cron output): sent:<days>, none, no-mail,
+ * no-recipients, failed.
+ */
+function license_offline_notify(int $now): string
+{
+    try {
+        $okAt = (int)setting('license_online_ok_at', '0');
+        if ($okAt <= 0 || setting('license_text', '') === '') {
+            return 'none';
+        }
+        $days = intdiv(max(0, $now - $okAt), 86400);
+        $due = 0;
+        foreach (FN_LICENSE_OFFLINE_MAIL_DAYS as $d) {
+            if ($days >= $d) {
+                $due = $d;
+            }
+        }
+        if ($due === 0 || $days >= FN_LICENSE_ONLINE_BLOCK_DAYS) {
+            return 'none'; // not yet, or already blocked (the block page says it)
+        }
+        if (!function_exists('mail_configured') || !mail_configured()) {
+            return 'no-mail';
+        }
+        db()->prepare('INSERT IGNORE INTO settings(setting_key,setting_value) VALUES(?,?)')->execute(['license_offline_mail', '']);
+        $q = db()->prepare('SELECT setting_value FROM settings WHERE setting_key=?');
+        $q->execute(['license_offline_mail']);
+        $stored = to_str($q->fetchColumn());
+        [$storedOk, $storedDays] = array_map('intval', array_pad(explode(':', $stored, 2), 2, '0'));
+        if ($storedOk === $okAt && $storedDays >= $due) {
+            return 'none';
+        }
+        $claim = db()->prepare('UPDATE settings SET setting_value=? WHERE setting_key=? AND setting_value=?');
+        $claim->execute([$okAt . ':' . $due, 'license_offline_mail', $stored]);
+        if ($claim->rowCount() !== 1) {
+            return 'none'; // another process is sending it
+        }
+        settings_cache_put('license_offline_mail', $okAt . ':' . $due);
+        $to = to_str_list(pdo_query(db(), "SELECT email FROM users WHERE role='admin' AND active=1 AND deleted_at IS NULL AND email<>'' ORDER BY id")->fetchAll(PDO::FETCH_COLUMN));
+        $to = array_values(array_filter($to, static fn (string $a): bool => mail_valid_address($a)));
+        if ($to === []) {
+            return 'no-recipients';
+        }
+        $blockAt = gmdate('Y-m-d H:i', $okAt + FN_LICENSE_ONLINE_BLOCK_DAYS * 86400) . ' UTC';
+        $host = to_str(license_current_host() ?? '');
+        try {
+            mail_send([
+                'to' => array_slice($to, 0, 10),
+                'subject' => 'fnCtrl: licence server not reached for ' . $days . ' days' . ($host !== '' ? ' (' . $host . ')' : ''),
+                'text' => "fnCtrl" . ($host !== '' ? ' at ' . $host : '') . ' has not received a valid answer from the licence server for ' . $days . " days.\n\n"
+                    . 'Last valid answer: ' . gmdate('Y-m-d H:i', $okAt) . " UTC\n"
+                    . 'Last error: ' . (setting('license_online_error', '') !== '' ? setting('license_online_error', '') : 'unknown') . "\n"
+                    . 'Without a valid answer the installation becomes read-only on ' . $blockAt . ".\n\n"
+                    . "What to do:\n"
+                    . "- Check that this server can open HTTPS connections to the licence server (firewall, DNS, proxy).\n"
+                    . "- Check that the licence-check cron job runs (General Settings > System health).\n"
+                    . "- If the connection cannot be restored in time, contact your fnCtrl supplier.\n\n"
+                    . "This message is sent once after 3 days and once after 6 days without contact.\n",
+            ]);
+        } catch (Throwable $e) {
+            // release the claim so the next check tries again
+            db()->prepare('UPDATE settings SET setting_value=? WHERE setting_key=? AND setting_value=?')->execute([$stored, 'license_offline_mail', $okAt . ':' . $due]);
+            settings_cache_put('license_offline_mail', $stored);
+            error_log('[fnControl][license-online] offline warning e-mail failed: ' . $e->getMessage());
+            return 'failed';
+        }
+        add_history(null, 'Licence offline warning sent', null, (string)$days, null, count($to) . ' administrator(s)', 'system');
+        return 'sent:' . $due;
+    } catch (Throwable $e) {
+        error_log('[fnControl][license-online] offline warning: ' . $e->getMessage());
+        return 'failed';
     }
 }
 

@@ -32,7 +32,7 @@ function history_event_registry(): array
         '2FA enabled' => 'event_2fa_enabled','2FA disabled' => 'event_2fa_disabled','2FA reset via CLI' => 'event_2fa_reset_cli','2FA locked' => 'event_2fa_locked',
         'Trusted device removed' => 'event_trusted_device_removed','All trusted devices removed' => 'event_all_trusted_devices_removed',
         'Password changed' => 'event_password_changed','Password reset' => 'event_password_reset','Temporary password generated' => 'event_temporary_password_generated',
-        'Password reset requested' => 'event_password_reset_requested','Password reset limited' => 'event_password_reset_limited',
+        'Licence offline warning sent' => 'event_license_offline_warning','Password reset requested' => 'event_password_reset_requested','Password reset limited' => 'event_password_reset_limited',
         'Password reset by e-mail link' => 'event_password_reset_by_link','Password set from invitation' => 'event_password_set_from_invitation',
     ];
     $system = [

@@ -1,5 +1,44 @@
 # Changelog
 
+## 2.11.0
+
+MINOR release. Package: `2.10.1 → 2.11.0`. **No migration, no new permission.** One new API scope
+(`shipments:read-all`, plus `shipments:own` set by fnCtrl) and stricter validation of three settings. Focus: security
+and API after the 2.10.0 post-deployment audit (R6, R5, R16, R7, R11, R9, R10, R8, R14).
+
+Security
+- API order isolation (owner decision O2): a token created from 2.11.0 reads, lists, downloads the CMR of and cancels
+  only the orders it sent (scope `shipments:own`, added by fnCtrl). Reading every token's orders needs the scope
+  `shipments:read-all`, ticked explicitly when the token is created (it also needs `shipments:read`); such a token still
+  cancels only its own orders. Tokens created before 2.11.0 keep their behaviour. Another token's order answers exactly
+  like a missing one (`404`).
+- Webhook requests (SSRF): every private, loopback, link-local, CGNAT, documentation, benchmark, multicast and reserved
+  IPv4 range and every non-global IPv6 range (also IPv4-mapped, IPv4-compatible, NAT64, 6to4, Teredo) is refused. The
+  host name is resolved once (A and AAAA), every address must be public, and the connection is pinned to the checked
+  address with SNI and certificate verification on the host name, without proxy or redirects (DNS rebinding cannot
+  redirect it). The same rules apply without cURL. A typed private IP is refused when saving.
+- SMTP: a user name needs STARTTLS or SSL/TLS. Email settings refuse a user name with encryption "none"; an older
+  configuration with both is refused before connecting and shown red in System health. A relay without user name still
+  works without encryption.
+- "Forgot password?": every request counts towards 10 per IP address per hour, also for unknown names, and the e-mail
+  is sent after the answer (PHP-FPM/LiteSpeed), so the answer time does not reveal whether the account exists.
+- Proof of delivery: the IP kept with a record is truncated like History IPs (IPv4 /24, IPv6 /64); the public page
+  accepts at most 20 posts per IP address per hour (`429`).
+- Trusted proxies (owner decision O1): exact addresses and IPv4/IPv6 CIDR ranges (at least /8 and /16); invalid entries
+  refuse the save. `X-Forwarded-Proto: https` is believed by the API only from a trusted proxy. No provider is assumed.
+
+Changed
+- Webhook delivery is claimed atomically before sending: parallel workers (cron and the end of a web request) never
+  send the same delivery twice at the same time. Delivery is documented as at-least-once.
+- `GET /v1/shipments` reads a page with three queries instead of two per order; the JSON is unchanged.
+- Loading photos are kept 365 days (owner decision O3); housekeeping removes the row first and then the file, never
+  during maintenance, and deletes only regular files inside `storage/shipment-files`. The 2-year POD purge uses the
+  same safe delete.
+
+Added
+- Licence: when no valid answer arrived for 3 days and again at 6 days, every active administrator with an e-mail
+  address gets one e-mail (when e-mail is set up). `INSTALL.md` §9 describes the offline period.
+
 ## 2.10.1
 
 PATCH release. Package: `2.10.0 → 2.10.1`. **No migration, no new permission, no API change.** Focus: operations

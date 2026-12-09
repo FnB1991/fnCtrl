@@ -560,6 +560,60 @@ function fmt_local(?string $utc): string
         return $utc;
     }
 }
+/*
+ * 2.11.0 (R8, owner decision O1): a trusted proxy is an exact address or an IPv4/IPv6 range in CIDR notation
+ * ("10.0.0.0/8", "2001:db8::/32"). Ranges wider than /8 (IPv4) or /16 (IPv6) are refused: they would trust most of
+ * the internet, and a forwarded header from an untrusted client must never be believed. No provider is assumed: the
+ * owner lists the proxies that really sit in front of the installation.
+ */
+const FN_TRUSTED_PROXY_MIN_PREFIX = [4 => 8, 16 => 16];
+/** one trusted-proxy entry in its normal form ("203.0.113.0/24", "2001:db8::/32", "10.97.0.1"), or null when invalid */
+function trusted_proxy_entry(string $item): ?string
+{
+    $item = strtolower(trim($item));
+    if ($item === '') {
+        return null;
+    }
+    $parts = explode('/', $item);
+    if (count($parts) > 2) {
+        return null;
+    }
+    $bin = @inet_pton($parts[0]);
+    if ($bin === false || filter_var($parts[0], FILTER_VALIDATE_IP) === false) {
+        return null;
+    }
+    $max = strlen($bin) * 8;
+    if (count($parts) === 1) {
+        return (string)inet_ntop($bin);
+    }
+    if (!ctype_digit($parts[1]) || (int)$parts[1] > $max || (int)$parts[1] < FN_TRUSTED_PROXY_MIN_PREFIX[strlen($bin)]) {
+        return null;
+    }
+    $bits = (int)$parts[1];
+    if ($bits === $max) {
+        return (string)inet_ntop($bin);
+    }
+    // the network address of the range (host bits cleared), so "10.1.2.3/8" is stored as "10.0.0.0/8"
+    for ($i = 0; $i < strlen($bin); $i++) {
+        $keep = max(0, min(8, $bits - $i * 8));
+        $bin[$i] = chr(ord($bin[$i]) & ((0xFF << (8 - $keep)) & 0xFF));
+    }
+    return inet_ntop($bin) . '/' . $bits;
+}
+/**
+ * the entries of a trusted-proxy text that are not valid (shown to the administrator when saving).
+ * @return list<string>
+ */
+function trusted_proxy_invalid(string $configured): array
+{
+    $bad = [];
+    foreach (preg_split('/[,\s]+/', trim($configured)) ?: [] as $item) {
+        if (trim($item) !== '' && trusted_proxy_entry($item) === null) {
+            $bad[] = trim($item);
+        }
+    }
+    return $bad;
+}
 /** @return list<string> */
 function trusted_proxy_list(?string $configured = null): array
 {
@@ -567,12 +621,52 @@ function trusted_proxy_list(?string $configured = null): array
     $items = preg_split('/[,\s]+/', trim($configured)) ?: [];
     $valid = [];
     foreach ($items as $item) {
-        $ip = trim($item);
-        if ($ip !== '' && filter_var($ip, FILTER_VALIDATE_IP) !== false) {
-            $valid[] = strtolower($ip);
+        $entry = trusted_proxy_entry($item);
+        if ($entry !== null) {
+            $valid[] = $entry;
         }
     }
     return array_values(array_unique($valid));
+}
+/** 2.11.0: whether $ip is inside $cidr ("a.b.c.d/n", "x::/n") or equal to it (a plain address); never across IPv4/IPv6 */
+function ip_in_cidr(string $ip, string $cidr): bool
+{
+    $ipBin = @inet_pton(trim($ip));
+    $parts = explode('/', strtolower(trim($cidr)), 2);
+    $netBin = @inet_pton($parts[0]);
+    if ($ipBin === false || $netBin === false || strlen($ipBin) !== strlen($netBin)) {
+        return false;
+    }
+    $bits = isset($parts[1]) ? (ctype_digit($parts[1]) ? (int)$parts[1] : -1) : strlen($netBin) * 8;
+    if ($bits < 0 || $bits > strlen($netBin) * 8) {
+        return false;
+    }
+    $bytes = intdiv($bits, 8);
+    if (strncmp($ipBin, $netBin, $bytes) !== 0) {
+        return false;
+    }
+    $rest = $bits % 8;
+    if ($rest === 0) {
+        return true;
+    }
+    $mask = (0xFF << (8 - $rest)) & 0xFF;
+    return (ord($ipBin[$bytes]) & $mask) === (ord($netBin[$bytes]) & $mask);
+}
+/**
+ * 2.11.0 (R8): whether the direct connection comes from a trusted proxy (exact address or CIDR range).
+ * @param list<string> $trustedProxies
+ */
+function ip_is_trusted_proxy(string $remote, array $trustedProxies): bool
+{
+    if ($remote === '' || filter_var($remote, FILTER_VALIDATE_IP) === false) {
+        return false;
+    }
+    foreach ($trustedProxies as $entry) {
+        if (ip_in_cidr($remote, $entry)) {
+            return true;
+        }
+    }
+    return false;
 }
 /**
  * the forwarded client address (Cloudflare's CF-Connecting-IP) is used only when the installation
@@ -595,8 +689,7 @@ function client_ip_from_server(array $server, array $trustedProxies, ?string $he
     if ($remote === '' || filter_var($remote, FILTER_VALIDATE_IP) === false) {
         return null;
     }
-    $trusted = array_map('strtolower', $trustedProxies);
-    if (($headerMode ?? client_ip_header_mode()) === 'cf-connecting-ip' && in_array(strtolower($remote), $trusted, true)) {
+    if (($headerMode ?? client_ip_header_mode()) === 'cf-connecting-ip' && ip_is_trusted_proxy($remote, $trustedProxies)) {
         $forwarded = trim(to_str($server['HTTP_CF_CONNECTING_IP'] ?? ''));
         if ($forwarded !== '' && filter_var($forwarded, FILTER_VALIDATE_IP) !== false) {
             return $forwarded;
@@ -613,8 +706,7 @@ function client_ip_info(?array $server = null): array
     $server ??= $_SERVER;
     $remote = trim(to_str($server['REMOTE_ADDR'] ?? ''));
     $trusted = trusted_proxy_list();
-    $isTrusted = $remote !== '' && filter_var($remote, FILTER_VALIDATE_IP) !== false
-        && in_array(strtolower($remote), array_map('strtolower', $trusted), true);
+    $isTrusted = ip_is_trusted_proxy($remote, $trusted);
     return ['remote_addr' => $remote !== '' && filter_var($remote, FILTER_VALIDATE_IP) !== false ? $remote : '—',
         'trusted_proxy' => $isTrusted, 'client_ip' => client_ip_from_server($server, $trusted) ?? '—'];
 }
@@ -629,6 +721,35 @@ function client_ip(?array $server = null, ?array $trustedProxies = null, ?string
     return client_ip_from_server($server, $trustedProxies, $headerMode);
 }
 
+/**
+ * 2.11.0 (R9): runs $job after the answer has been sent to the browser when the server can do that (PHP-FPM:
+ * fastcgi_finish_request(), LiteSpeed: litespeed_finish_request()); otherwise at once, as before. The session is
+ * written first, so the browser can go on while the job runs. Tests collect the jobs in $GLOBALS['FN_TEST_AFTER_RESPONSE']
+ * (an array, only under the test bootstrap) and run them themselves.
+ */
+function fn_after_response(callable $job): void
+{
+    if (defined('FNCONTROL_TEST_BOOTSTRAP') && is_array($GLOBALS['FN_TEST_AFTER_RESPONSE'] ?? null)) {
+        $GLOBALS['FN_TEST_AFTER_RESPONSE'][] = $job;
+        return;
+    }
+    $finish = PHP_SAPI === 'cli' ? null : (function_exists('fastcgi_finish_request') ? 'fastcgi_finish_request' : (function_exists('litespeed_finish_request') ? 'litespeed_finish_request' : null));
+    if ($finish === null) {
+        $job();
+        return;
+    }
+    register_shutdown_function(static function () use ($job, $finish): void {
+        if (session_status() === PHP_SESSION_ACTIVE) {
+            session_write_close();
+        }
+        $finish();
+        try {
+            $job();
+        } catch (Throwable $e) {
+            error_log('[fnControl] after-response job: ' . $e->getMessage());
+        }
+    });
+}
 /**
  * GDPR data minimisation (v1.7.0, A-01): the history table is append-only (history_no_update /
  * history_no_delete triggers reject any UPDATE or DELETE), so an IP address once written to it can

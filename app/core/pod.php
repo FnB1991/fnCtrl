@@ -38,6 +38,23 @@ function pod_secret(): string
     }
     return $secret;
 }
+/*
+ * 2.11.0 (R10): at most POD_POST_PER_IP_HOUR form posts per address (IP) and hour on the public page, counted like the
+ * password-reset requests: in login_attempts under a marker with success=1 (the sign-in throttle reads only success=0;
+ * privacy housekeeping removes the rows after 30 days). The IP kept with a proof of delivery is truncated like the History
+ * IPs (IPv4 /24, IPv6 /64).
+ */
+const POD_POST_PER_IP_HOUR = 20;
+const POD_RATE_MARKER = ':pod';
+/** counts one post from $ip and says whether it is over the limit */
+function pod_rate_limited(string $ip): bool
+{
+    $ip = mb_substr($ip !== '' ? $ip : '0.0.0.0', 0, 45);
+    db()->prepare('INSERT INTO login_attempts(ip,login,success,created_at) VALUES(?,?,1,UTC_TIMESTAMP())')->execute([$ip, POD_RATE_MARKER]);
+    $q = db()->prepare('SELECT COUNT(*) FROM login_attempts WHERE ip=? AND login=? AND success=1 AND created_at>UTC_TIMESTAMP() - INTERVAL 1 HOUR');
+    $q->execute([$ip, POD_RATE_MARKER]);
+    return (int)$q->fetchColumn() > POD_POST_PER_IP_HOUR;
+}
 /** the token in the link of one shipment (the link cannot be guessed from the SH) */
 function pod_token(string $sh): string
 {
@@ -155,7 +172,7 @@ function pod_record(string $sh, array $in, string $source, string $login, array 
                 throw new RuntimeException(t('pod_err_answered'));
             }
             $pdo->prepare('INSERT INTO shipment_pod(sh,outcome,receiver_name,remarks,signature_path,source,recorded_by,ip,created_at) VALUES(?,?,?,?,?,?,?,?,UTC_TIMESTAMP())')
-                ->execute([$sh, $outcome, $name, $remarks, $signature, $source, $login, mb_substr($ip, 0, 45)]);
+                ->execute([$sh, $outcome, $name, $remarks, $signature, $source, $login, history_ip_for_storage($ip) ?? '']);
             fn_test_fault('pod_record_after_insert');
             $pdo->prepare('UPDATE shipments SET delivery_status=?,delivered_at=UTC_TIMESTAMP() WHERE sh=?')->execute([$outcome, $sh]);
             $before = to_str($row['delivery_status'] ?? '') !== '' ? to_str($row['delivery_status']) : 'not_delivered';
@@ -309,9 +326,7 @@ function pod_purge_old(): int
         // 2.10.0: the row goes first, the file after: a failed delete never leaves a row that points to nothing
         $path = to_str($r['file_path']);
         db()->prepare('DELETE FROM shipment_files WHERE id=?')->execute([to_int($r['id'])]);
-        if ($path !== '' && !str_contains($path, '..')) {
-            @unlink(shipment_files_dir() . '/' . $path);
-        }
+        shipment_file_unlink_safe($path);
         $n++;
     }
     $sigs = db()->prepare('SELECT id,signature_path FROM shipment_pod WHERE created_at < UTC_TIMESTAMP() - INTERVAL ' . POD_RETENTION_DAYS . ' DAY');
@@ -319,9 +334,7 @@ function pod_purge_old(): int
     foreach (fetch_rows($sigs) as $r) {
         $path = to_str($r['signature_path']);
         db()->prepare('DELETE FROM shipment_pod WHERE id=?')->execute([to_int($r['id'])]);
-        if ($path !== '' && !str_contains($path, '..')) {
-            @unlink(shipment_files_dir() . '/' . $path);
-        }
+        shipment_file_unlink_safe($path);
         $n++;
     }
     return $n;
