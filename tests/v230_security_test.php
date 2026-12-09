@@ -88,9 +88,9 @@ if (backup_crypto_available()) {
 } else {
     echo "SKIP F-05 behaviour (no sodium)\n";
 }
-$mig = $read('app/core/migrations.php');
+$mig = $read('app/core/backup.php'); // 2.10.0: migration_backup() delegates to backup_create()
 $idx = $read('public/index.php');
-check('F-05 migration_backup encrypts when a key is set, prunes and records history', src_has($mig, 'backup_encrypt_file($path,$path.\'.fncb\',$publicKey)') && src_has($mig, 'backup_prune($dir,backup_retention_days())') && src_has($mig, "add_history(null,'Backup created'"));
+check('F-05 migration_backup encrypts when a key is set, prunes and records history', src_has($mig, 'backup_encrypt_file($plain,$encPartial,$publicKey)') && src_has($mig, 'backup_prune($dir,backup_retention_days())') && src_has($mig, "add_history(null,'Backup created'"));
 $ep = (string)src_file(dirname(__DIR__).'/app/core/endpoints.php');
 check('F-05 download needs the account password and is logged', src_has($ep, 'password_verify(to_str($_POST[\'confirm_password\'] ?? \'\')') && src_has($ep, "add_history(null, 'Backup downloaded'")); // POST/CSRF/Admin role by request: "+B
 check('F-05 key and decrypt tools exist and refuse the web', src_has($read('bin/fncontrol-backup-key.php'), "PHP_SAPI !== 'cli'") && src_has($read('bin/fncontrol-backup-decrypt.php'), "PHP_SAPI !== 'cli'"));

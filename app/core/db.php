@@ -10,12 +10,22 @@ function db(): PDO
     if ($pdo instanceof PDO) {
         return $pdo;
     }
+    $pdo = db_connect_new();
+    return $pdo;
+}
+
+/**
+ * 2.10.0: a new connection with the settings of config.php (the backup snapshot and the restore tool need a connection
+ * of their own). $dbName replaces the configured database name (the restore tool's --target-db); '' = no database.
+ */
+function db_connect_new(?string $dbName = null): PDO
+{
     $c = to_arr(to_arr($GLOBALS['CONFIG'])['db']);
     $dsn = sprintf(
-        'mysql:host=%s;port=%d;dbname=%s;charset=%s',
+        'mysql:host=%s;port=%d;%scharset=%s',
         to_str($c['host']),
         to_int($c['port']),
-        to_str($c['name']),
+        ($dbName ?? to_str($c['name'])) !== '' ? 'dbname=' . ($dbName ?? to_str($c['name'])) . ';' : '',
         to_str($c['charset'] ?? 'utf8mb4')
     );
     $pdo = new PDO($dsn, to_str_or_null($c['user']), to_str_or_null($c['pass']), [

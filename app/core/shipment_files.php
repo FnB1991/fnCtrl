@@ -79,8 +79,89 @@ function shipment_file_count(string $sh, string $kind): int
     return to_int($q->fetchColumn());
 }
 /**
- * Stores checked files (shipment_file_uploads) for a shipment. The source is copied, so the same upload can be stored
- * for several shipments (a batch loading). Returns the new ids.
+ * 2.10.0: step 1 of storing files: copies checked uploads (shipment_file_uploads) to their final place, with no
+ * database write. Undo with shipment_file_discard(); make them part of the shipment with shipment_file_commit() inside
+ * the transaction that records the event. The source is copied, so one upload can be staged for several shipments
+ * (a batch loading). A failure removes what this call already copied.
+ * @param list<array{0:string,1:string,2:int}> $uploads
+ * @return list<array{rel:string,mime:string,bytes:int,sha256:string}>
+ */
+function shipment_file_stage(string $sh, string $kind, array $uploads): array
+{
+    if ($uploads === []) {
+        return [];
+    }
+    if (!isset(SHIPMENT_FILE_TYPES[$kind])) {
+        throw new RuntimeException(t('err_file_type'));
+    }
+    $sub = gmdate('Y/m');
+    $dir = shipment_files_dir() . '/' . $sub;
+    if (!is_dir($dir) && !mkdir($dir, 0750, true) && !is_dir($dir)) {
+        throw new RuntimeException(t('err_file_save'));
+    }
+    $staged = [];
+    try {
+        foreach ($uploads as [$tmp, $mime, $bytes]) {
+            fn_test_fault('shipment_file_stage');
+            $name = preg_replace('/[^A-Za-z0-9-]/', '', $sh) . '-' . $kind . '-' . bin2hex(random_bytes(8)) . '.' . SHIPMENT_FILE_TYPES[$kind][$mime];
+            if (!copy($tmp, $dir . '/' . $name)) {
+                throw new RuntimeException(t('err_file_save'));
+            }
+            @chmod($dir . '/' . $name, 0640);
+            $staged[] = ['rel' => $sub . '/' . $name, 'mime' => $mime, 'bytes' => $bytes, 'sha256' => (string)hash_file('sha256', $dir . '/' . $name)];
+        }
+    } catch (Throwable $e) {
+        shipment_file_discard($staged);
+        throw $e;
+    }
+    return $staged;
+}
+/**
+ * 2.10.0: step 2: records staged files inside the caller's transaction (the count limit is checked here, under the
+ * shipment lock) and writes the history event. Returns the new ids.
+ * @param list<array{rel:string,mime:string,bytes:int,sha256:string}> $staged
+ * @return list<int>
+ */
+function shipment_file_commit(PDO $pdo, string $sh, string $kind, array $staged, string $login): array
+{
+    if ($staged === []) {
+        return [];
+    }
+    $max = ['loading' => LOADING_PHOTOS_MAX, 'delivery' => DELIVERY_PHOTOS_MAX, 'pod' => POD_DOCUMENTS_MAX][$kind] ?? 0;
+    $q = $pdo->prepare('SELECT COUNT(*) FROM shipment_files WHERE sh=? AND kind=?');
+    $q->execute([$sh, $kind]);
+    if (to_int($q->fetchColumn()) + count($staged) > $max) {
+        throw new RuntimeException(t('err_file_count', ['max' => (string)$max]));
+    }
+    $ids = [];
+    $ins = $pdo->prepare('INSERT INTO shipment_files(sh,kind,file_path,mime,bytes,sha256,uploaded_by,created_at) VALUES(?,?,?,?,?,?,?,UTC_TIMESTAMP())');
+    foreach ($staged as $f) {
+        fn_test_fault('shipment_file_commit');
+        $ins->execute([$sh, $kind, $f['rel'], $f['mime'], $f['bytes'], $f['sha256'], $login]);
+        $ids[] = (int)$pdo->lastInsertId();
+    }
+    add_history($sh, match ($kind) {
+        'loading' => 'Loading photos added', 'delivery' => 'Delivery photos added', default => 'Proof of delivery uploaded'
+    }, null, (string)count($ids), null, $kind . ' x' . count($ids));
+    return $ids;
+}
+/**
+ * 2.10.0: removes staged files that were not committed (the transaction failed). Never touches anything outside
+ * storage/shipment-files.
+ * @param list<array{rel:string,mime:string,bytes:int,sha256:string}> $staged
+ */
+function shipment_file_discard(array $staged): void
+{
+    foreach ($staged as $f) {
+        $rel = $f['rel'];
+        if ($rel !== '' && !str_contains($rel, '..')) {
+            @unlink(shipment_files_dir() . '/' . $rel);
+        }
+    }
+}
+/**
+ * Stores checked files (shipment_file_uploads) for a shipment: staged first, then recorded in one transaction under
+ * the shipment lock (2.10.0: all files and the history event, or nothing; no file is left behind on failure).
  * @param list<array{0:string,1:string,2:int}> $uploads
  * @return list<int>
  */
@@ -89,30 +170,13 @@ function shipment_file_store(string $sh, string $kind, array $uploads, string $l
     if ($uploads === []) {
         return [];
     }
-    $max = ['loading' => LOADING_PHOTOS_MAX, 'delivery' => DELIVERY_PHOTOS_MAX, 'pod' => POD_DOCUMENTS_MAX][$kind] ?? 0;
-    if (shipment_file_count($sh, $kind) + count($uploads) > $max) {
-        throw new RuntimeException(t('err_file_count', ['max' => (string)$max]));
+    $staged = shipment_file_stage($sh, $kind, $uploads);
+    try {
+        return shipment_write_locked(static fn (PDO $pdo): array => shipment_file_commit($pdo, $sh, $kind, $staged, $login));
+    } catch (Throwable $e) {
+        shipment_file_discard($staged);
+        throw $e;
     }
-    $sub = gmdate('Y/m');
-    $dir = shipment_files_dir() . '/' . $sub;
-    if (!is_dir($dir) && !mkdir($dir, 0750, true) && !is_dir($dir)) {
-        throw new RuntimeException(t('err_file_save'));
-    }
-    $ids = [];
-    foreach ($uploads as [$tmp, $mime, $bytes]) {
-        $name = preg_replace('/[^A-Za-z0-9-]/', '', $sh) . '-' . $kind . '-' . bin2hex(random_bytes(8)) . '.' . SHIPMENT_FILE_TYPES[$kind][$mime];
-        if (!copy($tmp, $dir . '/' . $name)) {
-            throw new RuntimeException(t('err_file_save'));
-        }
-        @chmod($dir . '/' . $name, 0640);
-        db()->prepare('INSERT INTO shipment_files(sh,kind,file_path,mime,bytes,sha256,uploaded_by,created_at) VALUES(?,?,?,?,?,?,?,UTC_TIMESTAMP())')
-            ->execute([$sh, $kind, $sub . '/' . $name, $mime, $bytes, (string)hash_file('sha256', $dir . '/' . $name), $login]);
-        $ids[] = (int)db()->lastInsertId();
-    }
-    add_history($sh, match ($kind) {
-        'loading' => 'Loading photos added', 'delivery' => 'Delivery photos added', default => 'Proof of delivery uploaded'
-    }, null, (string)count($ids), null, $kind . ' x' . count($ids));
-    return $ids;
 }
 /** @return list<array{id:int,kind:string,mime:string,bytes:int,uploaded_by:string,created_at:string}> */
 function shipment_file_list(string $sh, string $kind = ''): array
@@ -159,4 +223,103 @@ function shipment_file_send(array $file): never
     header('Content-Length: ' . (string)filesize(to_str($file['path'])));
     readfile(to_str($file['path']));
     exit;
+}
+
+/** 2.10.0: a file under storage/shipment-files that no row refers to is left alone for a day (an upload in progress) */
+const SHIPMENT_FILES_ORPHAN_GRACE = 86400;
+/** 2.10.0: orphan files are kept this long in storage/shipment-files/.orphaned/ before they are deleted */
+const SHIPMENT_FILES_QUARANTINE_DAYS = 30;
+
+/**
+ * every relative path the database refers to (shipment_files rows and POD signatures)
+ * @return array<string,true>
+ */
+function shipment_files_referenced(): array
+{
+    $refs = [];
+    foreach (pdo_query(db(), 'SELECT file_path FROM shipment_files')->fetchAll(PDO::FETCH_COLUMN) as $p) {
+        $refs[to_str($p)] = true;
+    }
+    if (function_exists('db_column_exists') && db_column_exists('shipment_pod', 'signature_path')) {
+        foreach (pdo_query(db(), "SELECT signature_path FROM shipment_pod WHERE signature_path<>''")->fetchAll(PDO::FETCH_COLUMN) as $p) {
+            $refs[to_str($p)] = true;
+        }
+    }
+    return $refs;
+}
+
+/**
+ * 2.10.0: housekeeping of storage/shipment-files. Files older than a day that no row refers to (left by an interrupted
+ * request) are MOVED to .orphaned/<date>/ (quarantine, approved policy: 30 days), and quarantine folders older than 30
+ * days are deleted. A file a row refers to is never touched; symbolic links are never followed. $dryRun only lists.
+ * @return array{moved: list<string>, quarantine_deleted: int}
+ */
+function shipment_files_orphan_sweep(bool $dryRun = false, ?int $now = null): array
+{
+    $now ??= time();
+    $out = ['moved' => [], 'quarantine_deleted' => 0];
+    $base = shipment_files_dir();
+    if (!shipment_files_ready() || !is_dir($base)) {
+        return $out;
+    }
+    $refs = shipment_files_referenced();
+    $quarantine = $base . '/.orphaned/' . gmdate('Ymd', $now);
+    foreach (glob($base . '/[0-9][0-9][0-9][0-9]/[0-9][0-9]/*') ?: [] as $file) {
+        if (!is_file($file) || is_link($file)) {
+            continue;
+        }
+        $rel = substr($file, strlen($base) + 1);
+        if (isset($refs[$rel]) || (int)filemtime($file) > $now - SHIPMENT_FILES_ORPHAN_GRACE) {
+            continue;
+        }
+        $out['moved'][] = $rel;
+        if ($dryRun) {
+            continue;
+        }
+        $dest = $quarantine . '/' . $rel;
+        if (!is_dir(dirname($dest)) && !mkdir(dirname($dest), 0750, true) && !is_dir(dirname($dest))) {
+            throw new RuntimeException(t('err_file_save'));
+        }
+        if (!rename($file, $dest)) {
+            throw new RuntimeException(t('err_file_save'));
+        }
+    }
+    foreach (glob($base . '/.orphaned/[0-9]*', GLOB_ONLYDIR) ?: [] as $day) {
+        $d = DateTimeImmutable::createFromFormat('!Ymd', basename($day), new DateTimeZone('UTC'));
+        if ($d === false || is_link($day) || $d->getTimestamp() > $now - SHIPMENT_FILES_QUARANTINE_DAYS * 86400) {
+            continue;
+        }
+        if (!$dryRun) {
+            $it = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($day, FilesystemIterator::SKIP_DOTS), RecursiveIteratorIterator::CHILD_FIRST);
+            foreach ($it as $f) {
+                /** @var SplFileInfo $f */
+                $f->isDir() && !$f->isLink() ? @rmdir($f->getPathname()) : @unlink($f->getPathname());
+            }
+            @rmdir($day);
+        }
+        $out['quarantine_deleted']++;
+    }
+    if (!$dryRun && $out['moved'] !== [] && function_exists('add_history')) {
+        add_history(null, 'Orphan files moved', null, (string)count($out['moved']), null, 'storage/shipment-files/.orphaned/' . gmdate('Ymd', $now), 'system');
+    }
+    return $out;
+}
+
+/**
+ * 2.10.0: rows whose file is missing on disk (reported on System health; rows are never deleted for this)
+ * @return list<string> relative paths
+ */
+function shipment_files_missing(): array
+{
+    if (!shipment_files_ready()) {
+        return [];
+    }
+    $missing = [];
+    foreach (array_keys(shipment_files_referenced()) as $rel) {
+        $rel = (string)$rel;
+        if ($rel === '' || str_contains($rel, '..') || !is_file(shipment_files_dir() . '/' . $rel)) {
+            $missing[] = $rel;
+        }
+    }
+    return $missing;
 }

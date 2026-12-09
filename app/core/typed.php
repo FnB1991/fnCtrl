@@ -216,3 +216,37 @@ function fetch_row(PDOStatement $st): ?array
     /** @var array<string,mixed> $row FETCH_ASSOC rows are keyed by column name */
     return $row;
 }
+
+/**
+ * 2.10.0: fault injection for the data-integrity tests. Does nothing in production: it throws only when a test
+ * (FNCONTROL_TEST_BOOTSTRAP defined) has armed the point in $GLOBALS['FN_TEST_FAULTS'] (point => calls to let pass,
+ * or point => a callable that runs once instead of throwing).
+ */
+function fn_test_fault(string $point): void
+{
+    if (!defined('FNCONTROL_TEST_BOOTSTRAP')) {
+        return;
+    }
+    $faults = to_arr($GLOBALS['FN_TEST_FAULTS'] ?? []);
+    if (!array_key_exists($point, $faults)) {
+        return;
+    }
+    if (is_callable($faults[$point])) {
+        // a test hook (for example: write through another connection while a backup snapshot is open); runs once
+        $hook = $faults[$point];
+        unset($faults[$point]);
+        $GLOBALS['FN_TEST_FAULTS'] = $faults;
+        $hook();
+        return;
+    }
+    $left = to_int($faults[$point]);
+    if ($left > 0) {
+        $faults[$point] = $left - 1;
+    } else {
+        unset($faults[$point]);
+    }
+    $GLOBALS['FN_TEST_FAULTS'] = $faults;
+    if ($left <= 0) {
+        throw new LogicException('test fault: ' . $point);
+    }
+}
