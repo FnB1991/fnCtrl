@@ -806,7 +806,7 @@ function update_rollback_plan(string $root, string $backupDir, array $inv): arra
     $newVersionSha = hash('sha256', to_str($inv['to']) . "\n");
     foreach (to_arr($inv['existing']) as $rel => $sha) {
         $cur = update_path_state($root . '/' . $rel);
-        $newShas = array_filter([to_arr($inv['deployed'])[$rel] ?? null, $rel === 'VERSION' ? $newVersionSha : null]);
+        $newShas = array_filter([to_arr($inv['deployed'] ?? null)[$rel] ?? null, $rel === 'VERSION' ? $newVersionSha : null]);
         if ($cur === $sha) {
             $actions[] = ['op' => 'intact', 'path' => $rel, 'expected_sha' => $sha, 'before_sha' => $cur];
             continue;
@@ -832,7 +832,7 @@ function update_rollback_plan(string $root, string $backupDir, array $inv): arra
             $problems[] = ['op' => 'remove', 'path' => $rel, 'expected_sha' => $sha, 'before_sha' => $cur, 'error' => 'unexpected_content'];
         }
     }
-    if (!isset(to_arr($inv['existing'])['VERSION'])) {
+    if (!isset(to_arr($inv['existing'] ?? null)['VERSION'])) {
         $cur = is_file($root . '/VERSION') ? (string)@file_get_contents($root . '/VERSION') : null;
         if ($cur === $inv['version_before']) {
             $actions[] = ['op' => 'intact', 'path' => 'VERSION', 'expected' => $inv['version_before']];

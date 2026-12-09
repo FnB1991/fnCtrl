@@ -9,6 +9,9 @@ Fixed
 - **Every page answered HTTP 500 in 2.8.2** (only the sign-in page opened): `public/index.php` called `to_str()` before
   `app/core/bootstrap.php` had loaded `app/core/typed.php`. The front controller now loads `typed.php` first. The test
   harnesses load the core before the front controller, which is why the test suite and CI did not see it.
+- PHP warnings "Undefined array key" (for example `online` on every page for an administrator during the trial):
+  2.8.2 had moved some optional array keys inside a typed accessor, out of the protection of `empty()`, `isset()` or
+  `??`. Those 39 places now pass `?? null` to the accessor, which gives back the 2.8.1 behaviour exactly.
 
 Tests
 - `tests/v283_entry_points_test.php`: every `public/*.php` and `bin/*.php` loads the typed accessors before its first

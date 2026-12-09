@@ -47,10 +47,10 @@ admin_fnctrl_tabs('license');
     <?= $data ? $row(t('license_number'), '<code>' . h(to_str($data['lic'])) . '</code>') : '' ?>
     <?= $data ? $row(t('license_plan'), h(($info['plan'] ?? '') !== '' ? $info['plan'] : t('license_plan_' . to_str($data['plan'])))) : $row(t('license_plan'), h(t('license_trial_plan'))) ?>
     <?= $row(t('license_modules'), '<span class="lic-mods">'
-        . $pill(!empty(to_arr($s['features'])['labels']) ? 'ok' : 'muted', (!empty(to_arr($s['features'])['labels']) ? '✓ ' : '— ') . t('license_module_labels'))
-        . $pill(!empty(to_arr($s['features'])['dock']) ? 'ok' : 'muted', (!empty(to_arr($s['features'])['dock']) ? '✓ ' : '— ') . t('license_module_dock'))
-        . $pill(!empty(to_arr($s['features'])['verification']) ? 'ok' : 'muted', (!empty(to_arr($s['features'])['verification']) ? '✓ ' : '— ') . t('license_module_verification'))
-        . $pill(!empty(to_arr($s['features'])['analytics']) ? 'ok' : 'muted', (!empty(to_arr($s['features'])['analytics']) ? '✓ ' : '— ') . t('license_module_analytics')) . '</span>') ?>
+        . $pill(!empty(to_arr($s['features'] ?? null)['labels']) ? 'ok' : 'muted', (!empty(to_arr($s['features'] ?? null)['labels']) ? '✓ ' : '— ') . t('license_module_labels'))
+        . $pill(!empty(to_arr($s['features'] ?? null)['dock']) ? 'ok' : 'muted', (!empty(to_arr($s['features'] ?? null)['dock']) ? '✓ ' : '— ') . t('license_module_dock'))
+        . $pill(!empty(to_arr($s['features'] ?? null)['verification']) ? 'ok' : 'muted', (!empty(to_arr($s['features'] ?? null)['verification']) ? '✓ ' : '— ') . t('license_module_verification'))
+        . $pill(!empty(to_arr($s['features'] ?? null)['analytics']) ? 'ok' : 'muted', (!empty(to_arr($s['features'] ?? null)['analytics']) ? '✓ ' : '— ') . t('license_module_analytics')) . '</span>') ?>
     <?= $row(t('license_users'), '<span class="lic-users"><b>' . h(to_str($used)) . '</b> / ' . h(to_str($s['max_users'])) . '</span>' . (to_int($s['max_users']) > 0 && $used >= to_int($s['max_users']) ? ' ' . $pill('warn', t('license_users_full')) : '')) ?>
     <?= $data ? $row(t('license_issued'), h($date(to_str($data['issued'])))) : '' ?>
     <?= $row(t('license_valid_until'), h($date(to_str($data['until'] ?? $s['until']))) . ($s['status'] === 'trial' || $data ? ' <small class="muted">(' . h(t('license_days_left', ['days' => to_str(max(0, to_int($s['days_left'])))])) . ')</small>' : '')) ?>

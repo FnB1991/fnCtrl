@@ -8,7 +8,7 @@ require_once dirname(__DIR__).'/core/backup_crypto.php'; // 2.3.0 (F-05)
 $root = dirname(__DIR__, 2);
 function store_system_brand_upload(string $field, string $settingKey, string $prefix): void
 {
-    if (!isset($_FILES[$field]) || (to_arr($_FILES[$field])['error'] ?? UPLOAD_ERR_NO_FILE) === UPLOAD_ERR_NO_FILE) {
+    if (!isset($_FILES[$field]) || (to_arr($_FILES[$field] ?? null)['error'] ?? UPLOAD_ERR_NO_FILE) === UPLOAD_ERR_NO_FILE) {
         return;
     }
     $f = to_arr($_FILES[$field]);

@@ -620,19 +620,19 @@ function customer_bulk_verify_batch(int $limit = 10, ?int $afterId = null, bool 
             $stats['failed']++;
             continue;
         }
-        if (!empty($v['verified']) && empty($v['differences']) && (!empty(to_arr($v['notes'])['postcode_found']) || !empty(to_arr($v['notes'])['city_found']))) {
+        if (!empty($v['verified']) && empty($v['differences']) && (!empty(to_arr($v['notes'] ?? null)['postcode_found']) || !empty(to_arr($v['notes'] ?? null)['city_found']))) {
             if (!$dryRun) {
                 $current = ['company' => $row['company'],'street' => $row['street'],'postcode_city' => $row['postcode_city'],'country' => $row['country'],'country_iso' => $row['country_iso']];
                 $flag = [];
-                if (!empty(to_arr($v['notes'])['postcode_found'])) {
+                if (!empty(to_arr($v['notes'] ?? null)['postcode_found'])) {
                     $flag['postcode_found'] = to_str(to_arr($v['notes'])['postcode_found']);
-                    $flag['postcode_source'] = to_str(to_arr($v['notes'])['postcode_source'] ?? 'osm');
+                    $flag['postcode_source'] = to_str(to_arr($v['notes'] ?? null)['postcode_source'] ?? 'osm');
                 }
-                if (!empty(to_arr($v['notes'])['city_found'])) {
+                if (!empty(to_arr($v['notes'] ?? null)['city_found'])) {
                     $flag['city_found'] = to_str(to_arr($v['notes'])['city_found']);
-                    $flag['city_source'] = to_str(to_arr($v['notes'])['city_source'] ?? 'osm');
+                    $flag['city_source'] = to_str(to_arr($v['notes'] ?? null)['city_source'] ?? 'osm');
                 }
-                $flagType = !empty(to_arr($v['notes'])['postcode_found']) ? 'postcode_mismatch' : 'city_mismatch';
+                $flagType = !empty(to_arr($v['notes'] ?? null)['postcode_found']) ? 'postcode_mismatch' : 'city_mismatch';
                 customer_review_enqueue((int)$row['id'], $flagType, $current, $flag);
                 customer_review_supersede((int)$row['id'], $flagType, customer_review_hash($flagType, $flag));
                 customer_verification_clear_unresolved($row, to_arr($v['notes']));
@@ -668,17 +668,17 @@ function customer_bulk_verify_batch(int $limit = 10, ?int $afterId = null, bool 
                     $suggested = to_arr($v['suggestion'] ?? []);
                     $suggested['_verified_at'] = $v['verified_at'] ?? null;
                     /* pl16: null stays null (no artificial timestamp) */ $suggested['_verified_source'] = $v['source'] ?? implode('+', to_str_list($v['sources'] ?? ['osm']));
-                    if (!empty(to_arr($v['notes'])['city_found'])) {
+                    if (!empty(to_arr($v['notes'] ?? null)['city_found'])) {
                         $suggested['city_found'] = to_str(to_arr($v['notes'])['city_found']);
-                        $suggested['city_source'] = to_str(to_arr($v['notes'])['city_source'] ?? 'osm');
+                        $suggested['city_source'] = to_str(to_arr($v['notes'] ?? null)['city_source'] ?? 'osm');
                     }
-                    if (!empty(to_arr($v['notes'])['postcode_found'])) {
+                    if (!empty(to_arr($v['notes'] ?? null)['postcode_found'])) {
                         $suggested['postcode_found'] = to_str(to_arr($v['notes'])['postcode_found']);
-                        $suggested['postcode_source'] = to_str(to_arr($v['notes'])['postcode_source'] ?? 'osm');
+                        $suggested['postcode_source'] = to_str(to_arr($v['notes'] ?? null)['postcode_source'] ?? 'osm');
                     } // pl12: keep the postcode difference visible
                     customer_review_enqueue((int)$row['id'], 'address_suggestion', $current, $suggested);
                     customer_review_supersede((int)$row['id'], 'address_suggestion', customer_review_hash('address_suggestion', $suggested));
-                    if (!empty(to_arr($v['notes'])['postcode_found']) || !empty(to_arr($v['notes'])['city_found'])) {
+                    if (!empty(to_arr($v['notes'] ?? null)['postcode_found']) || !empty(to_arr($v['notes'] ?? null)['city_found'])) {
                         customer_verification_clear_unresolved($row, to_arr($v['notes']));
                     }
                 } else {

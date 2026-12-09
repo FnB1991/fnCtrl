@@ -340,7 +340,7 @@ function customer_verify_online(array $input): array
                 } else {
                     $serviceAvailable = true;
                     $osmAnswered = true;
-                    if (isset(to_arr($rows[0])['address']) && is_array(to_arr($rows[0])['address'])) {
+                    if (isset(to_arr($rows[0] ?? null)['address']) && is_array(to_arr($rows[0])['address'])) {
                         $a = to_arr($rows[0])['address'];
                         $osmAddress = $a;
                         $road = trim(to_str($a['road'] ?? $a['pedestrian'] ?? $a['residential'] ?? ''));
