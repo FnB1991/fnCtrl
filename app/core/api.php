@@ -575,19 +575,47 @@ function api_list_orders(?int $ownerTokenId = null): never
     $limit = max(1, min(100, to_int($_GET['limit'] ?? 50)));
     $after = max(0, to_int($_GET['after_id'] ?? 0));
     // 2.11.0 (R5): an isolated token lists only its own orders
-    $q = db()->prepare('SELECT id FROM api_inbound WHERE updated_at>=? AND id>?' . ($ownerTokenId !== null ? ' AND token_id=?' : '') . ' ORDER BY id LIMIT ' . ($limit + 1));
+    $q = db()->prepare('SELECT * FROM api_inbound WHERE updated_at>=? AND id>?' . ($ownerTokenId !== null ? ' AND token_id=?' : '') . ' ORDER BY id LIMIT ' . ($limit + 1));
     $q->execute($ownerTokenId !== null ? [gmdate('Y-m-d H:i:s', (int)$ts), $after, $ownerTokenId] : [gmdate('Y-m-d H:i:s', (int)$ts), $after]);
-    $ids = $q->fetchAll(PDO::FETCH_COLUMN);
-    $more = count($ids) > $limit;
-    $ids = array_slice($ids, 0, $limit);
-    $data = [];
-    foreach ($ids as $id) {
-        $o = api_find(to_str($id));
-        if ($o !== null) {
-            $data[] = $o;
+    $rows = fetch_rows($q);
+    $more = count($rows) > $limit;
+    $rows = array_slice($rows, 0, $limit);
+    $data = api_view_many($rows);
+    api_json(200, ['data' => $data, 'has_more' => $more, 'next_after_id' => $more && $rows !== [] ? to_int($rows[count($rows) - 1]['id']) : null]);
+}
+/**
+ * 2.11.0 (R16): the API view of many incoming orders with two more queries in all (their shipments, then the active
+ * references of those shipments), instead of two per order. Same result as api_find() per id.
+ * @param list<array<string,mixed>> $rows api_inbound rows
+ * @return list<array<string,mixed>>
+ */
+function api_view_many(array $rows): array
+{
+    $shs = array_values(array_unique(array_filter(array_map(static fn (array $r): string => to_str($r['sh'] ?? ''), $rows), static fn (string $sh): bool => $sh !== '')));
+    $ships = [];
+    if ($shs !== []) {
+        $marks = implode(',', array_fill(0, count($shs), '?'));
+        $q = db()->prepare('SELECT * FROM shipments WHERE sh IN (' . $marks . ')');
+        $q->execute($shs);
+        foreach (fetch_rows($q) as $s) {
+            $s['refs'] = [];
+            $ships[to_str($s['sh'])] = $s;
+        }
+        $q = db()->prepare('SELECT * FROM shipment_refs WHERE sh IN (' . $marks . ') AND active=1 ORDER BY sh, position');
+        $q->execute($shs);
+        foreach (fetch_rows($q) as $r) {
+            $sh = to_str($r['sh']);
+            if (isset($ships[$sh])) {
+                $ships[$sh]['refs'][] = $r;
+            }
         }
     }
-    api_json(200, ['data' => $data, 'has_more' => $more, 'next_after_id' => $more ? to_int(end($ids)) : null]);
+    $data = [];
+    foreach ($rows as $in) {
+        $sh = to_str($in['sh'] ?? '');
+        $data[] = api_view($in, $sh !== '' ? ($ships[$sh] ?? null) : null);
+    }
+    return $data;
 }
 /** @param array<string,mixed> $tok */
 function api_cancel(array $tok, string $ref, string $body): never

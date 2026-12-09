@@ -7,6 +7,7 @@ declare(strict_types=1);
  *   delivery pending, and it is sent once the claim has expired (at-least-once);
  * - R5 order isolation: a new token reads, lists, downloads and cancels only its own orders; another token's order
  *   answers like a missing one; shipments:read-all reads all but cancels only its own; legacy tokens are unchanged;
+ * - R16 the order list loads a page with a fixed number of queries and the same JSON as the single-order view.
  * Same switches as tests/mariadb_integration_test.php. The API answers through FnApiTestResponse (FNCONTROL_API_TEST).
  */
 define('FNCONTROL_TEST_BOOTSTRAP', true);
@@ -248,5 +249,48 @@ check('R5 legacy: reads another token\'s order (unchanged)', $st === 200 && (int
 check('R5 cancel: B cancels its own shipment', $st === 200 && $b['status'] === 'cancelled', json_encode($b));
 [$st, $b] = $cancel($tokLegacy, (string)$oB);
 check('R5 legacy: cancels another token\'s order (unchanged)', $st === 200 && $b['status'] === 'cancelled', json_encode($b));
+
+// ------------------------------------------------------------------ R16 list without one query per order
+for ($i = 0; $i < 30; $i++) {
+    $newOrder($tokLegacy, 'M-' . $i, 'm-' . $i);
+}
+$oP = $newOrder($tokLegacy, 'P-1', 'p-1');
+$form = api_inbound_form_values((array)api_inbound_open($oP));
+$shP = save_shipment(['company' => $form['company'], 'street' => $form['street'], 'postcode_city' => $form['postcode_city'], 'country' => $form['country'], 'pallets' => $form['pallets'], 'ctn' => $form['ctn'], 'gross_kg' => $form['gross_kg'], 'goods' => $form['goods'], 'planned_carrier' => $form['planned_carrier'], 'instructions' => '', 'crn' => [1 => 'CRN-P-1', 2 => 'CRN-P-2'], 'po' => [1 => 'PO-P-1', 2 => 'PO-P-2'], 'inbound_id' => $oP, 'sh_mode' => 'auto'], null, bin2hex(random_bytes(16)));
+// statements this connection sent (MariaDB "Questions": plain queries and prepared executions, not prepare/close)
+$statements = static fn (): int => (int)$pdo->query("SELECT VARIABLE_VALUE FROM information_schema.SESSION_STATUS WHERE VARIABLE_NAME='QUESTIONS'")->fetchColumn();
+$listed = [];
+$queries = [];
+$after = 0;
+do {
+    $_GET = ['limit' => '20', 'after_id' => (string)$after];
+    $before = $statements();
+    [$st, $b] = api_call('GET', '/v1/shipments', '', $H($tokLegacy));
+    $queries[] = $statements() - $before - 1; // the counting query itself is counted once
+    $listed = array_merge($listed, (array)$b['data']);
+    $after = (int)($b['next_after_id'] ?? 0);
+} while ($st === 200 && $b['has_more'] === true && count($queries) < 10);
+$_GET = [];
+$all = (int)$pdo->query('SELECT COUNT(*) FROM api_inbound')->fetchColumn();
+$golden = array_map(static fn (array $o): array => api_find((string)$o['id']) ?? [], $listed);
+check('R16 list: every order is listed once over the pages', count($listed) === $all && count(array_unique(array_column($listed, 'id'))) === $all, count($listed) . " of {$all}");
+check('R16 list: the JSON of every order equals the single-order view (api_find)', $listed === $golden);
+check('R16 list: printed shipments carry their references in order', (static function () use ($listed, $shP): bool {
+    foreach ($listed as $o) {
+        if ($o['sh'] === $shP) {
+            return array_column($o['references'], 'crn') === ['CRN-P-1', 'CRN-P-2'];
+        }
+    }
+    return false;
+})());
+// token lookup + rate limit + last_used are part of every request; the listing itself adds 3 (orders, shipments, references)
+$_GET = ['limit' => '100'];
+$before = $statements();
+api_call('GET', '/v1/ping', '', $H($tokLegacy));
+$base = $statements() - $before - 1;
+$_GET = [];
+check('R16 list: a page of 20 needs at most 4 queries beyond the request checks of every call (was 2 per order)', max($queries) - $base <= 4, 'per page ' . implode(',', $queries) . ', ping ' . $base);
+echo 'INFO R16 statements per list page: ' . implode(',', $queries) . '; per ping: ' . $base . "\n";
+
 
 fn_harness_finish('v2110_api_mariadb');

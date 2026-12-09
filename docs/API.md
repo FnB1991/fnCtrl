@@ -117,7 +117,9 @@ Statuses: `awaiting_print`, `rejected` (by an operator, `status_reason` says why
 
 ### `GET /v1/shipments?updated_since=2026-12-08T00:00:00Z&limit=50&after_id=0` (scope `shipments:read`)
 Orders changed since a time, oldest id first, at most 100 per page. Use `next_after_id` from the answer for the next
-page while `has_more` is true. Polling every few minutes is the alternative to the webhook.
+page while `has_more` is true. Polling every few minutes is the alternative to the webhook. An isolated token (see
+above) lists only its own orders. Since 2.11.0 a page is read with a fixed number of database queries, whatever its size;
+the JSON of each order is the same as `GET /v1/shipments/{id}`.
 
 ### `POST /v1/shipments/{id or SH}/cancel` (scope `shipments:write`)
 Body `{"reason": "Order withdrawn by customer"}` (3–500 characters). An order waiting in Incoming orders, or a printed
