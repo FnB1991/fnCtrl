@@ -713,6 +713,20 @@ document.addEventListener('DOMContentLoaded', () => {
   }, 60000);
 });
 
+// 2.10.1: a language link changes the session only; the signed-in user's stored language is saved with a POST
+document.addEventListener('DOMContentLoaded', () => {
+  const b = document.body,
+    lang = b.dataset.langSave || '',
+    csrf = b.dataset.sessionCsrf || '';
+  if (!lang || !csrf) return;
+  fetch('index.php?p=language-save', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded', Accept: 'application/json' },
+    body: '_csrf=' + encodeURIComponent(csrf) + '&lang=' + encodeURIComponent(lang),
+    credentials: 'same-origin',
+  }).catch(() => {});
+});
+
 document.addEventListener('DOMContentLoaded', () => {
   const b = document.body,
     idle = Number(b.dataset.sessionIdle || 0),

@@ -305,9 +305,13 @@ function current_lang(): string
     $allowed = ['en','pt','nl'];
     $expiredLogin = isset($_GET['expired']) && to_str($_GET['expired']) === '1';
     if (!$expiredLogin && !empty($_GET['lang']) && in_array($_GET['lang'], $allowed, true)) {
+        // 2.10.1 (R12): a GET changes the session only. When a signed-in user's stored language differs, the page asks
+        // the browser to save it with a POST (CSRF-checked, endpoint language-save), so no GET writes to the database.
         $user = current_user();
-        if ($user) {
-            db()->prepare('UPDATE users SET language=? WHERE id=?')->execute([$_GET['lang'], $user['id']]);
+        if ($user && to_str($user['language'] ?? '') !== $_GET['lang']) {
+            $_SESSION['lang_save'] = $_GET['lang'];
+        } else {
+            unset($_SESSION['lang_save']);
         }
         $_SESSION['lang'] = $_GET['lang'];
     }

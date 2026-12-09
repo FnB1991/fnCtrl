@@ -22,6 +22,7 @@ function fn_endpoints(): array
         'user-dialog' => 'endpoint_user_dialog',
         'print-event' => 'endpoint_print_event',
         'keepalive' => 'endpoint_keepalive',
+        'language-save' => 'endpoint_language_save',
         'session-status' => 'endpoint_session_status',
         'country-iso' => 'endpoint_country_iso',
         'loading-data' => 'endpoint_loading_data',
@@ -115,6 +116,26 @@ function endpoint_keepalive(): void
     $_SESSION['last_activity'] = time();
     header('Content-Type: application/json; charset=utf-8');
     echo json_encode(['ok' => true, 'last_activity' => $_SESSION['last_activity']]);
+    exit;
+}
+
+/** 2.10.1 (R12): saves the signed-in user's language (POST + CSRF); the language links themselves change the session only */
+function endpoint_language_save(): void
+{
+    require_post();
+    csrf_check();
+    require_login();
+    $lang = to_str($_POST['lang'] ?? '');
+    $u = current_user();
+    header('Content-Type: application/json; charset=utf-8');
+    if ($u === null || !in_array($lang, ['en', 'pt', 'nl'], true) || $lang !== to_str($_SESSION['lang'] ?? '')) {
+        http_response_code(422);
+        echo json_encode(['ok' => false]);
+        exit;
+    }
+    db()->prepare('UPDATE users SET language=? WHERE id=?')->execute([$lang, to_int($u['id'])]);
+    unset($_SESSION['lang_save']);
+    echo json_encode(['ok' => true]);
     exit;
 }
 
@@ -460,17 +481,22 @@ function endpoint_pdf_pod(): void
 }
 
 /** 2.9.0: the CMRs of several shipments in one PDF (?sh=SH1,SH2,..., at most CMR_MULTI_MAX) */
+/** 2.10.1 (R12): the print history is written only on the POST (CSRF-checked) of the Shipments page; a GET only shows the PDF */
 function endpoint_pdf_cmr_multi(): void
 {
     require_perm('shipments.print');
-    $shs = array_values(array_filter(array_map('trim', explode(',', to_str($_GET['sh'] ?? ''))), static fn (string $v): bool => $v !== ''));
+    $post = ($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST';
+    if ($post) {
+        csrf_check();
+    }
+    $shs = array_values(array_filter(array_map('trim', explode(',', to_str($post ? ($_POST['sh'] ?? '') : ($_GET['sh'] ?? '')))), static fn (string $v): bool => $v !== ''));
     $result = cmr_pdf_multi(array_slice($shs, 0, CMR_MULTI_MAX));
     if ($result === null) {
         http_response_code(404);
         header('Content-Type: text/plain; charset=utf-8');
         exit(t('err_cmr_multi_none'));
     }
-    foreach ($result['printed'] as $sh) {
+    foreach ($post ? $result['printed'] : [] as $sh) {
         add_print_history_once($sh, 'CMR PDF prepared');
     }
     $result['pdf']->output('CMR-'.count($result['printed']).'-shipments.pdf');
