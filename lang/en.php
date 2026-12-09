@@ -2009,6 +2009,7 @@ The database password is typed without echo or read from FNCONTROL_DB_PASS; it i
 'health_mail_auth' => 'E-mail sign-in',
 'health_mail_auth_plain' => 'User name without encryption: sending is refused',
 'health_mail_auth_hint' => 'Open General Settings > Email and choose STARTTLS or SSL/TLS, or clear the user name for a relay without sign-in.',
+'event_license_offline_warning' => 'Licence offline warning e-mailed to administrators',
 'health_sodium' => 'Encryption library (sodium)',
 'health_summary_success' => 'Everything is running',
 'health_summary_warn' => 'Running, some items need a look',

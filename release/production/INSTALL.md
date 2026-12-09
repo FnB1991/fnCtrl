@@ -179,3 +179,25 @@ tools `fncontrol-2fa-reset.php` and `fncontrol-protect-user.php`.
 | TOTP error "key missing" | `storage/secrets/totp.key` is gone but 2FA secrets exist. Restore the key from backup. Do not create a new key. |
 | Blank page or 500 | Read the PHP error log (`display_errors` is off in production by design). |
 | Licence blocks the system | Check outbound HTTPS to `licence.fnsolutions.online` and the cron job. Contact the supplier. |
+
+### Licence server not reachable (offline period)
+
+The installation confirms its licence online. When no valid answer arrives:
+
+| Days without a valid answer | What happens |
+|---|---|
+| 0–3 | Nothing visible; the last good answer is used. The licence check keeps trying every minute. |
+| 3 | Administrators see a warning banner. Since 2.11.0, when e-mail is set up (General Settings › Email), every active administrator with an e-mail address gets one e-mail. |
+| 6 | Since 2.11.0, a second and last e-mail to the same administrators. |
+| 7 | The installation becomes read-only (licence block) until the licence server answers again; administrators can still open the licence page. |
+
+What to do during an offline period:
+
+1. Open General Settings › System health: the licence-check cron job must have run in the last minutes.
+2. From the server, as the site user, run `php bin/fncontrol-license-check.php`. It prints `ok:active` when the
+   connection works, or `error:<reason>` (`connection` = no network path; `http-<code>` = the server answered with an
+   error; anything else = the answer was not valid, for example a wrong server clock).
+3. Check outbound HTTPS to `licence.fnsolutions.online` (firewall, DNS, proxy) and the server clock (answers more than
+   10 minutes off are refused).
+4. If the connection cannot be restored before day 7, contact the supplier. As soon as one valid answer arrives, the
+   warning and the block end by themselves; no restart is needed.

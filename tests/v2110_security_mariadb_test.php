@@ -10,6 +10,7 @@ declare(strict_types=1);
  * - R10 proof of delivery stores a truncated IP, the public page is rate limited per address, and loading photos older
  *   than 365 days are removed (row before file, missing files and filesystem errors handled, nothing outside the
  *   folder deleted, nothing during maintenance);
+ * - R14 a failed licence check e-mails the active administrators once on day 3 and once on day 6 without contact;
  * Same switches as tests/mariadb_integration_test.php.
  */
 define('FNCONTROL_TEST_BOOTSTRAP', true);
@@ -90,10 +91,10 @@ foreach (['mail_from' => 'noreply@example.test', 'smtp_host' => '127.0.0.1', 'sm
     save_setting($k, $v);
 }
 /** a slow local SMTP server for one session; returns [port, a function that waits for it and returns what it saw] */
-function slow_smtp(): array
+function slow_smtp(string $mode = 'slow'): array
 {
     $log = sys_get_temp_dir() . '/fn-fake-smtp-' . bin2hex(random_bytes(4)) . '.log';
-    $proc = proc_open([PHP_BINARY, __DIR__ . '/support/fake_smtp.php', $log, 'slow'], [0 => ['pipe', 'r'], 1 => ['pipe', 'w'], 2 => ['file', '/dev/null', 'w']], $pipes);
+    $proc = proc_open([PHP_BINARY, __DIR__ . '/support/fake_smtp.php', $log, $mode], [0 => ['pipe', 'r'], 1 => ['pipe', 'w'], 2 => ['file', '/dev/null', 'w']], $pipes);
     $port = (int)trim((string)fgets($pipes[1]));
     return [$port, static function () use ($proc, $pipes, $log): string {
         fclose($pipes[0]);
@@ -254,5 +255,79 @@ $pdo->exec('UPDATE shipment_pod SET created_at=UTC_TIMESTAMP() - INTERVAL 800 DA
 check('R10 POD purge: the signature and delivery files exist before', is_file($sigFile) && is_file($fDelivery));
 $n = pod_purge_old();
 check('R10 POD purge: rows and files of records older than 2 years are removed', $n >= 2 && !is_file($sigFile) && !is_file($fDelivery) && is_file($fRecent), (string)$n);
+
+// ------------------------------------------------------------------ R14 licence offline e-mails on day 3 and day 6
+require_once $root . '/app/core/license_online.php';
+$pdo->exec("UPDATE users SET email='owner@example.test' WHERE login='owner'");
+$ins = $pdo->prepare('INSERT INTO users(login,display_name,password_hash,role,active,email,created_at,deleted_at) VALUES(?,?,?,?,?,?,UTC_TIMESTAMP(),?)');
+$hash = password_hash('x-Unused-Pass-1', PASSWORD_DEFAULT);
+$ins->execute(['admin2', 'Second Admin', $hash, 'admin', 1, 'admin2@example.test', null]);
+$ins->execute(['oldadmin', 'Inactive Admin', $hash, 'admin', 0, 'inactive@example.test', null]);
+$ins->execute(['goneadmin', 'Deleted Admin', $hash, 'admin', 1, 'deleted@example.test', gmdate('Y-m-d H:i:s')]);
+$ins->execute(['op2', 'Operator', $hash, 'operator', 1, 'operator@example.test', null]);
+save_setting('license_text', 'test licence text (not verified by the notifier)');
+// the last valid answer stays where it is while time passes; each check runs "$days" after it
+$okAt = time() - 30 * 86400;
+save_setting('license_online_ok_at', (string)$okAt);
+$notify = static function (float $days) use (&$okAt): array {
+    [$port, $done] = slow_smtp('');
+    save_setting('smtp_port', (string)$port);
+    $r = license_offline_notify((int)($okAt + $days * 86400));
+    // the fake server waits for one session; give it one when nothing was sent, so it ends
+    if (!str_starts_with($r, 'sent:')) {
+        $fp = @fsockopen('127.0.0.1', $port);
+        if ($fp) {
+            fwrite($fp, "QUIT\r\n");
+            fclose($fp);
+        }
+    }
+    $seen = $done();
+    // the text part is base64 (mailer.php): decode it for the content checks
+    $text = '';
+    if (preg_match('/Content-Transfer-Encoding: base64\r\n\r\n([A-Za-z0-9+\/=\r\n]+)/', $seen, $m)) {
+        $text = (string)base64_decode(str_replace(["\r", "\n"], '', $m[1]), true);
+    }
+    return [$r, $seen, $text];
+};
+$mails = static fn (): int => $rows("SELECT COUNT(*) FROM history WHERE event_type='Licence offline warning sent'");
+[$r] = $notify(2.5);
+check('R14: 2.5 days without contact: no e-mail yet', $r === 'none' && $mails() === 0, $r);
+[$r, $seen, $text] = $notify(3.1);
+check('R14: day 3: one e-mail', $r === 'sent:3' && $mails() === 1, $r);
+check('R14: it goes to every active administrator with an address, nobody else', str_contains($seen, 'RCPT TO:<owner@example.test>') && str_contains($seen, 'RCPT TO:<admin2@example.test>')
+    && !str_contains($seen, 'inactive@') && !str_contains($seen, 'deleted@') && !str_contains($seen, 'operator@'));
+check('R14: the e-mail says how long, until when, and what to do', str_contains($seen, 'licence server not reached for 3 days') && str_contains($text, 'becomes read-only on ' . gmdate('Y-m-d H:i', $okAt + 7 * 86400) . ' UTC') && str_contains($text, 'HTTPS connections to the licence server'), $text);
+[$r] = $notify(3.2);
+check('R14: day 3 again (next failed check): no second e-mail', $r === 'none' && $mails() === 1, $r);
+[$r] = $notify(5.5);
+check('R14: day 5: still no new e-mail', $r === 'none' && $mails() === 1, $r);
+[$r, $seen] = $notify(6.2);
+check('R14: day 6: the second and last e-mail', $r === 'sent:6' && $mails() === 2 && str_contains($seen, 'for 6 days'), $r);
+[$r] = $notify(6.5);
+check('R14: day 6 again: nothing', $r === 'none' && $mails() === 2);
+[$r] = $notify(7.5);
+check('R14: day 7 (blocked): no more e-mails, the block page speaks', $r === 'none' && $mails() === 2);
+// contact came back and was lost again: a new offline period
+$okAt = time() - 20 * 86400;
+save_setting('license_online_ok_at', (string)$okAt);
+[$r] = $notify(3.3);
+check('R14: a new offline period sends its own day-3 e-mail', $r === 'sent:3' && $mails() === 3, $r);
+// a failed send releases the claim; the next check sends it
+save_setting('smtp_port', '1');
+$r = license_offline_notify((int)($okAt + 6.1 * 86400));
+check('R14: a failed send is reported and not marked as sent', $r === 'failed' && $mails() === 3 && setting('license_offline_mail', '') === $okAt . ':3', $r . ' ' . setting('license_offline_mail', ''));
+[$r] = $notify(6.2);
+check('R14: the next check sends it', $r === 'sent:6' && $mails() === 4, $r);
+// without e-mail set up nothing is claimed, so it is sent once e-mail works
+$okAt = time() - 10 * 86400;
+save_setting('license_online_ok_at', (string)$okAt);
+save_setting('smtp_host', '');
+$r = license_offline_notify((int)($okAt + 3.4 * 86400));
+save_setting('smtp_host', '127.0.0.1');
+check('R14: without e-mail set up nothing is sent or claimed', $r === 'no-mail' && $mails() === 4 && !str_starts_with(setting('license_offline_mail', ''), $okAt . ':'), $r);
+[$r] = $notify(3.5);
+check('R14: once e-mail is set up the warning goes out', $r === 'sent:3' && $mails() === 5, $r);
+$src = (string)file_get_contents($root . '/app/core/license_online.php');
+check('R14: both failure paths of the licence check call the notifier', substr_count($src, "license_offline_notify(time());\n            return 'error:") === 2);
 
 fn_harness_finish('v2110_security_mariadb');

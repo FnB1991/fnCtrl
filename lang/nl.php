@@ -2009,6 +2009,7 @@ Het databasewachtwoord wordt onzichtbaar ingetypt of gelezen uit FNCONTROL_DB_PA
 'health_mail_auth' => 'Aanmelden bij e-mail',
 'health_mail_auth_plain' => 'Gebruikersnaam zonder versleuteling: verzenden wordt geweigerd',
 'health_mail_auth_hint' => 'Open Algemene instellingen > E-mail en kies STARTTLS of SSL/TLS, of maak de gebruikersnaam leeg voor een relay zonder aanmelding.',
+'event_license_offline_warning' => 'Waarschuwing licentie zonder contact per e-mail naar beheerders',
 'health_sodium' => 'Versleutelingsbibliotheek (sodium)',
 'health_summary_success' => 'Alles werkt',
 'health_summary_warn' => 'Werkt, enkele punten vragen aandacht',

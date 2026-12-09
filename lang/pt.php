@@ -2009,6 +2009,7 @@ A senha do banco é digitada sem aparecer ou lida de FNCONTROL_DB_PASS; ela nunc
 'health_mail_auth' => 'Login do e-mail',
 'health_mail_auth_plain' => 'Nome de usuário sem criptografia: o envio é recusado',
 'health_mail_auth_hint' => 'Abra Configurações gerais > E-mail e escolha STARTTLS ou SSL/TLS, ou apague o nome de usuário para um relay sem login.',
+'event_license_offline_warning' => 'Aviso de licença sem contato enviado por e-mail aos administradores',
 'health_sodium' => 'Biblioteca de criptografia (sodium)',
 'health_summary_success' => 'Tudo funcionando',
 'health_summary_warn' => 'Funcionando, alguns itens precisam de atenção',
