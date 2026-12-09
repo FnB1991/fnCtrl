@@ -5,7 +5,8 @@ declare(strict_types=1);
  * tests only: a one-connection SMTP server on 127.0.0.1 for tests/v280_mail_test.php. Prints the port, answers one
  * session (EHLO with AUTH LOGIN, no STARTTLS) and writes everything the client sent to the log file in argv[1].
  * argv[2] = "reject-rcpt" answers 550 to RCPT TO; "starttls" (2.11.0, tests/v2110_mail_auth_test.php) also offers
- * STARTTLS with the certificate and key in argv[3] (PEM, both in one file) and logs "--TLS--" once encrypted.
+ * STARTTLS with the certificate and key in argv[3] (PEM, both in one file) and logs "--TLS--" once encrypted; "slow"
+ * waits 2 seconds before its greeting.
  */
 $log = (string)($argv[1] ?? '');
 $mode = (string)($argv[2] ?? '');
@@ -24,6 +25,9 @@ $seen = '';
 $say = static function (string $line) use ($c): void {
     fwrite($c, $line . "\r\n");
 };
+if ($mode === 'slow') {
+    sleep(2); // a slow mail server (2.11.0, tests/v2110_security_mariadb_test.php)
+}
 $say('220 fake.test ESMTP');
 $inData = false;
 $authStep = 0;

@@ -14,6 +14,13 @@ const FN_PASSWORD_LINK_MINUTES = ['reset' => 30, 'invite' => 4320];
 /** at most this many reset e-mails per account and per address (IP) within one hour */
 const FN_PASSWORD_RESET_PER_USER_HOUR = 3;
 const FN_PASSWORD_RESET_PER_IP_HOUR = 10;
+/*
+ * 2.11.0 (R9): every "Forgot password?" request is counted per address (IP), also for names that match no account,
+ * in the existing login_attempts table with this marker as login and success=1 (the sign-in throttle and the Users
+ * screen only read success=0 rows, so the two counts never mix; privacy housekeeping removes the rows after 30 days).
+ * A marker starting with ':' can never be a real login.
+ */
+const FN_PASSWORD_RESET_MARKER = ':password-reset';
 
 function password_link_table_ready(): bool
 {
@@ -85,6 +92,8 @@ function password_link_use(array $link, string $password, string $repeat): void
  * "Forgot password?": sends a reset link when the login or e-mail matches one active user with an e-mail address.
  * Always returns normally (the page shows the same answer whether or not an account matched); limits per account and
  * per address stop the form from being used to flood a mailbox.
+ * 2.11.0 (R9): every request counts towards the per-address limit, and the e-mail is sent after the answer has gone to
+ * the browser (fn_after_response()), so the answer takes the same time whether or not an account matched.
  */
 function password_reset_request(string $identifier, string $ip): void
 {
@@ -93,9 +102,10 @@ function password_reset_request(string $identifier, string $ip): void
         return;
     }
     $pdo = db();
-    $q = $pdo->prepare("SELECT COUNT(*) FROM password_links WHERE purpose='reset' AND requested_ip=? AND created_at>UTC_TIMESTAMP() - INTERVAL 1 HOUR");
-    $q->execute([$ip]);
-    if ((int)$q->fetchColumn() >= FN_PASSWORD_RESET_PER_IP_HOUR) {
+    $pdo->prepare('INSERT INTO login_attempts(ip,login,success,created_at) VALUES(?,?,1,UTC_TIMESTAMP())')->execute([mb_substr($ip, 0, 45), FN_PASSWORD_RESET_MARKER]);
+    $q = $pdo->prepare('SELECT COUNT(*) FROM login_attempts WHERE ip=? AND login=? AND success=1 AND created_at>UTC_TIMESTAMP() - INTERVAL 1 HOUR');
+    $q->execute([mb_substr($ip, 0, 45), FN_PASSWORD_RESET_MARKER]);
+    if ((int)$q->fetchColumn() > FN_PASSWORD_RESET_PER_IP_HOUR) {
         history_insert_raw('', 'Password reset limited', 'Too many requests from this address', $ip);
         return;
     }
@@ -115,17 +125,19 @@ function password_reset_request(string $identifier, string $ip): void
         return;
     }
     $token = password_link_create(to_int($u['id']), 'reset', $ip);
-    try {
-        mail_send([
-            'to' => [to_str($u['email'])],
-            'subject' => 'Reset your fnCtrl password',
-            'text' => password_link_mail_text('reset', to_str($u['display_name']), to_str($u['login']), $token),
-        ]);
-        history_insert_raw(to_str($u['login']), 'Password reset requested', 'Link sent by e-mail, valid 30 minutes', $ip);
-    } catch (Throwable $e) {
-        error_log('[fnControl][mail] password reset: ' . $e->getMessage());
-        history_insert_raw(to_str($u['login']), 'E-mail failed', 'Password reset link: ' . mb_substr($e->getMessage(), 0, 200), $ip);
-    }
+    fn_after_response(static function () use ($u, $token, $ip): void {
+        try {
+            mail_send([
+                'to' => [to_str($u['email'])],
+                'subject' => 'Reset your fnCtrl password',
+                'text' => password_link_mail_text('reset', to_str($u['display_name']), to_str($u['login']), $token),
+            ]);
+            history_insert_raw(to_str($u['login']), 'Password reset requested', 'Link sent by e-mail, valid 30 minutes', $ip);
+        } catch (Throwable $e) {
+            error_log('[fnControl][mail] password reset: ' . $e->getMessage());
+            history_insert_raw(to_str($u['login']), 'E-mail failed', 'Password reset link: ' . mb_substr($e->getMessage(), 0, 200), $ip);
+        }
+    });
 }
 /** sends the invitation of a new user; returns false when it could not be sent (the caller shows a temporary password) */
 function password_invite_send(int $userId): bool

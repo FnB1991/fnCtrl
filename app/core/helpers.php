@@ -630,6 +630,35 @@ function client_ip(?array $server = null, ?array $trustedProxies = null, ?string
 }
 
 /**
+ * 2.11.0 (R9): runs $job after the answer has been sent to the browser when the server can do that (PHP-FPM:
+ * fastcgi_finish_request(), LiteSpeed: litespeed_finish_request()); otherwise at once, as before. The session is
+ * written first, so the browser can go on while the job runs. Tests collect the jobs in $GLOBALS['FN_TEST_AFTER_RESPONSE']
+ * (an array, only under the test bootstrap) and run them themselves.
+ */
+function fn_after_response(callable $job): void
+{
+    if (defined('FNCONTROL_TEST_BOOTSTRAP') && is_array($GLOBALS['FN_TEST_AFTER_RESPONSE'] ?? null)) {
+        $GLOBALS['FN_TEST_AFTER_RESPONSE'][] = $job;
+        return;
+    }
+    $finish = PHP_SAPI === 'cli' ? null : (function_exists('fastcgi_finish_request') ? 'fastcgi_finish_request' : (function_exists('litespeed_finish_request') ? 'litespeed_finish_request' : null));
+    if ($finish === null) {
+        $job();
+        return;
+    }
+    register_shutdown_function(static function () use ($job, $finish): void {
+        if (session_status() === PHP_SESSION_ACTIVE) {
+            session_write_close();
+        }
+        $finish();
+        try {
+            $job();
+        } catch (Throwable $e) {
+            error_log('[fnControl] after-response job: ' . $e->getMessage());
+        }
+    });
+}
+/**
  * GDPR data minimisation (v1.7.0, A-01): the history table is append-only (history_no_update /
  * history_no_delete triggers reject any UPDATE or DELETE), so an IP address once written to it can
  * never be scrubbed later. Earlier versions tried to NULL it out after 90 days with an UPDATE; against

@@ -455,8 +455,9 @@ domains taken from the canonical base URL in `config.php`, never from the reques
   PLAIN/LOGIN; password stored encrypted like the 2FA secrets; since 2.11.0 a user name needs STARTTLS or SSL/TLS, "none"
   is only for a relay without sign-in, and an older configuration with both is refused when sending and shown red in
   System health). Each feature is switched on separately: "Forgot
-  password?" (one-time link, 30 minutes, at most 3 per user and 10 per IP address per hour, the answer never says
-  whether the account exists), invitation of new users (link valid 72 hours) and Email CMR (PDF with the full form,
+  password?" (one-time link, 30 minutes, at most 3 per user and 10 requests per IP address per hour, the answer never
+  says whether the account exists; since 2.11.0 every request counts towards the IP limit, also for unknown names, and
+  the e-mail is sent after the answer on PHP-FPM/LiteSpeed so the answer time does not reveal the account), invitation of new users (link valid 72 hours) and Email CMR (PDF with the full form,
   up to 5 addresses, optional blind copy to the sender, written in History). E-mail text is English.
 - **Integration API** (2.8.0, General Settings › API, `docs/API.md`): bearer tokens (SHA-256 stored, shown once,
   scopes `shipments:write` / `shipments:read`, expiry, revocation; since 2.11.0 a new token sees and cancels only its
