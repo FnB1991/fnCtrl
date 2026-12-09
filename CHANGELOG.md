@@ -1,5 +1,19 @@
 # Changelog
 
+## 2.8.3
+
+PATCH release. Packages: `2.8.1 → 2.8.3` (recommended; skip 2.8.2) and `2.8.2 → 2.8.3`. **No migration, no new
+permission.**
+
+Fixed
+- **Every page answered HTTP 500 in 2.8.2** (only the sign-in page opened): `public/index.php` called `to_str()` before
+  `app/core/bootstrap.php` had loaded `app/core/typed.php`. The front controller now loads `typed.php` first. The test
+  harnesses load the core before the front controller, which is why the test suite and CI did not see it.
+
+Tests
+- `tests/v283_entry_points_test.php`: every `public/*.php` and `bin/*.php` loads the typed accessors before its first
+  call, and `public/index.php` is started in a fresh PHP process without any test bootstrap.
+
 ## 2.8.2
 
 PATCH release. Package: `2.8.1 → 2.8.2`. **No migration, no new permission, no behaviour change.**

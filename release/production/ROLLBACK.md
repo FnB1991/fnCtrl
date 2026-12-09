@@ -2,6 +2,11 @@
 
 Rollback is never automatic against production data. Every step below is run by a person, after reading it.
 
+## 2.8.3 → 2.8.1 / 2.8.2
+
+Files only: 2.8.3 has no migration. Use "rollback latest files" on the System update page. Do not roll back to 2.8.2
+(every page except sign-in fails there).
+
 ## 2.8.2 → 2.8.1
 
 Files only: 2.8.2 has no migration. Use "rollback latest files" on the System update page.
