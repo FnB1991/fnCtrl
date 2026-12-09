@@ -1,5 +1,16 @@
 # Changelog
 
+## 2.9.1
+
+PATCH release. Package: `2.9.0 → 2.9.1`. **No migration, no new
+permission.** Layout fixes found in the production review of 2.9.0.
+
+Fixed
+- General Settings: the switches Loading photos, Proof of delivery and Install as a phone app had their help text
+  beside a squeezed label; the help text is now below the switch, as for the other switches.
+- Dialogs (Save as template, Record delivery, Outbound loading): the red required mark (*) sat on its own line under
+  the field name; it now follows the name.
+
 ## 2.9.0
 
 MINOR release. Package: `2.8.3 → 2.9.0`. **One migration (`031_print_templates_pod.sql`), two new permissions

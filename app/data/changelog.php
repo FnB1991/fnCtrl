@@ -4,6 +4,9 @@ declare(strict_types=1);
 // What's new — one entry per version (patch levels grouped inside). Only changes that everyday users notice;
 // admin-only screens and technical fixes are intentionally left out. Dates come from the updater history.
 return [
+ ['version' => '2.9.1','date' => null,'items' => [
+  ['type' => 'fixed','en' => 'Layout fixes: the required mark in dialogs and the new switches in General Settings.','pt' => 'Ajustes de layout: o asterisco de obrigatório nos diálogos e as novas opções em Configurações gerais.','nl' => 'Lay-outcorrecties: het verplicht-teken in dialogen en de nieuwe schakelaars in Algemene instellingen.','audience' => 'admin'],
+ ]],
  ['version' => '2.9.0','date' => null,'items' => [
   ['type' => 'new','en' => 'Print the CMR on plain A4 paper (complete form, one coloured copy mark per page) or keep using pre-printed forms. Reprint a single copy, or print the CMRs of the whole Shipments page in one PDF.','pt' => 'Imprima o CMR em papel A4 comum (formulário completo, uma marca colorida por via) ou continue com formulários pré-impressos. Reimprima uma única via ou imprima os CMRs da página de Envios em um só PDF.','nl' => 'Druk de CMR af op blanco A4 (volledig formulier, per pagina een gekleurde exemplaarmarkering) of blijf voorgedrukte formulieren gebruiken. Druk één exemplaar opnieuw af, of alle CMR\'s van de pagina Zendingen in één pdf.'],
   ['type' => 'new','en' => 'Duplicate a shipment, or save it as a template and start a new CMR from it.','pt' => 'Duplique um envio, ou salve-o como modelo e comece um novo CMR a partir dele.','nl' => 'Dupliceer een zending, of sla haar op als sjabloon en begin daarmee een nieuwe CMR.'],
