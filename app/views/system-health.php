@@ -4,6 +4,8 @@ declare(strict_types=1);
 // Each line is green (fine), amber (needs a look) or red (broken) and says what to do. Nothing is changed here.
 require_perm('admin.integrity');
 require_once dirname(__DIR__).'/core/backup_crypto.php';
+require_once dirname(__DIR__).'/core/backup_health.php';
+require_once dirname(__DIR__).'/core/backup.php';
 $root = dirname(__DIR__, 2);
 $now = time();
 $checks = [];
@@ -30,42 +32,18 @@ $cron = (int)setting('license_online_cron_at', '0');
 $add(t('health_cron_license'), $cron > $now - 900 ? 'ok' : 'warn', $ago($cron), $cron > $now - 900 ? '' : t('health_cron_license_hint'));
 $hk = (int)setting('privacy_housekeeping_at', '0');
 $add(t('health_housekeeping'), $hk > $now - 2 * 86400 ? 'ok' : 'warn', $ago($hk), $hk > $now - 2 * 86400 ? '' : t('health_housekeeping_hint'));
-// backups
+// backups (2.10.1: computed in app/core/backup_health.php: scheduled job age, files archive, 2FA key)
 $dir = $root.'/storage/backups';
-$newest = 0;
-$count = 0;
-$encryptedNewest = false;
-foreach (glob($dir.'/cmr-*') ?: [] as $f) {
-    if (!is_file($f) || !preg_match(FN_BACKUP_NAME_RE, basename($f))) {
-        continue;
-    }$count++;
-    $m = (int)filemtime($f);
-    if ($m > $newest) {
-        $newest = $m;
-        $encryptedNewest = str_ends_with($f, '.fncb');
-    }
-}
-$add(t('health_backup_latest'), $newest > $now - 8 * 86400 ? 'ok' : 'warn', $newest ? $ago($newest).' · '.t('health_backup_count', ['n' => (string)$count]) : t('health_never'), $newest > $now - 8 * 86400 ? '' : t('health_backup_hint'));
 $keySet = backup_public_key() !== null;
-$add(t('health_backup_encryption'), $keySet && backup_crypto_available() ? 'ok' : 'warn', $keySet ? t('status_available') : t('health_backup_key_missing'), $keySet ? '' : t('health_backup_key_hint'));
-if ($newest && $keySet && !$encryptedNewest) {
-    $add(t('health_backup_latest_plain'), 'warn', t('health_backup_latest_plain_value'), t('health_backup_latest_plain_hint'));
+$totpUsers = db_column_exists('users', 'totp_enabled_at') ? (int)pdo_query(db(), 'SELECT COUNT(*) FROM users WHERE totp_enabled_at IS NOT NULL AND deleted_at IS NULL')->fetchColumn() : 0;
+foreach (backup_health_checks($dir, $now, (int)setting('backup_scheduled_at', '0'), backup_files_enabled(), $keySet, $totpUsers, $ago) as $bc) {
+    $add($bc['label'], $bc['state'], $bc['value'], $bc['hint']);
 }
-// 2.10.0: data integrity and recovery checks
-$newestDump = '';
 $dirBytes = 0;
 foreach (glob($dir.'/cmr-*') ?: [] as $f) {
     if (is_file($f)) {
         $dirBytes += (int)filesize($f);
-        if (preg_match(FN_BACKUP_NAME_RE, basename($f)) && (int)filemtime($f) === $newest) {
-            $newestDump = basename($f);
-        }
     }
-}
-if ($newestDump !== '') {
-    $mf = $dir.'/'.preg_replace('/\.sql\.gz(\.fncb)?$/', '', $newestDump).'.manifest.json';
-    $manifestOk = is_file($mf) && is_array(json_decode((string)file_get_contents($mf), true));
-    $add(t('health_backup_complete'), $manifestOk ? 'ok' : 'warn', $manifestOk ? t('yes') : t('no'), $manifestOk ? '' : t('health_backup_complete_hint'));
 }
 $add(t('health_backup_size'), 'ok', number_format($dirBytes / 1048576, 1).' MB', '');
 $triggerCount = (int)pdo_query(db(), "SELECT COUNT(*) FROM information_schema.TRIGGERS WHERE TRIGGER_SCHEMA=DATABASE() AND TRIGGER_NAME IN ('history_no_update','history_no_delete')")->fetchColumn();
@@ -73,10 +51,6 @@ $add(t('health_history_triggers'), $triggerCount === 2 ? 'ok' : 'error', $trigge
 if (shipment_files_ready()) {
     $missingFiles = count(shipment_files_missing());
     $add(t('health_shipment_files_missing'), $missingFiles === 0 ? 'ok' : 'warn', (string)$missingFiles, $missingFiles === 0 ? '' : t('health_shipment_files_missing_hint'));
-}
-$totpUsers = db_column_exists('users', 'totp_enabled_at') ? (int)pdo_query(db(), 'SELECT COUNT(*) FROM users WHERE totp_enabled_at IS NOT NULL AND deleted_at IS NULL')->fetchColumn() : 0;
-if ($totpUsers > 0 && !$keySet) {
-    $add(t('health_totp_key_backup'), 'warn', t('no'), t('health_totp_key_backup_hint'));
 }
 // storage
 $free = @disk_free_space($root.'/storage');

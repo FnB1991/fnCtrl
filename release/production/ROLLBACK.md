@@ -1,6 +1,13 @@
-# fnControl — rollback
+# fnCtrl — rollback
 
 Rollback is never automatic against production data. Every step below is run by a person, after reading it.
+
+## 2.10.1 → 2.10.0
+
+Files only: 2.10.1 has no migration. Use "rollback latest files" on the System update page. Nothing in the database
+needs undoing: a user's language saved by the 2.10.1 page is the same `users.language` column 2.10.0 writes. Files
+archives that 2.10.1 already removed (older than 14 days) do not come back; 2.10.0 applies its own retention again.
+Backups written by 2.10.1 are format 2 and restore with the 2.10.0 tool.
 
 ## 2.10.0 → 2.9.3
 
@@ -313,7 +320,13 @@ Decrypt them **on the computer that holds the private key**; the server never de
     # writes the .sql.gz / .files.tar.gz next to it; a damaged or truncated file is refused (exit 8 for a bad dump)
 
 Backups older than the retention (default 30 days) are removed automatically together with their manifest and files
-archive; the newest three are always kept. Copies you need for longer must be kept outside the server.
+archive; the newest three are always kept. Since 2.10.1 files archives are kept **14 days** (the newest files archive
+is always kept, however old); the dump and manifest of the same set keep the normal retention. No retention runs
+during maintenance. Copies you need for longer must be kept outside the server.
+
+Since 2.10.1 the backup checks the free disk space before it writes the files archive. When there is not enough
+(the referenced files, twice when encrypted, plus a margin), the dump is kept, the files archive is skipped, the
+manifest and History record the reason, System health shows it as failed, and the cron job exits 2.
 
 ### Check a backup
 
@@ -352,9 +365,41 @@ key orphans, history triggers present, migrations recorded. The report is writte
    The tool asks you to type `yes` before it writes (`--yes` skips the question).
 5. Read the report. Exit code 0 = restored and validated; 1 = failed (the report says where, for example a damaged or
    encrypted file, or a backup made by a newer fnCtrl); 3 = refused before anything was written (target not empty,
-   maintenance off, no connection).
-6. Open the update-database page: it should show no pending migrations (or the ones that follow the backup).
-7. Leave maintenance mode, then test login, a shipment, and a photo or POD page. Delete the decrypted copies.
+   maintenance off, no connection). Since 2.10.1 a failed run can be retried at once with `--cleanup`: it drops the
+   tables that run created (and only those), so the target is empty again. Without `--cleanup` the partly loaded
+   tables stay for inspection; drop them before the next attempt.
+6. Check the shipment files (see "Files after restoring an older backup" below) before you leave maintenance mode.
+7. Open the update-database page: it should show no pending migrations (or the ones that follow the backup).
+8. Leave maintenance mode, then test login, a shipment, and a photo or POD page. Delete the decrypted copies.
+
+Since 2.10.1 rows are restored in batches of up to 1,000 rows per statement (200,000 rows in about 4 seconds on a test
+machine, against about 30 seconds in 2.10.0). A failed batch leaves none of its rows.
+
+### Files after restoring an older backup
+
+The daily housekeeping moves shipment files that no database row refers to (older than one day) to quarantine,
+`storage/shipment-files/.orphaned/<YYYYMMDD>/<YYYY>/<MM>/<file>`, and deletes quarantine folders after 30 days. It
+never runs during maintenance (2.10.1). Two cases matter after a restore:
+
+- **Files the restored database refers to, but which are not on disk** (for example they were quarantined while
+  the damaged database had lost their rows). List them, still in maintenance mode:
+
+      php bin/fncontrol-housekeeping.php --check-files
+
+  Each "missing" line is a path under `storage/shipment-files/`. Look for it in quarantine and move it back without
+  overwriting anything (run as the site user, from the installation folder):
+
+      cd storage/shipment-files
+      php ../../bin/fncontrol-housekeeping.php --check-files | sed -n 's/^  missing  //p' | while read -r rel; do
+        src=$(ls -1d .orphaned/*/"$rel" 2>/dev/null | tail -n 1)
+        [ -n "$src" ] && mkdir -p "$(dirname "$rel")" && mv -n "$src" "$rel" && echo "restored $rel"
+      done
+
+  Run `--check-files` again: what is still missing is not in quarantine either; take it from the files archive of
+  the set (`--files`) or from an older hosting-panel backup.
+- **Files newer than the backup** (photos and POD documents added after it): the restored database does not refer to
+  them, so the first housekeeping run after maintenance moves them to quarantine. They stay there 30 days. Copy any
+  you still need out of `.orphaned/` before then; they are no longer linked to a shipment.
 
 Manual alternative for a format-2 dump: `gunzip -c <dump>.sql.gz | mysql --default-character-set=utf8mb4 -u <user> -p
 <empty database>`. For a format-1 dump use the tool; by hand it needs foreign key checks off, a non-strict

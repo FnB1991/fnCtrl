@@ -23,6 +23,10 @@ $GLOBALS['probe'] = $scenario + ['user' => null, 'perms' => [], 'session' => [],
 $GLOBALS['probe_trace'] = [];
 $traceFile = (string)$scenario['trace_file'];
 register_shutdown_function(static function () use ($traceFile): void {
+    // 2.10.1: 'dump' => SQL whose first column is read after the request (what the request left in the database)
+    if (is_string($GLOBALS['probe']['dump'] ?? null) && isset($GLOBALS['probe_pdo'])) {
+        $_SESSION['probe_dump'] = (string)$GLOBALS['probe_pdo']->query($GLOBALS['probe']['dump'])->fetchColumn();
+    }
     @file_put_contents($traceFile, json_encode(['calls' => $GLOBALS['probe_trace'], 'session' => $_SESSION ?? []], JSON_UNESCAPED_UNICODE | JSON_PARTIAL_OUTPUT_ON_ERROR));
 });
 function probe_call(string $name, array $args = []): void
@@ -221,6 +225,22 @@ function cmr_pdf(string $sh, int $onlyCopy = 0): never
     probe_call('cmr_pdf', [$sh]);
     echo 'pdf';
     exit;
+}
+// 2.10.1: the multi-CMR PDF (documents.php is not loaded here)
+const CMR_MULTI_MAX = 50;
+final class ProbePdf
+{
+    public function output(string $name): void
+    {
+        probe_call('pdf_output', [$name]);
+        echo 'pdf';
+    }
+}
+/** @param list<string> $shs @return array{pdf: ProbePdf, printed: list<string>}|null */
+function cmr_pdf_multi(array $shs): ?array
+{
+    probe_call('cmr_pdf_multi', [$shs]);
+    return $shs === [] ? null : ['pdf' => new ProbePdf(), 'printed' => $shs];
 }
 function labels_pdf(string $sh): never
 {

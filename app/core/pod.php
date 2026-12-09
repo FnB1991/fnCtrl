@@ -298,7 +298,8 @@ function pod_signature_bytes(int $podId): string
 /** housekeeping: proof-of-delivery records and delivery files older than 2 years are removed. Returns the count. */
 function pod_purge_old(): int
 {
-    if (!pod_ready()) {
+    // 2.10.1: never during maintenance (an update is running)
+    if (!pod_ready() || (function_exists('maintenance_active') && maintenance_active())) {
         return 0;
     }
     $n = 0;

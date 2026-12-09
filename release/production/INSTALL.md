@@ -1,4 +1,6 @@
-# fnCtrl 2.2.0 — fresh installation
+# fnCtrl — fresh installation
+
+Applies to the current release (the version is in the `VERSION` file of the package; 2.10.1 at the time of writing).
 
 This document is for a **new** installation only. To update an installation that already runs fnControl, use
 `UPGRADE.md`. The installer refuses to run over an existing installation (it stops if `config.php` exists or if the
@@ -126,12 +128,28 @@ Reload the web server after changes.
     * * * * * php /home/<site-user>/htdocs/<site>/bin/fncontrol-license-check.php >/dev/null 2>&1
 
     # Optional (2.3.0): daily fnCtrl database backup in storage/backups, encrypted when a backup public key is set
-    # and pruned after the retention. Hosting panel backups remain the main copy.
+    # and pruned after the retention (shipment files archives: 14 days, the newest always kept; 2.10.1). Hosting
+    # panel backups remain the main copy.
     40 2 * * * php /home/<site-user>/htdocs/<site>/bin/fncontrol-backup.php >/dev/null 2>&1
 
 Install the first two. Without the licence check, the installation's licence state is not refreshed (and every page
 then checks the licence server itself). General Settings → System health shows when each job last ran. Uptime
 monitors can call `https://<site>/health.php`.
+
+Exit codes of the scheduled jobs (2.10.1), for cron monitoring:
+
+| Code | Meaning |
+|---|---|
+| 0 | Done. |
+| 1 | Error (reason on stderr). |
+| 2 | Backup only: the database dump was saved, the shipment files archive was not (reason on stderr). |
+| 3 | `config.php` is missing: nothing ran. |
+| 4 | Skipped because maintenance mode is on (an update is running); the reason is on stderr. |
+
+During maintenance the backup and the licence check keep running (the backup then leaves retention for the next run).
+Housekeeping does nothing during maintenance (no purges, no orphan sweep, no webhook delivery) and exits 4; only the
+read-only `--check-files` still runs. Other command-line tools exit 4 during maintenance, except the admin recovery
+tools `fncontrol-2fa-reset.php` and `fncontrol-protect-user.php`.
 
 ## 8. Verify the installation
 

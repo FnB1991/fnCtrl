@@ -11,11 +11,15 @@ declare(strict_types=1);
  * webhook is used):
  *   0-59/5 * * * * php /home/<site-user>/htdocs/<site>/bin/fncontrol-housekeeping.php --webhooks
  * 2.10.0: --check-files lists missing and orphan shipment files without changing anything.
+ * 2.10.1: during maintenance only --check-files runs; everything else exits 4 (skipped, reason on stderr). Without
+ * config.php: exit 3.
  */
 if (PHP_SAPI !== 'cli') {
     http_response_code(404);
     exit("Not found\n");
 }
+// 2.10.1: housekeeping runs during maintenance but skips everything that deletes or sends (see below)
+const FNCONTROL_CLI_MAINTENANCE_OK = true;
 require dirname(__DIR__).'/app/core/bootstrap.php';
 // 2.10.0: --check-files lists rows whose file is missing and files no row refers to (changes nothing)
 if (in_array('--check-files', $argv ?? [], true)) {
@@ -30,6 +34,12 @@ if (in_array('--check-files', $argv ?? [], true)) {
         echo '  orphan   ' . $o . "\n";
     }
     exit($missing === [] ? 0 : 1);
+}
+// 2.10.1: during maintenance (an update is running) nothing is deleted, moved or sent: no orphan sweep, no POD or
+// privacy purge, no webhook delivery. Exit 4 and the reason on stderr, so cron monitoring does not read it as done.
+if (maintenance_active()) {
+    fwrite(STDERR, "skipped: maintenance mode is on; housekeeping (purges, orphan sweep, webhook delivery) does not run during maintenance. It runs again at its next scheduled time (exit 4)\n");
+    exit(4);
 }
 if (in_array('--webhooks', $argv ?? [], true)) {
     echo 'Webhook deliveries sent: ' . webhook_deliver_due(200) . "\n";

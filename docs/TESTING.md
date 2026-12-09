@@ -40,6 +40,16 @@ documented way and restored by the tool, the files archive, faults during backup
 (`fn_test_fault()`, active only under `FNCONTROL_TEST_BOOTSTRAP`), six concurrent proof-of-delivery submissions, and
 the orphan quarantine.
 
+`tests/v2101_operations_mariadb_test.php` (2.10.1) uses the same switches and runs the real command-line tools of a
+private copy: cron behaviour in normal mode, during maintenance (flag file and setting) and without `config.php`
+(exit codes 0/2/3/4), the free-space check of the files archive (through `$GLOBALS['FN_TEST_DISK_FREE']`, read only
+under `FNCONTROL_TEST_BOOTSTRAP`, also via `php -d auto_prepend_file`), format-1 and format-2 restores across batch
+boundaries, a failed restore with and without `--cleanup`, and the quarantine recovery snippet of `ROLLBACK.md` run as
+written. Without a database: `tests/v2101_backup_health_test.php` (System health backup lines on fixture folders),
+`tests/v2101_backup_retention_test.php` (14-day files archive retention), `tests/v2101_get_no_write_test.php` (no
+database write on GET, through the real front controller), `tests/v2101_user_agent_test.php`,
+`tests/v2101_doc_versions_test.php`.
+
 ### Browser tests locally
 
     pip install playwright==1.48.0

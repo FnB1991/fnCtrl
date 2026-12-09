@@ -61,6 +61,11 @@ $sendSecurityHeaders = static function (bool $enforce) use ($cspPolicy): void {
 };
 $ROOT = dirname(__DIR__, 2);
 $configFile = $ROOT . '/config.php';
+// 2.10.1: a command-line tool (cron) gets exit code 3 and the reason on stderr, so cron monitoring sees it
+if (!is_file($configFile) && PHP_SAPI === 'cli') {
+    fwrite(STDERR, 'error: ' . $configFile . " not found; fnCtrl is not installed or config.php is missing (exit 3)\n");
+    exit(3);
+}
 if (!is_file($configFile)) {
     // An unconfigured installation must still receive the strict policy.
     $sendSecurityHeaders(true);

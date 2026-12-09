@@ -15,13 +15,18 @@ require_once __DIR__ . '/typed.php';
  * chunk carries the FINAL tag, so a truncated file is detected.
  *
  * Retention: backups older than backup_retention_days (default 30) are removed when a new one is made, but the newest
- * three are always kept.
+ * three are always kept. 2.10.1: shipment files archives are kept 14 days (the newest one always); no retention runs
+ * during maintenance.
  */
 const FN_BACKUP_MAGIC = 'FNCB1';
 const FN_BACKUP_CHUNK = 65536;
 const FN_BACKUP_KEEP_NEWEST = 3;
 // "cmr-scheduled-" backups come from bin/fncontrol-backup.php (cron)
 const FN_BACKUP_NAME_RE = '/^cmr-(before-migrations|scheduled)-[0-9A-Za-z-]+\.sql\.gz(\.fncb)?$/';
+/** 2.10.1: a completed shipment files archive of a backup set */
+const FN_BACKUP_FILES_ARCHIVE_RE = '/^cmr-(before-migrations|scheduled)-[0-9A-Za-z-]+\.files\.tar\.gz(\.fncb)?$/';
+/** 2.10.1: shipment files archives are kept 14 days (the newest one always); database dumps keep their own retention */
+const FN_BACKUP_FILES_RETENTION_DAYS = 14;
 /** 2.10.0: every file of a backup set (dump, manifest, files archive) — what the download accepts */
 const FN_BACKUP_SET_FILE_RE = '/^cmr-(before-migrations|scheduled)-[0-9A-Za-z-]+\.(sql\.gz|files\.tar\.gz)(\.fncb)?$|^cmr-(before-migrations|scheduled)-[0-9A-Za-z-]+\.manifest\.json$/';
 
@@ -152,6 +157,10 @@ function backup_decrypt_file(string $src, string $dst, string $keyPair): void
  */
 function backup_prune(string $dir, int $days, ?int $now = null): int
 {
+    // 2.10.1: nothing is removed during maintenance (an update is running and may need any older set)
+    if (function_exists('maintenance_active') && maintenance_active()) {
+        return 0;
+    }
     $now ??= time();
     $dir = rtrim($dir, '/');
     $files = [];
@@ -177,6 +186,41 @@ function backup_prune(string $dir, int $days, ?int $now = null): int
                     @unlink($dir . '/' . $base . $suffix);
                 }
             }
+        }
+    }
+    backup_prune_files_archives($dir, $now);
+    return $removed;
+}
+
+/**
+ * 2.10.1: shipment files archives are kept FN_BACKUP_FILES_RETENTION_DAYS (14) days; the database dumps and manifests
+ * keep the normal retention. The newest files archive is always kept, however old, so the only copy of the files is
+ * never removed. Only completed archives exist under these names (a failed archive is removed as .partial).
+ * Returns how many archives were removed.
+ */
+function backup_prune_files_archives(string $dir, ?int $now = null): int
+{
+    if (function_exists('maintenance_active') && maintenance_active()) {
+        return 0;
+    }
+    $now ??= time();
+    $dir = rtrim($dir, '/');
+    $archives = [];
+    foreach (glob($dir . '/cmr-*.files.tar.gz*') ?: [] as $f) {
+        if (is_file($f) && !is_link($f) && preg_match(FN_BACKUP_FILES_ARCHIVE_RE, basename($f))) {
+            $archives[$f] = (int)filemtime($f);
+        }
+    }
+    arsort($archives);
+    $removed = 0;
+    $first = true;
+    foreach ($archives as $f => $mtime) {
+        if ($first) {
+            $first = false;
+            continue;
+        }
+        if ($mtime <= $now - FN_BACKUP_FILES_RETENTION_DAYS * 86400 && @unlink($f)) {
+            $removed++;
         }
     }
     return $removed;

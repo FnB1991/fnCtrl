@@ -259,7 +259,8 @@ function shipment_files_orphan_sweep(bool $dryRun = false, ?int $now = null): ar
     $now ??= time();
     $out = ['moved' => [], 'quarantine_deleted' => 0];
     $base = shipment_files_dir();
-    if (!shipment_files_ready() || !is_dir($base)) {
+    // 2.10.1: nothing is moved or deleted during maintenance (an update is running); a dry run still lists
+    if (!shipment_files_ready() || !is_dir($base) || (!$dryRun && function_exists('maintenance_active') && maintenance_active())) {
         return $out;
     }
     $refs = shipment_files_referenced();

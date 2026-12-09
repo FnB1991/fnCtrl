@@ -319,6 +319,41 @@ function backup_write_files(string $path, array $refs, bool $withKey): array
     return $out;
 }
 
+/**
+ * 2.10.1: bytes the files archive may need: the referenced files, the uploads and the 2FA key, twice when the archive is
+ * encrypted (the plain .partial and the encrypted copy exist together), plus 5 % and 64 MB of margin.
+ * @param array<string,string> $refs relative path under storage/shipment-files => expected SHA-256
+ */
+function backup_files_space_needed(array $refs, bool $encrypted): int
+{
+    $root = dirname(__DIR__, 2) . '/storage';
+    $bytes = 0;
+    foreach (array_keys($refs) as $rel) {
+        $rel = (string)$rel;
+        $file = $root . '/shipment-files/' . $rel;
+        if ($rel !== '' && !str_contains($rel, '..') && is_file($file)) {
+            $bytes += (int)filesize($file) + 1024; // + tar header and padding
+        }
+    }
+    foreach (glob($root . '/uploads/*') ?: [] as $f) {
+        if (is_file($f)) {
+            $bytes += (int)filesize($f) + 1024;
+        }
+    }
+    $bytes *= $encrypted ? 2 : 1;
+    return $bytes + intdiv($bytes, 20) + 64 * 1048576;
+}
+
+/** 2.10.1: free bytes where the backups are written; null when unknown (the archive is then attempted) */
+function backup_disk_free(string $dir): ?float
+{
+    if (defined('FNCONTROL_TEST_BOOTSTRAP') && isset($GLOBALS['FN_TEST_DISK_FREE']) && is_numeric($GLOBALS['FN_TEST_DISK_FREE'])) {
+        return (float)$GLOBALS['FN_TEST_DISK_FREE'];
+    }
+    $free = @disk_free_space($dir);
+    return $free === false ? null : $free;
+}
+
 /** "Include shipment files in scheduled backups" (General settings, default on) */
 function backup_files_enabled(): bool
 {
@@ -435,6 +470,12 @@ function backup_create(string $kind = 'before-migrations', string $source = 'web
             $archPartial = $dir . '/' . $arch . '.partial';
             $partials[] = $archPartial;
             try {
+                // 2.10.1: not enough free space for the archive: the dump stays, the archive is skipped and recorded
+                $need = backup_files_space_needed($info['file_refs'], $publicKey !== null);
+                $free = backup_disk_free($dir);
+                if ($free !== null && $free < $need) {
+                    throw new RuntimeException(t('err_backup_files_disk_space', ['need' => (string)(int)ceil($need / 1048576), 'free' => (string)(int)floor($free / 1048576)]));
+                }
                 $files = backup_write_files($archPartial, $info['file_refs'], $publicKey !== null);
                 backup_fsync($archPartial);
                 $archPlainSha = (string)hash_file('sha256', $archPartial);
@@ -488,6 +529,8 @@ function backup_create(string $kind = 'before-migrations', string $source = 'web
     } finally {
         db_named_unlock($pdo, FN_BACKUP_LOCK);
     }
+    // 2.10.1: no retention during maintenance (backup_prune() refuses then; an update may need any of the older sets)
+    $GLOBALS['FN_BACKUP_PRUNE_SKIPPED'] = function_exists('maintenance_active') && maintenance_active();
     try {
         backup_prune($dir, backup_retention_days());
     } catch (Throwable $e) {
@@ -503,6 +546,12 @@ function backup_create(string $kind = 'before-migrations', string $source = 'web
         }
     }
     return $name;
+}
+
+/** 2.10.1: true when the last backup_create() in this process left retention out because maintenance was on */
+function backup_last_prune_skipped(): bool
+{
+    return ($GLOBALS['FN_BACKUP_PRUNE_SKIPPED'] ?? false) === true;
 }
 
 /** why the files archive of the last backup_create() in this process failed ('' = it did not fail or was not made) */

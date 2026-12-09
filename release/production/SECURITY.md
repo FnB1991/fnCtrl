@@ -1,4 +1,7 @@
-# fnCtrl 2.2.0 — security
+# fnCtrl — security
+
+Applies to the current release (2.10.1 at the time of writing; the version is in the `VERSION` file). Later changes
+to the controls are listed per release in `CHANGELOG.md`.
 
 This document lists the controls in the code, the configuration the owner must check, and the risks that remain.
 It was originally written from the code as it was in 1.7.1 (incident-remediation candidate, 2026-11-23/24 — base

@@ -766,8 +766,39 @@ function maintenance_message(): string
 {
     return setting('maintenance_message', '');
 }
+/**
+ * 2.10.1: true when this process is one of the command-line tools in bin/ (cron jobs and admin tools).
+ */
+function cli_tool_running(): bool
+{
+    if (PHP_SAPI !== 'cli') {
+        return false;
+    }
+    $script = to_str($_SERVER['SCRIPT_FILENAME'] ?? '');
+    $dir = $script !== '' ? realpath(dirname($script)) : false;
+    $bin = realpath(dirname(__DIR__, 2) . '/bin');
+    return $dir !== false && $bin !== false && $dir === $bin;
+}
+/**
+ * 2.10.1: a command-line tool that does not declare FNCONTROL_CLI_MAINTENANCE_OK stops during maintenance with exit
+ * code 4 and the reason on stderr (it used to stop silently with exit code 0, which cron monitoring read as success).
+ * The backup, licence check, housekeeping (which decides itself what it may do), 2FA reset and protect-user tools
+ * declare it.
+ */
+function enforce_cli_maintenance(): void
+{
+    if (!cli_tool_running() || defined('FNCONTROL_CLI_MAINTENANCE_OK') || !maintenance_active()) {
+        return;
+    }
+    fwrite(STDERR, 'skipped: maintenance mode is on; ' . basename(to_str($_SERVER['SCRIPT_FILENAME'] ?? '')) . " does not run during maintenance. Run it again after maintenance ends (exit 4)\n");
+    exit(4);
+}
 function enforce_maintenance_access(): void
 {
+    if (cli_tool_running()) {
+        enforce_cli_maintenance();
+        return;
+    }
     if ((PHP_SAPI === 'cli' && basename(to_str($_SERVER['SCRIPT_NAME'] ?? '')) === 'fncontrol-2fa-reset.php') || !maintenance_active() || in_array(basename(to_str($_SERVER['SCRIPT_NAME'] ?? '')), ['login.php','logout.php'], true)) {
         return;
     }
