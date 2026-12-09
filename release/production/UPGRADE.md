@@ -1,4 +1,31 @@
-# fnCtrl — upgrade an existing installation to 2.9.3
+# fnCtrl — upgrade an existing installation to 2.10.0
+
+**2.10.0** is a MINOR release on top of 2.9.3: data integrity and recovery (backup format 2 with manifest and files
+archive, command-line restore tool, loading photos and proof of delivery saved in the same transaction as the record,
+orphan file quarantine). **No migration, no new permission.** Package `fnctrl-update-2.9.3-to-2.10.0`; it requires
+exactly **2.9.3**. Maintenance mode as for every release.
+
+After installing:
+- Take a backup (System update › database page, or `php bin/fncontrol-backup.php`). Next to the dump you now find
+  `<name>.manifest.json`; the daily (scheduled) backup also writes `<name>.files.tar.gz` (or `.files.tar.gz.fncb` when
+  a backup public key is set) with photos, signatures, documents and the label logo. Turn this off in General Settings
+  › System › "Include shipment files in scheduled backups" if the backup folder grows too large.
+- The 2FA key (`storage/secrets/totp.key`) goes into the files archive **only when backups are encrypted**. Without a
+  backup public key and with users who use 2FA, System health warns that the 2FA key is not backed up; keep your own
+  offline copy.
+- Copy the whole set (dump, manifest, files archive) off the server. Check a copy with
+  `php bin/fncontrol-restore.php <dump.sql.gz> --verify-only` (decrypt `.fncb` files first, on the computer that holds
+  the private key).
+- The backup cron (`bin/fncontrol-backup.php`) now exits with **2** when the dump is fine but the files archive failed;
+  check the cron mail or log.
+- Daily housekeeping moves files that no record points to into `storage/shipment-files/.orphaned/<date>/` and deletes
+  them after 30 days. To only list them: `php bin/fncontrol-housekeeping.php --check-files`.
+- System health has five new checks (latest backup complete, backup folder size, history triggers, shipment files
+  missing, 2FA key not backed up). Right after the update "Latest backup complete" warns until the first 2.10.0 backup
+  exists.
+- Restore: see `ROLLBACK.md` §4 (command line only).
+
+## 2.9.3
 
 **2.9.3** is a PATCH release on top of 2.9.2: PHPStan level 10 (maximum) typing across the code, no behaviour change.
 **No migration, no new permission.** Package `fnctrl-update-2.9.2-to-2.9.3`; it requires exactly **2.9.2**.

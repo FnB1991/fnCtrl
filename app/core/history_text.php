@@ -48,7 +48,7 @@ function history_event_registry(): array
         'Installed' => 'event_installed','Setup wizard completed' => 'event_setup_wizard_completed','Setup wizard skipped' => 'event_setup_wizard_skipped',
         'License installed' => 'event_license_installed','License updated online' => 'event_license_updated_online','License status online' => 'event_license_status_online',
         'Reference format learned' => 'event_reference_format_learned','Reference format changed' => 'event_reference_format_changed',
-        'CMR calibration applied' => 'event_cmr_calibration_applied','Backup created' => 'event_backup_created','Backup downloaded' => 'event_backup_downloaded',
+        'CMR calibration applied' => 'event_cmr_calibration_applied','Backup created' => 'event_backup_created','Backup files failed' => 'event_backup_files_failed','Orphan files moved' => 'event_orphan_files_moved','Backup downloaded' => 'event_backup_downloaded',
         'Stale shipments cancelled' => 'event_stale_shipments_cancelled',
         'User invited' => 'event_user_invited','E-mail settings changed' => 'event_email_settings_changed','Test e-mail sent' => 'event_test_email_sent',
         'E-mail failed' => 'event_email_failed','API settings changed' => 'event_api_settings_changed','API token created' => 'event_api_token_created',
@@ -449,7 +449,7 @@ function history_detail_template_text(string $d, string $event, array $row = [])
         'First-access wizard: place of issue' => 'hd_setup_wizard_place','two-point calibration' => 'hd_two_point_calibration','CSV import summary' => 'hd_csv_import_summary',
         'CSV import processed; individual carrier events recorded' => 'hd_carrier_csv_processed','fnControl installed by bin/fncontrol-install.php' => 'hd_installed_cli',
         'Restore storage/secrets/totp.key from the backup, or run php bin/fncontrol-2fa-reset.php <login> for each user' => 'hd_2fa_key_missing',
-        'admin_2fa_required' => 'admin_2fa_required_label','client_ip_header' => 'client_ip_header_label','backup_public_key' => 'backup_public_key_label','Too many wrong two-step verification codes' => 'hd_2fa_locked',
+        'admin_2fa_required' => 'admin_2fa_required_label','client_ip_header' => 'client_ip_header_label','backup_public_key' => 'backup_public_key_label','backup_include_files' => 'backup_include_files','Too many wrong two-step verification codes' => 'hd_2fa_locked',
         'Encrypted backup created' => 'hd_backup_created','Backup downloaded' => 'hd_backup_downloaded',
     ];
     if (isset($fixed[$d])) {

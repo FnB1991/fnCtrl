@@ -919,8 +919,12 @@ function reason_length_guard(string $reason, string $label): void
         throw new RuntimeException(t('err_field_too_long', ['field' => t($label),'max' => '500']));
     }
 }
-/** @param array<mixed> $d */
-function mark_loaded(string $sh, array $d, ?string $eventId = null): void
+/**
+ * @param array<mixed> $d
+ * @param ?callable(PDO, string): void $inTransaction 2.10.0: runs inside the loading's transaction, under the shipment
+ *        lock (the loading photos are committed there, so a loading and its photos are saved together or not at all)
+ */
+function mark_loaded(string $sh, array $d, ?string $eventId = null, ?callable $inTransaction = null): void
 {
     if (trim(to_str($d['loaded_carrier'] ?? '')) === '') {
         throw new RuntimeException(t('err_actual_carrier'));
@@ -944,7 +948,7 @@ function mark_loaded(string $sh, array $d, ?string $eventId = null): void
     if ($loadedUtc < $now->modify('-7 days')) {
         throw new RuntimeException(t('err_loaded_at_old'));
     }
-    shipment_write_locked(static function (PDO $pdo) use ($sh, $d, $eventId, $local, $loadedUtc, $loadedSql, $utcZone): void {
+    shipment_write_locked(static function (PDO $pdo) use ($sh, $d, $eventId, $local, $loadedUtc, $loadedSql, $utcZone, $inTransaction): void {
         $q = $pdo->prepare('SELECT * FROM shipments WHERE sh=? FOR UPDATE');
         $q->execute([$sh]);
         $s = to_arr($q->fetch());
@@ -994,6 +998,9 @@ function mark_loaded(string $sh, array $d, ?string $eventId = null): void
         if ($scanTotal > 0 && $scanDone < $scanTotal) {
             add_history($sh, 'Loaded with unscanned pallets', null, ['scanned' => $scanDone,'total' => $scanTotal], to_int($s['rev']), 'Confirmed with '.$scanDone.' of '.$scanTotal.' pallets scanned', 'web');
         }
+        if ($inTransaction !== null) {
+            $inTransaction($pdo, $sh);
+        }
     });
     if (function_exists('api_shipment_event')) {
         api_shipment_event('shipment.loaded', $sh);
@@ -1015,9 +1022,10 @@ final class BatchLoadException extends RuntimeException
 /**
  * @param array<mixed> $shList
  * @param array<mixed> $d
+ * @param ?callable(PDO, string): void $inTransaction passed to mark_loaded() for every shipment (2.10.0)
  * @return array<mixed>
  */
-function mark_loaded_batch(array $shList, array $d): array
+function mark_loaded_batch(array $shList, array $d, ?callable $inTransaction = null): array
 {
     domain_require('loading.confirm');
     $shList = array_values(array_unique(array_filter(array_map(static fn ($v) => trim(to_str($v)), $shList), static fn ($v) => $v !== '')));
@@ -1057,7 +1065,7 @@ function mark_loaded_batch(array $shList, array $d): array
     $loaded = [];
     foreach ($shList as $sh) {
         try {
-            mark_loaded($sh, $d, $eventId);
+            mark_loaded($sh, $d, $eventId, $inTransaction);
             $loaded[] = $sh;
         }
         // A race after the pre-check above (another user acted on this SH in the meantime) stops the batch where it

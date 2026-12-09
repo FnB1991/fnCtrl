@@ -26,9 +26,9 @@ $render = src_file("$root/app/core/render.php");
 // TST-01: checked by request in tests/front_controller_behaviour_test.php (loading-save-batch answered)
 // TST-01: checked by request in tests/front_controller_behaviour_test.php (BatchLoadException reported as 422)
 
-check('shipments.php: mark_loaded() accepts an optional shared event id', src_has($shipments, 'function mark_loaded(string $sh,array $d,?string $eventId=null): void'));
+check('shipments.php: mark_loaded() accepts an optional shared event id', src_has($shipments, 'function mark_loaded(string $sh,array $d,?string $eventId=null,?callable $inTransaction=null): void'));
 check('shipments.php: mark_loaded_batch() refuses an incomplete member before touching anything', src_has($shipments, 'if($incomplete) throw new RuntimeException(t(\'err_batch_incomplete\'') && src_has($shipments, 'if($notPending) throw new RuntimeException(t(\'err_batch_not_pending\''));
-check('shipments.php: every shipment in a batch shares one loading_event_id', src_has($shipments, '$eventId=uuidv4();$loaded=[];') && src_has($shipments, 'mark_loaded($sh,$d,$eventId);'));
+check('shipments.php: every shipment in a batch shares one loading_event_id', src_has($shipments, '$eventId=uuidv4();$loaded=[];') && src_has($shipments, 'mark_loaded($sh,$d,$eventId,$inTransaction);'));
 
 check('view: batch-select column only rendered for users who can confirm loading', src_count($view, "can('loading.confirm')") >= 3);
 // 2026-11-24 (issue #3, "Camada 2"): the checkbox is no longer disabled when a shipment isn't fully scanned -- it now

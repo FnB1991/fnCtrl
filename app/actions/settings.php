@@ -90,6 +90,13 @@ try {
         if ($days >= 1 && $days <= 3650) {
             save_setting('backup_retention_days', (string)$days);
         }
+        // 2.10.0: shipment files in the scheduled backup (same form as the retention, so an unticked box means off)
+        $oldFiles = setting('backup_include_files', '1');
+        $newFiles = isset($_POST['backup_include_files']) ? '1' : '0';
+        if ($oldFiles !== $newFiles) {
+            save_setting('backup_include_files', $newFiles);
+            add_history(null, 'Security setting changed', $oldFiles, $newFiles, null, 'backup_include_files', 'web');
+        }
     }
     // use Cloudflare's CF-Connecting-IP only when this installation is really behind Cloudflare
     $oldIpHdr = client_ip_header_mode() === '' ? '0' : '1';

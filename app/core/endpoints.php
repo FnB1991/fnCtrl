@@ -283,15 +283,59 @@ function endpoint_loading_save(): void
     try {
         $data = loading_request_data($_POST);
         $data['confirm_incomplete'] = to_str($_POST['confirm_incomplete'] ?? '');
-        // 2.9.0: loading photos are checked before the loading is saved and stored after it
+        // 2.10.0: loading photos are checked and copied first, then recorded in the loading's own transaction: the
+        // shipment is Loaded with its photos, or nothing is saved (and the copied files are removed again)
         $photos = loading_photos_enabled() ? shipment_file_uploads($_FILES, 'loading_photos', 'loading', LOADING_PHOTOS_MAX) : [];
         $loadSh = trim(to_str($_POST['sh'] ?? ''));
-        mark_loaded($loadSh, $data);
-        shipment_file_store($loadSh, 'loading', $photos, to_str((current_user() ?? [])['login'] ?? ''));
+        $login = to_str((current_user() ?? [])['login'] ?? '');
+        $staged = shipment_file_stage($loadSh, 'loading', $photos);
+        try {
+            mark_loaded($loadSh, $data, null, $staged === [] ? null : static function (PDO $pdo, string $sh) use ($staged, $login): void {
+                shipment_file_commit($pdo, $sh, 'loading', $staged, $login);
+            });
+        } catch (Throwable $e) {
+            shipment_file_discard($staged);
+            throw $e;
+        }
         flash('ok', t('shipment_marked_loaded'));
         fn_json_exit(['ok' => true]);
     } catch (Throwable $e) {
         fn_json_exit(['ok' => false, 'error' => user_error_message($e, 'loading-save')], 422);
+    }
+}
+
+/**
+ * 2.10.0: a batch loading with photos. The photos are copied once per shipment before the batch starts and recorded
+ * inside each shipment's own loading transaction; the copies of shipments that were not loaded are removed again.
+ * @param array<mixed> $shList
+ * @param array<mixed> $data
+ * @param list<array{0:string,1:string,2:int}> $photos
+ * @return array<mixed> mark_loaded_batch() result
+ */
+function loading_batch_with_photos(array $shList, array $data, array $photos, string $login): array
+{
+    $staged = [];
+    $loaded = [];
+    try {
+        if ($photos !== []) {
+            foreach (array_unique(array_filter(array_map(static fn ($v) => trim(to_str($v)), $shList), static fn ($v) => $v !== '')) as $sh) {
+                $staged[$sh] = shipment_file_stage($sh, 'loading', $photos);
+            }
+        }
+        $result = mark_loaded_batch($shList, $data, $photos === [] ? null : static function (PDO $pdo, string $sh) use ($staged, $login): void {
+            shipment_file_commit($pdo, $sh, 'loading', $staged[$sh] ?? [], $login);
+        });
+        $loaded = to_str_list($result['loaded'] ?? []);
+        return $result;
+    } catch (BatchLoadException $e) {
+        $loaded = $e->loaded;
+        throw $e;
+    } finally {
+        foreach ($staged as $sh => $files) {
+            if (!in_array((string)$sh, $loaded, true)) {
+                shipment_file_discard($files);
+            }
+        }
     }
 }
 
@@ -305,10 +349,7 @@ function endpoint_loading_save_batch(): void
     try {
         $data = loading_request_data($_POST);
         $photos = loading_photos_enabled() ? shipment_file_uploads($_FILES, 'loading_photos', 'loading', LOADING_PHOTOS_MAX) : [];
-        $result = mark_loaded_batch((array)($_POST['sh'] ?? []), $data);
-        foreach (to_str_list($result['loaded']) as $loadedSh) {
-            shipment_file_store($loadedSh, 'loading', $photos, to_str((current_user() ?? [])['login'] ?? ''));
-        }
+        $result = loading_batch_with_photos((array)($_POST['sh'] ?? []), $data, $photos, to_str((current_user() ?? [])['login'] ?? ''));
         flash('ok', t('shipments_marked_loaded', ['n' => (string)count(to_arr($result['loaded']))]));
         fn_json_exit(['ok' => true, 'loaded' => $result['loaded']]);
     } catch (BatchLoadException $e) {
@@ -475,7 +516,7 @@ function endpoint_download_backup(): void
     $f = basename(to_str($_POST['file'] ?? ''));
     $path = dirname(__DIR__, 2) . '/storage/backups/' . $f;
     require_once __DIR__ . '/backup_crypto.php';
-    if (!preg_match(FN_BACKUP_NAME_RE, $f) || !is_file($path)) {
+    if (!preg_match(FN_BACKUP_SET_FILE_RE, $f) || !is_file($path)) { // 2.10.0: every file of a set (dump, manifest, files archive)
         http_response_code(404);
         exit(h(t('err_not_found_plain')));
     }
@@ -489,7 +530,7 @@ function endpoint_download_backup(): void
         add_history(null, 'Backup downloaded', null, $f, null, 'Backup downloaded', 'web');
     } catch (Throwable $e) {
     }
-    header('Content-Type: ' . (str_ends_with($f, '.fncb') ? 'application/octet-stream' : 'application/gzip'));
+    header('Content-Type: ' . (str_ends_with($f, '.fncb') ? 'application/octet-stream' : (str_ends_with($f, '.json') ? 'application/json' : 'application/gzip')));
     header('Content-Disposition: attachment; filename="' . $f . '"');
     header('Content-Length: ' . filesize($path));
     header('Cache-Control: no-store');

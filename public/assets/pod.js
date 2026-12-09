@@ -41,7 +41,16 @@
   pad.addEventListener('pointerup', stop);
   pad.addEventListener('pointercancel', stop);
   document.getElementById('pod-signature-clear')?.addEventListener('click', reset);
-  form.addEventListener('submit', () => {
+  form.addEventListener('submit', (event) => {
+    // 2.10.0: one answer per tap; a second tap while the first is uploading is ignored
+    if (form.dataset.sent === '1') {
+      event.preventDefault();
+      return;
+    }
+    form.dataset.sent = '1';
     field.value = signed ? pad.toDataURL('image/jpeg', 0.8) : '';
+    form.querySelectorAll('button[type="submit"], input[type="submit"]').forEach((b) => {
+      b.setAttribute('aria-disabled', 'true');
+    });
   });
 })();

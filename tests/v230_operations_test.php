@@ -30,7 +30,7 @@ check('System health page needs admin.integrity and is a General Settings tab', 
 $health = $read('public/health.php');
 check('health.php answers ok/unavailable with 200/503 and no session', src_has($health, 'http_response_code($ok ? 200 : 503);') && !str_contains($health, 'session_start') && !str_contains($health, 'bootstrap.php') && !preg_match('/VERSION|PHP_VERSION/', $health));
 // M4
-check('scheduled backup CLI uses the shared, encrypted backup', src_has($read('bin/fncontrol-backup.php'), "migration_backup('scheduled', 'cli')") && src_has($read('app/core/migrations.php'), "\$name='cmr-'.(\$kind==='scheduled'?'scheduled':'before-migrations')"));
+check('scheduled backup CLI uses the shared, encrypted backup', src_has($read('bin/fncontrol-backup.php'), "migration_backup('scheduled', 'cli')") && src_has($read('app/core/migrations.php'), 'return backup_create($kind,$source);') && src_has($read('app/core/backup.php'), "\$base='cmr-'.(\$kind==='scheduled'?'scheduled':'before-migrations').'-'.\$stamp"));
 require_once "$root/app/core/backup_crypto.php";
 check('scheduled backups are downloadable and pruned like the others', preg_match(FN_BACKUP_NAME_RE, 'cmr-scheduled-20261204-024000.sql.gz.fncb') === 1 && preg_match(FN_BACKUP_NAME_RE, 'cmr-before-migrations-20261204-024000.sql.gz') === 1 && preg_match(FN_BACKUP_NAME_RE, 'cmr-other-1.sql.gz') === 0);
 $dir = sys_get_temp_dir().'/fn-prune-'.bin2hex(random_bytes(4));

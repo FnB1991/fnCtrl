@@ -46,3 +46,14 @@ try {
     exit(7);
 }
 echo "Decrypted to {$dst}\n";
+// 2.10.0: a decrypted database dump is checked right away (end marker; manifest hashes and row counts when the
+// manifest is next to it). A files archive is checked by bin/fncontrol-restore.php when it is restored.
+if (str_ends_with($dst, '.sql.gz')) {
+    require_once dirname(__DIR__) . '/app/core/restore.php';
+    $check = restore_verify($dst);
+    foreach ([...$check['warnings'], ...$check['errors']] as $line) {
+        echo $line, "\n";
+    }
+    echo $check['ok'] ? "VERIFY OK\n" : "VERIFY FAILED\n";
+    exit($check['ok'] ? 0 : 8);
+}

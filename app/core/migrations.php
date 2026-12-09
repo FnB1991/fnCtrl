@@ -17,72 +17,15 @@ function migration_table_ready(): void
 {
     db()->exec("CREATE TABLE IF NOT EXISTS schema_migrations (version VARCHAR(120) PRIMARY KEY, applied_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP, checksum CHAR(64) NOT NULL) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
 }
-/** Full database dump into storage/backups. $kind 'scheduled' is used by bin/fncontrol-backup.php (2.3.0, M4). */
+/**
+ * Full database backup into storage/backups. $kind 'scheduled' is used by bin/fncontrol-backup.php (2.3.0, M4).
+ * 2.10.0: written by backup_create() (app/core/backup.php): consistent snapshot, triggers, utf8mb4 header, atomic file,
+ * manifest. Returns the dump file name.
+ */
 function migration_backup(string $kind = 'before-migrations', string $source = 'web'): string
 {
-    $pdo = db();
-    $dir = dirname(__DIR__, 2).'/storage/backups';
-    if (!is_dir($dir) && !mkdir($dir, 0750, true) && !is_dir($dir)) {
-        throw new RuntimeException(t('err_backup_dir'));
-    }
-    $name = 'cmr-'.($kind === 'scheduled' ? 'scheduled' : 'before-migrations').'-'.date('Ymd-His').'.sql.gz';
-    $path = $dir.'/'.$name;
-    $gz = gzopen($path, 'wb9');
-    if (!$gz) {
-        throw new RuntimeException(t('err_backup_db'));
-    }
-    try {
-        $tables = pdo_query($pdo, 'SHOW FULL TABLES WHERE Table_type="BASE TABLE"')->fetchAll(PDO::FETCH_NUM);
-        foreach ($tables as $row) {
-            $table = to_str(to_arr($row)[0] ?? '');
-            $q = pdo_query($pdo, 'SHOW CREATE TABLE `'.str_replace('`', '``', $table).'`')->fetch(PDO::FETCH_NUM);
-            if ($q === false) {
-                throw new RuntimeException(t('err_backup_db'));
-            }gzwrite($gz, "-- Table ".$table."\n".to_str($q[1]).";\n");
-            $rows = pdo_query($pdo, 'SELECT * FROM `'.str_replace('`', '``', $table).'`');
-            while ($r = $rows->fetch(PDO::FETCH_ASSOC)) {
-                $cols = array_map(fn ($c) => '`'.str_replace('`', '``', $c).'`', array_keys($r));
-                $vals = array_map(fn ($v) => $v === null ? 'NULL' : $pdo->quote(to_str($v)), array_values($r));
-                gzwrite($gz, 'INSERT INTO `'.$table.'` ('.implode(',', $cols).') VALUES ('.implode(',', $vals).");\n");
-            }
-        }
-    } finally {
-        gzclose($gz);
-    }
-    chmod($path, 0640);
-    require_once __DIR__ . '/backup_crypto.php';
-    // encrypted to the configured public key (the plain file is removed), then old backups pruned
-    $publicKey = backup_public_key();
-    $encrypted = false;
-    if ($publicKey !== null) {
-        if (!backup_crypto_available()) {
-            throw new RuntimeException(t('err_backup_encryption_unavailable'));
-        }
-        try {
-            backup_encrypt_file($path, $path.'.fncb', $publicKey);
-        } catch (Throwable $e) {
-            @unlink($path.'.fncb');
-            @unlink($path);
-            throw $e;
-        }
-        @unlink($path);
-        $name .= '.fncb';
-        $path .= '.fncb';
-        chmod($path, 0640);
-        $encrypted = true;
-    }
-    try {
-        backup_prune($dir, backup_retention_days());
-    } catch (Throwable $e) {
-        error_log('[fnControl][backup] prune failed: '.$e->getMessage());
-    }
-    if (function_exists('add_history')) {
-        try {
-            add_history(null, 'Backup created', null, $name, null, $encrypted ? 'Encrypted backup created' : '', $source);
-        } catch (Throwable $e) {
-        }
-    }
-    return $name;
+    require_once __DIR__ . '/backup.php';
+    return backup_create($kind, $source);
 }
 /**
  * Runs the pending migrations in file-name order. every pending file is read and split with the

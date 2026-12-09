@@ -171,12 +171,12 @@ function pallet_scan_reset_group(PDO $pdo, array $shs, string $login): int
     probe_call('pallet_scan_reset_group', [$shs, $login]);
     return (int)probe_return('pallet_scan_reset_group', 2);
 }
-function mark_loaded(string $sh, array $d, ?string $eventId = null): void
+function mark_loaded(string $sh, array $d, ?string $eventId = null, ?callable $inTransaction = null): void
 {
     probe_call('mark_loaded', [$sh, $d]);
     probe_return('mark_loaded', null);
 }
-function mark_loaded_batch(array $shList, array $d): array
+function mark_loaded_batch(array $shList, array $d, ?callable $inTransaction = null): array
 {
     probe_call('mark_loaded_batch', [$shList, $d]);
     return probe_return('mark_loaded_batch', ['event_id' => 'e', 'loaded' => $shList]);
@@ -203,6 +203,18 @@ function shipment_file_uploads(array $files, string $field, string $kind, int $m
 function shipment_file_store(string $sh, string $kind, array $uploads, string $login): array
 {
     return [];
+}
+// 2.10.0: staged loading photos (none in these scenarios)
+function shipment_file_stage(string $sh, string $kind, array $uploads): array
+{
+    return [];
+}
+function shipment_file_commit(PDO $pdo, string $sh, string $kind, array $staged, string $login): array
+{
+    return [];
+}
+function shipment_file_discard(array $staged): void
+{
 }
 function cmr_pdf(string $sh, int $onlyCopy = 0): never
 {

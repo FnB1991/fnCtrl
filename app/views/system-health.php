@@ -51,6 +51,33 @@ $add(t('health_backup_encryption'), $keySet && backup_crypto_available() ? 'ok' 
 if ($newest && $keySet && !$encryptedNewest) {
     $add(t('health_backup_latest_plain'), 'warn', t('health_backup_latest_plain_value'), t('health_backup_latest_plain_hint'));
 }
+// 2.10.0: data integrity and recovery checks
+$newestDump = '';
+$dirBytes = 0;
+foreach (glob($dir.'/cmr-*') ?: [] as $f) {
+    if (is_file($f)) {
+        $dirBytes += (int)filesize($f);
+        if (preg_match(FN_BACKUP_NAME_RE, basename($f)) && (int)filemtime($f) === $newest) {
+            $newestDump = basename($f);
+        }
+    }
+}
+if ($newestDump !== '') {
+    $mf = $dir.'/'.preg_replace('/\.sql\.gz(\.fncb)?$/', '', $newestDump).'.manifest.json';
+    $manifestOk = is_file($mf) && is_array(json_decode((string)file_get_contents($mf), true));
+    $add(t('health_backup_complete'), $manifestOk ? 'ok' : 'warn', $manifestOk ? t('yes') : t('no'), $manifestOk ? '' : t('health_backup_complete_hint'));
+}
+$add(t('health_backup_size'), 'ok', number_format($dirBytes / 1048576, 1).' MB', '');
+$triggerCount = (int)pdo_query(db(), "SELECT COUNT(*) FROM information_schema.TRIGGERS WHERE TRIGGER_SCHEMA=DATABASE() AND TRIGGER_NAME IN ('history_no_update','history_no_delete')")->fetchColumn();
+$add(t('health_history_triggers'), $triggerCount === 2 ? 'ok' : 'error', $triggerCount === 2 ? t('yes') : t('no'), $triggerCount === 2 ? '' : t('health_history_triggers_hint'));
+if (shipment_files_ready()) {
+    $missingFiles = count(shipment_files_missing());
+    $add(t('health_shipment_files_missing'), $missingFiles === 0 ? 'ok' : 'warn', (string)$missingFiles, $missingFiles === 0 ? '' : t('health_shipment_files_missing_hint'));
+}
+$totpUsers = db_column_exists('users', 'totp_enabled_at') ? (int)pdo_query(db(), 'SELECT COUNT(*) FROM users WHERE totp_enabled_at IS NOT NULL AND deleted_at IS NULL')->fetchColumn() : 0;
+if ($totpUsers > 0 && !$keySet) {
+    $add(t('health_totp_key_backup'), 'warn', t('no'), t('health_totp_key_backup_hint'));
+}
 // storage
 $free = @disk_free_space($root.'/storage');
 $add(t('health_disk'), $free === false ? 'warn' : ($free < 512 * 1048576 ? 'error' : ($free < 2 * 1073741824 ? 'warn' : 'ok')), $free === false ? '—' : number_format((float)$free / 1073741824, 1).' GB', '');

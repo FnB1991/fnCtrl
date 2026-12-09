@@ -2,6 +2,12 @@
 
 Rollback is never automatic against production data. Every step below is run by a person, after reading it.
 
+## 2.10.0 → 2.9.3
+
+Files only: 2.10.0 has no migration. Use "rollback latest files" on the System update page. The setting
+`backup_include_files` stays in `settings` and is ignored by 2.9.3. Backups written by 2.10.0 (format 2) restore with
+plain `mysql` too; keep a copy of `bin/fncontrol-restore.php` from 2.10.0 if you want the checks after a rollback.
+
 ## 2.9.3 → 2.9.2
 
 Files only: 2.9.3 has no migration. Use "rollback latest files" on the System update page.
@@ -282,42 +288,83 @@ other, unrelated changes have been made to the same table afterward — check be
 
 ## 4. Database restore (last resort)
 
-Use this only when data was damaged and the application rollback is not enough. Restores are manual.
+Use this only when data was damaged and the application rollback is not enough. A restore is run from the command
+line by a person; there is no restore in the web interface (2.10.0).
 
-The updater writes a gzip SQL dump before it applies migrations, and so does the backup action on the update-database page:
+### The backup set
 
-    storage/backups/cmr-before-migrations-YYYYMMDD-HHMMSS.sql.gz
-    storage/backups/cmr-scheduled-YYYYMMDD-HHMMSS.sql.gz        (2.3.0, optional daily cron bin/fncontrol-backup.php)
+The updater writes a backup before it applies migrations, so do the backup action on the update-database page and
+the optional daily cron `bin/fncontrol-backup.php`. Since 2.10.0 each backup is a **set**:
 
-Since 2.3.0, when a backup public key is set (General Settings → System), the dump is encrypted and ends in
-`.sql.gz.fncb`. Decrypt it **on the computer that holds the private key** (never copy the private key to the server):
+    storage/backups/cmr-<kind>-YYYYMMDD-HHMMSS.sql.gz[.fncb]        the database dump
+    storage/backups/cmr-<kind>-YYYYMMDD-HHMMSS.manifest.json        format, tables, row counts, triggers, SHA-256
+    storage/backups/cmr-scheduled-YYYYMMDD-HHMMSS.files.tar.gz[.fncb]  daily only (setting on): photos, POD
+                                                                        signatures and documents, label logo, and
+                                                                        the 2FA key when the set is encrypted
 
-    php bin/fncontrol-backup-decrypt.php /safe/place/fnctrl-backup.key cmr-before-migrations-<stamp>.sql.gz.fncb
-    # writes cmr-before-migrations-<stamp>.sql.gz next to it; a damaged or truncated file is refused
+`<kind>` is `before-migrations` or `scheduled`. Format 2 (2.10.0) is a consistent snapshot with the history triggers.
+Format 1 (2.9.3 and older) has neither; the restore tool handles both.
 
-Backups older than the retention (default 30 days) are removed automatically; the newest three are always kept.
-Copies you need for longer must be kept outside the server (the hosting panel's own backups do that).
+When a backup public key is set (General Settings › System), the dump and files archive are encrypted (`.fncb`).
+Decrypt them **on the computer that holds the private key**; the server never decrypts a backup:
 
-1. Turn on maintenance mode. Stop PHP-FPM writes if possible.
-2. Take a new dump of the current (damaged) database, so nothing is lost.
-3. Create an empty database, or drop and recreate the tables you will restore. Do not restore on top of data you
-   have not saved.
-4. Restore:
+    php bin/fncontrol-backup-decrypt.php /safe/place/fnctrl-backup.key cmr-scheduled-<stamp>.sql.gz.fncb
+    php bin/fncontrol-backup-decrypt.php /safe/place/fnctrl-backup.key cmr-scheduled-<stamp>.files.tar.gz.fncb
+    # writes the .sql.gz / .files.tar.gz next to it; a damaged or truncated file is refused (exit 8 for a bad dump)
 
-       gunzip -c storage/backups/cmr-before-migrations-<stamp>.sql.gz | mysql -u <db-user> -p <db-name>
+Backups older than the retention (default 30 days) are removed automatically together with their manifest and files
+archive; the newest three are always kept. Copies you need for longer must be kept outside the server.
 
-5. **Re-create the triggers.** The dump contains tables and rows only, not triggers. Run the two `history` trigger
-   statements from `sql/schema.sql` (`history_no_update` and `history_no_delete`) so the append-only rule is back.
-   Do not skip this step.
-6. Restore the TOTP key that matches those secrets, if the 2FA secrets in the dump must work.
-7. Run the update-database page. It should show the same version of migrations that the dump had recorded.
-8. Leave maintenance mode, then test login and a shipment.
+### Check a backup
+
+    php bin/fncontrol-restore.php cmr-scheduled-<stamp>.sql.gz --verify-only
+
+It reads the whole dump and checks the format, the end marker, and (with the manifest next to it) the SHA-256, tables,
+row counts and triggers. Exit code 0 = OK. Do this on every off-site copy now and then.
+
+### Rehearsal (recommended, production untouched)
+
+Restore into a **separate, empty** database (create it in the hosting panel and give the fnCtrl database user rights
+on it), and the files into an empty scratch folder:
+
+    php bin/fncontrol-restore.php cmr-scheduled-<stamp>.sql.gz --target-db fnctrl_restore_test \
+        --files cmr-scheduled-<stamp>.files.tar.gz --files-dir /tmp/fnctrl-restore-files
+
+The tool refuses a target that has any table, restores, then validates: row counts against the manifest, no foreign
+key orphans, history triggers present, migrations recorded. The report is written to
+`storage/logs/restore-<stamp>-<random>.json`. Drop the rehearsal database afterwards.
+
+### Real restore
+
+1. Turn on maintenance mode (`storage/updates/maintenance.flag`). The tool refuses to restore into the database in
+   `config.php` without it.
+2. Take a new backup of the current (damaged) database and copy it off the server, so nothing is lost.
+3. Make the target empty: either create a new empty database and point `config.php` at it after the restore, or (only
+   after step 2) drop every table of the current database. The tool never drops or overwrites anything.
+4. Copy the decrypted set to the server and restore:
+
+       php bin/fncontrol-restore.php cmr-scheduled-<stamp>.sql.gz [--target-db <database>] \
+           --files cmr-scheduled-<stamp>.files.tar.gz [--restore-secrets]
+
+   `--files` puts photos and documents back under `storage/` (an identical file is skipped, a different file is never
+   overwritten). `--restore-secrets` also puts back `storage/secrets/totp.key` when the archive holds it and no
+   different key is there; the 2FA secrets in the dump only work with the matching key.
+   The tool asks you to type `yes` before it writes (`--yes` skips the question).
+5. Read the report. Exit code 0 = restored and validated; 1 = failed (the report says where, for example a damaged or
+   encrypted file, or a backup made by a newer fnCtrl); 3 = refused before anything was written (target not empty,
+   maintenance off, no connection).
+6. Open the update-database page: it should show no pending migrations (or the ones that follow the backup).
+7. Leave maintenance mode, then test login, a shipment, and a photo or POD page. Delete the decrypted copies.
+
+Manual alternative for a format-2 dump: `gunzip -c <dump>.sql.gz | mysql --default-character-set=utf8mb4 -u <user> -p
+<empty database>`. For a format-1 dump use the tool; by hand it needs foreign key checks off, a non-strict
+`sql_mode`, utf8mb4, and the two history triggers from `sql/schema.sql` re-created afterwards.
 
 ### Limits of a database restore
 
 - Everything entered after the backup is lost, including shipments, customer changes, and history events.
-- The history table is append-only by trigger (`history_no_update`, `history_no_delete`). The dump does not carry
-  triggers, so they must be re-created (step 5). Without them, history could be edited after the restore.
+- The history table is append-only by trigger (`history_no_update`, `history_no_delete`). Format-2 dumps carry the
+  triggers; for format-1 dumps the restore tool re-creates them. The tool checks that both exist after the restore.
 - History IP addresses are stored truncated (IPv4 /24, IPv6 /64) at write time since 1.7.1, so a restored dump
   carries whatever precision was in effect when each row was written. A dump taken from a pre-1.7.1 database may
   still contain full IP addresses with no later cleanup (F-01, fixed going forward but not retroactively); handle

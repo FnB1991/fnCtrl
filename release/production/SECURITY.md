@@ -82,7 +82,11 @@ run here, it says so.
   `config.php` (`app.app_secret`, at least 32 characters).
 - TOTP key: `storage/secrets/totp.key`. Losing it makes every stored 2FA secret unreadable. Keep an offline copy.
 - Backups under `storage/backups/` contain the full database, including password hashes and encrypted 2FA secrets.
-  Treat them as confidential and delete old ones.
+  Treat them as confidential and delete old ones. Since 2.10.0 the daily backup also writes a files archive (photos,
+  signatures, documents). The 2FA key is put in that archive **only when the backup set is encrypted** with the
+  backup public key, so key and dump are never together in plain text; without encryption, and when users use 2FA,
+  System health warns that the key is not backed up. Restore is command-line only (`bin/fncontrol-restore.php`) and the server never decrypts
+  a backup: the private key stays offline.
 - **F-08 in practice:** `storage/secrets/totp.key` and `storage/backups/*.sql.gz` sit under the same `storage/`
   tree. A backup job that simply archives the whole site directory (or the whole of `storage/`) into one tarball
   puts the key and the data it unlocks in the same place — whoever gets that tarball gets both. Point your

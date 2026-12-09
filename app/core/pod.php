@@ -104,6 +104,10 @@ function pod_store_signature(string $sh, string $dataUrl): string
 /**
  * records a delivery outcome: from the public page (source 'receiver') or by the office ('office'). Sets the
  * shipment's delivery status, writes History, queues the webhook and sends the notification e-mail.
+ * 2.10.0: the signature and the files are written first; the record, the status, History and the file rows are then
+ * saved in ONE transaction under the shipment lock, where "the receiver already answered" is checked again (two taps
+ * or two phones at the same moment give exactly one answer). On any failure nothing is saved and the written files
+ * are removed. The webhook and the e-mail go out only after the transaction is committed.
  * @param array<mixed> $in outcome, receiver_name, remarks, signature (data: URL, receiver only)
  * @param list<array{0:string,1:string,2:int}> $files checked photos (receiver) or documents (office)
  */
@@ -131,13 +135,43 @@ function pod_record(string $sh, array $in, string $source, string $login, array 
     if ($source === 'receiver' && pod_receiver_answered($sh)) {
         throw new RuntimeException(t('pod_err_answered'));
     }
-    $signature = $source === 'receiver' ? pod_store_signature($sh, to_str($in['signature'] ?? '')) : '';
-    db()->prepare('INSERT INTO shipment_pod(sh,outcome,receiver_name,remarks,signature_path,source,recorded_by,ip,created_at) VALUES(?,?,?,?,?,?,?,?,UTC_TIMESTAMP())')
-        ->execute([$sh, $outcome, $name, $remarks, $signature, $source, $login, mb_substr($ip, 0, 45)]);
-    db()->prepare('UPDATE shipments SET delivery_status=?,delivered_at=UTC_TIMESTAMP() WHERE sh=?')->execute([$outcome, $sh]);
-    $event = $outcome === 'refused' ? 'Delivery refused' : 'Delivery confirmed';
-    add_history($sh, $event, to_str($s['delivery_status'] ?? 'not_delivered'), $outcome, to_int($s['rev']), ($source === 'receiver' ? 'Receiver' : 'Office') . ': ' . $name . ($remarks !== '' ? ' · ' . mb_substr($remarks, 0, 200) : ''), $source === 'receiver' ? 'pod' : 'web');
-    shipment_file_store($sh, $source === 'receiver' ? 'delivery' : 'pod', $files, $source === 'receiver' ? '' : $login);
+    $kind = $source === 'receiver' ? 'delivery' : 'pod';
+    $signature = '';
+    $staged = [];
+    try {
+        $signature = $source === 'receiver' ? pod_store_signature($sh, to_str($in['signature'] ?? '')) : '';
+        $staged = shipment_file_stage($sh, $kind, $files);
+        $previous = shipment_write_locked(static function (PDO $pdo) use ($sh, $source, $outcome, $name, $remarks, $signature, $login, $ip, $kind, $staged): string {
+            $q = $pdo->prepare('SELECT cmr_status,loading_status,delivery_status,rev FROM shipments WHERE sh=? FOR UPDATE');
+            $q->execute([$sh]);
+            $row = to_arr($q->fetch(PDO::FETCH_ASSOC));
+            if ($row === [] || to_str($row['cmr_status'] ?? '') === 'Cancelled') {
+                throw new RuntimeException(t('err_shipment_not_found'));
+            }
+            if (to_str($row['loading_status'] ?? '') !== 'Loaded') {
+                throw new RuntimeException(t('pod_err_not_loaded'));
+            }
+            if ($source === 'receiver' && pod_receiver_answered($sh)) {
+                throw new RuntimeException(t('pod_err_answered'));
+            }
+            $pdo->prepare('INSERT INTO shipment_pod(sh,outcome,receiver_name,remarks,signature_path,source,recorded_by,ip,created_at) VALUES(?,?,?,?,?,?,?,?,UTC_TIMESTAMP())')
+                ->execute([$sh, $outcome, $name, $remarks, $signature, $source, $login, mb_substr($ip, 0, 45)]);
+            fn_test_fault('pod_record_after_insert');
+            $pdo->prepare('UPDATE shipments SET delivery_status=?,delivered_at=UTC_TIMESTAMP() WHERE sh=?')->execute([$outcome, $sh]);
+            $before = to_str($row['delivery_status'] ?? '') !== '' ? to_str($row['delivery_status']) : 'not_delivered';
+            $event = $outcome === 'refused' ? 'Delivery refused' : 'Delivery confirmed';
+            add_history($sh, $event, $before, $outcome, to_int($row['rev'] ?? 0), ($source === 'receiver' ? 'Receiver' : 'Office') . ': ' . $name . ($remarks !== '' ? ' · ' . mb_substr($remarks, 0, 200) : ''), $source === 'receiver' ? 'pod' : 'web');
+            shipment_file_commit($pdo, $sh, $kind, $staged, $source === 'receiver' ? '' : $login);
+            return $before;
+        });
+    } catch (Throwable $e) {
+        shipment_file_discard($staged);
+        if ($signature !== '' && !str_contains($signature, '..')) {
+            @unlink(shipment_files_dir() . '/' . $signature);
+        }
+        throw $e;
+    }
+    unset($previous);
     if (function_exists('api_shipment_event')) {
         api_shipment_event($outcome === 'refused' ? 'shipment.refused' : 'shipment.delivered', $sh);
     }
@@ -271,21 +305,22 @@ function pod_purge_old(): int
     $old = db()->prepare("SELECT id,file_path FROM shipment_files WHERE kind IN ('delivery','pod') AND created_at < UTC_TIMESTAMP() - INTERVAL " . POD_RETENTION_DAYS . ' DAY');
     $old->execute();
     foreach (fetch_rows($old) as $r) {
+        // 2.10.0: the row goes first, the file after: a failed delete never leaves a row that points to nothing
         $path = to_str($r['file_path']);
+        db()->prepare('DELETE FROM shipment_files WHERE id=?')->execute([to_int($r['id'])]);
         if ($path !== '' && !str_contains($path, '..')) {
             @unlink(shipment_files_dir() . '/' . $path);
         }
-        db()->prepare('DELETE FROM shipment_files WHERE id=?')->execute([to_int($r['id'])]);
         $n++;
     }
     $sigs = db()->prepare('SELECT id,signature_path FROM shipment_pod WHERE created_at < UTC_TIMESTAMP() - INTERVAL ' . POD_RETENTION_DAYS . ' DAY');
     $sigs->execute();
     foreach (fetch_rows($sigs) as $r) {
         $path = to_str($r['signature_path']);
+        db()->prepare('DELETE FROM shipment_pod WHERE id=?')->execute([to_int($r['id'])]);
         if ($path !== '' && !str_contains($path, '..')) {
             @unlink(shipment_files_dir() . '/' . $path);
         }
-        db()->prepare('DELETE FROM shipment_pod WHERE id=?')->execute([to_int($r['id'])]);
         $n++;
     }
     return $n;

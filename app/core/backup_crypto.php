@@ -22,6 +22,8 @@ const FN_BACKUP_CHUNK = 65536;
 const FN_BACKUP_KEEP_NEWEST = 3;
 // "cmr-scheduled-" backups come from bin/fncontrol-backup.php (cron)
 const FN_BACKUP_NAME_RE = '/^cmr-(before-migrations|scheduled)-[0-9A-Za-z-]+\.sql\.gz(\.fncb)?$/';
+/** 2.10.0: every file of a backup set (dump, manifest, files archive) — what the download accepts */
+const FN_BACKUP_SET_FILE_RE = '/^cmr-(before-migrations|scheduled)-[0-9A-Za-z-]+\.(sql\.gz|files\.tar\.gz)(\.fncb)?$|^cmr-(before-migrations|scheduled)-[0-9A-Za-z-]+\.manifest\.json$/';
 
 function backup_crypto_available(): bool
 {
@@ -143,14 +145,21 @@ function backup_decrypt_file(string $src, string $dst, string $keyPair): void
     }
 }
 
-/** Removes backups older than $days, always keeping the newest FN_BACKUP_KEEP_NEWEST. Returns how many were removed. */
+/**
+ * Removes backups older than $days, always keeping the newest FN_BACKUP_KEEP_NEWEST. Returns how many were removed.
+ * 2.10.0: a removed dump takes the other files of its set (manifest, files archive) with it, and unfinished
+ * ".partial" files older than a day (a crash during a backup) are removed too; they never count as a backup.
+ */
 function backup_prune(string $dir, int $days, ?int $now = null): int
 {
     $now ??= time();
+    $dir = rtrim($dir, '/');
     $files = [];
-    foreach (glob(rtrim($dir, '/') . '/cmr-*') ?: [] as $f) {
+    foreach (glob($dir . '/cmr-*') ?: [] as $f) {
         if (is_file($f) && preg_match(FN_BACKUP_NAME_RE, basename($f))) {
             $files[$f] = (int)filemtime($f);
+        } elseif (is_file($f) && str_ends_with($f, '.partial') && (int)filemtime($f) < $now - 86400) {
+            @unlink($f);
         }
     }
     arsort($files);
@@ -162,6 +171,12 @@ function backup_prune(string $dir, int $days, ?int $now = null): int
         }
         if ($mtime < $now - max(1, $days) * 86400 && @unlink($f)) {
             $removed++;
+            $base = (string)preg_replace('/\.sql\.gz(\.fncb)?$/', '', basename($f));
+            foreach (['.manifest.json', '.files.tar.gz', '.files.tar.gz.fncb'] as $suffix) {
+                if (is_file($dir . '/' . $base . $suffix)) {
+                    @unlink($dir . '/' . $base . $suffix);
+                }
+            }
         }
     }
     return $removed;
