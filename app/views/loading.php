@@ -55,7 +55,7 @@ $loadedTodayCount = (int)$loadedTodayStmt->fetchColumn();
    <?php if ($responsibilityUsers):?><label><?=h(t('loaded_by'))?><select name="responsible"><?php foreach ($responsibilityUsers as $responsibleUser):?><option value="<?=h(to_arr($responsibleUser)['login'])?>" <?=to_arr($responsibleUser)['login'] === $u['login'] ? 'selected' : ''?>><?=h(to_str(to_arr($responsibleUser)['login']).' · '.to_str(to_arr($responsibleUser)['display_name']))?></option><?php endforeach;?></select></label><?php endif;?>
    <label><?=h(t('actual_carrier'))?><select name="carrier_choice" required><option value=""><?=h(t('select_carrier'))?></option><?php foreach ($activeCarriers as $carrier):?><option value="<?=h($carrier)?>" data-carrier-name="<?=h($carrier)?>"><?=h($carrier)?></option><?php endforeach;?><option value="__other__"><?=h(t('other'))?></option></select></label>
    <label id="other-carrier-wrap" hidden><?=h(t('other_carrier'))?><input name="other_carrier" maxlength="150" autocomplete="organization" disabled></label>
-   <label><?=h(t('truck_plate'))?><input name="truck_plate" maxlength="40" autocomplete="off"></label>
+   <label><?=h(t('truck_plate'))?><input name="truck_plate" maxlength="40" autocomplete="off"></label><label><?=h(t('seal_number'))?><input name="seal_number" maxlength="40" autocomplete="off"></label>
    <label><?=h(t('loaded_at'))?><input type="datetime-local" name="loaded_at_local" value="<?=h($loadedAtDefault)?>" required></label>
    <label class="loading-notes-field"><?=h(t('load_notes'))?><textarea name="load_notes" maxlength="500"></textarea></label>
   </div>
@@ -77,7 +77,7 @@ $loadedTodayCount = (int)$loadedTodayStmt->fetchColumn();
    <?php if ($responsibilityUsers):?><label><?=h(t('loaded_by'))?><select name="responsible"><?php foreach ($responsibilityUsers as $responsibleUser):?><option value="<?=h(to_arr($responsibleUser)['login'])?>" <?=to_arr($responsibleUser)['login'] === $u['login'] ? 'selected' : ''?>><?=h(to_str(to_arr($responsibleUser)['login']).' · '.to_str(to_arr($responsibleUser)['display_name']))?></option><?php endforeach;?></select></label><?php endif;?>
    <label><?=h(t('actual_carrier'))?><select name="carrier_choice" required><option value=""><?=h(t('select_carrier'))?></option><?php foreach ($activeCarriers as $carrier):?><option value="<?=h($carrier)?>" data-carrier-name="<?=h($carrier)?>"><?=h($carrier)?></option><?php endforeach;?><option value="__other__"><?=h(t('other'))?></option></select></label>
    <label id="batch-other-carrier-wrap" hidden><?=h(t('other_carrier'))?><input name="other_carrier" maxlength="150" autocomplete="organization" disabled></label>
-   <label><?=h(t('truck_plate'))?><input name="truck_plate" maxlength="40" autocomplete="off"></label>
+   <label><?=h(t('truck_plate'))?><input name="truck_plate" maxlength="40" autocomplete="off"></label><label><?=h(t('seal_number'))?><input name="seal_number" maxlength="40" autocomplete="off"></label>
    <label><?=h(t('loaded_at'))?><input type="datetime-local" name="loaded_at_local" value="<?=h($loadedAtDefault)?>" required></label>
    <label class="loading-notes-field"><?=h(t('load_notes'))?><textarea name="load_notes" maxlength="500"></textarea></label>
   </div>

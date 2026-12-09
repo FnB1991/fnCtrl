@@ -186,6 +186,12 @@ function cmr_pdf_layer(MiniPDF $pdf, array $s, bool $withForm): void
         $align = str_contains(strtolower($font), 'right aligned') ? 'right' : (str_contains(strtolower($font), 'centred') ? 'center' : 'left');
         $pdf->text($x, $y + $height * 0.73, to_str($data[$key]), $size, $bold, $align, $width);
     }
+    // 2.9.0: the seal number in box 18 (carrier's reservations and observations), when switched on in Page setup
+    $seal = trim(to_str($s['seal_number'] ?? ''));
+    if ($seal !== '' && setting('cmr_print_seal', '0') === '1') {
+        [$sx, $sy] = cmr_apply_transform($cal, 112.0, 95.0);
+        $pdf->text($sx, $sy, 'Seal no.: '.$seal, 9, true, 'left', 86);
+    }
 }
 /**
  * 2.8.0: the frame of an international consignment note (CMR) with its box numbers and English titles, for a CMR sent
@@ -481,6 +487,10 @@ function page_setup_cmr_values(array $post): array
         throw new RuntimeException(t('err_page_setup_invalid'));
     }
     $out['cmr_copies'] = (string)(int)$copies;
+    // 2.9.0: print the seal number (entered at loading) in box 18 of a CMR printed after loading
+    if (array_key_exists('cmr_print_seal', $post)) {
+        $out['cmr_print_seal'] = to_str($post['cmr_print_seal']) === '1' ? '1' : '0';
+    }
     // 2.9.0: pre-printed forms (text only) or the whole form on plain A4 paper
     if (array_key_exists('cmr_print_mode', $post)) {
         $mode = to_str($post['cmr_print_mode']);

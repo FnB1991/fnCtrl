@@ -46,6 +46,7 @@ function fn_guarded_endpoints(): array
         'both' => 'endpoint_legacy_print_page',
         'pdf-cmr' => 'endpoint_pdf_cmr',
         'pdf-cmr-multi' => 'endpoint_pdf_cmr_multi',
+        'shipment-file' => 'endpoint_shipment_file',
         'pdf-labels' => 'endpoint_pdf_labels',
         'calibration' => 'endpoint_calibration',
         'pdf-label-test' => 'endpoint_label_test_pdf',
@@ -265,6 +266,7 @@ function loading_request_data(array $post): array
     return [
         'loaded_carrier' => $carrier,
         'truck_plate' => trim(to_str($post['truck_plate'] ?? '')),
+        'seal_number' => trim(to_str($post['seal_number'] ?? '')),
         'load_notes' => trim(to_str($post['load_notes'] ?? '')),
         'loaded_at_local' => trim(to_str($post['loaded_at_local'] ?? '')),
         'responsible' => to_str($post['responsible'] ?? ''),
@@ -279,7 +281,11 @@ function endpoint_loading_save(): void
     try {
         $data = loading_request_data($_POST);
         $data['confirm_incomplete'] = to_str($_POST['confirm_incomplete'] ?? '');
-        mark_loaded(trim(to_str($_POST['sh'] ?? '')), $data);
+        // 2.9.0: loading photos are checked before the loading is saved and stored after it
+        $photos = loading_photos_enabled() ? shipment_file_uploads($_FILES, 'loading_photos', 'loading', LOADING_PHOTOS_MAX) : [];
+        $loadSh = trim(to_str($_POST['sh'] ?? ''));
+        mark_loaded($loadSh, $data);
+        shipment_file_store($loadSh, 'loading', $photos, to_str((current_user() ?? [])['login'] ?? ''));
         flash('ok', t('shipment_marked_loaded'));
         fn_json_exit(['ok' => true]);
     } catch (Throwable $e) {
@@ -296,7 +302,11 @@ function endpoint_loading_save_batch(): void
     csrf_check();
     try {
         $data = loading_request_data($_POST);
+        $photos = loading_photos_enabled() ? shipment_file_uploads($_FILES, 'loading_photos', 'loading', LOADING_PHOTOS_MAX) : [];
         $result = mark_loaded_batch((array)($_POST['sh'] ?? []), $data);
+        foreach (to_str_list($result['loaded']) as $loadedSh) {
+            shipment_file_store($loadedSh, 'loading', $photos, to_str((current_user() ?? [])['login'] ?? ''));
+        }
         flash('ok', t('shipments_marked_loaded', ['n' => (string)count(to_arr($result['loaded']))]));
         fn_json_exit(['ok' => true, 'loaded' => $result['loaded']]);
     } catch (BatchLoadException $e) {
@@ -361,6 +371,19 @@ function endpoint_pdf_cmr(): void
 {
     require_perm('shipments.print');
     cmr_pdf(to_str($_GET['sh'] ?? ''), max(0, min(4, to_int($_GET['copy'] ?? 0))));
+}
+
+/** 2.9.0: a stored loading/delivery photo or proof-of-delivery document of a shipment (signed-in users with shipments.view) */
+function endpoint_shipment_file(): void
+{
+    require_perm('shipments.view');
+    $file = shipment_file_get(to_int($_GET['id'] ?? 0));
+    if ($file === null) {
+        http_response_code(404);
+        header('Content-Type: text/plain; charset=utf-8');
+        exit(t('err_file_not_found'));
+    }
+    shipment_file_send($file);
 }
 
 /** 2.9.0: the CMRs of several shipments in one PDF (?sh=SH1,SH2,..., at most CMR_MULTI_MAX) */

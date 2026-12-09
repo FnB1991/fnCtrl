@@ -24,6 +24,14 @@ try {
         cmr_email_send($postSh, $emailTo, to_str($_POST['email_note'] ?? ''));
         flash('ok', t('email_cmr_sent'));
         redirect(app_url('detail', ['sh' => $postSh]));
+    } elseif (($_POST['action'] ?? '') === 'add_loading_photos') {
+        $photoUser = require_perm('loading.confirm');
+        if (!loading_photos_enabled()) {
+            throw new RuntimeException(t('err_feature_off'));
+        }
+        shipment_file_store($postSh, 'loading', shipment_file_uploads($_FILES, 'loading_photos', 'loading', LOADING_PHOTOS_MAX), to_str($photoUser['login']));
+        flash('ok', t('files_uploaded'));
+        redirect(app_url('detail', ['sh' => $postSh]));
     } elseif (($_POST['action'] ?? '') === 'save_template') {
         $templateUser = require_perm('shipments.templates');
         shipment_template_save_from(to_str($_POST['template_name'] ?? ''), $postSh, to_str($templateUser['login']));
