@@ -2,6 +2,11 @@
 
 Rollback is never automatic against production data. Every step below is run by a person, after reading it.
 
+## 2.12.0 → 2.11.3
+
+Files only: 2.12.0 has no migration and writes nothing new to the database. Use "rollback latest files" on the System
+update page. Scans recorded with 2.12.0 stay valid; a shipment that was in progress keeps its scanned pallets.
+
 ## 2.11.3 → 2.11.2
 
 Files only: use "rollback latest files" on the System update page. **Leave the database as it is.** Migration 032 only

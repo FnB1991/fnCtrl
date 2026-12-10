@@ -1,4 +1,19 @@
-# fnCtrl — upgrade an existing installation to 2.11.3
+# fnCtrl — upgrade an existing installation to 2.12.0
+
+**2.12.0** is a MINOR release on top of 2.11.3 (new loading workflow on Outbound and the scan page). **No migration, no
+new permission, no new setting, no REST API change.** Package `fnctrl-update-2.11.3-to-2.12.0`; it requires exactly
+**2.11.3** (install 2.11.3 first: it carries migration 032, which combined loadings need). Maintenance mode as for
+every release.
+
+What changes for an existing installation:
+- Outbound shows a Loading column (state and action per shipment), an instruction line, select-all and a contextual
+  bar for loading several shipments together. The scan page shows two steps, per-shipment progress and a locked
+  combined confirmation until every pallet is scanned. "Cancel loading" is now "Stop and reset scans".
+- Tell operators about the new labels: "Start loading" (was "Start"), "Stop and reset scans" (was "Cancel loading").
+- Browsers load the new `app.css`, `app.js` and `loading-scan.js` (cache-busted asset URLs); an open scan page keeps
+  working until it is reloaded, and scans waiting on a device are sent after the update.
+
+## 2.11.3
 
 **2.11.3** is a PATCH (hotfix) release on top of 2.11.2. **One migration (`032_scan_events_group_scope.sql`), no new
 permission, no new setting, no API change.** Package `fnctrl-update-2.11.2-to-2.11.3`; it requires exactly **2.11.2**

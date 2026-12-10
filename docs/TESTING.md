@@ -71,6 +71,12 @@ the full SH list, duplicate and replay answers, all-or-nothing confirmation, one
 confirmation before anything is written. Without a database: `tests/v2113_scan_errors_test.php` (scan error
 classification in `loading-scan.js` and the endpoints, the single group-size limit, language keys).
 
+`tests/v2120_loading_workflow_test.php` (2.12.0, no database) runs `tests/js/loading_workflow_runtime.js` in Node: the
+Outbound loading state machine (row states, bar modes Start / Continue / Confirm, no partial group, 30/31 limit, pallet
+totals) and the combined scan page against a fake page (messages naming the shipment, per-shipment progress, locked
+confirmation, one confirmation request with "Saving…", a shipment no longer pending blocks the page). It also checks
+EN/PT/NL parity and placeholders of the workflow texts and pins the markup, CSS and server pieces.
+
 `tests/v2111_ui_remediation_test.php` (2.11.1, no database) pins the UI remediation markup (UI-01 to UI-29) and the
 service worker cache name; `tests/v2111_ui_remediation_browser_test.py` checks the layouts at 1920 to 375 px.
 

@@ -131,6 +131,7 @@ require_once dirname(__DIR__).'/app/core/planned_transport.php';
 require_once dirname(__DIR__).'/app/core/shipment_templates.php'; // 2.9.0: Duplicate / templates on New CMR
 require_once dirname(__DIR__).'/app/core/shipment_files.php'; // 2.9.0: loading photos on the detail page
 require_once dirname(__DIR__).'/app/core/pod.php'; // 2.9.0: proof of delivery on the detail page
+require_once dirname(__DIR__).'/app/core/loading_group.php'; // 2.12.0: Outbound bar shows the combined-loading limit
 if (!defined('CMR_MULTI_MAX')) {
     define('CMR_MULTI_MAX', 50); // 2.9.0: documents.php is not loaded by this render test
 }

@@ -1,5 +1,45 @@
 # Changelog
 
+## 2.12.0
+
+MINOR release (new loading workflow on Outbound and the scan page; UX-01, UX-01B). Package: `2.11.3 → 2.12.0`.
+**No migration, no new permission, no new setting.** Business rules, permissions, transactions, audit events and the
+REST API are unchanged. The internal scan endpoint (`loading-scan-api`) adds one response key, `not_pending_sh`.
+
+Added
+- Outbound: page heading "Outbound loading", an instruction line on how to load one shipment and several shipments
+  together, and a **Loading** column with the derived state of each shipment (Not started, In progress · x/y, Ready
+  to confirm, No pallets to scan) and the action named for it: **Start loading**, **Continue loading** or **Confirm
+  loading**. The action left the Carrier column. States are derived from scanned pallets; no state is stored.
+- Load together: a select-all checkbox in the header (also above the cards on tablets and phones) and a contextual
+  bar with the number of shipments, their pallets (and how many are scanned), the next step and one primary action
+  that follows the selection: **Start loading selected shipments (n)**, **Continue loading selected shipments (n)**,
+  or **Confirm selected loading (n)** once every pallet of every selected shipment is scanned; **Clear selection** is
+  secondary. More than 30 shipments are refused in the bar before any request. Viewers see no selection controls.
+- Scan page: title "Loading · SH" or "Combined loading · n shipments", a two-step indicator (1 Scan pallets,
+  2 Confirm loading), per-shipment progress (x/y pallets, n missing or Complete) and an overall line above the scanner.
+  Every scan message names its shipment ("NL2612-0005 · Pallet 1 scanned successfully · 5 of 11"; "STOP: This pallet
+  belongs to NL2612-0001, which is not part of this loading.").
+- Combined confirmation is shown locked ("Confirmation unlocks when every pallet is scanned." plus the remaining
+  pallets per shipment) until the whole group is scanned; the server still refuses an incomplete group.
+- When a shipment of the session is no longer pending, the page names it, stops scanning and offers **Back to
+  Outbound** (all-or-nothing, unchanged).
+
+Changed
+- "Cancel loading" is now **Stop and reset scans**, placed with the scans it resets. For a combined loading the dialog
+  lists the shipments and says that pallets scanned earlier or in another session are reset too (the reset scope is
+  unchanged).
+- The success message names the loaded shipments and says how to undo a loading (open the shipment, Revert).
+- A combined loading preselects the carrier only when every shipment has the same planned carrier; the Outbound batch
+  dialog does the same.
+- Confirm buttons (single, combined, Outbound batch) accept one press: they show "Saving…" until the server answers.
+- Disabled buttons now look disabled everywhere (neutral surface, dashed outline); before, a disabled primary button
+  kept its accent colour.
+
+Fixed
+- Outbound batch dialog (UX-01B, B-10): the field labels and fields were laid out side by side in columns; each label
+  is now above its field. The shipment list reads "SH · customer" and the title is singular for one shipment.
+
 ## 2.11.3
 
 PATCH release (hotfix). Package: `2.11.2 → 2.11.3`. **One migration (`032_scan_events_group_scope.sql`), no new

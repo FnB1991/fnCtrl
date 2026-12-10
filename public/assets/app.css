@@ -1658,6 +1658,88 @@ body.login .login-langs a+a:before{content:'';position:absolute;left:0;top:50%;h
    its description on one flex line, so in Portuguese at 375px the fieldset needed 347px and pushed the page 1px sideways.
    The description now wraps below the code when the line is too narrow. */
 .api-events{min-width:0}.api-events .dialog-check{flex-wrap:wrap;row-gap:2px}
+/* 2.12.0 (UX-01 / UX-01B): Outbound loading workflow.
+   A disabled control must look disabled: before this rule a disabled primary button (the batch "Confirm selected
+   loading", a locked combined confirmation) kept its full accent colour and read as clickable. Dashed outline and the
+   neutral surface keep it legible (the label stays readable in both themes) while it clearly cannot be pressed. */
+:is(button,.btn):disabled,:is(button,.btn)[aria-disabled="true"]{background:var(--neutral-bg-e7e5e4)!important;color:var(--neutral-text-57534e)!important;border:1px dashed var(--neutral-border-d6d3d1)!important;box-shadow:none!important;filter:none!important;cursor:not-allowed}
+:is(button,.btn)[aria-busy="true"]{cursor:progress}
+/* Outbound list: how to start, select-all, loading state per row */
+.loading-intro{margin:0 0 12px;padding:10px 14px;border-left:3px solid var(--accent);border-radius:8px;background:var(--surface);color:var(--ink);font-size:var(--fs-sm,13px)}
+.loading-intro p{margin:0}.loading-intro p+p{margin-top:4px}
+.loading-batch-all{display:inline-flex;align-items:center;gap:8px;margin:0;font:inherit;white-space:nowrap;cursor:pointer}
+.loading-batch-all input{width:auto;min-height:0;margin:0}
+.loading-state-cell{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;min-width:0}
+.loading-state{display:inline-flex;align-items:center;max-width:100%;padding:3px 10px;border-radius:999px;font-size:12px;font-weight:600;line-height:1.4;white-space:nowrap}
+.loading-state-new{background:var(--neutral-bg-e7e5e4);color:var(--neutral-text-57534e)}
+.loading-state-progress{background:var(--warn-bg-fef3c7);color:var(--warn-text-7a5200)}
+.loading-state-ready{background:var(--ok-bg-dcfce7);color:var(--ok-text-166534)}
+.loading-state-none{background:var(--accent-bg-e6f4f2);color:var(--accent-text-075e66)}
+.loading-state-cell .loading-start{margin:0;white-space:nowrap}
+/* Contextual bar: count and pallets, the next step, one primary action and Clear selection */
+.loading-batch-bar{justify-content:space-between;gap:10px 16px}
+.loading-batch-summary{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 10px;flex:1 1 280px;min-width:0}
+.loading-batch-pallets{color:var(--ink)}
+.loading-batch-next{flex:1 0 100%;font-size:var(--fs-sm,13px);color:var(--muted)}
+.loading-batch-bar.is-error .loading-batch-next{color:var(--danger-text-b42318);font-weight:600}
+.loading-batch-actions{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:8px}
+.loading-batch-actions>*{margin:0}
+main:has(.loading-batch-bar:not(.is-empty)) .loading-table-wrap{padding-bottom:132px}
+@media(max-width:899px){
+ .loading-batch-bar{padding:10px 12px}
+ .loading-batch-actions{display:grid;grid-template-columns:minmax(0,1fr);width:100%}
+ .loading-batch-actions .loading-batch-primary{order:-1;width:100%;min-height:48px;white-space:normal}
+ .loading-batch-actions #loading-batch-clear{width:100%}
+ main:has(.loading-batch-bar:not(.is-empty)) .loading-table-wrap{padding-bottom:230px}
+}
+/* The select column holds only the checkbox now (the x/y hint moved to the Loading column) */
+@media(min-width:1280px){
+ #loading-table.loading-has-select :is(th,td):nth-child(1){width:1%;white-space:nowrap}
+ #loading-table :is(th,td).loading-state-col,#loading-table td:last-child{width:1%}
+ #loading-table td:last-child .loading-state-cell{flex-direction:column;align-items:flex-start}
+}
+/* Card layouts (<1280px) hide the table head: keep its select-all checkbox as a bar above the cards */
+@media(max-width:1279px){
+ #loading-table.loading-has-select thead{display:block;width:100%}
+ #loading-table.loading-has-select thead tr{display:block;margin:0 0 10px;padding:0;border:0;background:transparent;box-shadow:none}
+ #loading-table.loading-has-select thead th{display:none}
+ #loading-table.loading-has-select thead th.loading-batch-col{display:block;width:auto!important;padding:8px 12px;border:1px solid var(--line);border-radius:10px;background:var(--surface);text-transform:none;letter-spacing:0;font-size:var(--fs-sm,13px);color:var(--ink)}
+}
+@media(min-width:900px) and (max-width:1279px){#loading-table td:last-child{grid-column:1/-1;padding-top:8px;border-top:1px solid var(--line)}}
+/* Batch confirmation dialog (B-10): labels are a column again. The 2.9.1 dialog-form rule wraps label children onto
+   their own full-width line; combined with the alpha5 flex-direction:column it laid them out as side-by-side columns. */
+.loading-fields>label{flex-direction:row;flex-wrap:wrap;align-items:baseline}
+.loading-batch-review-list{margin:0 0 12px;padding:0 0 0 18px;max-height:30vh;overflow:auto;overflow-wrap:anywhere}
+.loading-batch-review-list li{margin:2px 0}
+/* Loading pages: the two steps (scan pallets, confirm loading) */
+.loading-steps{margin:0 0 12px}
+.loading-steps ol{display:flex;flex-wrap:wrap;gap:8px 20px;margin:0;padding:0;list-style:none}
+.loading-step{display:inline-flex;align-items:center;gap:8px;font-size:var(--fs-sm,13px);color:var(--muted)}
+.loading-step-no{display:inline-grid;place-items:center;width:24px;height:24px;flex:0 0 24px;border-radius:50%;border:1px solid var(--neutral-border-d6d3d1);background:var(--surface);color:var(--ink);font-size:12px;font-weight:700}
+.loading-step.is-current{color:var(--ink);font-weight:700}
+.loading-step.is-current .loading-step-no{background:var(--accent);border-color:var(--accent);color:var(--surface-text-fff)}
+.loading-step.is-done .loading-step-no{background:var(--ok-bg-dcfce7);border-color:var(--ok-border-7ccb9e);color:var(--ok-text-166534)}
+.scan-confirm h2{display:flex;align-items:center;gap:8px}
+/* Combined loading: progress per shipment above the scanner */
+.scan-summary-group{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:start}
+.scan-group-overall{grid-column:1/-1;margin:0;font-weight:600}
+.scan-group-list{margin:0;padding:0;list-style:none;display:grid;gap:4px;min-width:0}
+.scan-group-list li{display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:baseline;gap:4px 12px;padding:6px 10px;border:1px solid var(--line);border-radius:8px}
+.scan-group-list li.is-complete{background:var(--ok-bg-dcf5e8);border-color:var(--ok-border-7ccb9e)}
+.scan-group-ship{min-width:0;overflow-wrap:break-word}
+.scan-group-count{white-space:nowrap;font-variant-numeric:tabular-nums}
+.scan-group-state{white-space:nowrap;font-size:var(--fs-sm,13px);color:var(--warn-text-7a5200);font-weight:600}
+.scan-group-list li.is-complete .scan-group-state{color:var(--ok-text-0b5d32)}
+@media(max-width:700px){.scan-summary-group{grid-template-columns:minmax(0,1fr)}.scan-group-list li{grid-template-columns:auto minmax(0,1fr)}.scan-group-ship{grid-column:1/-1}}
+/* A shipment left the loading: say which and offer the way back */
+.scan-blocked p{margin:0 0 8px}.scan-blocked .btn{margin:0}
+/* Locked combined confirmation */
+.scan-locked{margin:0 0 12px;padding:10px 14px;border:1px dashed var(--neutral-border-d6d3d1);border-radius:10px;background:var(--surface-2,var(--surface-bg-eef2f5))}
+.scan-locked p{margin:0}.scan-locked p+p{margin-top:4px;overflow-wrap:anywhere}
+/* Stop and reset scans sits with the scans it resets, away from the confirmation */
+.scan-reset{display:flex;justify-content:flex-end;margin-top:12px}
+.scan-reset .scan-reset-button{margin:0;color:var(--danger-text-b42318);border-color:var(--danger-border-fecaca)}
+@media(max-width:700px){.scan-reset .scan-reset-button{width:100%}}
 /* 1.7.0 DM-2 dark theme: BEGIN. Runs to the end of the file. Active only under <html data-theme="dark">; the light theme above is untouched. Values: DM-2 technical plan Revision 6, Appendix A. */
 :root[data-theme="dark"]{
  --accent:#4CC4CD;
