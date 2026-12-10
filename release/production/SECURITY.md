@@ -1,6 +1,6 @@
 # fnCtrl — security
 
-Applies to the current release (2.11.0 at the time of writing; the version is in the `VERSION` file). Later changes
+Applies to the current release (2.11.2 at the time of writing; the version is in the `VERSION` file). Later changes
 to the controls are listed per release in `CHANGELOG.md`.
 
 This document lists the controls in the code, the configuration the owner must check, and the risks that remain.
@@ -49,6 +49,7 @@ run here, it says so.
 | Authorisation | Server-side `can()` and `require_perm()` on every page and endpoint. Per-user and per-role permissions with dependencies. Licence can only remove permissions. | `app/core/auth.php` |
 | Client IP | `CF-Connecting-IP` is used only when "Behind Cloudflare" is ticked and the connection comes from a listed proxy (`trusted_proxies`). Since 2.11.0 the list takes exact addresses and IPv4/IPv6 ranges in CIDR notation (at least /8 for IPv4, /16 for IPv6; invalid entries refuse the save), and `X-Forwarded-Proto: https` is believed by the API only from a listed proxy. No provider is assumed. System › Integrity shows the connection address, whether it is a trusted proxy and the detected client address. | `app/core/helpers.php`, `app/core/api.php`, `app/actions/settings.php`; `tests/client_ip_test.php`, `tests/v2110_api_mariadb_test.php` |
 | Integration API tokens | Bearer token stored as SHA-256 only, HTTPS only, 60 requests per minute per token, per-token `Idempotency-Key`. Since 2.11.0 a new token is isolated to the orders it sent (`shipments:own`); reading every token's orders needs the explicit scope `shipments:read-all`, and cancelling stays limited to the token's own orders. Tokens created before 2.11.0 keep full access until replaced. Another token's order answers exactly like a missing one (404). | `app/core/api.php`, `docs/API.md`; `tests/v2110_api_mariadb_test.php` |
+| Licence and the API (2.11.2) | The REST API follows the licence like the web interface: a blocked licence answers every call with `403 licence_blocked`; a read-only licence refuses writes with `403 licence_read_only` while reads keep working. Before 2.11.2 the API kept accepting orders under a blocked licence (LIC-01). | `api_license_gate()` in `app/core/api.php`; `tests/v2112_release_readiness_test.php` |
 | Webhook requests (SSRF) | Since 2.11.0 the receiver's host name is resolved once (A and AAAA); every address must be public (private, loopback, link-local, CGNAT, documentation, benchmark, multicast, reserved, IPv4-mapped/compatible IPv6, NAT64, 6to4 and Teredo are refused), and the request is pinned to the checked address with the host name kept for SNI and certificate verification; no proxy, no redirects. The same rules apply without cURL. | `webhook_ip_is_public()`, `webhook_target()`, `webhook_send_pinned()` in `app/core/api.php`; `tests/v2110_webhook_ssrf_test.php` |
 | Outgoing e-mail (SMTP) | Certificates always verified. Since 2.11.0 AUTH is only sent over STARTTLS or SSL/TLS: Email settings refuse a user name with encryption "none", delivery refuses such a configuration before connecting, and System health shows it red. | `app/core/mailer.php`, `app/views/system-health.php`; `tests/v2110_mail_auth_test.php` |
 | Password reset requests | "Forgot password?" answers the same text for every name. Since 2.11.0 every request counts towards 10 per IP address per hour (stored in `login_attempts` under the marker `:password-reset` with `success=1`, so the sign-in throttle is not affected), 3 links per account per hour, and the e-mail is sent after the answer (`fastcgi_finish_request()` / `litespeed_finish_request()`), so the answer time does not reveal whether the account exists. With mod_php or the built-in server the e-mail is still sent before the answer. | `app/core/password_links.php`, `fn_after_response()` in `app/core/helpers.php`; `tests/v2110_security_mariadb_test.php` |
@@ -191,4 +192,4 @@ run here, it says so.
 ## 5. Reporting a problem
 
 Report suspected vulnerabilities to the supplier. Do not post exploit details in tickets, chat, or the repository.
-Include the version (2.2.0), what you did, and what you saw. Do not include real customer data.
+Include the version (page footer or `VERSION` file), what you did, and what you saw. Do not include real customer data.

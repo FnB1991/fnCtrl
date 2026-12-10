@@ -321,6 +321,8 @@ other, unrelated changes have been made to the same table afterward — check be
 
 ## 4. Database restore (last resort)
 
+The complete backup and restore procedure, including the monthly rehearsal, is `FNCTRL_BACKUP_RESTORE_GUIDE.md`.
+
 Use this only when data was damaged and the application rollback is not enough. A restore is run from the command
 line by a person; there is no restore in the web interface (2.10.0).
 

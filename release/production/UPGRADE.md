@@ -445,6 +445,9 @@ purely additive: no existing column, row or index is changed. The signed updater
 after the new files are verified and after a database dump; with a manual copy (Method B) you run it from the
 update-database page **before** leaving maintenance mode.
 
+The current, release-independent procedure is `FNCTRL_UPGRADE_AND_ROLLBACK_GUIDE.md`. The sections below, from
+"Before you start" to "Known limits of this upgrade", are the original 2.2.0 procedure, kept for reference.
+
 ## Before you start
 
 1. Choose a quiet time, outside an active loading window. Users must not be saving shipments during the upgrade.
