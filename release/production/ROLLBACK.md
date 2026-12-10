@@ -2,6 +2,11 @@
 
 Rollback is never automatic against production data. Every step below is run by a person, after reading it.
 
+## 2.11.2 → 2.11.1
+
+Files only: 2.11.2 has no migration and writes nothing new to the database. Use "rollback latest files" on the System
+update page. The integrity baseline returns to the one 2.11.1 had (none, on an installation that was never updated).
+
 ## 2.11.1 → 2.11.0
 
 Files only: 2.11.1 has no migration and writes nothing new to the database. Use "rollback latest files" on the System

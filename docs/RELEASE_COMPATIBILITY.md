@@ -45,7 +45,8 @@
 | 2.9.3 → 2.10.0 | Yes | MINOR, direct, no migration, no new permission; one optional setting `backup_include_files` (default on, no schema change). Backup format 2, restore tool, staged loading photos and POD files. |
 | 2.10.0 → 2.10.1 | Yes | PATCH, direct, no migration, no new permission, no API change (cron exit codes and maintenance, backup health, free-space check, 14-day files archive retention, restore batches and `--cleanup`, no write on GET, User-Agent, documents). |
 | 2.10.1 → 2.11.0 | Yes | MINOR, direct, no migration, no new permission; new API scope `shipments:read-all` (and `shipments:own`, set by fnCtrl on new tokens; existing tokens unchanged). Stricter settings: webhook address, SMTP user name needs encryption, trusted proxies (CIDR). |
-| 2.11.0 → 2.11.1 | Yes | PATCH, direct, no migration, no new permission, no API change (UI layout fixes UI-01..UI-29, New CMR field errors, PWA cache name `fnctrl-static-v2`). Current `UPGRADE.md` |
+| 2.11.0 → 2.11.1 | Yes | PATCH, direct, no migration, no new permission, no API change (UI layout fixes UI-01..UI-29, New CMR field errors, PWA cache name `fnctrl-static-v2`). |
+| 2.11.1 → 2.11.2 | Yes | PATCH, direct, no migration, no new permission, no new setting (API follows the licence state, API error field names, installer cron summary and integrity baseline, three System health lines). Current `UPGRADE.md` |
 | 2.3.0 → 2.4.1 | Yes | One package that also carries 2.4.0, for an installation that did not apply 2.4.0; same notes as 2.4.0 |
 | Skipping two or more MINOR versions in one package | Not built or tested | The update engine's `requires` check (exact-string match, see `VERSIONING_POLICY.md` §5) refuses this by construction; always apply the latest package for each intermediate version |
 
@@ -111,6 +112,7 @@ flag (fnAdmin 1.5.4 and later); without it the Licence page shows no Updates row
 | 2.8.1 | None | No schema change, no new permission rows. Still 31 migrations |
 | 2.8.2 | None | No schema change, no new permission rows. Still 31 migrations |
 | 2.8.3 | None | No schema change, no new permission rows. Still 31 migrations |
+| 2.11.2 | None | No schema change, no new permission rows, no new setting. Still 32 migrations |
 | 2.11.1 | None | No schema change, no new permission rows, no new setting. Still 32 migrations |
 | 2.11.0 | None | No schema change, no new permission rows. New setting rows only when used (`license_offline_mail`); API scopes are strings in `api_tokens.scopes`. Rate counters reuse `login_attempts` (markers `:password-reset`, `:pod`, `success=1`). Still 32 migrations |
 | 2.10.1 | None | No schema change, no new permission rows, no new setting. Still 32 migrations |
