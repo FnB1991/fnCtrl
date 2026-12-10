@@ -29,7 +29,9 @@ $checks = [
  // F-14: the <col> width was an inline style="..." attribute, which forced style-src to allow 'unsafe-inline'.
  // It's now the legacy, non-CSS <col width="..."> presentational attribute instead, which CSP's style-src
  // never governs (that only covers the style="..." attribute and <style> elements), so no CSP change needed here.
- 'history table has conditional 11/12 column layout and action class' => src_has($history, '<col width="11%">') && src_has($history, 'history-row-actions'),
+ // 2.11.x UI-03: the fixed <colgroup> percentages broke headers letter by letter; the technical table now sizes its
+ // columns from content (table-layout:auto in app.css), keeping the conditional actions column.
+ 'history table sizes columns from content and keeps the action class' => !src_has($history, '<colgroup>') && src_has($history, 'history-row-actions') && src_has($history, '$canReviewCustomers ?'),
  'CLI dry-run does not write history' => src_has($cli, 'if(!$dry)add_history'),
  'JS uses translated data attributes and cumulative counters' => src_has($review, 'data-label-processed') && src_has($js, 'verified+=') && src_has($js, 'review+='),
  'required desktop action alignment CSS' => src_has($css, 'main table.grid.customer-review-table thead th.actions-heading, main table.grid.history-table thead th.actions-heading, main table.grid.history-table tbody td.history-row-actions{text-align:right}'),

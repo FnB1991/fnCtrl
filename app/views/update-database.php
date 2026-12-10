@@ -19,9 +19,9 @@ $pendingCount = count($pending);
 /** @param array<mixed> $snapshot */
 function render_migration_details(array $snapshot): void
 {
-    echo '<div class="tablewrap"><table class="grid"><thead><tr><th>'.h(t('table')).'</th><th>'.h(t('columns')).'</th></tr></thead><tbody>';
+    echo '<div class="tablewrap"><table class="grid stack-table"><thead><tr><th>'.h(t('table')).'</th><th>'.h(t('columns')).'</th></tr></thead><tbody>';
     foreach (to_arr($snapshot['tables']) as $table => $columns) {
-        echo '<tr><td>'.h($table).'</td><td>'.h(implode(', ', to_str_list($columns))).'</td></tr>';
+        echo '<tr><td data-label="'.h(t('table')).'">'.h($table).'</td><td data-label="'.h(t('columns')).'">'.h(implode(', ', to_str_list($columns))).'</td></tr>';
     }echo '</tbody></table></div><p><strong>'.h(t('applied_migrations')).':</strong> '.h($snapshot['applied'] ? implode(', ', to_str_list($snapshot['applied'])) : t('none')).'</p>';
 }
 ?>

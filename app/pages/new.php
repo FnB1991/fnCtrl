@@ -5,6 +5,8 @@ declare(strict_types=1);
 // ARC-02: request setup shared by the POST action (app/actions/new.php) and the page (app/views/new.php)
 $partial = to_str($_GET['partial'] ?? '') === '1';
 $partialError = '';
+/** @var array{messages: array<string>, fields: array<mixed>} $formErrors 2.11.x UI-11: validation messages shown as a list and beside each field */
+$formErrors = ['messages' => [], 'fields' => []];
 $edit = to_str($_GET['edit'] ?? '');
 $u = require_perm($edit !== '' ? 'shipments.correct' : 'shipments.create');
 $old = $edit !== '' ? get_shipment($edit) : null;

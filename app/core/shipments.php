@@ -15,59 +15,68 @@ require_once __DIR__.'/planned_transport.php'; // planned transport details, aut
 function validate_shipment(array $d, bool $editing = false): array
 {
     $errors = [];
+    // 2.11.x UI-11: the first message for each form field, keyed by the field's name, so the New CMR form can mark
+    // the field (aria-invalid) and show the message beside it; $errors keeps every message in order.
+    $fields = [];
+    $fail = static function (string $message, string $field = '') use (&$errors, &$fields): void {
+        $errors[] = $message;
+        if ($field !== '' && !isset($fields[$field])) {
+            $fields[$field] = $message;
+        }
+    };
     $company = trim(to_str($d['company'] ?? ''));
     if ($company === '') {
-        $errors[] = t('err_company_required');
+        $fail(t('err_company_required'), 'company');
     }
     // the consignee's full address is required on the server too (CMR Convention art. 6: name and address of
     // the consignee), not only by the browser's "required" attribute
     foreach (['street' => 'street_label','postcode_city' => 'postcode_city_label','country' => 'country_label'] as $addrKey => $addrLabel) {
         if (trim(to_str($d[$addrKey] ?? '')) === '') {
-            $errors[] = t('err_field_required', ['field' => t($addrLabel)]);
+            $fail(t('err_field_required', ['field' => t($addrLabel)]), $addrKey);
         }
     }
     // values longer than their database columns get a field message instead of a database error
     foreach (['company' => [190,'company_label'],'street' => [190,'street_label'],'postcode_city' => [190,'postcode_city_label'],'country' => [100,'country_label'],'goods' => [200,'goods'],'instructions' => [500,'hf_instructions'],'planned_carrier' => [150,'planned_carrier_label']] as $lenKey => [$lenMax,$lenLabel]) {
         if (mb_strlen(trim(to_str($d[$lenKey] ?? ''))) > $lenMax) {
-            $errors[] = t('err_field_too_long', ['field' => t($lenLabel),'max' => $lenMax]);
+            $fail(t('err_field_too_long', ['field' => t($lenLabel),'max' => $lenMax]), $lenKey);
         }
     }
     $p = filter_var($d['pallets'] ?? null, FILTER_VALIDATE_INT);
     if ($p === false || $p < 1 || $p > 99) {
-        $errors[] = t('err_pallets');
+        $fail(t('err_pallets'), 'pallets');
     }
     $ctn = filter_var($d['ctn'] ?? null, FILTER_VALIDATE_INT);
     if ($ctn === false || $ctn < 0 || $ctn > 9999999) {
-        $errors[] = t('err_qty');
+        $fail(t('err_qty'), 'ctn');
     }
     // the gross weight is printed on the CMR, so it must be above zero and fit the column (10,2)
     if (!is_numeric($d['gross_kg'] ?? null) || (float)$d['gross_kg'] <= 0 || (float)$d['gross_kg'] > 99999999.99) {
-        $errors[] = t('err_gross');
+        $fail(t('err_gross'), 'gross_kg');
     }
     $net = trim(to_str($d['net_kg_manual'] ?? ''));
     if ($net !== '' && (!is_numeric($net) || (float)$net < 0 || (float)$net > 99999999.99)) {
-        $errors[] = t('err_net');
+        $fail(t('err_net'), 'net_kg_manual');
     } elseif ($net !== '' && is_numeric($d['gross_kg'] ?? null) && (float)$net > (float)$d['gross_kg']) {
-        $errors[] = t('err_net_above_gross');
+        $fail(t('err_net_above_gross'), 'net_kg_manual');
     }
     $lines = array_values(array_filter(array_map('trim', explode("\n", to_str($d['instructions'] ?? '')))));
     if (count($lines) > 4) {
-        $errors[] = t('err_instructions');
+        $fail(t('err_instructions'), 'instructions');
     }
     // optional planned transport details -- only their format is checked, none of them is required
     $planned = shipment_planned_transport($d);
     if ($planned['planned_pickup_date'] !== null) {
         $pd = $planned['planned_pickup_date'];
         if (!preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', $pd, $pm) || !checkdate((int)$pm[2], (int)$pm[3], (int)$pm[1]) || (int)$pm[1] < 2000 || (int)$pm[1] > 2099) {
-            $errors[] = t('err_planned_pickup_date');
+            $fail(t('err_planned_pickup_date'), 'planned_pickup_date');
         }
     }
     if ($planned['planned_driver_name'] !== null && mb_strlen($planned['planned_driver_name']) > 100) {
-        $errors[] = t('err_driver_name_length');
+        $fail(t('err_driver_name_length'), 'planned_driver_name');
     }
     foreach (['planned_truck_plate','planned_trailer_plate'] as $plateKey) {
         if ($planned[$plateKey] !== null && mb_strlen($planned[$plateKey]) > 40) {
-            $errors[] = t('err_plate_length');
+            $fail(t('err_plate_length'), $plateKey);
             break;
         }
     }
@@ -82,37 +91,37 @@ function validate_shipment(array $d, bool $editing = false): array
         $po = mb_strtoupper(trim(to_str(to_arr($d['po'] ?? null)[$i] ?? '')), 'UTF-8');
         if ($value === '') {
             if ($po !== '') {
-                $errors[] = sprintf(t('err_po_no_ref'), $i);
+                $fail(sprintf(t('err_po_no_ref'), $i), 'crn['.$i.']');
             }continue;
         }
         $normal = normalize_crn($value);
         $isCrn = ref_match($value, $refCfg, false) !== null;
         if (!$isCrn && !$refCfg['extra'] && $refCfg['segments'] !== []) {
-            $errors[] = t('err_ref_pattern', ['n' => $i,'pattern' => $refPattern,'example' => $refExample]);
+            $fail(t('err_ref_pattern', ['n' => $i,'pattern' => $refPattern,'example' => $refExample]), 'crn['.$i.']');
         }
         if (mb_strlen($value) > 40) {
-            $errors[] = sprintf(t('err_ref_length'), $i);
+            $fail(sprintf(t('err_ref_length'), $i), 'crn['.$i.']');
         }
         if ($amazon && $po === '') {
-            $errors[] = sprintf(t('err_amazon_po'), $i);
+            $fail(sprintf(t('err_amazon_po'), $i), 'po['.$i.']');
         }
         $refs[] = ['position' => $i,'ref_type' => $isCrn ? 'crn' : 'other','ref_value' => $isCrn ? $normal : $value,'crn' => $isCrn ? $normal : 'OTHER-'.strtoupper(substr(hash('sha256', $value), 0, 24)),'typed' => $value,'po' => $amazon ? $po : ''];
     }
     $manual = ($d['sh_mode'] ?? 'auto') === 'manual';
     if (!$manual && count($refs) === 0) {
-        $errors[] = t('err_first_ref');
+        $fail(t('err_first_ref'), 'crn[1]');
     }
     if ($manual) {
         $reason = trim(to_str($d['manual_reason'] ?? ''));
         if (mb_strlen($reason) < 5 || mb_strlen($reason) > 200) {
-            $errors[] = t('err_manual_reason');
+            $fail(t('err_manual_reason'), 'manual_reason');
         }
     }
     $seen = [];
     foreach ($refs as $r) {
         if ($r['ref_type'] === 'crn') {
             if (isset($seen[$r['ref_value']])) {
-                $errors[] = t('err_duplicate_crn');
+                $fail(t('err_duplicate_crn'));
             }$seen[$r['ref_value']] = true;
         }
     }
@@ -127,7 +136,7 @@ function validate_shipment(array $d, bool $editing = false): array
     $firstShape = $first !== '' && ref_shape_match($first, $refCfg);
     // an existing shipment keeps its SH, so its (possibly older-format) first reference is not re-checked
     if (!$editing && !$manual && $refCfg['mode'] === 'reference' && $first !== '' && !$firstOk && !$firstShape) {
-        $errors[] = t('err_sh_format', ['pattern' => $refPattern,'example' => $refExample]);
+        $fail(t('err_sh_format', ['pattern' => $refPattern,'example' => $refExample]), 'crn[1]');
     }
     // mode "reference": SH from the first reference (exact match, or tail fallback when the shape matches but a
     // literal block's text does not); mode "sequential": numbered in save_shipment() inside the transaction
@@ -142,13 +151,13 @@ function validate_shipment(array $d, bool $editing = false): array
     if ($manual && ($d['manual_sh_kind'] ?? 'sequence') === 'typed') {
         $sh = strtoupper(trim(to_str($d['manual_sh'] ?? '')));
         if (!preg_match('/^[A-Z0-9-]{3,20}$/', $sh)) {
-            $errors[] = t('err_typed_sh');
+            $fail(t('err_typed_sh'), 'manual_sh');
         }
         if (preg_match('/^'.preg_quote($prefix, '/').'\d{5,}$/', $sh) || preg_match('/^'.preg_quote($prefix, '/').'\d{4}-\d{4,}$/', $sh)) {
-            $errors[] = t('err_typed_auto');
+            $fail(t('err_typed_auto'), 'manual_sh');
         }
     }
-    return [$errors,$refs,$sh,$amazon,$manual];
+    return [$errors,$refs,$sh,$amazon,$manual,$fields];
 }
 /**
  * @param array<mixed> $d
@@ -440,9 +449,9 @@ function shipment_save(array $d, ?string $editSh = null, ?string $createToken = 
             }
         }
     }
-    [$errors,$refs,$sh,$amazon,$manual] = validate_shipment($d, $editSh !== null);
+    [$errors,$refs,$sh,$amazon,$manual,$fieldErrors] = validate_shipment($d, $editSh !== null);
     if ($errors) {
-        throw new RuntimeException(implode(' ', to_str_list($errors)));
+        throw new ShipmentValidationException(to_str_list($errors), to_arr($fieldErrors));
     }
     $needsManualSequence = false;
     $needsAutoSequence = false;
@@ -1011,6 +1020,21 @@ function mark_loaded(string $sh, array $d, ?string $eventId = null, ?callable $i
 // loading_event_id so they can later be found as "loaded together". Scanning itself is unchanged -- each shipment is
 // still scanned on its own via loading-scan -- this only batches the final confirm step, and only once every
 // shipment in the batch already has every active pallet scanned (per Felipe's requirement: "only if they are scanned").
+/**
+ * 2.11.x UI-11: a New CMR / correction that failed validation. The message stays the messages joined by spaces (API,
+ * logs, older callers); the form uses the list and the per-field map to show each message beside its field.
+ */
+final class ShipmentValidationException extends RuntimeException
+{
+    /**
+     * @param array<string> $messages every validation message, in order
+     * @param array<mixed> $fields the first message per form field name (company, crn[1], ...)
+     */
+    public function __construct(public readonly array $messages, public readonly array $fields = [])
+    {
+        parent::__construct(implode(' ', $messages));
+    }
+}
 final class BatchLoadException extends RuntimeException
 {
     /** @param string[] $loaded SH already marked loaded before this exception was thrown (not rolled back). */

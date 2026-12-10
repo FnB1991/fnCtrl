@@ -275,6 +275,49 @@ window.fnI18n =
       t_date: () => form.elements.cmr_date.value.split('-').reverse().join('-'),
       e_date: () => form.elements.cmr_date.value.split('-').reverse().join('-'),
     };
+    // UI-01: each CMR preview field carries its box in data-box ("left top width height fontPx weight", percent of
+    // the sheet). Applied through the CSSOM because a nonced <style> in the view is refused when this form is loaded
+    // as a fragment into another page (the Correct dialog), and style="" attributes are blocked by the CSP.
+    form.querySelectorAll('.cmr-preview-field[data-box]').forEach((el) => {
+      const [left, top, width, height, font, weight] = el.dataset.box.split(' ');
+      el.style.left = left + '%';
+      el.style.top = top + '%';
+      el.style.width = width + '%';
+      el.style.height = height + '%';
+      el.style.fontSize = font + 'px';
+      el.style.fontWeight = weight;
+    });
+    // UI-11: server-side validation errors arrive as data-field-errors ({"company": "message", "crn[1]": ...}). Each
+    // field is marked aria-invalid and gets its message right below it, linked through aria-describedby, so the
+    // operator does not have to match the list at the top of the page to the fields.
+    let fieldErrors = {};
+    try {
+      fieldErrors = JSON.parse(cfg.fieldErrors || '{}') || {};
+    } catch (e) {
+      fieldErrors = {};
+    }
+    let firstInvalid = null;
+    Object.keys(fieldErrors).forEach((name, n) => {
+      const field = form.querySelector('[name="' + CSS.escape(name) + '"]');
+      if (!field) return;
+      const note = doc.createElement('small');
+      note.className = 'field-error';
+      note.id = 'field-error-' + n;
+      note.textContent = String(fieldErrors[name]);
+      field.setAttribute('aria-invalid', 'true');
+      field.setAttribute('aria-describedby', ((field.getAttribute('aria-describedby') || '') + ' ' + note.id).trim());
+      field.insertAdjacentElement('afterend', note);
+      field.addEventListener(
+        'input',
+        () => {
+          field.removeAttribute('aria-invalid');
+          note.remove();
+        },
+        { once: true }
+      );
+      firstInvalid = firstInvalid || field;
+    });
+    if (firstInvalid && cfg.partial !== '1') firstInvalid.focus({ preventScroll: true });
     function updateCmr() {
       form.querySelectorAll('[data-cmr-bind]').forEach((el) => {
         let fn = cmrBindings[el.dataset.cmrBind];

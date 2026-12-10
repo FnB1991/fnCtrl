@@ -11,6 +11,15 @@ function h(mixed $v): string
 {
     return htmlspecialchars(to_str($v), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
 }
+/**
+ * UI-02: h() plus a <wbr> break opportunity after each '.', '@', '_' and '-' of an identifier (login, e-mail,
+ * event id), so a narrow table column wraps it at its separators instead of painting over the next column or
+ * splitting it at an arbitrary letter. Plain words are left whole.
+ */
+function h_wbr(mixed $v): string
+{
+    return (string)preg_replace('/([.@_-])(?=.)/u', '$1<wbr>', h($v));
+}
 
 /** Check an optional schema column without assuming a migration has completed. */
 function db_column_exists(string $table, string $column): bool

@@ -46,4 +46,4 @@ if ($backupDays < 1) {
 <h2><?=h(t('privacy_retention_h'))?></h2><p><?=h(t('privacy_retention', ['days' => (string)$backupDays]))?></p>
 <h2><?=h(t('privacy_rights_h'))?></h2><p><?=h(t('privacy_rights', ['authority' => $authority !== '' ? $authority : t('privacy_authority_default')]))?></p>
 <p><a class="btn btn-secondary" href="<?=h($backHref)?>"><?=h(t('privacy_back'))?></a></p>
-</div><footer class="login-footer">fnCtrl v<?=h(trim((string)@file_get_contents(dirname(__DIR__).'/VERSION')))?> · <?=h(t('developed_by_fnb'))?> · © <?=date('Y')?> FNB</footer></main></body></html>
+</div><footer class="login-footer">fnCtrl v<?=h(trim((string)@file_get_contents(dirname(__DIR__).'/VERSION')))?> · <?=h(t('developed_by_fnb'))?> · <span class="nowrap">© <?=date('Y')?> FNB</span></footer></main></body></html>
