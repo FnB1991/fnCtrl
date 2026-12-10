@@ -1,5 +1,27 @@
 # Changelog
 
+## 2.11.3
+
+PATCH release (hotfix). Package: `2.11.2 → 2.11.3`. **One migration (`032_scan_events_group_scope.sql`), no new
+permission, no new setting, no API change.**
+
+Fixed
+- Combined loading (UX-01B, B-0): a scan session for three or more shipments ("Scan selected together") could not save
+  any scan. `scan_events.sh_expected` was `VARCHAR(32)`, the length of one SH, and the session records its full SH list
+  there; MariaDB refused the longer value (error 1406), the server answered 503 and the page kept retrying with "Check
+  the connection". Migration 032 widens the column to `VARCHAR(1024)`; existing rows are kept.
+- Scan errors are classified (UX-01B): a request that never reaches the server still says "check the connection" and
+  is queued and resent. A refused request (HTTP 4xx: validation, permission, business rule) shows the server's reason
+  and is not retried. A server error (HTTP 5xx) says so, is retried three times (3, 6 and 12 seconds) and then stays
+  queued on the device until the next scan or a reload. The confirmation and "Cancel loading" requests no longer show
+  the connection message for a server answer.
+
+Added
+- A combined loading includes at most 30 shipments (`LOADING_GROUP_MAX_SHIPMENTS`, `app/core/loading_group.php`). The
+  combined scan page, each scan, "Cancel loading" and both group confirmations refuse a larger group with a clear
+  message (HTTP 422) before anything is written. 30 SH of up to 32 characters fit the widened column; a full trailer
+  holds 33 EUR pallets.
+
 ## 2.11.2
 
 PATCH release. Package: `2.11.1 → 2.11.2`. **No migration, no new permission, no new setting.** Defects found by the

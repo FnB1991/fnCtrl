@@ -2,6 +2,15 @@
 
 Rollback is never automatic against production data. Every step below is run by a person, after reading it.
 
+## 2.11.3 → 2.11.2
+
+Files only: use "rollback latest files" on the System update page. **Leave the database as it is.** Migration 032 only
+widened `scan_events.sh_expected` to `VARCHAR(1024)`; 2.11.2 works with the wider column, and existing scan records
+(including the longer SH lists of combined sessions recorded by 2.11.3) stay readable. Do not narrow the column back
+to `VARCHAR(32)`: in strict mode that statement fails on any longer value, and without strict mode it would cut the
+audit trail. After a rollback, combined sessions of three or more shipments work (the column is wide) but the 30-shipment
+limit and the new error messages are gone, and `schema_migrations` still lists 032, which 2.11.2 ignores.
+
 ## 2.11.2 → 2.11.1
 
 Files only: 2.11.2 has no migration and writes nothing new to the database. Use "rollback latest files" on the System

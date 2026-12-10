@@ -43,7 +43,24 @@
   };
   let sending = false,
     cancelling = false,
-    inflight = null;
+    inflight = null,
+    serverFailures = 0;
+  // 2.11.3: a server error (HTTP 5xx) is not a connection problem. It is retried a few times with a growing pause
+  // (a deadlock or a restart clears quickly), then the automatic retry stops: the scan stays queued on this device
+  // and is sent again with the next scan or after a reload. Only a request that never reached the server
+  // (fetch failed: offline) keeps the endless "check the connection" retry.
+  const SERVER_RETRIES = 3;
+  function serverError(message) {
+    serverFailures++;
+    beep(false);
+    if (serverFailures <= SERVER_RETRIES) {
+      say(message || d.msgServer, 'error');
+      setTimeout(pump, 3000 * 2 ** (serverFailures - 1));
+    } else {
+      say(d.msgServerStopped, 'error');
+    }
+    return false;
+  }
   async function renewToken() {
     try {
       const r = await fetch(d.tokenUrl, {
@@ -212,6 +229,8 @@
         return false;
       } // other user signed in: keep, wait for the right one
       const r = await res.json().catch(() => null);
+      // A server error page (HTTP 5xx, not JSON) is a server error, not an ended session.
+      if (!r && res.status >= 500) return serverError('');
       // Not JSON = the session ended and we were sent to the sign-in page: keep the queue, ask to sign in, keep retrying.
       if (!r) {
         say(d.msgSession, 'error');
@@ -222,13 +241,15 @@
         }, 5000);
         return false;
       }
+      if (res.status >= 500) return serverError(r.error);
       if (!res.ok || !r.ok) {
-        say(r.error || d.msgNetwork, 'error');
+        // 4xx: refused for good (validation, permission, business rule): show why and drop it, never retry.
+        say(r.error || d.msgRejected, 'error');
         beep(false);
-        const final = res.status >= 400 && res.status < 500;
-        if (!final) setTimeout(pump, 3000);
-        return final;
+        serverFailures = 0;
+        return true;
       }
+      serverFailures = 0;
       const v = { n: r.pallet_no ?? '', sh: r.sh_found ?? '', scanned: r.scanned, total: r.total };
       const map = {
         ok: [d.msgOk, 'ok'],
@@ -365,7 +386,7 @@
         window.location.href = d.back;
         return;
       }
-      err.textContent = (r && r.error) || d.msgNetwork;
+      err.textContent = (r && r.error) || (res.status >= 500 ? d.msgServer : d.msgRejected);
       err.hidden = false;
     } catch (x) {
       err.textContent = d.msgNetwork;
@@ -404,7 +425,7 @@
           window.location.href = d.back;
           return;
         }
-        say((r && r.error) || d.msgNetwork, 'error');
+        say((r && r.error) || (res.status >= 500 ? d.msgServer : d.msgRejected), 'error');
       } catch (e) {
         say(d.msgNetwork, 'error');
       }
