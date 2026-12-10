@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 require_once __DIR__ . '/typed.php';
+require_once __DIR__ . '/loading_group.php';
 /*
  * loading by pallet scan. The label QR carries "<pallet code>.<6-char HMAC token>" (see pallet_token()).
  * Every scan is recorded in scan_events; the first valid scan of a pallet fills pallets.scanned_*.
@@ -223,6 +224,7 @@ function pallet_scan_record_group(PDO $pdo, array $shList, string $raw, string $
     if (!$shList) {
         throw new ScanRequestException('No shipments in this scan session');
     }
+    loading_group_guard($shList); // 2.11.3: refused before anything is read or written (4xx, never retried)
     sort($shList);
     $scope = implode(',', $shList);
     $raw = trim($raw);
@@ -334,6 +336,7 @@ function pallet_scan_reset_group(PDO $pdo, array $shList, string $user): int
     if (!$shList) {
         throw new ScanRequestException('No shipments in this scan session');
     }
+    loading_group_guard($shList);
     $total = 0;
     foreach ($shList as $sh) {
         $total += pallet_scan_reset($pdo, $sh, $user);

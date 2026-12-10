@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 require_once __DIR__ . '/typed.php';
+require_once __DIR__ . '/loading_group.php';
 require_once __DIR__ . '/locks.php';
 require_once __DIR__ . '/authz.php';
 require_once __DIR__ . '/settings_values.php';
@@ -1056,6 +1057,7 @@ function mark_loaded_batch(array $shList, array $d, ?callable $inTransaction = n
     if (!$shList) {
         throw new RuntimeException(t('err_batch_empty'));
     }
+    loading_group_guard($shList); // 2.11.3: same limit as the combined scan session
     loading_input_length_guard($d);
     $pdo = db();
     $notPending = [];

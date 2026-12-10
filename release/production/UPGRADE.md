@@ -1,4 +1,18 @@
-# fnCtrl — upgrade an existing installation to 2.11.2
+# fnCtrl — upgrade an existing installation to 2.11.3
+
+**2.11.3** is a PATCH (hotfix) release on top of 2.11.2. **One migration (`032_scan_events_group_scope.sql`), no new
+permission, no new setting, no API change.** Package `fnctrl-update-2.11.2-to-2.11.3`; it requires exactly **2.11.2**
+(an installation on 2.11.1 needs a package built from 2.11.1, which carries the 2.11.2 changes too). Maintenance mode as
+for every release; take the usual backup first (the update writes its own "before migrations" backup as well).
+
+What changes for an existing installation:
+- The update runs migration 032 itself: `scan_events.sh_expected` becomes `VARCHAR(1024)`. Existing scan records are
+  kept unchanged; the statement takes a moment on a large `scan_events` table. General Settings › Database then shows
+  33 migrations applied and nothing to run.
+- Combined loading sessions of three or more shipments can scan again. A combined loading is limited to 30 shipments.
+- Scan error messages distinguish a lost connection, a refused request and a server error.
+
+## 2.11.2
 
 **2.11.2** is a PATCH release on top of 2.11.1. **No migration, no new permission, no new setting.** Package
 `fnctrl-update-2.11.1-to-2.11.2`; it requires exactly **2.11.1**. Maintenance mode as for every release. Nothing to

@@ -107,7 +107,8 @@ $view = src_file("$root/app/views/loading-scan.php");
 $js = src_file("$root/public/assets/loading-scan.js");
 // TST-01: checked by request in tests/front_controller_behaviour_test.php (scan API: GET refused / without loading.confirm 403 / wrong CSRF 419)
 // TST-01: checked by request in tests/front_controller_behaviour_test.php (scan API: 422 for a bad request, 503 + Retry-After otherwise)
-check('JS keeps the scan queued on 5xx and retries', src_has($js, 'const final=res.status>=400&&res.status<500;if(!final)setTimeout(pump,3000);return final;'));
+// 2.11.3: 5xx is a server error, retried a few times and then kept queued (tests/v2113_scan_errors_test.php)
+check('JS keeps the scan queued on 5xx and retries', src_has($js, 'if(res.status>=500)returnserverError(r.error);') && src_has($js, 'setTimeout(pump,3000*2**(serverFailures-1));'));
 // a transient DB error must surface as an exception that is NOT a ScanRequestException
 $broken = new FnSqlitePdo('sqlite::memory:');
 $broken->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);

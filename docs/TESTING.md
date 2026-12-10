@@ -63,6 +63,14 @@ through `$GLOBALS['FN_TEST_WEBHOOK_RESOLVE']`, a local HTTPS receiver with its o
 the stream path), `tests/v2110_mail_auth_test.php` (SMTP AUTH only after STARTTLS, against the fake server in STARTTLS
 mode) and `tests/client_ip_test.php` (CIDR ranges).
 
+`tests/v2113_scan_group_mariadb_test.php` (2.11.3) uses the same switches: migration 032 on a fresh installation and
+on a 2.11.2 schema with existing scan records (the old column reproduces error 1406; rows, indexes and the unique
+client id are unchanged after the upgrade), combined sessions of 2, 3, 10 and 30 shipments (every scan recorded with
+the full SH list, duplicate and replay answers, all-or-nothing confirmation, one shared `loading_event_id`, one
+`Loaded` event per shipment, a second confirmation refused) and a 31-shipment group refused by scan, reset and
+confirmation before anything is written. Without a database: `tests/v2113_scan_errors_test.php` (scan error
+classification in `loading-scan.js` and the endpoints, the single group-size limit, language keys).
+
 `tests/v2111_ui_remediation_test.php` (2.11.1, no database) pins the UI remediation markup (UI-01 to UI-29) and the
 service worker cache name; `tests/v2111_ui_remediation_browser_test.py` checks the layouts at 1920 to 375 px.
 

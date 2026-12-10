@@ -273,5 +273,6 @@ function customer_verify_with_cache(array $in): array
 
 require $root . '/app/core/helpers.php';
 require $root . '/app/core/render.php';
+require_once $root . '/app/core/loading_group.php'; // 2.11.3: the real group-size guard (pure, no database), not a stub
 $GLOBALS['T'] = require $root . '/lang/en.php';
 require $root . '/public/index.php';

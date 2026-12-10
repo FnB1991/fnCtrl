@@ -9,6 +9,10 @@ $responsibilityUsers = (function_exists('actor_may_assign_responsible') && actor
 $shParam = trim(to_str($_GET['sh'] ?? ''));
 $shList = array_values(array_unique(array_filter(array_map('trim', explode(',', $shParam)), static fn ($v) => $v !== '')));
 $group = count($shList) > 1;
+if (count($shList) > LOADING_GROUP_MAX_SHIPMENTS) { // 2.11.3: same limit as the scan, reset and confirmation requests
+    flash('error', t('err_loading_group_too_large', ['max' => (string)LOADING_GROUP_MAX_SHIPMENTS, 'n' => (string)count($shList)]));
+    redirect(app_url('loading'));
+}
 // the planned truck plate (migration 027) pre-fills the truck plate of the confirmation form below
 $plannedTruckSql = shipment_planned_transport_ready() ? 'planned_truck_plate,' : "'' planned_truck_plate,";
 if (!$group) {
@@ -57,7 +61,7 @@ $loadedAtDefault = (new DateTimeImmutable('now', app_timezone()))->format('Y-m-d
 page_header($pageTitle);
 ?>
 <section class="card scan-page" id="scan-page" data-sh="<?=h($scope)?>" data-group="<?=$group ? '1' : '0'?>" data-api="<?=h(app_url('loading-scan-api'))?>" data-save="<?=h(app_url($group ? 'loading-save-batch' : 'loading-save'))?>" data-token-url="<?=h(app_url('csrf-token'))?>" data-reset="<?=h(app_url('loading-scan-reset'))?>" data-msg-incomplete="<?=h(t('scan_confirm_incomplete', ['missing' => '{missing}']))?>" data-user="<?=h(to_str($u['login'] ?? ''))?>" data-msg-other-user="<?=h(t('scan_other_user'))?>" data-msg-session="<?=h(t('scan_session_expired'))?>" data-back="<?=h(app_url('loading'))?>"
- data-msg-ok="<?=h(t('scan_ok'))?>" data-msg-duplicate="<?=h(t('scan_duplicate'))?>" data-msg-wrong="<?=h(t('scan_wrong_shipment'))?>" data-msg-invalid="<?=h(t('scan_invalid'))?>" data-msg-invalid-token="<?=h(t('scan_invalid_token'))?>" data-msg-unknown="<?=h(t('scan_unknown'))?>" data-msg-void="<?=h(t('scan_void'))?>" data-msg-not-pending="<?=h(t('scan_not_pending'))?>" data-msg-network="<?=h(t('scan_network_error'))?>" data-msg-camera-denied="<?=h(t('scan_camera_denied'))?>" data-msg-camera-unavailable="<?=h(t('scan_camera_unavailable'))?>" data-msg-complete="<?=h(t('scan_complete'))?>" data-state-done="<?=h(t('scan_state_done'))?>" data-state-missing="<?=h(t('scan_state_missing'))?>">
+ data-msg-ok="<?=h(t('scan_ok'))?>" data-msg-duplicate="<?=h(t('scan_duplicate'))?>" data-msg-wrong="<?=h(t('scan_wrong_shipment'))?>" data-msg-invalid="<?=h(t('scan_invalid'))?>" data-msg-invalid-token="<?=h(t('scan_invalid_token'))?>" data-msg-unknown="<?=h(t('scan_unknown'))?>" data-msg-void="<?=h(t('scan_void'))?>" data-msg-not-pending="<?=h(t('scan_not_pending'))?>" data-msg-network="<?=h(t('scan_network_error'))?>" data-msg-server="<?=h(t('scan_server_error'))?>" data-msg-server-stopped="<?=h(t('scan_server_error_stopped'))?>" data-msg-rejected="<?=h(t('scan_request_rejected'))?>" data-msg-camera-denied="<?=h(t('scan_camera_denied'))?>" data-msg-camera-unavailable="<?=h(t('scan_camera_unavailable'))?>" data-msg-complete="<?=h(t('scan_complete'))?>" data-state-done="<?=h(t('scan_state_done'))?>" data-state-missing="<?=h(t('scan_state_missing'))?>">
  <?=csrf_field()?>
  <?php if (!$group):?>
  <div class="scan-summary"><div><b><?=h($shipments[0]['company'])?></b> <span class="muted">(<?=h(to_str($shipments[0]['country_iso']))?>)</span></div><div class="scan-progress" aria-live="polite"><span data-scan-count><?=$state['scanned']?></span> / <span data-scan-total><?=$state['total']?></span> <?=h(t('th_pallets'))?></div></div>

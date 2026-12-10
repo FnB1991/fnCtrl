@@ -228,15 +228,20 @@ function endpoint_loading_scan_api(): void
     }
     // 422 only for a bad request (the client drops it); any other failure (deadlock, DB down…) is 503 so the
     // queued scan is retried with the same client_event_id and is never lost.
-    catch (ScanRequestException $e) {
+    // 2.11.3: the messages say what happened. A refused request or a server error is not a connection problem
+    // (the browser shows scan_network_error itself when the request does not reach the server at all).
+    catch (LoadingGroupTooLargeException $e) {
+        http_response_code(422);
+        echo json_encode(['ok' => false, 'error' => $e->getMessage()], JSON_UNESCAPED_UNICODE);
+    } catch (ScanRequestException $e) {
         error_log('[fnControl][scan] rejected: ' . $e->getMessage());
         http_response_code(422);
-        echo json_encode(['ok' => false, 'error' => t('scan_network_error')]);
+        echo json_encode(['ok' => false, 'error' => t('scan_request_rejected')], JSON_UNESCAPED_UNICODE);
     } catch (Throwable $e) {
         error_log('[fnControl][scan] transient: ' . $e->getMessage());
         http_response_code(503);
         header('Retry-After: 3');
-        echo json_encode(['ok' => false, 'retry' => true, 'error' => t('scan_network_error')]);
+        echo json_encode(['ok' => false, 'retry' => true, 'error' => t('scan_server_error')], JSON_UNESCAPED_UNICODE);
     }
     exit;
 }
@@ -253,13 +258,16 @@ function endpoint_loading_scan_reset(): void
     try {
         $n = count($resetShList) > 1 ? pallet_scan_reset_group(db(), $resetShList, to_str($resetUser['login'] ?? '')) : pallet_scan_reset(db(), trim(to_str($_POST['sh'] ?? '')), to_str($resetUser['login'] ?? ''));
         echo json_encode(['ok' => true, 'reset' => $n]);
+    } catch (LoadingGroupTooLargeException $e) {
+        http_response_code(422);
+        echo json_encode(['ok' => false, 'error' => $e->getMessage()], JSON_UNESCAPED_UNICODE);
     } catch (ScanRequestException $e) {
         http_response_code(422);
         echo json_encode(['ok' => false, 'error' => t('err_unavailable_loading')]);
     } catch (Throwable $e) {
         error_log('[fnControl][scan-reset] ' . $e->getMessage());
         http_response_code(503);
-        echo json_encode(['ok' => false, 'error' => t('scan_network_error')]);
+        echo json_encode(['ok' => false, 'error' => t('scan_server_error')], JSON_UNESCAPED_UNICODE);
     }
     exit;
 }
@@ -368,6 +376,7 @@ function endpoint_loading_save_batch(): void
     require_perm('loading.confirm');
     csrf_check();
     try {
+        loading_group_guard((array)($_POST['sh'] ?? [])); // 2.11.3: before any photo is copied
         $data = loading_request_data($_POST);
         $photos = loading_photos_enabled() ? shipment_file_uploads($_FILES, 'loading_photos', 'loading', LOADING_PHOTOS_MAX) : [];
         $result = loading_batch_with_photos((array)($_POST['sh'] ?? []), $data, $photos, to_str((current_user() ?? [])['login'] ?? ''));
