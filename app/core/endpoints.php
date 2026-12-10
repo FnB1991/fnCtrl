@@ -326,7 +326,7 @@ function endpoint_loading_save(): void
             shipment_file_discard($staged);
             throw $e;
         }
-        flash('ok', t('shipment_marked_loaded'));
+        flash('ok', t('shipment_marked_loaded', ['sh' => $loadSh]));
         fn_json_exit(['ok' => true]);
     } catch (Throwable $e) {
         fn_json_exit(['ok' => false, 'error' => user_error_message($e, 'loading-save')], 422);
@@ -380,7 +380,7 @@ function endpoint_loading_save_batch(): void
         $data = loading_request_data($_POST);
         $photos = loading_photos_enabled() ? shipment_file_uploads($_FILES, 'loading_photos', 'loading', LOADING_PHOTOS_MAX) : [];
         $result = loading_batch_with_photos((array)($_POST['sh'] ?? []), $data, $photos, to_str((current_user() ?? [])['login'] ?? ''));
-        flash('ok', t('shipments_marked_loaded', ['n' => (string)count(to_arr($result['loaded']))]));
+        flash('ok', t('shipments_marked_loaded', ['n' => (string)count(to_arr($result['loaded'])), 'sh' => implode(', ', to_str_list($result['loaded'] ?? []))]));
         fn_json_exit(['ok' => true, 'loaded' => $result['loaded']]);
     } catch (BatchLoadException $e) {
         fn_json_exit(['ok' => false, 'error' => user_error_message($e, 'loading-save-batch'), 'loaded' => $e->loaded], 422);

@@ -62,9 +62,14 @@ back to the other system.
 
 ## 5. Loading (Outbound and scanning)
 
-1. Menu **Outbound** lists the pending shipments with "x / y scanned".
-2. Open the **scan page** for one shipment, or select several for one truck.
-3. Scan each pallet label with the phone camera or the handheld scanner.
+1. Menu **Outbound** (page "Outbound loading") lists the pending shipments. The **Loading** column shows each
+   shipment's state (Not started, In progress · x/y, Ready to confirm, No pallets to scan) and the next action.
+2. One shipment: press **Start loading** (or **Continue loading**) on its row. Several shipments on one truck: tick
+   them under **Load together** (or tick the header box to select all) and press the main button in the bar at the
+   bottom of the screen: **Start loading selected shipments (n)**, **Continue loading selected shipments (n)**, or
+   **Confirm selected loading (n)** when every pallet is already scanned. Up to 30 shipments can be loaded together.
+3. The scan page shows the two steps (1 Scan pallets, 2 Confirm loading) and, for several shipments, the progress of
+   each one. Scan each pallet label with the phone camera or the handheld scanner. Every message names the shipment.
 
 | Result | Meaning | What to do |
 |---|---|---|
@@ -75,8 +80,11 @@ back to the other system.
 
 4. When all pallets are scanned, **Confirm loading**: carrier, truck plate, notes and the loading time (now by default;
    not more than 7 days back and not before the CMR was printed).
-5. Several fully scanned shipments can be confirmed together (batch).
-6. Loaded by mistake? **Revert loading** with a reason (needs the confirm permission).
+5. Several shipments loaded together are confirmed together, and only when every pallet of every shipment is
+   scanned: until then the confirmation is locked and lists what is still missing.
+6. **Stop and reset scans** puts the scanned pallets back to "missing" (for several shipments: all their scans,
+   including scans made earlier). The shipments stay waiting for loading; the scans stay in the history.
+7. Loaded by mistake? **Revert loading** with a reason (needs the confirm permission).
 
 If the network drops while scanning, the scans wait in the browser and are sent when the connection returns, but only
 for the same signed-in user. Do not sign out with scans waiting.

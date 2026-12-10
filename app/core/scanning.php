@@ -322,7 +322,25 @@ function pallet_scan_group_response(PDO $pdo, array $shList, string $result, ?st
             }
         }
     }
+    // 2.12.0 (UX-01B): a refused combined scan names the shipments that are no longer pending (additive response key;
+    // read-only, the refusal itself is unchanged: nothing is scanned while any shipment of the group is not pending)
+    $notPending = [];
+    if ($result === 'not_pending') {
+        $placeholders = implode(',', array_fill(0, count($shList), '?'));
+        $q = $pdo->prepare("SELECT sh,cmr_status,loading_status FROM shipments WHERE sh IN ($placeholders)");
+        $q->execute(array_values($shList));
+        $found = [];
+        foreach (fetch_rows($q) as $row) {
+            $found[to_str($row['sh'])] = $row['cmr_status'] !== 'Cancelled' && $row['loading_status'] === 'Pending';
+        }
+        foreach ($shList as $listed) {
+            if (!($found[to_str($listed)] ?? false)) {
+                $notPending[] = to_str($listed);
+            }
+        }
+    }
     return ['ok' => true,'result' => $result,'pallet_no' => $no,'pallet_sh' => $sh,'pallet_code' => $palletCode,'sh_found' => $shFound,'replayed' => $replayed,'scanned' => $state['scanned'],'total' => $state['total'],
+        'not_pending_sh' => $notPending,
         'pallets' => array_map(static fn (array $r) => ['sh' => $r['sh'],'no' => to_int($r['pallet_no']),'scanned' => $r['scanned_at'] !== null,'source' => $r['scan_source']], $state['pallets'])];
 }
 
