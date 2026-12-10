@@ -142,7 +142,7 @@ $loading = (string)src_file($root . '/app/views/loading.php');
 $idx = (string)src_file($root . '/public/index.php');
 $js = (string)src_file($root . '/public/assets/app.js');
 check('Outbound: page and auto-refresh share loading_pending_rows()', src_has($loading, '$rows=loading_pending_rows($loadingQ);') && src_has((string)src_file($root.'/app/core/endpoints.php'), '$rows = loading_pending_rows($loadingQ);')); // JSON shape: tests/front_controller_behaviour_test.php
-check('Outbound: Planned pickup column in the page and in the auto-refresh rows, empty-row colspan widened', src_has($loading, "t('loading_planned_pickup')") && src_has($js, 'x.planned_pickup_text') && src_has($loading, "can('loading.confirm')?8:7") && src_has($js, 'td.colSpan=canConfirm?8:7;'));
+check('Outbound: Planned pickup column in the page and in the auto-refresh rows, empty-row colspan widened', src_has($loading, "t('loading_planned_pickup')") && src_has($js, 'x.planned_pickup_text') && src_has($loading, '$canConfirm?9:8') && src_has($js, 'td.colSpan=canConfirm?9:8;'));
 check('Outbound: batch confirmation pre-fills the truck plate only when every selected shipment has the same planned plate', src_has($loading, 'data-batch-truck=') && src_has($js, 'trucks.length===1&&trucks[0]!==\'\''));
 $scan = (string)src_file($root . '/app/views/loading-scan.php');
 check('scan confirmation: truck plate pre-filled from the planned truck plate', src_has($scan, 'value="<?=h($truckPrefill)?>"'));

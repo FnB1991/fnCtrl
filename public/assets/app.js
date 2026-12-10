@@ -146,33 +146,99 @@ document.addEventListener(
 function loadingBatchScannable(x) {
   return (Number(x.pallet_total) || 0) === 0 || (Number(x.pallet_scanned) || 0) >= (Number(x.pallet_total) || 0);
 }
+/* 2.12.0 (UX-01): the loading state of a row, derived from its pallets like the server-rendered rows (loading.php) */
+function loadingRowState(total, scanned) {
+  total = Number(total) || 0;
+  scanned = Math.min(total, Number(scanned) || 0);
+  if (total === 0) return 'none';
+  return scanned >= total ? 'ready' : scanned > 0 ? 'progress' : 'new';
+}
+/* 2.12.0 (UX-01B): what the batch bar offers for a selection. rows: [{total, done}] (active pallets, scanned).
+   mode: 'empty' | 'too_many' (more than max shipments) | 'start' (nothing scanned) | 'continue' (some scanned) |
+   'confirm' (every pallet of every selected shipment scanned, or no pallets at all). */
+function loadingBatchState(rows, max) {
+  const count = rows.length;
+  let total = 0,
+    done = 0;
+  rows.forEach((r) => {
+    const t = Number(r.total) || 0;
+    total += t;
+    done += Math.min(t, Number(r.done) || 0);
+  });
+  let mode = 'start';
+  if (count === 0) mode = 'empty';
+  else if (max > 0 && count > max) mode = 'too_many';
+  else if (done >= total) mode = 'confirm';
+  else if (done > 0) mode = 'continue';
+  return { count, total, done, mode };
+}
 function updateLoadingBatchBar() {
   const bar = document.getElementById('loading-batch-bar');
   if (!bar) return;
-  const checked = [...document.querySelectorAll('.loading-batch-check:checked')];
+  const checks = [...document.querySelectorAll('.loading-batch-check')];
+  const checked = checks.filter((c) => c.checked);
   const openBtn = document.getElementById('loading-batch-open');
   const scanBtn = document.getElementById('loading-batch-scan-open');
-  const countEl = bar.querySelector('[data-batch-count]');
-  // 2026-11-24 (post-release review): the bar used to be removed from the layout (bar.hidden=...), which shifted every
-  // row below it the instant the first checkbox was checked -- a fast double-click on two different rows could miss
-  // the second one because its checkbox moved out from under the pointer between the two clicks. The bar now always
-  // occupies its space (see .loading-batch-bar/.is-empty in app.css); only its visibility and interactivity toggle.
-  // 2.2.3 (audit D1): the bar now floats at the bottom of the window (position:fixed, out of the flow), so showing it
-  // still never moves a row, and the empty bar no longer leaves a blank band above the list.
+  const all = document.getElementById('loading-batch-all');
+  const b = bar.dataset;
+  const fill = (t, v) => String(t || '').replace(/\{(\w+)\}/g, (m, k) => (v[k] !== undefined ? String(v[k]) : m));
+  // 2026-11-24 (post-release review) / 2.2.3 (audit D1): the bar floats at the bottom of the window (position:fixed,
+  // out of the flow), so showing it never moves a row; only its visibility and interactivity toggle.
   bar.classList.toggle('is-empty', checked.length === 0);
   bar.setAttribute('aria-hidden', checked.length === 0 ? 'true' : 'false');
-  // 2026-11-24 (issue #3, Camada 2): "Escanear selecionadas" works on any selection (scanned or not); "Confirmar
-  // carregamento selecionado" stays disabled unless EVERY checked row is already fully scanned.
-  if (scanBtn) scanBtn.disabled = checked.length === 0;
-  if (openBtn) openBtn.disabled = checked.length === 0 || !checked.every((c) => c.dataset.batchScannable === '1');
-  if (countEl)
-    countEl.textContent = (document.body.dataset.loadingBatchBarCount || '{n} selected').replace(
-      '{n}',
-      String(checked.length)
-    );
+  if (all) {
+    all.checked = checks.length > 0 && checked.length === checks.length;
+    all.indeterminate = checked.length > 0 && checked.length < checks.length;
+    all.disabled = checks.length === 0;
+  }
+  const st = loadingBatchState(
+    checked.map((c) => ({ total: c.dataset.batchTotal, done: c.dataset.batchDone })),
+    Number(b.max) || 0
+  );
+  const countEl = bar.querySelector('[data-batch-count]'),
+    palletsEl = bar.querySelector('[data-batch-pallets]'),
+    nextEl = bar.querySelector('[data-batch-next]');
+  if (countEl) countEl.textContent = fill(st.count === 1 ? b.selectedOne : b.selected, { n: st.count });
+  if (palletsEl)
+    palletsEl.textContent =
+      '· ' +
+      (st.done > 0
+        ? fill(b.scanned, { done: st.done, total: st.total })
+        : fill(st.total === 1 ? b.palletsOne : b.pallets, { total: st.total }));
+  if (nextEl)
+    nextEl.textContent =
+      st.mode === 'too_many'
+        ? fill(b.tooMany, { max: b.max, n: st.count })
+        : st.mode === 'confirm'
+          ? b.nextConfirm
+          : b.nextScan;
+  bar.classList.toggle('is-error', st.mode === 'too_many');
+  // one primary action at a time: Confirm replaces Start/Continue only when the whole selection is scanned
+  const confirmMode = st.mode === 'confirm';
+  if (scanBtn) {
+    scanBtn.hidden = confirmMode;
+    scanBtn.disabled = st.mode === 'empty' || st.mode === 'too_many';
+    scanBtn.textContent = fill(st.mode === 'continue' ? b.labelContinue : b.labelStart, { n: st.count });
+  }
+  if (openBtn) {
+    openBtn.hidden = !confirmMode;
+    openBtn.disabled = !confirmMode || !checked.every((c) => c.dataset.batchScannable === '1');
+    openBtn.textContent = fill(b.labelConfirm, { n: st.count });
+  }
 }
 document.addEventListener('change', (e) => {
-  if (e.target instanceof HTMLElement && e.target.classList.contains('loading-batch-check')) updateLoadingBatchBar();
+  if (!(e.target instanceof HTMLElement)) return;
+  if (e.target.id === 'loading-batch-all') {
+    const on = e.target.checked;
+    document.querySelectorAll('.loading-batch-check').forEach((c) => (c.checked = on));
+    updateLoadingBatchBar();
+  } else if (e.target.classList.contains('loading-batch-check')) updateLoadingBatchBar();
+});
+document.addEventListener('click', (e) => {
+  if (!e.target.closest('#loading-batch-clear')) return;
+  document.querySelectorAll('.loading-batch-check:checked').forEach((c) => (c.checked = false));
+  updateLoadingBatchBar();
+  document.getElementById('loading-batch-all')?.focus();
 });
 // 2026-11-24 (issue #3, Camada 2): "Escanear selecionadas" opens one combined scan session for every checked
 // shipment (loading-scan.php treats a comma-separated sh as a group); works on any selection, scanned or not.
@@ -213,10 +279,11 @@ async function refreshLoadingTable() {
       [...document.querySelectorAll('.loading-batch-check:checked')].map((c) => c.dataset.batchSh)
     );
     body.replaceChildren();
+    const table = document.getElementById('loading-table');
     if (!d.rows.length) {
       const tr = document.createElement('tr'),
         td = document.createElement('td');
-      td.colSpan = canConfirm ? 8 : 7;
+      td.colSpan = canConfirm ? 9 : 8;
       td.textContent = document.body.dataset.loadingEmpty || window.fnI18n('js_no_pending');
       tr.append(td);
       body.append(tr);
@@ -228,7 +295,7 @@ async function refreshLoadingTable() {
       if (canConfirm) {
         /* 2026-11-24: same batch-select column as the server-rendered rows -- always selectable (scanning doesn't need it to be scanned yet; confirming does, enforced via data-batch-scannable in updateLoadingBatchBar) */ const td =
           document.createElement('td');
-        td.dataset.label = document.body.dataset.loadingBatchSelect || window.fnI18n('js_select');
+        td.dataset.label = table?.dataset.colTogether || window.fnI18n('js_select');
         const wrap = document.createElement('div');
         wrap.className = 'loading-batch-select';
         const cb = document.createElement('input');
@@ -242,18 +309,13 @@ async function refreshLoadingTable() {
         cb.dataset.batchCustomer = x.company;
         cb.dataset.batchPallets = x.pallets;
         cb.dataset.batchTruck = x.planned_truck_plate || '';
+        cb.dataset.batchCarrier = x.planned_carrier || '';
+        cb.dataset.batchTotal = String(Number(x.pallet_total) || 0);
+        cb.dataset.batchDone = String(Math.min(Number(x.pallet_total) || 0, Number(x.pallet_scanned) || 0));
         const scannable = loadingBatchScannable(x);
         cb.dataset.batchScannable = scannable ? '1' : '0';
         if (prevChecked.has(x.sh)) cb.checked = true;
-        const hint = document.createElement('span');
-        hint.className = 'muted loading-batch-scan-hint';
-        hint.textContent =
-          (Number(x.pallet_total) || 0) === 0
-            ? document.body.dataset.loadingBatchNoPallets || window.fnI18n('js_no_pallets')
-            : (document.body.dataset.loadingBatchScannedOf || '{done}/{total} scanned')
-                .replace('{done}', String(x.pallet_scanned || 0))
-                .replace('{total}', String(x.pallet_total || 0));
-        wrap.append(cb, hint);
+        wrap.append(cb);
         td.append(wrap);
         tr.append(td);
       }
@@ -318,19 +380,40 @@ async function refreshLoadingTable() {
             name.append(small);
           }
           wrap.append(name);
-          if (canConfirm) {
-            const start = document.createElement('a');
-            start.className = 'btn small primary loading-start';
-            start.href = 'index.php?p=loading-scan&sh=' + encodeURIComponent(x.sh);
-            start.textContent = document.body.dataset.loadingStartLabel || window.fnI18n('js_start');
-            wrap.append(start);
-          }
         } else {
           wrap.textContent = String(value);
         }
         td.append(wrap);
         tr.append(td);
       }
+      /* 2.12.0 (UX-01): the Loading column, same markup as loading.php: state pill + Start / Continue / Confirm */
+      const state = loadingRowState(x.pallet_total, x.pallet_scanned),
+        td = document.createElement('td'),
+        cell = document.createElement('div'),
+        pill = document.createElement('span');
+      tr.dataset.loadingState = state;
+      td.dataset.label = table?.dataset.colLoading || '';
+      cell.className = 'loading-state-cell';
+      pill.className = 'loading-state loading-state-' + state;
+      pill.textContent = String(table?.dataset['state' + state[0].toUpperCase() + state.slice(1)] || '')
+        .replace('{done}', String(Math.min(Number(x.pallet_total) || 0, Number(x.pallet_scanned) || 0)))
+        .replace('{total}', String(Number(x.pallet_total) || 0));
+      cell.append(pill);
+      if (canConfirm) {
+        const start = document.createElement('a');
+        const actionKey = state === 'none' ? 'ready' : state;
+        start.className = 'btn small primary loading-start';
+        start.href =
+          'index.php?p=loading-scan&sh=' + encodeURIComponent(x.sh) + (actionKey === 'ready' ? '#scan-confirm' : '');
+        start.textContent =
+          table?.dataset['action' + actionKey[0].toUpperCase() + actionKey.slice(1)] ||
+          document.body.dataset.loadingStartLabel ||
+          window.fnI18n('js_start');
+        start.setAttribute('aria-label', start.textContent + ' · ' + x.sh);
+        cell.append(start);
+      }
+      td.append(cell);
+      tr.append(td);
       body.append(tr);
     }
     updateLoadingBatchBar();
@@ -387,18 +470,23 @@ function initLoadingBatchDialog() {
         hidden.value = c.dataset.batchSh;
         shListWrap.append(hidden);
         const li = document.createElement('li');
-        const left = document.createElement('span');
+        const left = document.createElement('b');
         left.textContent = c.dataset.batchSh;
         const right = document.createElement('span');
         right.className = 'muted';
         right.textContent = c.dataset.batchCustomer || '';
-        li.append(left, right);
+        /* 2.12.0 (B-10): SH and customer were run together ("NL2612-0006Polska ...") */
+        li.append(left, document.createTextNode(' · '), right);
         reviewList.append(li);
       });
       if (title)
-        title.textContent = (
-          document.body.dataset.loadingBatchDialogTitle || window.fnI18n('js_confirm_loading_n')
-        ).replace('{n}', String(checked.length));
+        title.textContent =
+          checked.length === 1 && title.dataset.titleOne
+            ? title.dataset.titleOne
+            : (document.body.dataset.loadingBatchDialogTitle || window.fnI18n('js_confirm_loading_n')).replace(
+                '{n}',
+                String(checked.length)
+              );
       form
         .querySelectorAll('input[name="truck_plate"],input[name="seal_number"],textarea[name="load_notes"]')
         .forEach((el) => (el.value = ''));
@@ -406,7 +494,13 @@ function initLoadingBatchDialog() {
         [...new Set(checked.map((c) => c.dataset.batchTruck || ''))];
       if (trucks.length === 1 && trucks[0] !== '' && form.elements.truck_plate)
         form.elements.truck_plate.value = trucks[0];
-      carrierSelect.value = '';
+      /* 2.12.0 (UX-01B): pre-select the planned carrier only when every selected shipment has the same one and it is
+         an active carrier in the list; otherwise the operator chooses (same rule as the single scan page) */
+      const carriers = [...new Set(checked.map((c) => c.dataset.batchCarrier || ''))];
+      carrierSelect.value =
+        carriers.length === 1 && carriers[0] !== '' && [...carrierSelect.options].some((o) => o.value === carriers[0])
+          ? carriers[0]
+          : '';
       otherWrap.hidden = true;
       otherInput.disabled = true;
       otherInput.required = false;
@@ -443,7 +537,13 @@ function initLoadingBatchDialog() {
       showError(document.body.dataset.loadingCarrierRequired || window.fnI18n('js_actual_carrier_required'));
       return;
     }
+    // 2.12.0: one request at a time; the button says it is saving and is restored only after a failure
+    if (confirmButton.disabled) return;
+    const idleLabel = confirmButton.textContent;
     confirmButton.disabled = true;
+    confirmButton.setAttribute('aria-busy', 'true');
+    confirmButton.textContent = confirmButton.dataset.savingLabel || idleLabel;
+    let saved = false;
     try {
       const response = await fetch('index.php?p=loading-save-batch', {
         method: 'POST',
@@ -453,13 +553,17 @@ function initLoadingBatchDialog() {
       });
       const result = await response.json();
       if (!response.ok || !result.ok) throw new Error(result.error || window.fnI18n('js_mark_loaded_failed_n'));
+      saved = true;
       close();
       location.reload();
     } catch (err) {
       showError(err.message || window.fnI18n('js_save_loading_failed'));
-      confirmButton.disabled = false;
     } finally {
-      confirmButton.disabled = false;
+      if (!saved) {
+        confirmButton.disabled = false;
+        confirmButton.removeAttribute('aria-busy');
+        confirmButton.textContent = idleLabel;
+      }
     }
   });
 }

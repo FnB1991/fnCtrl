@@ -37,16 +37,17 @@ check('view: group mode renders one pallet list per shipment (scan-pallets-group
 check('view: every pallet <li> carries a composite data-scan-key (sh|no) so same pallet numbers across shipments never collide', src_count($view, 'data-scan-key=') === 2);
 check('view: group confirm posts every selected sh[] and reuses the batch-confirm endpoint from Camada 1', src_has($view, 'name="sh[]" value="<?=h($groupSh)?>"') && src_has($view, "app_url(\$group?'loading-save-batch':'loading-save')"));
 check('view: the "load anyway" override only exists for a single shipment -- Felipe: "só se estiverem escaneadas"', src_has($view, '<?php if(!$group):?>') && src_has($view, 'id="scan-incomplete"'));
-check('view: group confirm button stays disabled server-side until the whole group is fully scanned', src_has($view, '($group&&$state[\'scanned\']<$state[\'total\'])?\'disabled\':\'\''));
+check('view: group confirm button stays disabled server-side until the whole group is fully scanned', src_has($view, '$scanComplete=$state[\'scanned\']>=$state[\'total\'];') && src_has($view, '($group&&!$scanComplete)?\'disabled aria-describedby="scan-locked"\':\'\''));
 
 // --- JS: composite key matching + dynamic confirm-button gating for group mode ---
 check('loading-scan.js: render() matches pallet list items by the composite sh|no key, falling back to the page sh for the untouched single-SH response shape', src_has($js, "const key=(p.sh||d.sh)+'|'+p.no;") && src_has($js, "list.querySelector('[data-scan-key=\"'+CSS.escape(key)+'\"]')"));
-check('loading-scan.js: the confirm submit button is dynamically re-enabled/disabled only in group mode as scans come in', src_has($js, "confirmBox.dataset.group==='1'") && src_has($js, 'submitBtn.disabled=!(r.total>0&&r.scanned>=r.total);'));
+check('loading-scan.js: the confirm submit button is dynamically re-enabled/disabled only in group mode as scans come in', src_has($js, "confirmBox.dataset.group==='1'") && src_has($js, 'constallDone=r.total>0&&r.scanned>=r.total;') && src_has($js, 'submitBtn.disabled=!allDone||blocked;'));
 
 // --- loading.php + app.js: the new "scan selected together" entry point from the Loading list ---
 check('loading.php: batch bar has both a scan-together button and the original confirm button', src_has($loading, 'id="loading-batch-scan-open"') && src_has($loading, 'id="loading-batch-open"'));
 check('loading.php: every row checkbox is now always selectable, carrying its scannability as data instead of being disabled', !preg_match('/loading-batch-check[^>]*\bdisabled\b/', $loading) && src_has($loading, 'data-batch-scannable="<?=$scannable?\'1\':\'0\'?>"'));
-check('app.js: the scan button is enabled on any selection; the confirm button still requires every selected row to be scannable', src_has($appjs, "if(scanBtn)scanBtn.disabled=checked.length===0;") && src_has($appjs, "!checked.every(c=>c.dataset.batchScannable==='1')"));
+// 2.12.0 (UX-01B): one state-aware primary; the scan button is enabled on any selection up to the group limit
+check('app.js: the scan button is enabled on any selection; the confirm button still requires every selected row to be scannable', src_has($appjs, "scanBtn.disabled=st.mode==='empty'||st.mode==='too_many';") && src_has($appjs, "!checked.every((c)=>c.dataset.batchScannable==='1')"));
 check('app.js: clicking "scan selected together" navigates to loading-scan with every selected sh joined by commas', src_has($appjs, "location.href='index.php?p=loading-scan&sh='+encodeURIComponent(shList.join(','));"));
 check('app.js: the live-refreshed rows build the same always-enabled, scannability-tagged checkbox as the server-rendered ones', src_has($appjs, 'cb.dataset.batchScannable=scannable?\'1\':\'0\';') && src_has($appjs, 'function loadingBatchScannable(x){'));
 

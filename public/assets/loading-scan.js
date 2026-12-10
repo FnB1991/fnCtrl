@@ -43,6 +43,8 @@
   };
   let sending = false,
     cancelling = false,
+    blocked = false,
+    saving = false,
     inflight = null,
     serverFailures = 0;
   // 2.11.3: a server error (HTTP 5xx) is not a connection problem. It is retried a few times with a growing pause
@@ -152,18 +154,91 @@
       if (t) t.textContent = fill(d.msgIncomplete, { missing });
     }
     // A combined session has no "load anyway" -- keep the confirm button disabled until the whole group is scanned.
+    const allDone = r.total > 0 && r.scanned >= r.total;
     if (confirmBox.dataset.group === '1') {
       const submitBtn = document.querySelector('#scan-confirm-form button[type="submit"]');
-      if (submitBtn) submitBtn.disabled = !(r.total > 0 && r.scanned >= r.total);
+      if (submitBtn && !saving) {
+        submitBtn.disabled = !allDone || blocked;
+        if (allDone) submitBtn.removeAttribute?.('aria-describedby');
+      }
+      renderGroup(r);
     }
+    renderSteps(allDone);
     if (r.total > 0 && r.scanned >= r.total && !complete) {
       complete = true;
       stop();
       confirmBox.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }
   }
+  // 2.12.0 (UX-01B): progress per shipment of a combined loading, the overall line and what is still missing before
+  // the confirmation unlocks (computed from the pallets the server returned, never from local guesses).
+  function renderGroup(r) {
+    const per = {};
+    (r.pallets || []).forEach((p) => {
+      const c = (per[p.sh] = per[p.sh] || { done: 0, total: 0 });
+      c.total++;
+      if (p.scanned) c.done++;
+    });
+    let shipsComplete = 0;
+    const remaining = [];
+    const shs = Object.keys(per);
+    shs.forEach((sh) => {
+      const c = per[sh];
+      if (c.done >= c.total) shipsComplete++;
+      else remaining.push(fill(d.msgRemainingItem, { sh, n: c.total - c.done }));
+      const li = document.querySelector('#scan-group-list [data-group-sh="' + CSS.escape(sh) + '"]');
+      if (!li) return;
+      li.classList.toggle('is-complete', c.done >= c.total);
+      const count = li.querySelector('[data-group-count]'),
+        st = li.querySelector('[data-group-state]');
+      if (count) count.textContent = fill(d.msgShipPallets, { done: c.done, total: c.total });
+      if (st) st.textContent = c.done >= c.total ? d.msgShipComplete : fill(d.msgShipMissing, { n: c.total - c.done });
+    });
+    const overall = page.querySelector('[data-scan-overall]');
+    if (overall)
+      overall.textContent = fill(d.msgOverall, {
+        done: r.scanned,
+        total: r.total,
+        complete: shipsComplete,
+        n: shs.length,
+      });
+    const locked = document.getElementById('scan-locked');
+    if (locked) {
+      locked.hidden = remaining.length === 0;
+      const rem = locked.querySelector('[data-locked-remaining]');
+      if (rem) rem.textContent = fill(d.msgRemaining, { list: remaining.join(', ') });
+    }
+  }
+  // Step 1 (scan pallets) is done once every pallet is scanned; step 2 (confirm loading) is then the current step.
+  function renderSteps(allDone) {
+    (document.querySelectorAll?.('.loading-step') || []).forEach((li) => {
+      const current = (li.dataset.step === 'confirm') === allDone;
+      li.classList.toggle('is-current', current);
+      li.classList.toggle('is-done', allDone && li.dataset.step === 'scan');
+      if (current) li.setAttribute('aria-current', 'step');
+      else li.removeAttribute('aria-current');
+    });
+  }
+  // A shipment of this loading is no longer pending: nothing more can be scanned or confirmed here (the server
+  // refuses the whole group); say which shipment and offer the way back to the list.
+  function block(text) {
+    blocked = true;
+    stop();
+    queue.length = 0;
+    saveQueue();
+    const box = document.getElementById('scan-blocked');
+    if (box) {
+      const p = box.querySelector('[data-blocked-text]');
+      if (p) p.textContent = text;
+      box.hidden = false;
+      box.setAttribute?.('role', 'alert');
+    }
+    const submitBtn = document.querySelector('#scan-confirm-form button[type="submit"]');
+    if (submitBtn) submitBtn.disabled = true;
+    startBtn.hidden = true;
+  }
   function enqueue(code, source) {
-    if (cancelling) return;
+    if (cancelling || blocked) return;
     if (source === 'camera' && queue.some((q) => q.code === code)) return;
     queue.push({ code, source, id: uuid(), user: d.user });
     saveQueue();
@@ -250,7 +325,20 @@
         return true;
       }
       serverFailures = 0;
-      const v = { n: r.pallet_no ?? '', sh: r.sh_found ?? '', scanned: r.scanned, total: r.total };
+      // 2.12.0: every scan message names its shipment: the pallet's own SH (combined loading), the shipment it really
+      // belongs to (wrong shipment) or the shipments that are no longer pending.
+      const notPending = (r.not_pending_sh || []).join(', ');
+      const v = {
+        n: r.pallet_no ?? '',
+        sh:
+          r.result === 'wrong_shipment'
+            ? (r.sh_found ?? '')
+            : r.result === 'not_pending'
+              ? notPending || d.sh
+              : r.pallet_sh || d.sh,
+        scanned: r.scanned,
+        total: r.total,
+      };
       const map = {
         ok: [d.msgOk, 'ok'],
         duplicate: [d.msgDuplicate, 'warn'],
@@ -259,7 +347,7 @@
         invalid_token: [d.msgInvalidToken, 'error'],
         unknown: [d.msgUnknown, 'error'],
         void: [d.msgVoid, 'error'],
-        not_pending: [d.msgNotPending, 'error'],
+        not_pending: [d.group === '1' ? d.msgNotPendingGroup || d.msgNotPending : d.msgNotPending, 'error'],
       };
       const [msg, kind] = map[r.result] || [d.msgInvalid, 'error'];
       say(fill(msg, v) + (r.total > 0 && r.scanned >= r.total ? ' ' + d.msgComplete : ''), kind);
@@ -267,6 +355,7 @@
       beep(kind === 'ok');
       if (navigator.vibrate) navigator.vibrate(kind === 'ok' ? 60 : [120, 60, 120]);
       render(r);
+      if (r.result === 'not_pending') block(fill(msg, v));
       return true;
     } catch (e) {
       say(d.msgNetwork, 'error');
@@ -370,10 +459,20 @@
     other.disabled = !o;
     other.required = o;
   });
+  // 2.12.0: one confirmation request at a time; the button says "Saving…" until the answer arrives.
+  const submitBtn = form.querySelector('button[type="submit"]');
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
+    if (saving || blocked) return;
     err.hidden = true;
     if (!form.reportValidity()) return;
+    saving = true;
+    const label = submitBtn ? submitBtn.textContent : '';
+    if (submitBtn) {
+      submitBtn.disabled = true;
+      submitBtn.setAttribute?.('aria-busy', 'true');
+      if (submitBtn.dataset?.savingLabel) submitBtn.textContent = submitBtn.dataset.savingLabel;
+    }
     try {
       const res = await fetch(d.save, {
         method: 'POST',
@@ -391,6 +490,12 @@
     } catch (x) {
       err.textContent = d.msgNetwork;
       err.hidden = false;
+    }
+    saving = false;
+    if (submitBtn) {
+      submitBtn.textContent = label;
+      submitBtn.removeAttribute?.('aria-busy');
+      submitBtn.disabled = blocked || (confirmBox.dataset.group === '1' && !complete);
     }
   });
   if (confirmBox.dataset.complete === '1') complete = true;
