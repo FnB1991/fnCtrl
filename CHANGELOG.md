@@ -1,5 +1,33 @@
 # Changelog
 
+## 2.11.2
+
+PATCH release. Package: `2.11.1 → 2.11.2`. **No migration, no new permission, no new setting.** Defects found by the
+2.11.1 commercial readiness validation (clean installation from the release ZIP, full licence lifecycle against a test
+licence server, operational walkthrough).
+
+Fixed
+- Licence and API (LIC-01): the integration API followed the licence module but not the licence state. A blocked
+  installation (licence revoked, customer suspended, or no valid online answer for more than 7 days) kept accepting and
+  serving orders, and a read-only installation (licence or trial ended) kept accepting writes. Now a blocked installation
+  answers every API request with `403 licence_blocked`, and a read-only one answers reads and refuses writes with
+  `403 licence_read_only`, exactly like the screens.
+- API validation errors (API-01): `errors[].field` of `422 validation_failed` was always empty for the checks shared
+  with the New CMR form. It now names the API field (`consignee.company`, `gross_weight_kg`, `references[0].crn`, …).
+- Installer (INST-03): the summary named only the housekeeping job. It now prints every scheduled job: the licence check
+  (required, every minute), housekeeping, the daily backup and webhook retries.
+- Integrity (MON-01): a new installation had no integrity baseline until its first update, so the Integrity page listed
+  every file as "Extra". The installer now records the baseline of the installed files.
+- Setup wizard (UX-01): the introduction said "three short steps"; the wizard has four (EN, PT, NL).
+- History (UI-30): changes to the settings CSV separator, loading photos, proof of delivery, POD notification address
+  and "Install as a phone app" were listed with their internal key (`pod_enabled`) instead of the setting's label.
+
+Added
+- System health (MON-02..04): three lines that were only visible on other pages: the licence state (amber when it ends
+  soon, is in its grace period or was not confirmed online for 3 days; red when read-only or blocked), webhook deliveries
+  (failed in the last 7 days and waiting for a retry, when a webhook address is set) and whether the integrity baseline
+  exists.
+
 ## 2.11.1
 
 PATCH release. Package: `2.11.0 → 2.11.1`. **No migration, no new permission, no new setting, no API change.** UI

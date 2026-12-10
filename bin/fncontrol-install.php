@@ -239,6 +239,17 @@ if ($answers !== null && $answers['license_text'] !== '') {
     $out(($licErr === '' ? '✓ ' : '✗ ') . ($licErr === '' ? t('install_license_ok') : t('install_license_failed') . ' ' . t($licErr)));
 }
 
+// 4c) 2.11.2 (MON-01): the integrity baseline of the installed files. Before 2.11.2 only an update wrote it, so the
+// Integrity page of a new installation said "No integrity baseline found" until the first update. Never fatal: the
+// installation is complete; a problem is reported as a warning and the next update writes the baseline again.
+$baselineProblems = [];
+try {
+    $baselineProblems = update_integrity_baseline(install_app_version());
+} catch (Throwable $e) {
+    $baselineProblems = [$e->getMessage()];
+}
+$out(($baselineProblems === [] ? '✓ ' : '! ') . t($baselineProblems === [] ? 'install_integrity_baseline_ok' : 'install_integrity_baseline_failed') . ($baselineProblems === [] ? '' : '  (' . implode('; ', $baselineProblems) . ')'));
+
 // 5) self-check and summary
 $ok = true;
 $checksOut = [];
@@ -269,7 +280,12 @@ if ($result['admin_password'] !== '') {
 }
 $out();
 $out(t('install_done_cron'));
-$out('  17 3 * * * php ' . $root . '/bin/fncontrol-housekeeping.php');
+// 2.11.2: every scheduled job of release/production/INSTALL.md §7, not only housekeeping (the licence check is required)
+$out('  * * * * * php ' . $root . '/bin/fncontrol-license-check.php >/dev/null 2>&1');
+$out('  17 3 * * * php ' . $root . '/bin/fncontrol-housekeeping.php >/dev/null 2>&1');
+$out(t('install_done_cron_optional'));
+$out('  40 2 * * * php ' . $root . '/bin/fncontrol-backup.php >/dev/null 2>&1');
+$out('  */5 * * * * php ' . $root . '/bin/fncontrol-housekeeping.php --webhooks >/dev/null 2>&1');
 $out();
 $out(t('install_done_backup_key', ['path' => $root . '/storage/secrets/totp.key']));
 exit($ok ? 0 : 2);

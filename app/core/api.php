@@ -305,6 +305,7 @@ function api_handle(string $method, string $path, string $body): never
     if (maintenance_active()) {
         api_problem(503, 'maintenance', 'fnCtrl is in maintenance. Try again later.', [], ['Retry-After: 300']);
     }
+    api_license_gate($method);
     $path = '/' . trim($path, '/');
     if ($path === '/v1/ping' && $method === 'GET') {
         api_json(200, ['ok' => true, 'token' => to_str($tok['name']), 'scopes' => explode(' ', to_str($tok['scopes'])), 'version' => trim((string)@file_get_contents(dirname(__DIR__, 2) . '/VERSION'))]);
@@ -355,6 +356,53 @@ function api_handle(string $method, string $path, string $body): never
         api_problem(405, 'method_not_allowed', 'This method is not allowed here.');
     }
     api_problem(404, 'not_found', 'Unknown path. See docs/API.md.');
+}
+/**
+ * 2.11.2: the licence applies to the API exactly as to the screens. A blocked installation (licence revoked, customer
+ * suspended, or no valid online answer for 7 days) answers every request with 403 licence_blocked; a read-only
+ * installation (licence expired after the grace period, trial ended) still answers reads and refuses every write.
+ */
+function api_license_gate(string $method): void
+{
+    $problem = api_license_problem(license_state(), $method);
+    if ($problem !== null) {
+        api_problem(403, $problem[0], $problem[1]);
+    }
+}
+/**
+ * The licence answer of api_license_gate() for a licence state (pure, for the tests): null = the request may go on,
+ * otherwise [problem code, detail].
+ * @param array<mixed> $state as returned by license_state()
+ * @return array{0:string,1:string}|null
+ */
+function api_license_problem(array $state, string $method): ?array
+{
+    if (to_str($state['status'] ?? '') === 'blocked') {
+        return ['licence_blocked', 'The fnCtrl licence of this installation is blocked. Ask your fnCtrl administrator.'];
+    }
+    if ($method !== 'GET' && empty($state['writable'])) {
+        return ['licence_read_only', 'The fnCtrl licence of this installation is read-only. Reading still works; ask your fnCtrl administrator.'];
+    }
+    return null;
+}
+/**
+ * 2.11.2: the API field name for a New CMR form field reported by validate_shipment() ('' when there is none).
+ */
+function api_error_field(string $formField): string
+{
+    $map = ['company' => 'consignee.company', 'street' => 'consignee.street', 'postcode_city' => 'consignee.postcode_city',
+        'country' => 'consignee.country_iso', 'customer_vat_number' => 'consignee.vat_number', 'pallets' => 'pallets', 'ctn' => 'cartons',
+        'gross_kg' => 'gross_weight_kg', 'net_kg_manual' => 'net_weight_kg', 'goods' => 'goods_description',
+        'instructions' => 'instructions', 'planned_carrier' => 'planned_carrier', 'planned_pickup_date' => 'planned_pickup_date',
+        'planned_driver_name' => 'planned_driver_name', 'planned_truck_plate' => 'planned_truck_plate',
+        'planned_trailer_plate' => 'planned_trailer_plate'];
+    if (isset($map[$formField])) {
+        return $map[$formField];
+    }
+    if (preg_match('/^(crn|po)\[(\d+)\]$/', $formField, $m)) {
+        return 'references[' . ((int)$m[2] - 1) . '].' . $m[1];
+    }
+    return '';
 }
 /** @param array<string,mixed> $tok */
 function api_require_scope(array $tok, string $scope): void
@@ -422,9 +470,14 @@ function api_order_form(array $in): array
     if ($form['country'] !== '') {
         $form['country'] = country_print_name($form['country']);
     }
-    [$validation] = validate_shipment($form);
-    foreach (to_arr($validation) as $msg) {
-        $errors[] = ['field' => '', 'message' => to_str($msg)];
+    $validated = validate_shipment($form);
+    // 2.11.2: name the API field of each message (validate_shipment() keeps the first message per form field)
+    $fieldOf = [];
+    foreach (to_arr($validated[5] ?? []) as $formField => $fieldMsg) {
+        $fieldOf[to_str($fieldMsg)] ??= api_error_field(to_str($formField));
+    }
+    foreach (to_arr($validated[0] ?? []) as $msg) {
+        $errors[] = ['field' => $fieldOf[to_str($msg)] ?? '', 'message' => to_str($msg)];
     }
     if ($form['planned_carrier'] !== '') {
         $q = db()->prepare('SELECT name FROM carriers WHERE active=1 AND LOWER(name)=LOWER(?) LIMIT 1');

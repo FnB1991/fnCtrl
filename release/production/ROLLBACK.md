@@ -2,6 +2,11 @@
 
 Rollback is never automatic against production data. Every step below is run by a person, after reading it.
 
+## 2.11.2 → 2.11.1
+
+Files only: 2.11.2 has no migration and writes nothing new to the database. Use "rollback latest files" on the System
+update page. The integrity baseline returns to the one 2.11.1 had (none, on an installation that was never updated).
+
 ## 2.11.1 → 2.11.0
 
 Files only: 2.11.1 has no migration and writes nothing new to the database. Use "rollback latest files" on the System
@@ -315,6 +320,8 @@ directly. That said, as shown for `026`, "additive" does not automatically mean 
 other, unrelated changes have been made to the same table afterward — check before you delete, every time.
 
 ## 4. Database restore (last resort)
+
+The complete backup and restore procedure, including the monthly rehearsal, is `FNCTRL_BACKUP_RESTORE_GUIDE.md`.
 
 Use this only when data was damaged and the application rollback is not enough. A restore is run from the command
 line by a person; there is no restore in the web interface (2.10.0).

@@ -1,4 +1,19 @@
-# fnCtrl — upgrade an existing installation to 2.11.1
+# fnCtrl — upgrade an existing installation to 2.11.2
+
+**2.11.2** is a PATCH release on top of 2.11.1. **No migration, no new permission, no new setting.** Package
+`fnctrl-update-2.11.1-to-2.11.2`; it requires exactly **2.11.1**. Maintenance mode as for every release. Nothing to
+prepare before installing.
+
+What changes for an existing installation:
+- The integration API now follows the licence state: when the licence is blocked (revoked, customer suspended, or not
+  confirmed online for more than 7 days) every API request answers `403 licence_blocked`; when it is read-only (ended)
+  reads still work and writes answer `403 licence_read_only`. Calling systems should treat both as "stop and alert".
+- `422 validation_failed` answers now fill `errors[].field` for the checks shared with the New CMR form.
+- System health has three more lines: licence, webhook deliveries (only when a webhook address is set) and integrity
+  baseline. An installation that was never updated through System update shows "Integrity baseline present: No"
+  until this update writes it.
+
+## 2.11.1
 
 **2.11.1** is a PATCH release on top of 2.11.0: screen layout fixes (UI-01 to UI-29), New CMR field errors and a new
 service worker cache name for the installed phone app. **No migration, no new permission, no new setting, no API
@@ -429,6 +444,9 @@ new server, use `INSTALL.md`.
 purely additive: no existing column, row or index is changed. The signed updater (Method A) runs it itself, right
 after the new files are verified and after a database dump; with a manual copy (Method B) you run it from the
 update-database page **before** leaving maintenance mode.
+
+The current, release-independent procedure is `FNCTRL_UPGRADE_AND_ROLLBACK_GUIDE.md`. The sections below, from
+"Before you start" to "Known limits of this upgrade", are the original 2.2.0 procedure, kept for reference.
 
 ## Before you start
 

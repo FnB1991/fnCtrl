@@ -56,6 +56,32 @@ if (shipment_files_ready()) {
 if (mail_configured() && mail_insecure_auth()) {
     $add(t('health_mail_auth'), 'error', t('health_mail_auth_plain'), t('health_mail_auth_hint'));
 }
+// 2.11.2 (MON-02..04): licence state, webhook deliveries and the integrity baseline, which an administrator otherwise
+// only sees on their own pages
+$lic = license_state();
+$licStatus = to_str($lic['status'] ?? 'unknown');
+$licState = in_array($licStatus, ['licensed', 'trial'], true) ? 'ok' : (in_array($licStatus, ['expiring', 'grace'], true) ? 'warn' : 'error');
+$licOnline = to_arr($lic['online'] ?? []);
+if ($licState === 'ok' && !empty($licOnline['warn'])) {
+    $licState = 'warn';
+}
+$licValue = t('license_status_'.(in_array($licStatus, ['trial', 'licensed', 'expiring', 'grace', 'readonly', 'blocked'], true) ? $licStatus : 'unknown'));
+if (in_array($licStatus, ['licensed', 'expiring', 'grace'], true) && to_str($lic['until'] ?? '') !== '') {
+    $licUntil = strtotime(to_str($lic['until']).' 00:00:00 UTC');
+    $licValue .= ' · '.t('health_license_until', ['date' => $licUntil ? gmdate('d/m/Y', $licUntil) : to_str($lic['until'])]);
+}
+$add(t('health_license'), $licState, $licValue, $licState === 'ok' ? '' : t('health_license_hint'));
+if (api_ready() && setting('webhook_url', '') !== '') {
+    try {
+        $whFailed = (int)pdo_query(db(), "SELECT COUNT(*) FROM webhook_deliveries WHERE status='failed' AND created_at > UTC_TIMESTAMP() - INTERVAL 7 DAY")->fetchColumn();
+        $whWaiting = (int)pdo_query(db(), "SELECT COUNT(*) FROM webhook_deliveries WHERE status='pending' AND attempts > 0")->fetchColumn();
+        $add(t('health_webhooks'), $whFailed > 0 ? 'error' : ($whWaiting > 0 ? 'warn' : 'ok'), t('health_webhooks_value', ['failed' => (string)$whFailed, 'waiting' => (string)$whWaiting]), $whFailed + $whWaiting > 0 ? t('health_webhooks_hint') : '');
+    } catch (Throwable $e) {
+        $add(t('health_webhooks'), 'warn', t('status_unavailable'));
+    }
+}
+$baselineOk = is_file(update_storage('CHECKSUMS.sha256')) || is_file($root.'/CHECKSUMS.sha256');
+$add(t('health_integrity_baseline'), $baselineOk ? 'ok' : 'warn', $baselineOk ? t('yes') : t('no'), $baselineOk ? '' : t('health_integrity_baseline_hint'));
 // storage
 $free = @disk_free_space($root.'/storage');
 $add(t('health_disk'), $free === false ? 'warn' : ($free < 512 * 1048576 ? 'error' : ($free < 2 * 1073741824 ? 'warn' : 'ok')), $free === false ? '—' : number_format((float)$free / 1073741824, 1).' GB', '');

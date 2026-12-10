@@ -1,6 +1,6 @@
 # fnCtrl — fresh installation
 
-Applies to the current release (the version is in the `VERSION` file of the package; 2.11.0 at the time of writing).
+Applies to the current release (the version is in the `VERSION` file of the package; 2.11.2 at the time of writing).
 
 This document is for a **new** installation only. To update an installation that already runs fnControl, use
 `UPGRADE.md`. The installer refuses to run over an existing installation (it stops if `config.php` exists or if the
@@ -14,12 +14,12 @@ Read `SECURITY.md` for the configuration checklist and the known risks.
 |---|---|
 | PHP | 8.3 or newer (installer minimum: 8.3.0) |
 | PHP extensions | `pdo_mysql`, `sodium`, `mbstring`, `gd`, `zlib`, `json`, `posix`, `zip`, `fileinfo` |
-| Database | **MariaDB 11.8** (the version the project targets). MySQL is not supported: the migrations use MariaDB-only syntax. |
+| Database | **MariaDB 11.8** (the version CI tests) or **MariaDB 10.11 LTS** (used for the 2.11.1 clean-installation validation). MySQL is not supported: the migrations use MariaDB-only syntax. |
 | Shared database server | Several installations may share one MariaDB server, each with its own database: since 2.6.0 their write locks carry the database name and do not block each other. |
 | Web server | Nginx (or Apache) with PHP-FPM. The document root must be the project's `public/` folder. See `nginx-example.conf`. |
 | TLS | HTTPS only. Users log in with passwords and TOTP codes; the session cookie is `Secure`. |
 | Outbound network | HTTPS to `licence.fnsolutions.online` (licence check, every minute). See `SECURITY.md`. |
-| Operating system user | A dedicated site user (not root, not the web server user). The installer refuses to run as root. |
+| Operating system user | A dedicated site user (not root, not the web server user). The installer refuses to run as root. The web server user must be able to enter the site folder and read `public/` (see §4). |
 
 Check PHP's extensions before you begin:
 
@@ -50,31 +50,43 @@ The folder should look like this:
       composer.json  config.sample.php  VERSION  README.md  CHANGELOG.md  LICENSES.md
       release/production/ (this documentation)
 
-There is no `config.php` in the package. The installer writes it. The package contains no secrets, no database
-dumps, and no test files.
+There is no `config.php` in the package. The installer writes it. The package contains no secrets and no database
+dumps. It does contain the automated tests (`tests/`) and the developer configuration files (`.github/`, `.semgrep/`,
+`phpstan.neon`, …): they are outside the document root, are never executed by the web server, and are kept so that
+every installation has exactly the files that signed updates compare against.
 
 ## 4. Permissions
 
-Run these as root, replacing the names. `<php-user>` is the user PHP-FPM runs as (for CloudPanel it is usually the
-site user).
+Run these as root, replacing the names. `<php-user>` is the user PHP-FPM runs as (for CloudPanel it is the site user).
+The model: everything belongs to the site user and is private to it, except `public/`, which the web server must read
+to serve the CSS, JavaScript and images, and the site folder itself, which the web server may enter but not list.
 
-    chown -R <site-user>:<site-user> /home/<site-user>/htdocs/<site>
-    find /home/<site-user>/htdocs/<site> -type d -exec chmod 750 {} \;
-    find /home/<site-user>/htdocs/<site> -type f -exec chmod 640 {} \;
-    chmod 700 /home/<site-user>/htdocs/<site>/storage/secrets
-    chmod 750 /home/<site-user>/htdocs/<site>/storage/backups   # created by the installer if missing
-    chmod 750 /home/<site-user>/htdocs/<site>/storage/uploads /home/<site-user>/htdocs/<site>/storage/updates \
-              /home/<site-user>/htdocs/<site>/storage/verification /home/<site-user>/htdocs/<site>/storage/migrations
+    SITE=/home/<site-user>/htdocs/<site>
+    chown -R <site-user>:<site-user> "$SITE"
+    find "$SITE" -type d -exec chmod 750 {} \;
+    find "$SITE" -type f -exec chmod 640 {} \;
+    find "$SITE/public" -type d -exec chmod 755 {} \;
+    find "$SITE/public" -type f -exec chmod 644 {} \;
+    chmod 751 "$SITE"                      # the web server may enter, not list
+    chmod 700 "$SITE/storage/secrets"
 
-`storage/` must be writable by the PHP user and must **not** be inside the document root. The application creates the
-TOTP key in `storage/secrets/totp.key` with mode 0600.
+Every folder above the site folder must also let the web server user enter (`x` for others), for example
+`chmod 751 /home/<site-user> /home/<site-user>/htdocs`. CloudPanel sets this up for its sites; on a plain server the
+home folder is often `750`, and Nginx then answers **404 for every page** (it cannot see `public/`). Check with
+`sudo -u www-data ls <site>/public` (use your web server user): it must list the files.
+
+`storage/` must be writable by the PHP user and must **not** be inside the document root. The installer creates
+`storage/backups` and the other runtime folders, and the TOTP key `storage/secrets/totp.key` with mode 0600.
 
 ## 5. Run the installer (command line, as the site user)
 
-First the checks only. This changes nothing:
+First the checks only. This changes nothing. Give the same options as for the installation (below); without them
+`--check` also reports the missing answers (database name, user, address, admin) as failed:
 
     cd /home/<site-user>/htdocs/<site>
-    sudo -u <site-user> -H php bin/fncontrol-install.php --check
+    sudo -u <site-user> -H env FNCONTROL_DB_PASS='<database password>' php bin/fncontrol-install.php --check \
+      --db-host=127.0.0.1 --db-port=3306 --db-name=fncontrol --db-user=fncontrol \
+      --base-url=https://<your-domain> --admin-login=<admin-login> --admin-name="<Admin Name>"
 
 Then the installation. Without options it asks everything:
 
@@ -131,8 +143,11 @@ Reload the web server after changes.
     # and pruned after the retention (shipment files archives: 14 days, the newest always kept; 2.10.1). Hosting
     # panel backups remain the main copy.
     40 2 * * * php /home/<site-user>/htdocs/<site>/bin/fncontrol-backup.php >/dev/null 2>&1
+    # Optional (2.8.0), when a webhook address is set (General Settings › API): webhook deliveries waiting for a retry.
+    # Without it a retry waits for the daily housekeeping run or for the next page request.
+    */5 * * * * php /home/<site-user>/htdocs/<site>/bin/fncontrol-housekeeping.php --webhooks >/dev/null 2>&1
 
-Install the first two. Without the licence check, the installation's licence state is not refreshed (and every page
+Install the first two. Since 2.11.2 the installer prints all four lines at the end. Without the licence check, the installation's licence state is not refreshed (and every page
 then checks the licence server itself). General Settings → System health shows when each job last ran. Uptime
 monitors can call `https://<site>/health.php`.
 
@@ -153,7 +168,8 @@ tools `fncontrol-2fa-reset.php` and `fncontrol-protect-user.php`.
 
 ## 8. Verify the installation
 
-1. `php bin/fncontrol-install.php --check` reports all items OK.
+1. `php bin/fncontrol-install.php --check` with the same options reports the PHP and storage items OK (after the
+   installation it also reports "config.php exists", which is expected).
 2. Open `https://<your-domain>/`. You are redirected to the login page with a valid certificate and no PHP error text.
 3. Log in as the admin with the temporary password. You are asked to change it.
 4. Set up two-step verification (TOTP) when asked.
