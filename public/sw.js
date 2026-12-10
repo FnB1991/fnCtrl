@@ -1,7 +1,7 @@
 // 2.9.0: fnCtrl as an installable phone app (PWA). This service worker only keeps the static files (styles, scripts,
 // fonts, icons) for speed and shows an offline notice when there is no network. Pages, PDFs, uploads and anything
 // with a sign-in are never stored: they always come from the server.
-const CACHE = 'fnctrl-static-v1';
+const CACHE = 'fnctrl-static-v2';
 const OFFLINE = 'offline.html';
 self.addEventListener('install', (event) => {
   event.waitUntil(caches.open(CACHE).then((c) => c.add(OFFLINE)).then(() => self.skipWaiting()));

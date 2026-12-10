@@ -147,4 +147,8 @@ check('no overflow:hidden added by the remediation blocks (outside the visually-
     }
     return $blocks[0] !== [];
 })());
+// 2.11.1: offline.html changed in this remediation, so the service worker cache name must change with it;
+// otherwise installed phone apps keep serving the old cached offline page.
+$sw = src_file("$root/public/sw.js");
+check('2.11.1 service worker cache name bumped to fnctrl-static-v2', src_has($sw, "const CACHE = 'fnctrl-static-v2';") && !src_has($sw, 'fnctrl-static-v1'));
 exit($fail ? 1 : 0);

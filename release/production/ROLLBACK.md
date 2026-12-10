@@ -2,6 +2,12 @@
 
 Rollback is never automatic against production data. Every step below is run by a person, after reading it.
 
+## 2.11.1 → 2.11.0
+
+Files only: 2.11.1 has no migration and writes nothing new to the database. Use "rollback latest files" on the System
+update page. An installed phone app keeps the `fnctrl-static-v2` cache until 2.11.0's service worker replaces it; this
+only affects the offline notice.
+
 ## 2.11.0 → 2.10.1
 
 Files only: 2.11.0 has no migration. Use "rollback latest files" on the System update page. What stays in the

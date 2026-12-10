@@ -1,5 +1,25 @@
 # Changelog
 
+## 2.11.1
+
+PATCH release. Package: `2.11.0 → 2.11.1`. **No migration, no new permission, no new setting, no API change.** UI
+quality remediation of the 2026-12-09 visual QA audit (UI-01 to UI-29, PR 41).
+
+Fixed
+- CMR preview boxes in the Correct dialog are positioned through `data-box` attributes instead of a nonced `<style>`
+  block (UI-01).
+- Webhook event labels for `delivered` and `refused` in History (UI-04).
+- Tables and responsive layout at 1920 to 375 px (UI-02 to UI-26 group): stacked tables with `data-label` on phones,
+  dates and quantities that wrap correctly, long logins and e-mail addresses break with `h_wbr()`, shipment history
+  cards on phones and wrapped webhook event rows.
+- Brand mark as inline SVG, shorter search placeholder on narrow screens, menu alignment, footer and copy fixes
+  (UI-08 to UI-29 group).
+- New CMR: validation errors as a list at the top and a note beside each field (UI-11). `validate_shipment()` also
+  returns a field map and throws `ShipmentValidationException` (extends `RuntimeException`, same message).
+- Analytics filter width and the empty Check customers card (UI-14, UI-21).
+- Installed phone app (PWA): the service worker cache name is now `fnctrl-static-v2`, so installed apps drop the old
+  cache and show the updated offline page.
+
 ## 2.11.0
 
 MINOR release. Package: `2.10.1 → 2.11.0`. **No migration, no new permission.** One new API scope
