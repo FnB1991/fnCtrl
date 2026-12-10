@@ -103,4 +103,12 @@ foreach (array_map(static fn (string $k): string => trim($k, " '"), explode(',',
     check("UI-30: History label for setting {$key}", str_contains($labelMap, "'{$key}' =>"));
 }
 
+// UI-32: the status column of System health does not wrap (white-space:nowrap), so the webhook value must stay short
+// enough for a 375 px phone in every language (it overflowed in PT and NL with the first wording).
+foreach (['en', 'pt', 'nl'] as $lc) {
+    $L = require $root . "/lang/{$lc}.php";
+    $value = str_replace(['{failed}', '{waiting}'], '9', (string)($L['health_webhooks_value'] ?? ''));
+    check("UI-32: short webhook status value ({$lc})", $value !== '' && mb_strlen($value) <= 28, $value);
+}
+
 fn_harness_finish('v2112_release_readiness');
