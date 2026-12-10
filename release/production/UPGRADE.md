@@ -1,4 +1,12 @@
-# fnCtrl — upgrade an existing installation to 2.11.0
+# fnCtrl — upgrade an existing installation to 2.11.1
+
+**2.11.1** is a PATCH release on top of 2.11.0: screen layout fixes (UI-01 to UI-29), New CMR field errors and a new
+service worker cache name for the installed phone app. **No migration, no new permission, no new setting, no API
+change.** Package `fnctrl-update-2.11.0-to-2.11.1`; it requires exactly **2.11.0**. Maintenance mode as for every
+release. Nothing to prepare before installing. After installing, browsers load the new CSS and JavaScript through the
+`?v=` version parameter; an installed phone app refreshes its offline page the next time it opens online.
+
+## 2.11.0
 
 **2.11.0** is a MINOR release on top of 2.10.1: API order isolation per token, webhook SSRF protection and atomic
 delivery claim, SMTP sign-in only over encryption, password-reset and proof-of-delivery rate limits, loading-photo

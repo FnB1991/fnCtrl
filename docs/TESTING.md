@@ -63,6 +63,9 @@ through `$GLOBALS['FN_TEST_WEBHOOK_RESOLVE']`, a local HTTPS receiver with its o
 the stream path), `tests/v2110_mail_auth_test.php` (SMTP AUTH only after STARTTLS, against the fake server in STARTTLS
 mode) and `tests/client_ip_test.php` (CIDR ranges).
 
+`tests/v2111_ui_remediation_test.php` (2.11.1, no database) pins the UI remediation markup (UI-01 to UI-29) and the
+service worker cache name; `tests/v2111_ui_remediation_browser_test.py` checks the layouts at 1920 to 375 px.
+
 ### Browser tests locally
 
     pip install playwright==1.48.0
