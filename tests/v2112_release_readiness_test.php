@@ -94,4 +94,13 @@ check(
 );
 check('MON-02 a blocked or read-only licence is red, ending soon / grace is amber', str_contains($health, "in_array(\$licStatus, ['licensed', 'trial'], true) ? 'ok' : (in_array(\$licStatus, ['expiring', 'grace'], true) ? 'warn' : 'error')"));
 
+// UI-30: every key saved (and logged) by the General Settings form has a History label in the map.
+$settingsSrc = (string)file_get_contents($root . '/app/actions/settings.php');
+$historySrc = (string)file_get_contents($root . '/app/core/history_text.php');
+check('UI-30: settings key list found', preg_match('/\$keys = \[([^\]]+)\];/', $settingsSrc, $km) === 1);
+$labelMap = (string)(src_function($historySrc, 'history_setting_label') ?? '');
+foreach (array_map(static fn (string $k): string => trim($k, " '"), explode(',', $km[1] ?? '')) as $key) {
+    check("UI-30: History label for setting {$key}", str_contains($labelMap, "'{$key}' =>"));
+}
+
 fn_harness_finish('v2112_release_readiness');

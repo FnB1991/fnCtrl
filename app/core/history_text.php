@@ -525,7 +525,10 @@ function history_setting_label(string $key): string
         // General Settings keys, logged as "Settings changed"
         'sender_name' => 'sender_company','sender_street' => 'sender_street','sender_postcode_city' => 'sender_postcode_city','sender_country' => 'sender_country',
         'sh_prefix' => 'sh_prefix','session_idle_minutes' => 'session_idle_minutes','session_max_hours' => 'session_max_hours','trusted_proxies' => 'trusted_proxies_label',
-        'privacy_authority' => 'privacy_authority_label','reprint_search_days' => 'search_days','stale_pending_days' => 'stale_pending_days_label'];
+        'privacy_authority' => 'privacy_authority_label','reprint_search_days' => 'search_days','stale_pending_days' => 'stale_pending_days_label',
+        // 2.11.2 (UI-30): settings added in 2.7.x-2.9.0 were shown as raw keys in History
+        'csv_separator' => 'csv_separator_label','loading_photos_enabled' => 'loading_photos_enabled','pod_enabled' => 'pod_enabled',
+        'pod_notify_email' => 'pod_notify_email','pwa_enabled' => 'pwa_enabled'];
     return isset($map[$key]) ? t($map[$key]) : $key;
 }
 

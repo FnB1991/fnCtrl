@@ -19,6 +19,8 @@ Fixed
 - Integrity (MON-01): a new installation had no integrity baseline until its first update, so the Integrity page listed
   every file as "Extra". The installer now records the baseline of the installed files.
 - Setup wizard (UX-01): the introduction said "three short steps"; the wizard has four (EN, PT, NL).
+- History (UI-30): changes to the settings CSV separator, loading photos, proof of delivery, POD notification address
+  and "Install as a phone app" were listed with their internal key (`pod_enabled`) instead of the setting's label.
 
 Added
 - System health (MON-02..04): three lines that were only visible on other pages: the licence state (amber when it ends
