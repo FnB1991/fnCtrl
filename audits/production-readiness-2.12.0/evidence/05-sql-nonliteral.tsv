@@ -1,0 +1,94 @@
+.semgrep/fnctrl.php:15	prepare	"SELECT * FROM customers WHERE company LIKE '%" . $term . "%'"
+.semgrep/fnctrl.php:19	pdo_query	'SELECT * FROM shipments ORDER BY ' . $_GET['sort']
+.semgrep/fnctrl.php:21	pdo_query	'SELECT * FROM shipments LIMIT ' . (int)$_GET['limit']
+app/actions/carriers.php:43	prepare	'UPDATE carriers SET '.implode(',', array_map(fn ($c) => $c.'=?', $columns)).' WHERE id=?'
+app/actions/carriers.php:48	prepare	'INSERT INTO carriers('.implode(',', $columns).') VALUES('.implode(',', array_fill(0, count($columns), '?')).')'
+app/actions/customers.php:166	prepare	'UPDATE customers SET '.$sets.' WHERE id=?'
+app/actions/customers.php:175	prepare	'INSERT INTO customers('.implode(',', $cols).') VALUES('.$marks.')'
+app/actions/customers.php:246	prepare	'UPDATE customers SET '.implode(',', $sets).' WHERE id=?'
+app/actions/customers.php:416	prepare	'INSERT INTO customers('.implode(',', $cols).') VALUES('.implode(',', array_fill(0, count($cols), '?')).')'
+app/actions/customers.php:446	prepare	'UPDATE customers SET '.implode(',', $cols).' WHERE id=?'
+app/actions/users.php:160	prepare	'DELETE FROM user_permissions WHERE user_id=?'.(user_is_admin_actor($me) ? '' : " AND perm NOT LIKE 'admin.%'")
+app/core/api.php:640	prepare	'SELECT * FROM api_inbound WHERE updated_at>=? AND id>?' . ($ownerTokenId !== null ? ' AND token_id=?' : '') . ' ORDER BY id LIMIT ' . ($limit + 1)
+app/core/api.php:660	prepare	'SELECT * FROM shipments WHERE sh IN (' . $marks . ')'
+app/core/api.php:666	prepare	'SELECT * FROM shipment_refs WHERE sh IN (' . $marks . ') AND active=1 ORDER BY sh, position'
+app/core/api.php:76	prepare	'INSERT INTO api_tokens(name,token_prefix,token_hash,scopes,created_by,created_at,expires_at) VALUES(?,?,?,?,?,UTC_TIMESTAMP(),' . ($expiresDays > 0 ? 'UTC_TIMESTAMP() + INTERVAL ' . $expiresDays . ' DAY' : 'NULL') . ')'
+app/core/api.php:867	pdo_query	"SELECT id,event,payload,attempts FROM webhook_deliveries WHERE status='pending' AND next_attempt_at<=UTC_TIMESTAMP() ORDER BY id LIMIT " . max(1, min(200, $max))
+app/core/api.php:869	prepare	"UPDATE webhook_deliveries SET next_attempt_at=UTC_TIMESTAMP() + INTERVAL " . FN_WEBHOOK_CLAIM_MINUTES . " MINUTE WHERE id=? AND status='pending' AND next_attempt_at<=UTC_TIMESTAMP()"
+app/core/api.php:894	prepare	'UPDATE webhook_deliveries SET status=?,attempts=?,last_code=?,last_error=?,next_attempt_at=UTC_TIMESTAMP() + INTERVAL ' . (int)$wait . ' MINUTE WHERE id=?'
+app/core/auth.php:330	prepare	"SELECT COUNT(*) FROM login_attempts WHERE success=0 AND created_at >= UTC_TIMESTAMP() - INTERVAL 15 MINUTE AND $where"
+app/core/auth.php:337	prepare	"SELECT MAX(UNIX_TIMESTAMP(created_at)) FROM login_attempts WHERE success=0 AND created_at >= UTC_TIMESTAMP() - INTERVAL 15 MINUTE AND $where"
+app/core/backup.php:136	pdo_query	'SHOW CREATE TABLE ' . backup_ident($table)
+app/core/backup.php:150	prepare	'SELECT ' . $colList . ' FROM ' . backup_ident($table)
+app/core/backup.php:170	pdo_query	'SHOW CREATE TRIGGER ' . backup_ident($name)
+app/core/customer_quality.php:1015	prepare	'UPDATE customers SET '.implode(',', $sets).' WHERE id=?'
+app/core/customer_quality.php:337	prepare	"UPDATE customer_review_items SET status='auto_closed',resolved_at=UTC_TIMESTAMP() WHERE customer_id=? AND status='open' AND item_type IN ($types) AND NOT (item_type=? AND suggestion_hash=?)"
+app/core/customer_quality.php:339	prepare	"UPDATE customer_review_items SET status='auto_closed',resolved_at=UTC_TIMESTAMP() WHERE customer_id=? AND status='open' AND item_type IN ($types)"
+app/core/customer_quality.php:446	prepare	'SELECT id,company,street,postcode_city,country_iso FROM customers WHERE identity_key IS NULL OR identity_key=\'\' ORDER BY id LIMIT '.$limit
+app/core/customer_quality.php:562	prepare	'UPDATE customers SET '.implode(',', $sets).' WHERE id=?'
+app/core/customer_quality.php:607	prepare	$sql
+app/core/customer_quality.php:659	prepare	'UPDATE customers SET '.implode(',', $sets).' WHERE id=?'
+app/core/customer_quality.php:782	prepare	'UPDATE customers SET '.implode(',', $sets).' WHERE id=?'
+app/core/customer_quality.php:949	pdo_query	'SELECT id,'.implode(',', $cols).' FROM customers ORDER BY company,id'
+app/core/helpers.php:1111	prepare	'INSERT INTO carriers('.implode(',', $cols).') VALUES('.implode(',', array_fill(0, count($cols), '?')).') ON DUPLICATE KEY UPDATE '.implode(',', $update)
+app/core/install.php:348	exec	$st
+app/core/install.php:357	exec	$st
+app/core/locks.php:136	pdo_query	"SELECT GET_LOCK('" . $lockName . "'," . max(0, $timeoutSeconds) . ')'
+app/core/locks.php:143	query	"SELECT RELEASE_LOCK('" . $taken . "')"
+app/core/locks.php:173	query	"SELECT RELEASE_LOCK('" . $lockName . "')"
+app/core/migrations.php:78	exec	$statement->sql
+app/core/password_links.php:113	prepare	"SELECT id,login,display_name,email FROM users WHERE $field=? AND active=1 AND deleted_at IS NULL AND email<>'' LIMIT 2"
+app/core/password_links.php:38	prepare	'INSERT INTO password_links(user_id,purpose,token_hash,created_at,expires_at,requested_ip) VALUES(?,?,?,UTC_TIMESTAMP(),UTC_TIMESTAMP() + INTERVAL ' . (int)FN_PASSWORD_LINK_MINUTES[$purpose] . ' MINUTE,?)'
+app/core/planned_transport.php:62	prepare	"SELECT COUNT(*) FROM shipments s WHERE s.cmr_status='Printed' AND s.loading_status='Pending'".$where
+app/core/planned_transport.php:74	prepare	"SELECT s.sh,s.company,s.country_iso,s.pallets,s.ctn,s.planned_carrier,".$planned."GROUP_CONCAT(COALESCE(NULLIF(r.crn_display,''), r.ref_value) ORDER BY r.position SEPARATOR ', ') crns,(SELECT COUNT(*) FROM pallets p WHERE p.sh=s.sh AND p.status='active') pallet_total,(SELECT COUNT(*) FROM pallets p WHERE p.sh=s.sh AND p.status='active' AND p.scanned_at IS NOT NULL) pallet_scanned FROM shipments s
+app/core/pod.php:323	prepare	"SELECT id,file_path FROM shipment_files WHERE kind IN ('delivery','pod') AND created_at < UTC_TIMESTAMP() - INTERVAL " . POD_RETENTION_DAYS . ' DAY'
+app/core/pod.php:332	prepare	'SELECT id,signature_path FROM shipment_pod WHERE created_at < UTC_TIMESTAMP() - INTERVAL ' . POD_RETENTION_DAYS . ' DAY'
+app/core/reports.php:136	prepare	"SELECT COUNT(*) n, COALESCE(SUM(pallets),0) pallets FROM shipments WHERE $where"
+app/core/reports.php:139	prepare	"SELECT cmr_status,loading_status,COUNT(*) n FROM shipments WHERE $where GROUP BY cmr_status,loading_status"
+app/core/reports.php:154	prepare	"SELECT customer_id, company, COUNT(*) n, COALESCE(SUM(pallets),0) pallets FROM shipments WHERE $where GROUP BY customer_id, company ORDER BY n DESC, pallets DESC, company LIMIT 200"
+app/core/reports.php:162	prepare	"SELECT $carrierExpr AS carrier_label, COUNT(*) n, COALESCE(SUM(pallets),0) pallets FROM shipments WHERE $where AND $carrierExpr IS NOT NULL GROUP BY carrier_label ORDER BY n DESC, pallets DESC, carrier_label LIMIT 200"
+app/core/reports.php:186	prepare	"SELECT TIMESTAMPDIFF(MINUTE,printed_at,loaded_at) m FROM shipments WHERE $where AND cmr_status='Printed' AND loading_status='Loaded' AND printed_at IS NOT NULL AND loaded_at IS NOT NULL AND loaded_at>=printed_at"
+app/core/restore.php:197	pdo_query	'SELECT COUNT(*) FROM ' . backup_ident($table)
+app/core/restore.php:219	pdo_query	$sql
+app/core/restore.php:276	exec	rtrim($s, ';')
+app/core/restore.php:308	exec	$stmt
+app/core/restore.php:320	exec	rtrim($t, ';')
+app/core/restore.php:358	exec	$group['prefix'] . implode(',', $group['rows'])
+app/core/restore.php:385	exec	'DROP TABLE IF EXISTS `' . $t . '`'
+app/core/scanning.php:245	prepare	"SELECT sh,cmr_status,loading_status FROM shipments WHERE sh IN ($placeholders) FOR UPDATE"
+app/core/scanning.php:330	prepare	"SELECT sh,cmr_status,loading_status FROM shipments WHERE sh IN ($placeholders)"
+app/core/shipment_files.php:189	prepare	'SELECT id,kind,mime,bytes,uploaded_by,created_at FROM shipment_files WHERE sh=?' . ($kind !== '' ? ' AND kind=?' : '') . ' ORDER BY id'
+app/core/shipment_files.php:368	prepare	"SELECT id,sh,file_path FROM shipment_files WHERE kind='loading' AND created_at < UTC_TIMESTAMP() - INTERVAL " . LOADING_PHOTOS_RETENTION_DAYS . ' DAY ORDER BY id'
+app/core/shipment_templates.php:44	pdo_query	'SELECT id,name,payload,created_by,updated_at FROM shipment_templates ORDER BY name LIMIT ' . SHIPMENT_TEMPLATE_MAX
+app/core/shipments.php:1001	prepare	'UPDATE shipments SET '.$set.' WHERE sh=?'
+app/core/shipments.php:1126	prepare	'UPDATE shipments SET loading_status="Pending",loaded_at=NULL,loaded_recorded_at=NULL,loaded_by=NULL,loaded_carrier=NULL,truck_plate=NULL,'.(db_column_exists('shipments', 'seal_number') ? 'seal_number=\'\',' : '').'load_notes=NULL,loaded_source=NULL,loading_event_id=NULL WHERE sh=?'
+app/core/shipments.php:218	prepare	'UPDATE customers SET '.implode(',', $sets).' WHERE id=?'
+app/core/shipments.php:293	prepare	'INSERT INTO customers('.implode(',', $cols).') VALUES('.implode(',', array_fill(0, count($cols), '?')).')'
+app/core/shipments.php:611	prepare	$sql
+app/core/shipments.php:629	prepare	'INSERT INTO shipments('.$columns.') VALUES('.$values.')'
+app/core/shipments.php:663	prepare	'UPDATE shipments SET '.implode(',', $sets).',last_change_at=UTC_TIMESTAMP(),last_change_by=? WHERE sh=?'
+app/core/shipments.php:727	prepare	'UPDATE customers SET '.implode(',', $sets).' WHERE id=?'
+app/core/totp.php:271	prepare	'UPDATE users SET totp_failed=LEAST(totp_failed+1,1000), totp_locked_until=IF(totp_failed>=?, UTC_TIMESTAMP() + INTERVAL ' . FN_TOTP_LOCK_MINUTES . ' MINUTE, totp_locked_until) WHERE id=?'
+app/core/typed.php:17	query	$sql
+app/pages/carriers.php:26	pdo_query	$expAddr ? 'SELECT name,street,postcode_city,country,contact,phone,email,notes FROM carriers ORDER BY name' : 'SELECT name,contact,phone,email,notes FROM carriers ORDER BY name'
+app/pages/customers.php:48	pdo_query	'SELECT '.$cols.' FROM customers ORDER BY company'
+app/pages/update-database.php:15	pdo_query	'SHOW COLUMNS FROM `'.$safe.'`'
+app/views/customers-review.php:26	prepare	$sql
+app/views/customers.php:53	prepare	'SELECT COUNT(*) FROM customers'.$where
+app/views/customers.php:68	prepare	'SELECT * FROM customers'.$where.' ORDER BY company,id LIMIT '.$perPage.' OFFSET '.$offset
+app/views/dashboard.php:14	prepare	$sql
+app/views/history.php:56	prepare	$sql
+app/views/history.php:63	prepare	'SELECT COUNT(*) FROM ('.$sql.') AS filtered_history'
+app/views/history.php:73	prepare	$sql
+app/views/loading-scan.php:20	prepare	"SELECT sh,company,country_iso,pallets,planned_carrier,{$plannedTruckSql}cmr_status,loading_status FROM shipments WHERE sh=?"
+app/views/loading-scan.php:33	prepare	"SELECT sh,company,country_iso,pallets,planned_carrier,{$plannedTruckSql}cmr_status,loading_status FROM shipments WHERE sh IN ($placeholders)"
+app/views/search.php:34	prepare	"SELECT COUNT(*) FROM shipments s WHERE $where"
+app/views/search.php:37	prepare	"SELECT s.sh,s.company,s.cmr_status,s.loading_status FROM shipments s WHERE $where ORDER BY s.printed_at DESC LIMIT 10"
+app/views/search.php:44	prepare	"SELECT COUNT(*) FROM customers WHERE $where"
+app/views/search.php:47	prepare	"SELECT id,company,street,postcode_city,country FROM customers WHERE $where ORDER BY company LIMIT 10"
+app/views/search.php:54	prepare	"SELECT COUNT(*) FROM carriers WHERE $where"
+app/views/search.php:57	prepare	"SELECT id,name,contact,phone,email FROM carriers WHERE $where ORDER BY name LIMIT 10"
+app/views/shipments.php:110	prepare	$sql
+app/views/shipments.php:95	prepare	$countSql
+app/views/user-dialog.php:25	prepare	'SELECT id,login,display_name,role,active,language,last_login_at'.((function_exists('db_column_exists') && db_column_exists('users', 'email')) ? ',email' : '').' FROM users WHERE id=? AND deleted_at IS NULL'
+app/views/users.php:12	prepare	'SELECT id,login,display_name,role,active,last_login_at,language,totp_enabled_at FROM users WHERE '.($showDeleted ? 'deleted_at IS NOT NULL' : 'deleted_at IS NULL').' ORDER BY active DESC,role,login'

@@ -1,0 +1,20 @@
+admin POST p=customers                  no token     -> 419
+admin POST p=customers                  wrong token  -> 419
+admin POST p=users                      no token     -> 419
+admin POST p=users                      wrong token  -> 419
+admin POST p=settings                   no token     -> 419
+admin POST p=settings                   wrong token  -> 419
+admin POST p=loading-save               no token     -> 419
+admin POST p=loading-save               wrong token  -> 419
+admin POST p=print-event                no token     -> 419
+admin POST p=print-event                wrong token  -> 419
+admin POST p=api-customer-match         no token     -> 419
+admin POST p=api-customer-match         wrong token  -> 419
+admin POST p=download-backup            no token     -> 419
+admin POST p=download-backup            wrong token  -> 419
+admin POST p=system-update              no token     -> 419
+admin POST p=system-update              wrong token  -> 419
+POST /login.php                               no token -> 302
+POST /password-link.php?forgot=1              no token -> 302
+POST /pod.php?sh=NL2612-0001&t=x              no token -> 200
+anon POST login.php without _csrf -> 419

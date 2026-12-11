@@ -1,0 +1,145 @@
+$ gitleaks git --log-opts=--all (repo .gitleaks.toml, with its tests/ allowlist)
+8:30PM INF 242 commits scanned.
+8:30PM INF scanned ~13673403 bytes (13.67 MB) in 1.74s
+8:30PM INF no leaks found
+exit=0
+
+$ gitleaks git --log-opts=--all --config default-rules-only (NO allowlist)
+Finding:     ...' => 'Owner Test', 'admin_password' => 'REDACTED', 'admin_must_change...
+Secret:      REDACTED
+RuleID:      generic-api-key
+Entropy:     3.642490
+File:        tests/v2113_scan_group_mariadb_test.php
+Line:        72
+Commit:      70c7911b2eca94af4a5dcf16fe00d368e082f795
+Author:      Claude
+Email:       noreply@anthropic.com
+Date:        2026-12-10T18:48:33Z
+Fingerprint: 70c7911b2eca94af4a5dcf16fe00d368e082f795:tests/v2113_scan_group_mariadb_test.php:generic-api-key:72
+Link:        https://github.com/FnB1991/fnCtrl/blob/70c7911b2eca94af4a5dcf16fe00d368e082f795/tests/v2113_scan_group_mariadb_test.php#L72
+
+Finding:     ...' => 'Owner Test', 'admin_password' => 'REDACTED', 'admin_must_change...
+Secret:      REDACTED
+RuleID:      generic-api-key
+Entropy:     3.642490
+File:        tests/v2110_security_mariadb_test.php
+Line:        78
+Commit:      d6cfb3e86abd6c7c1dc9eb0c57413e7f8d52922d
+Author:      Claude
+Email:       noreply@anthropic.com
+Date:        2026-12-09T19:09:48Z
+Fingerprint: d6cfb3e86abd6c7c1dc9eb0c57413e7f8d52922d:tests/v2110_security_mariadb_test.php:generic-api-key:78
+Link:        https://github.com/FnB1991/fnCtrl/blob/d6cfb3e86abd6c7c1dc9eb0c57413e7f8d52922d/tests/v2110_security_mariadb_test.php#L78
+
+Finding:     ...' => 'Owner Test', 'admin_password' => 'REDACTED', 'admin_must_change...
+Secret:      REDACTED
+RuleID:      generic-api-key
+Entropy:     3.642490
+File:        tests/v2110_api_mariadb_test.php
+Line:        93
+Commit:      0edc3c7f58ebd78dd85400de269fb9aa8c8a49c0
+Author:      Claude
+Email:       noreply@anthropic.com
+Date:        2026-12-09T18:46:38Z
+Fingerprint: 0edc3c7f58ebd78dd85400de269fb9aa8c8a49c0:tests/v2110_api_mariadb_test.php:generic-api-key:93
+Link:        https://github.com/FnB1991/fnCtrl/blob/0edc3c7f58ebd78dd85400de269fb9aa8c8a49c0/tests/v2110_api_mariadb_test.php#L93
+
+Finding:     ...' => 'Owner Test', 'admin_password' => 'REDACTED', 'admin_must_change...
+Secret:      REDACTED
+RuleID:      generic-api-key
+Entropy:     3.642490
+File:        tests/v2110_security_mariadb_test.php
+Line:        67
+Commit:      b87c3023db5434997499738b8c67fec0ed63ca55
+Author:      Claude
+Email:       noreply@anthropic.com
+Date:        2026-12-09T19:03:40Z
+Fingerprint: b87c3023db5434997499738b8c67fec0ed63ca55:tests/v2110_security_mariadb_test.php:generic-api-key:67
+Link:        https://github.com/FnB1991/fnCtrl/blob/b87c3023db5434997499738b8c67fec0ed63ca55/tests/v2110_security_mariadb_test.php#L67
+
+Finding:     ...' => 'Owner Test', 'admin_password' => 'REDACTED', 'admin_must_change...
+Secret:      REDACTED
+RuleID:      generic-api-key
+Entropy:     3.642490
+File:        tests/v2101_operations_mariadb_test.php
+Line:        74
+Commit:      eecc1ee7b885f0363c13a8250d0e711f056b8c62
+Author:      Claude
+Email:       noreply@anthropic.com
+Date:        2026-12-09T18:02:45Z
+Fingerprint: eecc1ee7b885f0363c13a8250d0e711f056b8c62:tests/v2101_operations_mariadb_test.php:generic-api-key:74
+Link:        https://github.com/FnB1991/fnCtrl/blob/eecc1ee7b885f0363c13a8250d0e711f056b8c62/tests/v2101_operations_mariadb_test.php#L74
+
+Finding:     ...' => 'Owner Test', 'admin_password' => 'REDACTED', 'admin_must_change...
+Secret:      REDACTED
+RuleID:      generic-api-key
+Entropy:     3.642490
+File:        tests/v2100_data_integrity_mariadb_test.php
+Line:        82
+Commit:      4a9821f268b1c45bec63d9d7509ac91103f1c5eb
+Author:      Claude
+Email:       noreply@anthropic.com
+Date:        2026-12-09T15:25:23Z
+Fingerprint: 4a9821f268b1c45bec63d9d7509ac91103f1c5eb:tests/v2100_data_integrity_mariadb_test.php:generic-api-key:82
+Link:        https://github.com/FnB1991/fnCtrl/blob/4a9821f268b1c45bec63d9d7509ac91103f1c5eb/tests/v2100_data_integrity_mariadb_test.php#L82
+
+Finding:     ...' => 'Owner Test', 'admin_password' => 'REDACTED', 'admin_must_change...
+Secret:      REDACTED
+RuleID:      generic-api-key
+Entropy:     3.642490
+File:        tests/v290_mariadb_test.php
+Line:        73
+Commit:      bccb65bab2591ea4bc6dc870fbfddbfc3c1193c6
+Author:      Claude
+Email:       noreply@anthropic.com
+Date:        2026-12-09T05:12:53Z
+Fingerprint: bccb65bab2591ea4bc6dc870fbfddbfc3c1193c6:tests/v290_mariadb_test.php:generic-api-key:73
+Link:        https://github.com/FnB1991/fnCtrl/blob/bccb65bab2591ea4bc6dc870fbfddbfc3c1193c6/tests/v290_mariadb_test.php#L73
+
+Finding:     ...' => 'Owner Test', 'admin_password' => 'REDACTED', 'admin_must_change...
+Secret:      REDACTED
+RuleID:      generic-api-key
+Entropy:     3.642490
+File:        tests/v280_api_mariadb_test.php
+Line:        67
+Commit:      44fd18b38726dd0bbfe6b510e556efa7f061963e
+Author:      Claude
+Email:       noreply@anthropic.com
+Date:        2026-12-08T15:17:31Z
+Fingerprint: 44fd18b38726dd0bbfe6b510e556efa7f061963e:tests/v280_api_mariadb_test.php:generic-api-key:67
+Link:        https://github.com/FnB1991/fnCtrl/blob/44fd18b38726dd0bbfe6b510e556efa7f061963e/tests/v280_api_mariadb_test.php#L67
+
+Finding:     ...' => 'Owner Test', 'admin_password' => 'REDACTED', 'admin_must_change...
+Secret:      REDACTED
+RuleID:      generic-api-key
+Entropy:     3.642490
+File:        tests/mariadb_integration_test.php
+Line:        139
+Commit:      df5448d7a6c03a12c1946880ad5084b88d5b6e67
+Author:      Claude
+Email:       noreply@anthropic.com
+Date:        2026-12-07T21:06:26Z
+Fingerprint: df5448d7a6c03a12c1946880ad5084b88d5b6e67:tests/mariadb_integration_test.php:generic-api-key:139
+Link:        https://github.com/FnB1991/fnCtrl/blob/df5448d7a6c03a12c1946880ad5084b88d5b6e67/tests/mariadb_integration_test.php#L139
+
+Finding:     ...' => 'Owner Test', 'admin_password' => 'REDACTED', 'admin_must_change...
+Secret:      REDACTED
+RuleID:      generic-api-key
+Entropy:     3.642490
+File:        tests/mariadb_integration_test.php
+Line:        92
+Commit:      fc8c2136e3651e2857c9303e88e7c372078cfef2
+Author:      Claude
+Email:       noreply@anthropic.com
+Date:        2026-12-07T18:54:20Z
+Fingerprint: fc8c2136e3651e2857c9303e88e7c372078cfef2:tests/mariadb_integration_test.php:generic-api-key:92
+Link:        https://github.com/FnB1991/fnCtrl/blob/fc8c2136e3651e2857c9303e88e7c372078cfef2/tests/mariadb_integration_test.php#L92
+
+8:30PM INF 242 commits scanned.
+8:30PM INF scanned ~13673403 bytes (13.67 MB) in 1.66s
+8:30PM WRN leaks found: 10
+exit=1
+
+$ gitleaks dir . (working tree of 1382fd7, default rules)
+8:30PM INF scanned ~13430966 bytes (13.43 MB) in 1.41s
+8:30PM WRN leaks found: 9

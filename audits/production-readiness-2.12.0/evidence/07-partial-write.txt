@@ -1,0 +1,44 @@
+# 07 fault injection: does a DB failure in the middle of a multi-statement write leave half state?
+# method (harness only, no code change): a BEFORE INSERT trigger on history raises SQLSTATE 45000 for sh=NL2612-0004.
+# cancel_shipment() (app/core/shipments.php:1133-1158) does UPDATE shipments, then add_history() INSERT, inside shipment_write_locked() (shipments.php:405-425).
+--------------
+CREATE TRIGGER audit_fault_hist BEFORE INSERT ON history FOR EACH ROW BEGIN IF NEW.sh='NL2612-0004' THEN SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='audit fault injection'
+--------------
+
+ERROR 1064 (42000) at line 1: You have an error in your SQL syntax; check the manual that corresponds to your MariaDB server version for the right syntax to use near '' at line 1
+## before
+NL2612-0004	Printed	NULL	NULL
+2
+302 https://fnctrl.local/index.php
+## POST cancel
+HTTP 302 redirect=https://fnctrl.local/index.php?p=shipments
+## after
+NL2612-0004	Cancelled	admin	audit fault test
+3
+## server log line
+PHP message: [fnControl][uncaught] PDOException: SQLSTATE[HY000] [2002] Connection refused
+PHP message: [fnControl][uncaught] PDOException: SQLSTATE[HY000] [2002] Connection refused
+--------------
+DROP TRIGGER audit_fault_hist
+--------------
+
+ERROR 1360 (HY000) at line 1: Trigger does not exist
+## trigger dropped
+
+# NOTE: attempt 1 above failed to create the trigger (client delimiter); NL2612-0004 was cancelled normally (control run: UPDATE + history both written). Repeat on NL2612-0003 with the trigger created correctly.
+audit_fault_hist
+## before
+NL2612-0003	Printed	NULL	NULL
+2
+## POST cancel
+HTTP 302 redirect=https://fnctrl.local/index.php?p=shipments
+error-prefix="Error:" data-session-idle="3600" data-session-max="43200" data-session-
+could not
+could not
+## after
+NL2612-0003	Printed	NULL	NULL
+2
+## server log
+PHP message: [fnControl][uncaught] PDOException: SQLSTATE[HY000] [2002] Connection refused
+PHP message: [fnControl][shipments][e2988940e0b0] PDOException: SQLSTATE[45000]: <<Unknown error>>: 1644 audit fault injection @ helpers.php:841
+## trigger dropped exit=0

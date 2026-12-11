@@ -1,0 +1,77 @@
+rules:
+  - id: audit-php-dangerous-exec
+    languages: [php]
+    severity: WARNING
+    message: Command execution function
+    pattern-either:
+      - pattern: exec(...)
+      - pattern: shell_exec(...)
+      - pattern: system(...)
+      - pattern: passthru(...)
+      - pattern: proc_open(...)
+      - pattern: popen(...)
+  - id: audit-php-unserialize
+    languages: [php]
+    severity: WARNING
+    message: unserialize() call
+    pattern: unserialize(...)
+  - id: audit-php-eval-assert
+    languages: [php]
+    severity: ERROR
+    message: eval/assert/create_function
+    pattern-either:
+      - pattern: eval(...)
+      - pattern: create_function(...)
+  - id: audit-php-extract
+    languages: [php]
+    severity: WARNING
+    message: extract() call
+    pattern: extract(...)
+  - id: audit-php-header-from-request
+    languages: [php]
+    severity: WARNING
+    message: header() built from request data (possible open redirect / header injection)
+    patterns:
+      - pattern: header($X)
+      - pattern-either:
+          - pattern-inside: header(<... $_GET ...>)
+          - pattern-inside: header(<... $_POST ...>)
+          - pattern-inside: header(<... $_SERVER ...>)
+  - id: audit-php-file-op-from-request
+    languages: [php]
+    severity: WARNING
+    message: filesystem operation with request data
+    patterns:
+      - pattern-either:
+          - pattern: $F(..., $_GET[...], ...)
+          - pattern: $F(..., $_POST[...], ...)
+          - pattern: $F($_GET[...], ...)
+          - pattern: $F($_POST[...], ...)
+      - metavariable-regex:
+          metavariable: $F
+          regex: ^(file_get_contents|fopen|readfile|unlink|file_put_contents|copy|rename|is_file|file_exists|include|require|mkdir)$
+  - id: audit-php-curl-url-from-request
+    languages: [php]
+    severity: WARNING
+    message: outbound HTTP to a request-supplied URL (SSRF candidate)
+    patterns:
+      - pattern-either:
+          - pattern: curl_setopt($C, CURLOPT_URL, $_POST[...])
+          - pattern: curl_init($_POST[...])
+          - pattern: curl_init($_GET[...])
+  - id: audit-php-md5-sha1-password
+    languages: [php]
+    severity: INFO
+    message: md5/sha1 use (check it is not used for passwords)
+    pattern-either:
+      - pattern: md5(...)
+      - pattern: sha1(...)
+  - id: audit-php-weak-random
+    languages: [php]
+    severity: INFO
+    message: non-cryptographic random
+    pattern-either:
+      - pattern: rand(...)
+      - pattern: mt_rand(...)
+      - pattern: uniqid(...)
+      - pattern: str_shuffle(...)

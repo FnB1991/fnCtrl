@@ -1,0 +1,40 @@
+Thu Dec 10 11:19:02 PM UTC 2026
+cloudpanel
+PHP 8.4.28 (cli) (built: Nov 20 2026 07:08:08) (NTS)
+display_errors => Off => Off
+display_startup_errors => Off => Off
+expose_php => Off => Off
+zend.exception_ignore_args => On => On
+/etc/php/7.1/fpm/php.ini:359:expose_php = Off
+/etc/php/7.1/fpm/php.ini:462:display_errors = Off
+/etc/php/7.1/fpm/php.ini:473:display_startup_errors = Off
+/etc/php/7.2/fpm/php.ini:374:expose_php = Off
+/etc/php/7.2/fpm/php.ini:477:display_errors = Off
+/etc/php/7.2/fpm/php.ini:488:display_startup_errors = Off
+/etc/php/7.3/fpm/php.ini:374:expose_php = Off
+/etc/php/7.3/fpm/php.ini:477:display_errors = Off
+/etc/php/7.3/fpm/php.ini:488:display_startup_errors = Off
+/etc/php/7.4/fpm/php.ini:379:expose_php = Off
+/etc/php/7.4/fpm/php.ini:482:display_errors = Off
+/etc/php/7.4/fpm/php.ini:493:display_startup_errors = Off
+/etc/php/8.0/fpm/php.ini:400:expose_php = Off
+/etc/php/8.0/fpm/php.ini:503:display_errors = Off
+/etc/php/8.0/fpm/php.ini:512:display_startup_errors = Off
+/etc/php/8.1/fpm/php.ini:400:expose_php = Off
+/etc/php/8.1/fpm/php.ini:503:display_errors = Off
+/etc/php/8.1/fpm/php.ini:512:display_startup_errors = Off
+/etc/php/8.2/fpm/php.ini:400:expose_php = Off
+/etc/php/8.2/fpm/php.ini:503:display_errors = Off
+/etc/php/8.2/fpm/php.ini:512:display_startup_errors = Off
+/etc/php/8.3/fpm/php.ini:410:expose_php = Off
+/etc/php/8.3/fpm/php.ini:518:display_errors = Off
+/etc/php/8.3/fpm/php.ini:527:display_startup_errors = Off
+/etc/php/8.4/fpm/php.ini:400:expose_php = Off
+/etc/php/8.4/fpm/php.ini:504:display_errors = Off
+/etc/php/8.4/fpm/php.ini:513:display_startup_errors = Off
+/etc/php/8.5/fpm/php.ini:405:expose_php = Off
+/etc/php/8.5/fpm/php.ini:509:display_errors = Off
+/etc/php/8.5/fpm/php.ini:518:display_startup_errors = Off
+mariadb from 11.8.10-MariaDB, client 15.2 for debian-linux-gnu (x86_64) using  EditLine wrapper
+-rw------- 1 fnsolutions-cmr fnsolutions-cmr 32 Nov 20 17:54 /home/fnsolutions-cmr/htdocs/cmr.fnsolutions.online/storage/secrets/totp.key
+readable by site user

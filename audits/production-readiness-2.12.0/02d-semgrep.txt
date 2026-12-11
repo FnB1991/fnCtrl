@@ -1,0 +1,122 @@
+NOTE: the public Semgrep registry (semgrep.dev, needed for p/php, p/security-audit, p/owasp-top-ten) is BLOCKED by this session's network policy (proxy HTTP 403 on semgrep.dev:443). Registry rule packs were NOT run.
+Rules used: (1) the repository's own .semgrep/fnctrl.yml (3 rules), (2) audit-only extra rules (copied to audit/semgrep-audit-extra.yml).
+1.189.0
+
+$ semgrep --config .semgrep/fnctrl.yml --metrics=off app public bin
+               
+               
+┌─────────────┐
+│ Scan Status │
+└─────────────┘
+  Scanning 237 files tracked by git with 3 Code rules:
+  Scanning 154 files with 3 php rules.
+                
+                
+┌──────────────┐
+│ Scan Summary │
+└──────────────┘
+✅ Scan completed successfully.
+ • Findings: 0 (0 blocking)
+ • Rules run: 3
+ • Targets scanned: 154
+ • Parsed lines: ~99.9%
+ • Scan skipped: 
+   ◦ Files matching .semgrepignore patterns: 2
+ • Scan was limited to files tracked by git
+ • For a detailed list of skipped files and lines, run semgrep with the --verbose flag
+Ran 3 rules on 154 files: 0 findings.
+exit=0
+
+$ semgrep --config audit-extra.yml --metrics=off --exclude app/Lib app public bin
+               
+               
+┌─────────────┐
+│ Scan Status │
+└─────────────┘
+  Scanning 170 files tracked by git with 9 Code rules:
+  Scanning 141 files with 9 php rules.
+                   
+                   
+┌─────────────────┐
+│ 6 Code Findings │
+└─────────────────┘
+                                  
+    bin/fncontrol-build-update.php
+    ❯❱ home.claude.auditscripts.audit-php-dangerous-exec
+          ❰❰ Blocking ❱❱
+          Command execution function
+                                    
+           96┆ exec("git -C $dir rev-parse --is-inside-work-tree 2>/dev/null", $o, $rc);
+            ⋮┆----------------------------------------
+          100┆ $commit = trim((string)shell_exec("git -C $dir rev-parse HEAD 2>/dev/null"));
+            ⋮┆----------------------------------------
+          104┆ $dirty = trim((string)shell_exec("git -C $dir status --porcelain 2>/dev/null")) !== '';
+                             
+    bin/fncontrol-install.php
+    ❯❱ home.claude.auditscripts.audit-php-dangerous-exec
+          ❰❰ Blocking ❱❱
+          Command execution function
+                                    
+          141┆ @shell_exec('stty -echo 2>/dev/null');
+            ⋮┆----------------------------------------
+          145┆ @shell_exec('stty echo 2>/dev/null');
+                     
+    bin/run-tests.php
+    ❯❱ home.claude.auditscripts.audit-php-dangerous-exec
+          ❰❰ Blocking ❱❱
+          Command execution function
+                                    
+           25┆ exec($cmd . ' 2>&1', $lines, $rc);
+
+                
+                
+┌──────────────┐
+│ Scan Summary │
+└──────────────┘
+✅ Scan completed successfully.
+ • Findings: 6 (6 blocking)
+ • Rules run: 9
+ • Targets scanned: 141
+ • Parsed lines: ~99.9%
+ • Scan skipped: 
+   ◦ Matching --exclude patterns: 67
+   ◦ Files matching .semgrepignore patterns: 2
+ • Scan was limited to files tracked by git
+ • For a detailed list of skipped files and lines, run semgrep with the --verbose flag
+Ran 9 rules on 141 files: 6 findings.
+exit=0
+
+$ same extra rules over bundled third-party app/Lib
+               
+               
+┌─────────────┐
+│ Scan Status │
+└─────────────┘
+  Scanning 67 files tracked by git with 9 Code rules:
+  Scanning 13 files with 9 php rules.
+                  
+                  
+┌────────────────┐
+│ 1 Code Finding │
+└────────────────┘
+                         
+    app/Lib/QR/qrmask.php
+     ❱ home.claude.auditscripts.audit-php-weak-random
+          ❰❰ Blocking ❱❱
+          non-cryptographic random
+                                  
+          297┆ $remPos = rand (0, count($checked_masks)-1);
+
+                
+                
+┌──────────────┐
+│ Scan Summary │
+└──────────────┘
+✅ Scan completed successfully.
+ • Findings: 1 (1 blocking)
+ • Rules run: 9
+ • Targets scanned: 13
+ • Parsed lines: ~100.0%
+ • Scan was limited to files tracked by git
+ • For a detailed list of skipped files and lines, run semgrep with the --verbose flag
+Ran 9 rules on 13 files: 1 finding.

@@ -1,0 +1,1142 @@
+[
+ {
+  "method": "GET",
+  "route": "dashboard",
+  "query": "p=dashboard",
+  "anon": "LOGIN",
+  "view1": "200 text/html",
+  "mgr1": "200 text/html",
+  "op1": "200 text/html",
+  "admin": "200 text/html"
+ },
+ {
+  "method": "GET",
+  "route": "setup",
+  "query": "p=setup",
+  "anon": "LOGIN",
+  "view1": "DENY-403",
+  "mgr1": "DENY-403",
+  "op1": "DENY-403",
+  "admin": "200 text/html"
+ },
+ {
+  "method": "GET",
+  "route": "references",
+  "query": "p=references",
+  "anon": "LOGIN",
+  "view1": "DENY-403",
+  "mgr1": "DENY-403",
+  "op1": "DENY-403",
+  "admin": "200 text/html"
+ },
+ {
+  "method": "GET",
+  "route": "license",
+  "query": "p=license",
+  "anon": "LOGIN",
+  "view1": "DENY-403",
+  "mgr1": "DENY-403",
+  "op1": "DENY-403",
+  "admin": "200 text/html"
+ },
+ {
+  "method": "GET",
+  "route": "email-settings",
+  "query": "p=email-settings",
+  "anon": "LOGIN",
+  "view1": "DENY-403",
+  "mgr1": "DENY-403",
+  "op1": "DENY-403",
+  "admin": "200 text/html"
+ },
+ {
+  "method": "GET",
+  "route": "api-settings",
+  "query": "p=api-settings",
+  "anon": "LOGIN",
+  "view1": "DENY-403",
+  "mgr1": "DENY-403",
+  "op1": "DENY-403",
+  "admin": "200 text/html"
+ },
+ {
+  "method": "GET",
+  "route": "incoming-orders",
+  "query": "p=incoming-orders",
+  "anon": "LOGIN",
+  "view1": "DENY-403",
+  "mgr1": "DENY-403",
+  "op1": "200 text/html",
+  "admin": "200 text/html"
+ },
+ {
+  "method": "GET",
+  "route": "shipment-templates",
+  "query": "p=shipment-templates",
+  "anon": "LOGIN",
+  "view1": "DENY-403",
+  "mgr1": "DENY-403",
+  "op1": "200 text/html",
+  "admin": "200 text/html"
+ },
+ {
+  "method": "GET",
+  "route": "new",
+  "query": "p=new",
+  "anon": "LOGIN",
+  "view1": "DENY-403",
+  "mgr1": "DENY-403",
+  "op1": "200 text/html",
+  "admin": "200 text/html"
+ },
+ {
+  "method": "GET",
+  "route": "new&edit",
+  "query": "p=new&edit=NL2612-0002",
+  "anon": "LOGIN",
+  "view1": "DENY-403",
+  "mgr1": "DENY-403",
+  "op1": "200 text/html",
+  "admin": "200 text/html"
+ },
+ {
+  "method": "GET",
+  "route": "shipments",
+  "query": "p=shipments",
+  "anon": "LOGIN",
+  "view1": "DENY-403",
+  "mgr1": "DENY-403",
+  "op1": "200 text/html",
+  "admin": "200 text/html"
+ },
+ {
+  "method": "GET",
+  "route": "shipments&export",
+  "query": "p=shipments&export=csv",
+  "anon": "LOGIN",
+  "view1": "DENY-403",
+  "mgr1": "DENY-403",
+  "op1": "DENY-403",
+  "admin": "200 text/csv"
+ },
+ {
+  "method": "GET",
+  "route": "view(alias)",
+  "query": "p=view",
+  "anon": "LOGIN",
+  "view1": "DENY-403",
+  "mgr1": "DENY-403",
+  "op1": "200 text/html",
+  "admin": "200 text/html"
+ },
+ {
+  "method": "GET",
+  "route": "detail",
+  "query": "p=detail&sh=NL2612-0002",
+  "anon": "LOGIN",
+  "view1": "DENY-403",
+  "mgr1": "DENY-403",
+  "op1": "200 text/html",
+  "admin": "200 text/html"
+ },
+ {
+  "method": "GET",
+  "route": "loading",
+  "query": "p=loading",
+  "anon": "LOGIN",
+  "view1": "DENY-403",
+  "mgr1": "DENY-403",
+  "op1": "200 text/html",
+  "admin": "200 text/html"
+ },
+ {
+  "method": "GET",
+  "route": "loading-scan",
+  "query": "p=loading-scan&sh=NL2612-0002",
+  "anon": "LOGIN",
+  "view1": "DENY-403",
+  "mgr1": "DENY-403",
+  "op1": "200 text/html",
+  "admin": "200 text/html"
+ },
+ {
+  "method": "GET",
+  "route": "print-docs",
+  "query": "p=print-docs&sh=NL2612-0002",
+  "anon": "LOGIN",
+  "view1": "DENY-403",
+  "mgr1": "DENY-403",
+  "op1": "200 text/html",
+  "admin": "200 text/html"
+ },
+ {
+  "method": "GET",
+  "route": "customers",
+  "query": "p=customers",
+  "anon": "LOGIN",
+  "view1": "DENY-403",
+  "mgr1": "DENY-403",
+  "op1": "200 text/html",
+  "admin": "200 text/html"
+ },
+ {
+  "method": "GET",
+  "route": "customers&export",
+  "query": "p=customers&export=csv",
+  "anon": "LOGIN",
+  "view1": "DENY-403",
+  "mgr1": "DENY-403",
+  "op1": "DENY-403",
+  "admin": "200 text/csv"
+ },
+ {
+  "method": "GET",
+  "route": "customers-review",
+  "query": "p=customers-review",
+  "anon": "LOGIN",
+  "view1": "DENY-403",
+  "mgr1": "DENY-403",
+  "op1": "DENY-403",
+  "admin": "200 text/html"
+ },
+ {
+  "method": "GET",
+  "route": "carriers",
+  "query": "p=carriers",
+  "anon": "LOGIN",
+  "view1": "DENY-403",
+  "mgr1": "DENY-403",
+  "op1": "200 text/html",
+  "admin": "200 text/html"
+ },
+ {
+  "method": "GET",
+  "route": "carriers&export",
+  "query": "p=carriers&export=csv",
+  "anon": "LOGIN",
+  "view1": "DENY-403",
+  "mgr1": "DENY-403",
+  "op1": "DENY-403",
+  "admin": "200 text/csv"
+ },
+ {
+  "method": "GET",
+  "route": "users",
+  "query": "p=users",
+  "anon": "LOGIN",
+  "view1": "DENY-403",
+  "mgr1": "200 text/html",
+  "op1": "DENY-403",
+  "admin": "200 text/html"
+ },
+ {
+  "method": "GET",
+  "route": "settings",
+  "query": "p=settings",
+  "anon": "LOGIN",
+  "view1": "DENY-403",
+  "mgr1": "DENY-403",
+  "op1": "DENY-403",
+  "admin": "200 text/html"
+ },
+ {
+  "method": "GET",
+  "route": "history",
+  "query": "p=history",
+  "anon": "LOGIN",
+  "view1": "DENY-403",
+  "mgr1": "DENY-403",
+  "op1": "200 text/html",
+  "admin": "200 text/html"
+ },
+ {
+  "method": "GET",
+  "route": "reports",
+  "query": "p=reports",
+  "anon": "LOGIN",
+  "view1": "DENY-403",
+  "mgr1": "DENY-403",
+  "op1": "DENY-403",
+  "admin": "200 text/html"
+ },
+ {
+  "method": "GET",
+  "route": "reports&export",
+  "query": "p=reports&export=csv",
+  "anon": "LOGIN",
+  "view1": "DENY-403",
+  "mgr1": "DENY-403",
+  "op1": "DENY-403",
+  "admin": "200 text/csv"
+ },
+ {
+  "method": "GET",
+  "route": "password",
+  "query": "p=password",
+  "anon": "LOGIN",
+  "view1": "200 text/html",
+  "mgr1": "200 text/html",
+  "op1": "200 text/html",
+  "admin": "200 text/html"
+ },
+ {
+  "method": "GET",
+  "route": "update-database",
+  "query": "p=update-database",
+  "anon": "LOGIN",
+  "view1": "DENY-403",
+  "mgr1": "DENY-403",
+  "op1": "DENY-403",
+  "admin": "200 text/html"
+ },
+ {
+  "method": "GET",
+  "route": "system-update",
+  "query": "p=system-update",
+  "anon": "LOGIN",
+  "view1": "DENY-403",
+  "mgr1": "DENY-403",
+  "op1": "DENY-403",
+  "admin": "200 text/html"
+ },
+ {
+  "method": "GET",
+  "route": "integrity",
+  "query": "p=integrity",
+  "anon": "LOGIN",
+  "view1": "DENY-403",
+  "mgr1": "DENY-403",
+  "op1": "DENY-403",
+  "admin": "200 text/html"
+ },
+ {
+  "method": "GET",
+  "route": "system-health",
+  "query": "p=system-health",
+  "anon": "LOGIN",
+  "view1": "DENY-403",
+  "mgr1": "DENY-403",
+  "op1": "DENY-403",
+  "admin": "200 text/html"
+ },
+ {
+  "method": "GET",
+  "route": "page-setup",
+  "query": "p=page-setup",
+  "anon": "LOGIN",
+  "view1": "DENY-403",
+  "mgr1": "DENY-403",
+  "op1": "DENY-403",
+  "admin": "200 text/html"
+ },
+ {
+  "method": "GET",
+  "route": "changelog",
+  "query": "p=changelog",
+  "anon": "LOGIN",
+  "view1": "200 text/html",
+  "mgr1": "200 text/html",
+  "op1": "200 text/html",
+  "admin": "200 text/html"
+ },
+ {
+  "method": "GET",
+  "route": "search",
+  "query": "p=search&q=NL2612-0002",
+  "anon": "LOGIN",
+  "view1": "200 text/html",
+  "mgr1": "200 text/html",
+  "op1": "REDIR->index.php?p=detail&sh=NL2612-0002",
+  "admin": "REDIR->index.php?p=detail&sh=NL2612-0002"
+ },
+ {
+  "method": "GET",
+  "route": "unknown-route",
+  "query": "p=does-not-exist",
+  "anon": "404 text/html",
+  "view1": "404 text/html",
+  "mgr1": "404 text/html",
+  "op1": "404 text/html",
+  "admin": "404 text/html"
+ },
+ {
+  "method": "GET",
+  "route": "label-test",
+  "query": "p=label-test",
+  "anon": "LOGIN",
+  "view1": "REDIR->index.php?p=page-setup&tab=label",
+  "mgr1": "REDIR->index.php?p=page-setup&tab=label",
+  "op1": "REDIR->index.php?p=page-setup&tab=label",
+  "admin": "REDIR->index.php?p=page-setup&tab=label"
+ },
+ {
+  "method": "GET",
+  "route": "user-dialog",
+  "query": "p=user-dialog&id=2",
+  "anon": "LOGIN",
+  "view1": "DENY-403",
+  "mgr1": "200 text/html",
+  "op1": "DENY-403",
+  "admin": "200 text/html"
+ },
+ {
+  "method": "GET",
+  "route": "session-status",
+  "query": "p=session-status",
+  "anon": "LOGIN",
+  "view1": "200 application/json",
+  "mgr1": "200 application/json",
+  "op1": "200 application/json",
+  "admin": "200 application/json"
+ },
+ {
+  "method": "GET",
+  "route": "country-iso",
+  "query": "p=country-iso&country=NL",
+  "anon": "LOGIN",
+  "view1": "DENY-403",
+  "mgr1": "DENY-403",
+  "op1": "200 application/json",
+  "admin": "200 application/json"
+ },
+ {
+  "method": "GET",
+  "route": "loading-data",
+  "query": "p=loading-data",
+  "anon": "LOGIN",
+  "view1": "DENY-403",
+  "mgr1": "DENY-403",
+  "op1": "200 application/json",
+  "admin": "200 application/json"
+ },
+ {
+  "method": "GET",
+  "route": "csrf-token",
+  "query": "p=csrf-token",
+  "anon": "LOGIN",
+  "view1": "200 application/json",
+  "mgr1": "200 application/json",
+  "op1": "200 application/json",
+  "admin": "200 application/json"
+ },
+ {
+  "method": "GET",
+  "route": "print-cmr",
+  "query": "p=print-cmr&sh=NL2612-0002",
+  "anon": "LOGIN",
+  "view1": "DENY-403",
+  "mgr1": "DENY-403",
+  "op1": "REDIR->index.php?p=print-docs&sh=NL2612-0002&only=cmr&first=&auto=1",
+  "admin": "REDIR->index.php?p=print-docs&sh=NL2612-0002&only=cmr&first=&auto=1"
+ },
+ {
+  "method": "GET",
+  "route": "print-labels",
+  "query": "p=print-labels&sh=NL2612-0002",
+  "anon": "LOGIN",
+  "view1": "DENY-403",
+  "mgr1": "DENY-403",
+  "op1": "REDIR->index.php?p=print-docs&sh=NL2612-0002&only=labels&first=&aut",
+  "admin": "REDIR->index.php?p=print-docs&sh=NL2612-0002&only=labels&first=&aut"
+ },
+ {
+  "method": "GET",
+  "route": "both",
+  "query": "p=both&sh=NL2612-0002",
+  "anon": "LOGIN",
+  "view1": "DENY-403",
+  "mgr1": "DENY-403",
+  "op1": "REDIR->index.php?p=print-docs&sh=NL2612-0002&only=&first=&auto=1",
+  "admin": "REDIR->index.php?p=print-docs&sh=NL2612-0002&only=&first=&auto=1"
+ },
+ {
+  "method": "GET",
+  "route": "pdf-cmr",
+  "query": "p=pdf-cmr&sh=NL2612-0002",
+  "anon": "LOGIN",
+  "view1": "DENY-403",
+  "mgr1": "DENY-403",
+  "op1": "200 application/pdf",
+  "admin": "200 application/pdf"
+ },
+ {
+  "method": "GET",
+  "route": "pdf-cmr-multi",
+  "query": "p=pdf-cmr-multi&sh=NL2612-0002,NL2612-0001",
+  "anon": "LOGIN",
+  "view1": "DENY-403",
+  "mgr1": "DENY-403",
+  "op1": "200 application/pdf",
+  "admin": "200 application/pdf"
+ },
+ {
+  "method": "GET",
+  "route": "shipment-file",
+  "query": "p=shipment-file&id=1",
+  "anon": "LOGIN",
+  "view1": "DENY-403",
+  "mgr1": "DENY-403",
+  "op1": "200 image/png",
+  "admin": "200 image/png"
+ },
+ {
+  "method": "GET",
+  "route": "pod-signature",
+  "query": "p=pod-signature&id=1",
+  "anon": "LOGIN",
+  "view1": "DENY-403",
+  "mgr1": "DENY-403",
+  "op1": "200 image/png",
+  "admin": "200 image/png"
+ },
+ {
+  "method": "GET",
+  "route": "pdf-pod",
+  "query": "p=pdf-pod&sh=NL2612-0001",
+  "anon": "LOGIN",
+  "view1": "DENY-403",
+  "mgr1": "DENY-403",
+  "op1": "200 application/pdf",
+  "admin": "200 application/pdf"
+ },
+ {
+  "method": "GET",
+  "route": "pdf-labels",
+  "query": "p=pdf-labels&sh=NL2612-0002",
+  "anon": "LOGIN",
+  "view1": "DENY-403",
+  "mgr1": "DENY-403",
+  "op1": "200 application/pdf",
+  "admin": "200 application/pdf"
+ },
+ {
+  "method": "GET",
+  "route": "calibration",
+  "query": "p=calibration",
+  "anon": "LOGIN",
+  "view1": "DENY-403",
+  "mgr1": "DENY-403",
+  "op1": "DENY-403",
+  "admin": "200 application/pdf"
+ },
+ {
+  "method": "GET",
+  "route": "pdf-label-test",
+  "query": "p=pdf-label-test",
+  "anon": "LOGIN",
+  "view1": "DENY-403",
+  "mgr1": "DENY-403",
+  "op1": "DENY-403",
+  "admin": "200 application/pdf"
+ },
+ {
+  "method": "GET",
+  "route": "label-test-pdf",
+  "query": "p=label-test-pdf",
+  "anon": "LOGIN",
+  "view1": "DENY-403",
+  "mgr1": "DENY-403",
+  "op1": "DENY-403",
+  "admin": "200 application/pdf"
+ },
+ {
+  "method": "GET",
+  "route": "api-customers",
+  "query": "p=api-customers&q=Ex",
+  "anon": "LOGIN",
+  "view1": "DENY-403",
+  "mgr1": "DENY-403",
+  "op1": "200 application/json",
+  "admin": "200 application/json"
+ },
+ {
+  "method": "GET",
+  "route": "GET print-event",
+  "query": "p=print-event",
+  "anon": "405 text/html",
+  "view1": "405 text/html",
+  "mgr1": "405 text/html",
+  "op1": "405 text/html",
+  "admin": "405 text/html"
+ },
+ {
+  "method": "GET",
+  "route": "GET keepalive",
+  "query": "p=keepalive",
+  "anon": "405 text/html",
+  "view1": "405 text/html",
+  "mgr1": "405 text/html",
+  "op1": "405 text/html",
+  "admin": "405 text/html"
+ },
+ {
+  "method": "GET",
+  "route": "GET loading-scan-api",
+  "query": "p=loading-scan-api",
+  "anon": "405 text/html",
+  "view1": "405 text/html",
+  "mgr1": "405 text/html",
+  "op1": "405 text/html",
+  "admin": "405 text/html"
+ },
+ {
+  "method": "GET",
+  "route": "GET download-backup",
+  "query": "p=download-backup&file=x",
+  "anon": "LOGIN",
+  "view1": "DENY-403",
+  "mgr1": "DENY-403",
+  "op1": "DENY-403",
+  "admin": "405 text/html"
+ },
+ {
+  "method": "POST",
+  "route": "print-event",
+  "query": "p=print-event",
+  "anon": "LOGIN",
+  "view1": "DENY-403",
+  "mgr1": "DENY-403",
+  "op1": "200 application/json",
+  "admin": "200 application/json"
+ },
+ {
+  "method": "POST",
+  "route": "keepalive",
+  "query": "p=keepalive",
+  "anon": "LOGIN",
+  "view1": "200 application/json",
+  "mgr1": "200 application/json",
+  "op1": "200 application/json",
+  "admin": "200 application/json"
+ },
+ {
+  "method": "POST",
+  "route": "language-save",
+  "query": "p=language-save",
+  "anon": "LOGIN",
+  "view1": "422 application/json",
+  "mgr1": "422 application/json",
+  "op1": "422 application/json",
+  "admin": "422 application/json"
+ },
+ {
+  "method": "POST",
+  "route": "loading-scan-api",
+  "query": "p=loading-scan-api",
+  "anon": "LOGIN",
+  "view1": "DENY-403",
+  "mgr1": "DENY-403",
+  "op1": "409 application/json",
+  "admin": "409 application/json"
+ },
+ {
+  "method": "POST",
+  "route": "loading-scan-reset",
+  "query": "p=loading-scan-reset",
+  "anon": "LOGIN",
+  "view1": "DENY-403",
+  "mgr1": "DENY-403",
+  "op1": "422 application/json",
+  "admin": "422 application/json"
+ },
+ {
+  "method": "POST",
+  "route": "loading-save",
+  "query": "p=loading-save",
+  "anon": "LOGIN",
+  "view1": "DENY-403",
+  "mgr1": "DENY-403",
+  "op1": "422 application/json",
+  "admin": "422 application/json"
+ },
+ {
+  "method": "POST",
+  "route": "loading-save-batch",
+  "query": "p=loading-save-batch",
+  "anon": "LOGIN",
+  "view1": "DENY-403",
+  "mgr1": "DENY-403",
+  "op1": "422 application/json",
+  "admin": "422 application/json"
+ },
+ {
+  "method": "POST",
+  "route": "customers-verify-batch",
+  "query": "p=customers-verify-batch",
+  "anon": "LOGIN",
+  "view1": "DENY-403",
+  "mgr1": "DENY-403",
+  "op1": "DENY-403",
+  "admin": "200 application/json"
+ },
+ {
+  "method": "POST",
+  "route": "pdf-cmr-multi POST",
+  "query": "p=pdf-cmr-multi",
+  "anon": "LOGIN",
+  "view1": "DENY-403",
+  "mgr1": "DENY-403",
+  "op1": "404 text/plain",
+  "admin": "404 text/plain"
+ },
+ {
+  "method": "POST",
+  "route": "download-backup",
+  "query": "p=download-backup",
+  "anon": "LOGIN",
+  "view1": "DENY-403",
+  "mgr1": "DENY-403",
+  "op1": "DENY-403",
+  "admin": "404 text/html"
+ },
+ {
+  "method": "POST",
+  "route": "api-customer-match",
+  "query": "p=api-customer-match",
+  "anon": "LOGIN",
+  "view1": "DENY-403",
+  "mgr1": "DENY-403",
+  "op1": "200 application/json",
+  "admin": "200 application/json"
+ },
+ {
+  "method": "POST",
+  "route": "api-customer-verify",
+  "query": "p=api-customer-verify",
+  "anon": "LOGIN",
+  "view1": "DENY-403",
+  "mgr1": "DENY-403",
+  "op1": "200 application/json",
+  "admin": "200 application/json"
+ },
+ {
+  "method": "POST",
+  "route": "detail:loaded",
+  "query": "p=detail&sh=NOPE-0000",
+  "anon": "LOGIN",
+  "view1": "DENY-403",
+  "mgr1": "DENY-403",
+  "op1": "REDIR->index.php?p=detail&sh=",
+  "admin": "REDIR->index.php?p=detail&sh="
+ },
+ {
+  "method": "POST",
+  "route": "detail:cancel",
+  "query": "p=detail&sh=NOPE-0000",
+  "anon": "LOGIN",
+  "view1": "DENY-403",
+  "mgr1": "DENY-403",
+  "op1": "REDIR->index.php?p=detail&sh=",
+  "admin": "REDIR->index.php?p=detail&sh="
+ },
+ {
+  "method": "POST",
+  "route": "detail:email_cmr",
+  "query": "p=detail&sh=NOPE-0000",
+  "anon": "LOGIN",
+  "view1": "DENY-403",
+  "mgr1": "DENY-403",
+  "op1": "DENY-403",
+  "admin": "REDIR->index.php?p=detail&sh="
+ },
+ {
+  "method": "POST",
+  "route": "detail:add_loading_photos",
+  "query": "p=detail&sh=NOPE-0000",
+  "anon": "LOGIN",
+  "view1": "DENY-403",
+  "mgr1": "DENY-403",
+  "op1": "REDIR->index.php?p=detail&sh=",
+  "admin": "REDIR->index.php?p=detail&sh="
+ },
+ {
+  "method": "POST",
+  "route": "detail:record_pod",
+  "query": "p=detail&sh=NOPE-0000",
+  "anon": "LOGIN",
+  "view1": "DENY-403",
+  "mgr1": "DENY-403",
+  "op1": "REDIR->index.php?p=detail&sh=",
+  "admin": "REDIR->index.php?p=detail&sh="
+ },
+ {
+  "method": "POST",
+  "route": "detail:save_template",
+  "query": "p=detail&sh=NOPE-0000",
+  "anon": "LOGIN",
+  "view1": "DENY-403",
+  "mgr1": "DENY-403",
+  "op1": "REDIR->index.php?p=detail&sh=",
+  "admin": "REDIR->index.php?p=detail&sh="
+ },
+ {
+  "method": "POST",
+  "route": "detail:revert",
+  "query": "p=detail&sh=NOPE-0000",
+  "anon": "LOGIN",
+  "view1": "DENY-403",
+  "mgr1": "DENY-403",
+  "op1": "REDIR->index.php?p=detail&sh=",
+  "admin": "REDIR->index.php?p=detail&sh="
+ },
+ {
+  "method": "POST",
+  "route": "shipments:reprint",
+  "query": "p=shipments",
+  "anon": "LOGIN",
+  "view1": "DENY-403",
+  "mgr1": "DENY-403",
+  "op1": "REDIR->index.php?p=shipments",
+  "admin": "REDIR->index.php?p=shipments"
+ },
+ {
+  "method": "POST",
+  "route": "shipments:cancel",
+  "query": "p=shipments",
+  "anon": "LOGIN",
+  "view1": "DENY-403",
+  "mgr1": "DENY-403",
+  "op1": "REDIR->index.php?p=shipments",
+  "admin": "REDIR->index.php?p=shipments"
+ },
+ {
+  "method": "POST",
+  "route": "shipments:revert",
+  "query": "p=shipments",
+  "anon": "LOGIN",
+  "view1": "DENY-403",
+  "mgr1": "DENY-403",
+  "op1": "REDIR->index.php?p=shipments",
+  "admin": "REDIR->index.php?p=shipments"
+ },
+ {
+  "method": "POST",
+  "route": "shipments:loaded",
+  "query": "p=shipments",
+  "anon": "LOGIN",
+  "view1": "DENY-403",
+  "mgr1": "DENY-403",
+  "op1": "REDIR->index.php?p=shipments",
+  "admin": "REDIR->index.php?p=shipments"
+ },
+ {
+  "method": "POST",
+  "route": "new (create)",
+  "query": "p=new",
+  "anon": "LOGIN",
+  "view1": "DENY-403",
+  "mgr1": "DENY-403",
+  "op1": "200 text/html",
+  "admin": "200 text/html"
+ },
+ {
+  "method": "POST",
+  "route": "new&edit (correct)",
+  "query": "p=new&edit=NOPE-0000",
+  "anon": "LOGIN",
+  "view1": "DENY-403",
+  "mgr1": "DENY-403",
+  "op1": "REDIR->index.php?p=shipments",
+  "admin": "REDIR->index.php?p=shipments"
+ },
+ {
+  "method": "POST",
+  "route": "incoming-orders:reject",
+  "query": "p=incoming-orders",
+  "anon": "LOGIN",
+  "view1": "DENY-403",
+  "mgr1": "DENY-403",
+  "op1": "REDIR->index.php?p=incoming-orders",
+  "admin": "REDIR->index.php?p=incoming-orders"
+ },
+ {
+  "method": "POST",
+  "route": "shipment-templates:delete",
+  "query": "p=shipment-templates",
+  "anon": "LOGIN",
+  "view1": "DENY-403",
+  "mgr1": "DENY-403",
+  "op1": "REDIR->index.php?p=shipment-templates",
+  "admin": "REDIR->index.php?p=shipment-templates"
+ },
+ {
+  "method": "POST",
+  "route": "customers:toggle",
+  "query": "p=customers",
+  "anon": "LOGIN",
+  "view1": "DENY-403",
+  "mgr1": "DENY-403",
+  "op1": "REDIR->index.php?p=customers&q=&active=1&page=1#customer-999999",
+  "admin": "REDIR->index.php?p=customers&q=&active=1&page=1#customer-999999"
+ },
+ {
+  "method": "POST",
+  "route": "customers:import_cancel",
+  "query": "p=customers",
+  "anon": "LOGIN",
+  "view1": "DENY-403",
+  "mgr1": "DENY-403",
+  "op1": "REDIR->index.php?p=customers&q=&active=1&page=1",
+  "admin": "REDIR->index.php?p=customers&q=&active=1&page=1"
+ },
+ {
+  "method": "POST",
+  "route": "customers-review:resolve",
+  "query": "p=customers-review",
+  "anon": "LOGIN",
+  "view1": "DENY-403",
+  "mgr1": "DENY-403",
+  "op1": "DENY-403",
+  "admin": "REDIR->index.php?p=customers-review"
+ },
+ {
+  "method": "POST",
+  "route": "customers-review:merge_confirm",
+  "query": "p=customers-review",
+  "anon": "LOGIN",
+  "view1": "DENY-403",
+  "mgr1": "DENY-403",
+  "op1": "DENY-403",
+  "admin": "REDIR->index.php?p=customers-review"
+ },
+ {
+  "method": "POST",
+  "route": "carriers:toggle",
+  "query": "p=carriers",
+  "anon": "LOGIN",
+  "view1": "DENY-403",
+  "mgr1": "DENY-403",
+  "op1": "REDIR->index.php?p=carriers&q=&active=&page=1#carrier-999999",
+  "admin": "REDIR->index.php?p=carriers&q=&active=&page=1#carrier-999999"
+ },
+ {
+  "method": "POST",
+  "route": "reports:save_filter",
+  "query": "p=reports",
+  "anon": "LOGIN",
+  "view1": "DENY-403",
+  "mgr1": "DENY-403",
+  "op1": "DENY-403",
+  "admin": "REDIR->index.php?p=reports"
+ },
+ {
+  "method": "POST",
+  "route": "reports:delete_filter",
+  "query": "p=reports",
+  "anon": "LOGIN",
+  "view1": "DENY-403",
+  "mgr1": "DENY-403",
+  "op1": "DENY-403",
+  "admin": "REDIR->index.php?p=reports"
+ },
+ {
+  "method": "POST",
+  "route": "users:add",
+  "query": "p=users",
+  "anon": "LOGIN",
+  "view1": "DENY-403",
+  "mgr1": "REDIR->index.php?p=users",
+  "op1": "DENY-403",
+  "admin": "REDIR->index.php?p=users"
+ },
+ {
+  "method": "POST",
+  "route": "users:edit_user",
+  "query": "p=users",
+  "anon": "LOGIN",
+  "view1": "DENY-403",
+  "mgr1": "REDIR->index.php?p=users",
+  "op1": "DENY-403",
+  "admin": "REDIR->index.php?p=users"
+ },
+ {
+  "method": "POST",
+  "route": "users:save_user_permissions",
+  "query": "p=users",
+  "anon": "LOGIN",
+  "view1": "DENY-403",
+  "mgr1": "REDIR->index.php?p=users",
+  "op1": "DENY-403",
+  "admin": "REDIR->index.php?p=users"
+ },
+ {
+  "method": "POST",
+  "route": "users:temporary_password",
+  "query": "p=users",
+  "anon": "LOGIN",
+  "view1": "DENY-403",
+  "mgr1": "422 application/json",
+  "op1": "DENY-403",
+  "admin": "422 application/json"
+ },
+ {
+  "method": "POST",
+  "route": "users:delete_user",
+  "query": "p=users",
+  "anon": "LOGIN",
+  "view1": "DENY-403",
+  "mgr1": "REDIR->index.php?p=users",
+  "op1": "DENY-403",
+  "admin": "REDIR->index.php?p=users"
+ },
+ {
+  "method": "POST",
+  "route": "users:save_matrix",
+  "query": "p=users",
+  "anon": "LOGIN",
+  "view1": "DENY-403",
+  "mgr1": "REDIR->index.php?p=users",
+  "op1": "DENY-403",
+  "admin": "NOT-RUN"
+ },
+ {
+  "method": "POST",
+  "route": "users:create_role",
+  "query": "p=users",
+  "anon": "LOGIN",
+  "view1": "DENY-403",
+  "mgr1": "REDIR->index.php?p=users",
+  "op1": "DENY-403",
+  "admin": "REDIR->index.php?p=users"
+ },
+ {
+  "method": "POST",
+  "route": "users:delete_role",
+  "query": "p=users",
+  "anon": "LOGIN",
+  "view1": "DENY-403",
+  "mgr1": "REDIR->index.php?p=users",
+  "op1": "DENY-403",
+  "admin": "REDIR->index.php?p=users"
+ },
+ {
+  "method": "POST",
+  "route": "users:unblock_ip",
+  "query": "p=users",
+  "anon": "LOGIN",
+  "view1": "DENY-403",
+  "mgr1": "REDIR->index.php?p=users",
+  "op1": "DENY-403",
+  "admin": "REDIR->index.php?p=users"
+ },
+ {
+  "method": "POST",
+  "route": "settings (save)",
+  "query": "p=settings",
+  "anon": "LOGIN",
+  "view1": "DENY-403",
+  "mgr1": "DENY-403",
+  "op1": "DENY-403",
+  "admin": "NOT-RUN"
+ },
+ {
+  "method": "POST",
+  "route": "email-settings:test",
+  "query": "p=email-settings",
+  "anon": "LOGIN",
+  "view1": "DENY-403",
+  "mgr1": "DENY-403",
+  "op1": "DENY-403",
+  "admin": "NOT-RUN"
+ },
+ {
+  "method": "POST",
+  "route": "api-settings:revoke_token",
+  "query": "p=api-settings",
+  "anon": "LOGIN",
+  "view1": "DENY-403",
+  "mgr1": "DENY-403",
+  "op1": "DENY-403",
+  "admin": "REDIR->index.php?p=api-settings"
+ },
+ {
+  "method": "POST",
+  "route": "license:check",
+  "query": "p=license",
+  "anon": "LOGIN",
+  "view1": "DENY-403",
+  "mgr1": "DENY-403",
+  "op1": "DENY-403",
+  "admin": "NOT-RUN"
+ },
+ {
+  "method": "POST",
+  "route": "page-setup (save)",
+  "query": "p=page-setup",
+  "anon": "LOGIN",
+  "view1": "DENY-403",
+  "mgr1": "DENY-403",
+  "op1": "DENY-403",
+  "admin": "NOT-RUN"
+ },
+ {
+  "method": "POST",
+  "route": "setup:skip",
+  "query": "p=setup",
+  "anon": "LOGIN",
+  "view1": "DENY-403",
+  "mgr1": "DENY-403",
+  "op1": "DENY-403",
+  "admin": "NOT-RUN"
+ },
+ {
+  "method": "POST",
+  "route": "references (save)",
+  "query": "p=references",
+  "anon": "LOGIN",
+  "view1": "DENY-403",
+  "mgr1": "DENY-403",
+  "op1": "DENY-403",
+  "admin": "NOT-RUN"
+ },
+ {
+  "method": "POST",
+  "route": "update-database:migrate",
+  "query": "p=update-database",
+  "anon": "LOGIN",
+  "view1": "DENY-403",
+  "mgr1": "DENY-403",
+  "op1": "DENY-403",
+  "admin": "NOT-RUN"
+ },
+ {
+  "method": "POST",
+  "route": "update-database:backup",
+  "query": "p=update-database",
+  "anon": "LOGIN",
+  "view1": "DENY-403",
+  "mgr1": "DENY-403",
+  "op1": "DENY-403",
+  "admin": "NOT-RUN"
+ },
+ {
+  "method": "POST",
+  "route": "system-update:rollback",
+  "query": "p=system-update",
+  "anon": "LOGIN",
+  "view1": "DENY-403",
+  "mgr1": "DENY-403",
+  "op1": "DENY-403",
+  "admin": "NOT-RUN"
+ },
+ {
+  "method": "POST",
+  "route": "system-update:manual_maintenance_toggle",
+  "query": "p=system-update",
+  "anon": "LOGIN",
+  "view1": "DENY-403",
+  "mgr1": "DENY-403",
+  "op1": "DENY-403",
+  "admin": "NOT-RUN"
+ },
+ {
+  "method": "POST",
+  "route": "password:totp_remove_all",
+  "query": "p=password",
+  "anon": "LOGIN",
+  "view1": "REDIR->index.php?p=password",
+  "mgr1": "REDIR->index.php?p=password",
+  "op1": "REDIR->index.php?p=password",
+  "admin": "NOT-RUN"
+ }
+]

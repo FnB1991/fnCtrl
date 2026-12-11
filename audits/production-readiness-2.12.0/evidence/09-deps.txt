@@ -1,0 +1,97 @@
+# 09 dependency facts, Thu Dec 10 20:50:24 UTC 2026
+## harness runtime
+PHP 8.3.6 (cli) (built: Nov 18 2026 23:42:07) (NTS)
+10.11.14-MariaDB-0ubuntu0.24.04.1
+nginx version: nginx/1.24.0 (Ubuntu)
+nginx:
+  Installed: 1.24.0-2ubuntu7.21
+  Candidate: 1.24.0-2ubuntu7.21
+php8.3-fpm:
+  Installed: 8.3.6-0ubuntu0.24.04.14
+  Candidate: 8.3.6-0ubuntu0.24.04.14
+mariadb-server:
+  Installed: 1:10.11.14-0ubuntu0.24.04.1
+  Candidate: 1:10.11.14-0ubuntu0.24.04.1
+## third-party integrity check
+FPDF         1.9      FPDF           app/Lib/FPDF (16 files)
+PHP QR Code  1.1.4    LGPL-3.0       app/Lib/QR (15 files)
+jsQR         1.4.0    Apache-2.0     public/assets/vendor (2 files)  osv: npm/jsqr
+Inter        not recorded OFL-1.1        public/assets/fonts (4 files)
+All bundled files match third_party.json
+## FPDF header
+<?php
+/*******************************************************************************
+* FPDF                                                                         *
+*                                                                              *
+* Version: 1.9                                                                 *
+* Date:    2026-05-31                                                          *
+* Author:  Olivier Plathey                                                     *
+*******************************************************************************/
+## AddFont callers outside the library
+(none)
+## FPDF 1.9 AddFont loads .json (no include of font PHP)
+	if(strpos($file, '/')!==false || strpos($file, "\\")!==false)
+		$this->Error('Incorrect font definition file name: '.$file);
+	if($dir=='')
+		$dir = $this->fontpath;
+	if(substr($dir, -1)!='/' && substr($dir, -1)!='\\')
+		$dir .= '/';
+	$info = $this->_loadfont($dir.$file);
+	$info['i'] = count($this->fonts)+1;
+	if(!empty($info['file']))
+	{
+		// Embedded font
+		$info['file'] = $dir.$info['file'];
+		if($info['type']=='TrueType')
+			$this->FontFiles[$info['file']] = array('length1'=>$info['originalsize']);
+		else
+			$this->FontFiles[$info['file']] = array('length1'=>$info['size1'], 'length2'=>$info['size2']);
+## PHP QR Code version file
+1.1.4
+2010100721## jsQR header
+(function webpackUniversalModuleDefinition(root, factory) {
+	if(typeof exports === 'object' && typeof module === 'object')
+		module.exports = factory();
+	else if(typeof define === 'function' && define.amd)
+		define([], factory);
+	else if(typeof exports === 'object')
+		exports["jsQR"] = factory();
+	e
+## composer require-dev (only dev deps)
+{
+  "name": "fnb/fncontrol",
+  "description": "fnControl — CMR, pallet labels and loading dock (PHP 8.3+ + MariaDB)",
+  "type": "project",
+  "license": "proprietary",
+  "require": {
+    "php": ">=8.3",
+    "ext-pdo": "*",
+    "ext-mbstring": "*",
+    "ext-sodium": "*"
+  },
+  "require-dev": {
+    "friendsofphp/php-cs-fixer": "3.95.33",
+    "phpstan/phpstan": "2.3.7"
+  },
+  "scripts": {
+    "test": "@php bin/run-tests.php",
+    "format-check": "php-cs-fixer check --diff"
+  },
+  "scripts-descriptions": {
+    "test": "Lint all PHP, run the tests/ suite, and run PHPStan/Pest when installed",
+    "format-check": "Report PSR-12 layout differences (does not change files)"
+  },
+  "config": {
+    "sort-packages": true
+  }
+}
+## CI matrix
+22:    # TST-02: a real MariaDB server for tests/mariadb_integration_test.php (named locks across connections, writes,
+25:      mariadb:
+26:        image: mariadb:11.8
+43:          php-version: ${{ matrix.php }}
+57:          FN_REQUIRE_TOOLS: phpstan,mariadb
+87:          php-version: '8.3'
+122:          php-version: '8.3'
+## OSV queries (api.osv.dev): BLOCKED by the audit environment network policy (HTTP 403 from proxy) -> automated CVE lookup for bundled libs NOT VERIFIED.
+## composer audit on dev deps: no advisories (see ../02a-composer-audit.txt).

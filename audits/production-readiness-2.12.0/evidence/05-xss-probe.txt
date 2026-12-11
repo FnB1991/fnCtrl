@@ -1,0 +1,28 @@
+p=dashboard                                                            200 text/html; charset=UTF-8 raw_hits=0 escaped_hits=4
+p=shipments                                                            200 text/html; charset=UTF-8 raw_hits=0 escaped_hits=3
+p=shipments&q=XSS2                                                     200 text/html; charset=UTF-8 raw_hits=0 escaped_hits=3
+p=detail&sh=NL2612-0002                                                200 text/html; charset=UTF-8 raw_hits=0 escaped_hits=5
+p=loading                                                              200 text/html; charset=UTF-8 raw_hits=0 escaped_hits=13
+p=customers                                                            200 text/html; charset=UTF-8 raw_hits=0 escaped_hits=2
+p=customers&q=XSS1                                                     200 text/html; charset=UTF-8 raw_hits=0 escaped_hits=2
+p=carriers                                                             200 text/html; charset=UTF-8 raw_hits=0 escaped_hits=4
+p=users                                                                200 text/html; charset=UTF-8 raw_hits=0 escaped_hits=1
+p=history                                                              200 text/html; charset=UTF-8 raw_hits=0 escaped_hits=0
+p=history&sh=NL2612-0002                                               200 text/html; charset=UTF-8 raw_hits=0 escaped_hits=0
+p=search&q=XSS                                                         200 text/html; charset=UTF-8 raw_hits=0 escaped_hits=3
+p=new&edit=NL2612-0002                                                 200 text/html; charset=UTF-8 raw_hits=0 escaped_hits=9
+p=print-docs&sh=NL2612-0002                                            200 text/html; charset=UTF-8 raw_hits=0 escaped_hits=1
+p=user-dialog&id=3                                                     200 text/html; charset=UTF-8 raw_hits=0 escaped_hits=1
+p=reports                                                              200 text/html; charset=UTF-8 raw_hits=0 escaped_hits=3
+p=customers-review                                                     200 text/html; charset=UTF-8 raw_hits=0 escaped_hits=0
+p=loading-scan&sh=NL2612-0002                                          200 text/html; charset=UTF-8 raw_hits=0 escaped_hits=4
+p=loading-data                                                         200 application/json; charse raw_hits=2 escaped_hits=0
+p=api-customers&q=XSS1                                                 200 application/json         raw_hits=1 escaped_hits=0
+p=shipments&q=%22%3E%3Cimg%20src%3Dx%20onerror%3Dalert(1)%3E           200 text/html; charset=UTF-8 raw_hits=0 escaped_hits=4
+p=customers&q=%22%3E%3Cimg%20src%3Dx%20onerror%3Dalert(1)%3E           200 text/html; charset=UTF-8 raw_hits=0 escaped_hits=7
+p=history&sh=%22%3E%3Cimg%20src%3Dx%20onerror%3Dalert(1)%3E            200 text/html; charset=UTF-8 raw_hits=0 escaped_hits=1
+p=search&q=%22%3E%3Cimg%20src%3Dx%20onerror%3Dalert(1)%3E              200 text/html; charset=UTF-8 raw_hits=0 escaped_hits=5
+p=reports&from=%22%3E%3Cimg%20src%3Dx%20onerror%3Dalert(1)%3E          200 text/html; charset=UTF-8 raw_hits=0 escaped_hits=3
+p=detail&sh=%22%3E%3Cimg%20src%3Dx%20onerror%3Dalert(1)%3E             200 text/html; charset=UTF-8 raw_hits=0 escaped_hits=3
+p=does-not-exist%22%3E%3Cimg%20src%3Dx%20onerror%3Dalert(1)%3E         404 text/html; charset=UTF-8 raw_hits=0 escaped_hits=6
+login.php?next=<payload> 200 raw_hits= 0

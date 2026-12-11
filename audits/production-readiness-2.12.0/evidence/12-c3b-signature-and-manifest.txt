@@ -1,0 +1,20 @@
+# C3b — was the applied 2.12.0 package the audited, signed one? Run by Felipe on host 'cloudpanel', pasted 2026-12-10 23:12 UTC.
+$ date -u
+Thu Dec 10 11:12:43 PM UTC 2026
+$ sudo -u fnsolutions-cmr ls -l $SITE/storage/updates/history/
+-rw-r----- 1 fnsolutions-cmr fnsolutions-cmr 28525 Dec 10 21:12 updates.json
+$ sudo -u fnsolutions-cmr head -60 $SITE/storage/updates/history/updates.json   (first two entries)
+    { "at": "2026-12-10T21:12:00+01:00", "status": "applied", "from": "2.11.2", "to": "2.12.0", "user": "felipe.barroso",
+      "detail": "Backup ./storage/updates/backup/2.12.0-20261210-211159-5fbaad44; DB cmr-before-migrations-20261210-211159.sql.gz.fncb; migrations 032_scan_events_group_scope.sql",
+      "update_id": "20261210-211159-5fbaad44" },
+    { "at": "2026-12-10T21:11:59+01:00", "status": "started", "from": "2.11.2", "to": "2.12.0", "user": "felipe.barroso",
+      "detail": "Package validated" },
+  (earlier pairs: 2.11.1->2.11.2 2026-12-10 15:13:37+01:00; 2.11.0->2.11.1 06:44:58+01:00; 2.10.1->2.11.0 2026-12-09 20:41:32+01:00)
+$ python3 canonical hash of storage/updates/backup/2.12.0-20261210-211159-5fbaad44/manifest.json
+requires=2.11.2 48f10c1eb1f6569dab91d7fa26ce64370dfb5dca494aed4459d4bd54487f3462
+# expected (evidence/12-package-manifest-canonical-sha256.txt): fnctrl-update-2.11.2-to-2.12.0.unsigned.zip requires=2.11.2 48f10c1e...3462 -> EQUAL
+# Reading: "started / Package validated" is written only after update_validate() -> update_manifest() -> update_verify_signature()
+# (app/actions/system-update.php:67-69, app/core/system_updates.php:149) with fixed key U1 -> the package carried a valid U1 signature.
+# The manifest content equals the audited package's manifest, whose files[] sha256 list covers every file shipped.
+# RESULT C3b: PASS.
+# Side note: the pre-update DB backup of this update (cmr-before-migrations-20261210-211159.sql.gz.fncb) is encrypted with the LOST key (R-04).

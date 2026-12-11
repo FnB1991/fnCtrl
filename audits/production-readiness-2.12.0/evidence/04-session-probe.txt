@@ -1,0 +1,23 @@
+== 1. Cookie attributes (raw Set-Cookie of login.php and of a successful login)
+  login.php GET  : __Host-fnc=3dproeq4v9rgojscl0sbhcmsv2; path=/; secure; HttpOnly; SameSite=Lax
+  login POST     : __Host-fnc=8s4l0fi0ss3kbd66hmjn1i81ig; path=/; secure; HttpOnly; SameSite=Lax
+  pre-login id = 3dproe… post-login id = 8s4l0f… changed=True
+  id length/charset: 26 chars, charset [a-z0-9 only]
+== 2. Fixation: attacker-chosen id planted before login
+  server answer to unknown planted id: Set-Cookie = __Host-fnc=g0a2qoqcd328j9mk6r9civlltc; path=/; secure; HttpOnly; SameSite=Lax
+  planted id still in jar after GET?  False
+  valid anonymous id planted, victim logs in: victim id changed = True
+  attacker replays planted id -> (302, 'login.php?next=index.php%3Fp%3Ddashboard')
+== 3. Logout invalidates server-side (old id replayed after logout)
+  before logout, replay id -> (200, '')
+  logout POST -> 302 login.php | Set-Cookie: __Host-fnc=deleted; expires=Thu, 01 Jan 1970 00:00:01 GMT; Max-Age=0; path=/; secure; HttpOnly
+  after logout, replay old id -> (302, 'login.php?next=index.php%3Fp%3Ddashboard')
+  user_sessions rows for old id (SHA2 guess of hash format): 0
+== 4. Logout via GET / cross-site (no token)
+  GET logout.php -> 405
+  POST logout.php without token -> 419
+  session still valid -> (200, '')
+== 5. Server-side revocation when an admin deactivates the user / issues a temporary password
+  after DELETE FROM user_sessions (what deactivate/temporary-password do, app/actions/users.php:118-119, 198) -> (302, 'login.php?session_revoked=1&lang=en')
+== 6. Idle timeout enforced server-side (session_idle_minutes)
+  last_activity moved back 3700 s (> 60 min default) -> (302, 'login.php?expired=1&lang=en&next=index.php%3Fp%3Ddashboard')

@@ -1,0 +1,50 @@
+# 08 migrations inventory (sql/migrations, commit 1382fd7). Down/rollback scripts present?
+(none: no down/rollback migration files)
+(no down/rollback function in app/core/migrations.php)
+
+file                                       statement kinds (count)
+001_shipment_manual.sql                    ALTER TABLE(1)  | destructive/type-change lines: 0
+002_shipment_refs.sql                      ALTER TABLE(5) DELETE(1) UPDATE(1)  | destructive/type-change lines: 1
+003_weight_fields.sql                      ALTER TABLE(1)  | destructive/type-change lines: 0
+004_loading_status.sql                     ALTER TABLE(1)  | destructive/type-change lines: 0
+005_pallets.sql                            CREATE TABLE(1)  | destructive/type-change lines: 0
+006_scan_events.sql                        CREATE TABLE(1)  | destructive/type-change lines: 0
+007_sh_counters.sql                        CREATE TABLE(1)  | destructive/type-change lines: 0
+008_cmr_fields.sql                         CREATE TABLE(1)  | destructive/type-change lines: 0
+009_cmr_carton_unit.sql                    INSERT(1) UPDATE(1)  | destructive/type-change lines: 0
+009_label_templates.sql                    CREATE TABLE(1)  | destructive/type-change lines: 0
+010_drop_legacy_uq_crn.sql                 ALTER TABLE(1)  | destructive/type-change lines: 1
+011_user_permissions.sql                   CREATE TABLE(1)  | destructive/type-change lines: 0
+012_login_attempts.sql                     CREATE TABLE(1)  | destructive/type-change lines: 0
+013_roles_user_admin.sql                   CREATE TABLE(2) INSERT(2)  | destructive/type-change lines: 0
+014_user_sessions_maintenance.sql          CREATE TABLE(1) INSERT(1)  | destructive/type-change lines: 0
+015_totp_2fa.sql                           ALTER TABLE(3) CREATE TABLE(1)  | destructive/type-change lines: 0
+016_customer_comma_spacing.sql              | destructive/type-change lines: 0
+017_export_permissions.sql                 INSERT(3)  | destructive/type-change lines: 0
+018_loading_fields.sql                     ALTER TABLE(2)  | destructive/type-change lines: 0
+019_shipment_recorded_by.sql               ALTER TABLE(2) UPDATE(1)  | destructive/type-change lines: 0
+020_page_setup_customer_check.sql          ALTER TABLE(3) INSERT(2)  | destructive/type-change lines: 0
+021_customer_quality.sql                   ALTER TABLE(1) CREATE TABLE(1) INSERT(5)  | destructive/type-change lines: 0
+022_carrier_address.sql                    ALTER TABLE(1)  | destructive/type-change lines: 0
+023_shipment_create_attempts.sql           CREATE TABLE(1)  | destructive/type-change lines: 1
+024_saved_filters.sql                      CREATE TABLE(1)  | destructive/type-change lines: 1
+025_shipments_analytics_indexes.sql        ALTER TABLE(1)  | destructive/type-change lines: 1
+026_reports_permissions.sql                INSERT(2)  | destructive/type-change lines: 0
+027_shipment_planned_transport.sql         ALTER TABLE(4)  | destructive/type-change lines: 2
+028_assign_responsible_permissions.sql     INSERT(2)  | destructive/type-change lines: 0
+029_security_hardening.sql                 ALTER TABLE(2) DELETE(2) INSERT(3)  | destructive/type-change lines: 2
+030_email_and_api.sql                      ALTER TABLE(2) CREATE TABLE(5) INSERT(1) UPDATE(1)  | destructive/type-change lines: 0
+031_print_templates_pod.sql                ALTER TABLE(3) CREATE TABLE(3) UPDATE(1)  | destructive/type-change lines: 0
+032_scan_events_group_scope.sql            ALTER TABLE(1)  | destructive/type-change lines: 1
+
+# destructive / type-changing lines
+sql/migrations/002_shipment_refs.sql:18:DELETE FROM shipment_refs WHERE active=0;
+sql/migrations/023_shipment_create_attempts.sql:7:-- Rollback: DROP TABLE shipment_create_attempts; -- safe, holds only short-lived bookkeeping
+sql/migrations/027_shipment_planned_transport.sql:8:--   ALTER TABLE shipments DROP COLUMN planned_trailer_plate, DROP COLUMN planned_truck_plate,
+sql/migrations/027_shipment_planned_transport.sql:9:--   DROP COLUMN planned_driver_name, DROP COLUMN planned_pickup_date
+sql/migrations/029_security_hardening.sql:26:DELETE FROM role_permissions WHERE perm='admin.label_test';
+sql/migrations/029_security_hardening.sql:27:DELETE FROM user_permissions WHERE perm='admin.label_test';
+sql/migrations/010_drop_legacy_uq_crn.sql:2:ALTER TABLE shipment_refs DROP INDEX IF EXISTS uq_crn;
+sql/migrations/024_saved_filters.sql:11:-- Rollback: DROP TABLE saved_filters; -- safe, holds only per-user convenience data, nothing else
+sql/migrations/025_shipments_analytics_indexes.sql:23:-- Rollback: DROP INDEX idx_ship_loaded_at ON shipments; DROP INDEX idx_ship_loaded_carrier ON shipments;
+sql/migrations/032_scan_events_group_scope.sql:7:ALTER TABLE scan_events MODIFY COLUMN sh_expected VARCHAR(1024) NULL;

@@ -1,0 +1,19 @@
+# gitleaks 8.30.0 over ALL remote branches: 43 heads, git log --remotes = 288 commits, Thu Dec 10 20:52:09 UTC 2026
+## repo config
+8:52PM INF 242 commits scanned.
+8:52PM INF scanned ~13673403 bytes (13.67 MB) in 1.65s
+8:52PM INF no leaks found
+## default rules (extend useDefault, repo allowlist not used)
+8:52PM INF 242 commits scanned.
+8:52PM INF scanned ~13673403 bytes (13.67 MB) in 1.7s
+8:52PM WRN leaks found: 10
+1 ('generic-api-key', 'tests/v2113_scan_group_mariadb_test.php')
+2 ('generic-api-key', 'tests/v2110_security_mariadb_test.php')
+1 ('generic-api-key', 'tests/v2110_api_mariadb_test.php')
+1 ('generic-api-key', 'tests/v2101_operations_mariadb_test.php')
+1 ('generic-api-key', 'tests/v2100_data_integrity_mariadb_test.php')
+1 ('generic-api-key', 'tests/v290_mariadb_test.php')
+1 ('generic-api-key', 'tests/v280_api_mariadb_test.php')
+2 ('generic-api-key', 'tests/mariadb_integration_test.php')
+(all hits = test-only fixture literal, same as 02e-gitleaks.txt)
+## note: git log --remotes --no-merges = 250 commits; gitleaks scans patches of non-merge commits (merge commits carry no own patch)

@@ -1,0 +1,20 @@
+loading photo: PHP source named .png                    -> HTTP 302: error:This file type is not accepted. Use JPEG, PNG or WebP photos (or PDF for documents). | error:Shipment not found.
+loading photo: GIF header + PHP named .php              -> HTTP 302: error:This file type is not accepted. Use JPEG, PNG or WebP photos (or PDF for documents). | error:Shipment not found.
+loading photo: real PNG + appended PHP named x.php      -> HTTP 302: ok:Files uploaded. | error:Shipment not found.
+id	sh	kind	file_path	mime
+1	NL2612-0001	loading	NL2612-0001/test.png	image/png
+2		loading	2026/12/-loading-eeaa7644dc217195.png	image/png
+
+/srv/fnctrl/storage/shipment-files/2026/12/-loading-eeaa7644dc217195.png 640
+
+update upload (not a zip): 200 (no redirect, 200)
+add_loading_photos for NON-EXISTENT SH NL2612-0099 -> HTTP 302 index.php?p=detail&sh=NL2612-0099
+id	sh	kind	file_path
+2		loading	2026/12/-loading-eeaa7644dc217195.png
+3	NL2612-0099	loading	2026/12/NL2612-0099-loading-e26e6c3671ee63e0.png
+COUNT(*)
+0
+id	sh	event_type
+69		Loading photos added
+72	NL2612-0099	Loading photos added
+

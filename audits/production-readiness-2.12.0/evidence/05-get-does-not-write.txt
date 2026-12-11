@@ -1,0 +1,2 @@
+tables changed by the GET crawl: ['fnctrl.user_sessions']
+

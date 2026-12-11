@@ -1,0 +1,126 @@
+# Dangerous function grep, commit 1382fd72c8dfc311bce74d32a9eb91291c5484f5
+# scope: app public bin (app/Lib = bundled third-party listed separately). tests/ excluded.
+
+=== pattern: \beval\s*\(
+--- in app/Lib (third-party):
+
+=== pattern: \bexec\s*\(
+app/actions/system-update.php:100:                db()->exec('DELETE FROM trusted_devices');
+app/core/restore.php:276:        $pdo->exec(rtrim($s, ';'));
+app/core/restore.php:308:                $pdo->exec($stmt);
+app/core/restore.php:320:                $pdo->exec(rtrim($t, ';'));
+app/core/restore.php:324:        $pdo->exec('SET FOREIGN_KEY_CHECKS=1');
+app/core/restore.php:325:        $pdo->exec('SET UNIQUE_CHECKS=1');
+app/core/restore.php:358:        $pdo->exec($group['prefix'] . implode(',', $group['rows']));
+app/core/restore.php:375:        $pdo->exec('SET FOREIGN_KEY_CHECKS=0');
+app/core/restore.php:385:            $pdo->exec('DROP TABLE IF EXISTS `' . $t . '`');
+app/core/restore.php:392:        $pdo->exec('SET FOREIGN_KEY_CHECKS=1');
+app/core/backup.php:111:    $pdo->exec('SET SESSION TRANSACTION ISOLATION LEVEL REPEATABLE READ');
+app/core/backup.php:112:    $pdo->exec('START TRANSACTION WITH CONSISTENT SNAPSHOT, READ ONLY');
+app/core/backup.php:194:        $pdo->exec('COMMIT');
+app/core/backup.php:197:            $pdo->exec('ROLLBACK');
+app/core/migrations.php:18:    db()->exec("CREATE TABLE IF NOT EXISTS schema_migrations (version VARCHAR(120) PRIMARY KEY, applied_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP, checksum CHAR(64) NOT NULL) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+app/core/migrations.php:78:            $pdo->exec($statement->sql);
+app/core/db.php:36:    $pdo->exec("SET time_zone = '+00:00'");
+app/core/install.php:348:        $pdo->exec($st);
+app/core/install.php:357:            $pdo->exec($st);
+app/core/api.php:1075:    db()->exec('DELETE FROM api_requests WHERE requested_at < UTC_TIMESTAMP() - INTERVAL 1 DAY');
+app/core/api.php:1076:    db()->exec("DELETE FROM webhook_deliveries WHERE status<>'pending' AND created_at < UTC_TIMESTAMP() - INTERVAL 30 DAY");
+app/core/api.php:1077:    db()->exec('DELETE FROM password_links WHERE expires_at < UTC_TIMESTAMP() - INTERVAL 30 DAY');
+app/core/helpers.php:803:        db()->exec("DELETE FROM login_attempts WHERE created_at < UTC_TIMESTAMP() - INTERVAL 30 DAY");
+app/core/helpers.php:807:        db()->exec("DELETE FROM trusted_devices WHERE expires_at < UTC_TIMESTAMP()");
+app/core/helpers.php:812:        db()->exec("DELETE FROM user_sessions WHERE last_seen_at < UTC_TIMESTAMP() - INTERVAL 2 DAY");
+bin/fncontrol-build-update.php:96:    exec("git -C $dir rev-parse --is-inside-work-tree 2>/dev/null", $o, $rc);
+bin/run-tests.php:25:    exec($cmd . ' 2>&1', $lines, $rc);
+--- in app/Lib (third-party):
+
+=== pattern: \bsystem\s*\(
+app/data/changelog.php:73:  ['type' => 'new','en' => 'Incoming orders: shipments sent by another system (WMS or ERP) wait in a list on the Shipments page until you check them and print the CMR.','pt' => 'Pedidos recebidos: embarques enviados por outro sistema (WMS ou ERP) aguardam numa lista na página Envios até você conferir e imprimir o CMR.','nl' => 'Binnengekomen orders: zendingen van een ander systeem (WMS of ERP) wachten in een lijst op de pagina Zendingen tot u ze controleert en de CMR print.'],
+--- in app/Lib (third-party):
+
+=== pattern: \bshell_exec\s*\(
+bin/fncontrol-install.php:141:        @shell_exec('stty -echo 2>/dev/null');
+bin/fncontrol-install.php:145:        @shell_exec('stty echo 2>/dev/null');
+bin/fncontrol-build-update.php:100:    $commit = trim((string)shell_exec("git -C $dir rev-parse HEAD 2>/dev/null"));
+bin/fncontrol-build-update.php:104:    $dirty = trim((string)shell_exec("git -C $dir status --porcelain 2>/dev/null")) !== '';
+--- in app/Lib (third-party):
+
+=== pattern: \bpassthru\s*\(
+--- in app/Lib (third-party):
+
+=== pattern: \bproc_open\s*\(
+--- in app/Lib (third-party):
+
+=== pattern: \bpopen\s*\(
+--- in app/Lib (third-party):
+
+=== pattern: `[^`]*\$
+app/actions/users.php:284:        $pdo->prepare('INSERT INTO roles(`key`,name_en,name_pt,name_nl,is_system) VALUES(?,?,?,?,0)')->execute([$key,$en,$pt,$nl]);
+app/actions/users.php:307:        $pdo->prepare('UPDATE roles SET name_en=?,name_pt=?,name_nl=? WHERE `key`=?')->execute([...$names,$key]);
+app/actions/users.php:328:        }$pdo->prepare('DELETE FROM roles WHERE `key`=?')->execute([$key]);
+app/core/sql_statements.php:153:            $isIdentifier = $c === '`' || ($c === '"' && $flags['ansi_quotes']);
+app/core/backup.php:66:    return '`' . str_replace('`', '``', $name) . '`';
+app/core/backup.php:96:    $sql = preg_replace('/\s+DEFINER\s*=\s*(`[^`]*`|\'[^\']*\'|[^\s@]+)@(`[^`]*`|\'[^\']*\'|\S+)/i', '', $create) ?? $create;
+app/core/restore.php:133:            if (preg_match('/^INSERT INTO `((?:[^`]|``)+)`/', $sql, $m) === 1) {
+app/core/restore.php:134:                $t = str_replace('``', '`', $m[1]);
+app/core/restore.php:136:            } elseif (preg_match('/^CREATE TABLE `((?:[^`]|``)+)`/', $sql, $m) === 1) {
+app/core/restore.php:137:                $r['tables'][str_replace('``', '`', $m[1])] ??= 0;
+app/core/restore.php:138:            } elseif (preg_match('/^CREATE\s+TRIGGER\s+`?([A-Za-z0-9_]+)`?/i', $sql, $m) === 1) {
+app/core/restore.php:292:            if (preg_match('/^(INSERT INTO `(?:[^`]|``)+` \((?:`(?:[^`]|``)+`,)*`(?:[^`]|``)+`\) VALUES )(\(.*\))$/s', $stmt, $m) === 1) {
+app/core/restore.php:312:            if (preg_match('/^CREATE\s+TABLE\s+(?:IF\s+NOT\s+EXISTS\s+)?`?([A-Za-z0-9_$]+)`?/i', $stmt, $m) === 1) {
+app/core/restore.php:385:            $pdo->exec('DROP TABLE IF EXISTS `' . $t . '`');
+app/core/helpers.php:420:    $s = trim(str_replace(["\u{2019}", '`'], "'", $country));
+app/core/error_report.php:31:    $m = preg_replace('~([\'"`]).*?\1~s', '<value>', $m) ?? '';
+app/pages/update-database.php:14:        $safe = str_replace('`', '``', to_str($table));
+app/pages/update-database.php:15:        $details[to_str($table)] = pdo_query($pdo, 'SHOW COLUMNS FROM `'.$safe.'`')->fetchAll(PDO::FETCH_COLUMN);
+--- in app/Lib (third-party):
+
+=== pattern: \bunserialize\s*\(
+--- in app/Lib (third-party):
+
+=== pattern: \bextract\s*\(
+--- in app/Lib (third-party):
+
+=== pattern: \bassert\s*\(
+--- in app/Lib (third-party):
+
+=== pattern: \bcreate_function\s*\(
+--- in app/Lib (third-party):
+
+=== pattern: preg_replace\s*\(\s*["'][^"']*/[a-zA-Z]*e[a-zA-Z]*["']
+--- in app/Lib (third-party):
+
+=== pattern: \b(include|require)(_once)?\b[^;]*\$
+app/core/bootstrap.php:78:$bootConfig = to_arr(require $configFile);
+app/core/documents.php:251:    require_once $root . '/app/Lib/FPDF/fpdf.php';
+app/core/documents.php:252:    require_once $root . '/app/Lib/QR/qrlib.php';
+app/core/helpers.php:142:                ? to_arr(require dirname(__DIR__, 2) . '/lang/' . $lang . '.php') : [];
+public/image.php:10:require_once $root . '/app/core/typed.php';
+public/pod.php:19:$T = require dirname(__DIR__) . '/lang/' . lang_code($lang) . '.php';
+public/index.php:87:        require $pageFile;
+bin/fncontrol-restore.php:39:require $root . '/app/core/typed.php';
+bin/fncontrol-restore.php:40:require $root . '/app/core/db.php';
+bin/fncontrol-restore.php:41:require $root . '/app/core/restore.php';
+bin/fncontrol-restore.php:125:$GLOBALS['CONFIG'] = to_arr(require $root . '/config.php');
+public/login.php:8:    $T = require dirname(__DIR__).'/lang/'.lang_code($_GET['lang']).'.php';
+public/login.php:20:$T = require dirname(__DIR__).'/lang/'.lang_code($lang).'.php';
+public/password-link.php:20:$T = require dirname(__DIR__) . '/lang/' . lang_code($lang) . '.php';
+bin/fncontrol-install.php:42:$T = require $root . '/lang/' . $lang . '.php';
+bin/fncontrol-install.php:45:    require $root . '/app/core/' . $f . '.php';
+bin/fncontrol-install.php:98:    $T = require $root . '/lang/' . $lang . '.php';
+public/health.php:18:        $GLOBALS['CONFIG'] = require $configFile;
+public/privacy.php:8:$T = require dirname(__DIR__).'/lang/'.$lang.'.php';
+--- in app/Lib (third-party):
+app/Lib/FPDF/fpdf.php:1168:	include($path);
+app/Lib/FPDF/fpdf.php:1170:		$this->Error('Could not include font definition file: '.$path);
+app/Lib/QR/qrlib.php:32:	include $QR_BASEDIR."qrconst.php";
+app/Lib/QR/qrlib.php:33:	include $QR_BASEDIR."qrconfig.php";
+app/Lib/QR/qrlib.php:34:	include $QR_BASEDIR."qrtools.php";
+app/Lib/QR/qrlib.php:35:	include $QR_BASEDIR."qrspec.php";
+app/Lib/QR/qrlib.php:36:	include $QR_BASEDIR."qrimage.php";
+app/Lib/QR/qrlib.php:37:	include $QR_BASEDIR."qrinput.php";
+app/Lib/QR/qrlib.php:38:	include $QR_BASEDIR."qrbitstream.php";
+app/Lib/QR/qrlib.php:39:	include $QR_BASEDIR."qrsplit.php";
+app/Lib/QR/qrlib.php:40:	include $QR_BASEDIR."qrrscode.php";
+app/Lib/QR/qrlib.php:41:	include $QR_BASEDIR."qrmask.php";
+app/Lib/QR/qrlib.php:42:	include $QR_BASEDIR."qrencode.php";

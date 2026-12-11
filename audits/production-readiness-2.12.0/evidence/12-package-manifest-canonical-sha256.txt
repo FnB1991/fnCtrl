@@ -1,0 +1,3 @@
+# canonical manifest hashes of the 2.12.0 update packages (python: json.dumps(m, sort_keys=True, separators=(',',':')) -> sha256), Thu Dec 10 22:59:30 UTC 2026
+fnctrl-update-2.11.1-to-2.12.0.unsigned.zip requires=2.11.1 bb269fba89a66f549a8edaf27a6536b4654508f18ad57c3413d23ff74b089204
+fnctrl-update-2.11.2-to-2.12.0.unsigned.zip requires=2.11.2 48f10c1eb1f6569dab91d7fa26ce64370dfb5dca494aed4459d4bd54487f3462
