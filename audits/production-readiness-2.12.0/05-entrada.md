@@ -6,7 +6,7 @@ Every OK below is challenged in 10-refutacao.md.
 ## 1. SQL
 
 **Does every query use a prepared statement?** No query passes request data as SQL text — VERIFIED by a full token scan
-plus manual tracing of each hit. Method: `evidence/sql_concat_scan.php` lists every `->prepare()`, `->query()`,
+plus manual tracing of each hit. Method: `evidence/sql_concat_scan.php.txt` lists every `->prepare()`, `->query()`,
 `->exec()` and `pdo_query()` whose SQL argument is **not one constant string literal** → **94 hits**
 (`evidence/05-sql-nonliteral.tsv`), of which 3 are the deliberately vulnerable Semgrep fixture `.semgrep/fnctrl.php`
 (not under app/ or public/, not included by any file). The other **91** are listed below, each with the origin of the
@@ -29,7 +29,7 @@ PDO configuration: `PDO::ATTR_EMULATE_PREPARES => false` (real server-side prepa
 
 ## 2. XSS (output escaping)
 
-* `evidence/echo_scan.php` lists **every** `echo`, `print` and `<?=` in app/ and public/ (2,339 statements,
+* `evidence/echo_scan.php.txt` lists **every** `echo`, `print` and `<?=` in app/ and public/ (2,339 statements,
   `evidence/05-output-statements.tsv`). 2,015 are a single escaping call (`h()` = htmlspecialchars ENT_QUOTES UTF-8),
   an int cast, `json_encode` or a literal. 324 needed review; `evidence/echo_triage.py` removed those whose only
   variables sit inside `h()`/int casts → **255** left (`evidence/05-output-review.tsv`), all read by hand:
