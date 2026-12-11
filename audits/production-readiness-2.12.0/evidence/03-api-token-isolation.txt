@@ -1,0 +1,17 @@
+tokens created: {'A-own': 'fnc_live_xy8e…', 'B-own': 'fnc_live_y0kU…', 'C-readall': 'fnc_live_VvL5…', 'D-readonly': 'fnc_live_5nJw…'}
+A creates order: 201 {'id': 1, 'status': 'awaiting_print', 'code': None, 'errors': None}
+A-own GET /shipments/1: 200 awaiting_print
+B-own GET /shipments/1: 404 not_found
+C-readall GET /shipments/1: 200 awaiting_print
+D-readonly GET /shipments/1: 404 not_found
+B-own POST /shipments/1/cancel: 404 not_found
+C-readall POST /shipments/1/cancel: 403 insufficient_scope
+D-readonly POST /shipments/1/cancel: 403 insufficient_scope
+A-own POST /shipments/1/cancel: 200 cancelled
+A-own GET /shipments (list): 200 count= {'data': [{'id': 1, 'sh': None, 'status': 'cancelled', 'external_ref': 'AUDIT-1', 'references': [{'crn': 'CRN-AUDIT-1', 'po': 'PO-1'}], 'consignee': {'company': 'Audit GmbH', 'street': 'Hauptstrasse 1', 'postcode_city': '10115 Berlin', 'country': 'Germany', 'country_iso': 'DE'}, 'pallets': 1, 'cartons': 2, 'gross_weight_kg': 10.0, 'planned_carrier': '', 'status_reason': 'audit isolation test', 'created_at': '2026-12-10T20:34:35Z', 'updated_at': '2026-12-10T20:34:35Z'}], 'has_more': False, 'next_after_id': None}
+B-own GET /shipments (list): 200 count= {'data': [], 'has_more': False, 'next_after_id': None}
+C-readall GET /shipments (list): 200 count= {'data': [{'id': 1, 'sh': None, 'status': 'cancelled', 'external_ref': 'AUDIT-1', 'references': [{'crn': 'CRN-AUDIT-1', 'po': 'PO-1'}], 'consignee': {'company': 'Audit GmbH', 'street': 'Hauptstrasse 1', 'postcode_city': '10115 Berlin', 'country': 'Germany', 'country_iso': 'DE'}, 'pallets': 1, 'cartons': 2, 'gross_weight_kg': 10.0, 'planned_carrier': '', 'status_reason': 'audit isolation test', 'created_at': '2026-12-10T20:34:35Z', 'updated_at': '2026-12-10T20:34:35Z'}], 'has_more': False, 'next_after_id': None}
+C-readall GET UI-created NL2612-0002: 404 not_found
+invalid token /ping: 401 invalid_token
+D-readonly POST /shipments: 403 insufficient_scope
+ping response headers set-cookie: None

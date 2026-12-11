@@ -1,0 +1,48 @@
+# HTTP exposure probe against the harness (nginx = release/production/nginx-example.conf, docroot = public/)
+# anonymous requests; status and size
+/.git/HEAD                       404 162B text/html
+/.git/config                     404 162B text/html
+/config.php                      404 162B text/html
+/../config.php                   400 166B text/html
+/%2e%2e/config.php               400 166B text/html
+/.env                            404 162B text/html
+/composer.json                   404 543B text/html; charset=utf-8
+/composer.lock                   404 543B text/html; charset=utf-8
+/VERSION                         404 543B text/html; charset=utf-8
+/CHANGELOG.md                    404 162B text/html
+/storage/                        404 543B text/html; charset=utf-8
+/storage/backups/                404 543B text/html; charset=utf-8
+/storage/secrets/totp.key        404 162B text/html
+/tests/                          404 543B text/html; charset=utf-8
+/vendor/                         404 543B text/html; charset=utf-8
+/sql/schema.sql                  404 162B text/html
+/backup.sql                      404 162B text/html
+/dump.sql.gz                     404 162B text/html
+/phpinfo.php                     404 162B text/html
+/info.php                        404 162B text/html
+/test.php                        404 162B text/html
+/adminer.php                     404 162B text/html
+/phpmyadmin/                     404 543B text/html; charset=utf-8
+/admin/                          404 543B text/html; charset=utf-8
+/.htaccess                       404 162B text/html
+/.user.ini                       404 162B text/html
+/assets/                         403 162B text/html
+/assets/vendor/                  403 162B text/html
+/assets/img/                     403 162B text/html
+/index.php.bak                   404 162B text/html
+/index.php~                      404 543B text/html; charset=utf-8
+/login.php.swp                   404 543B text/html; charset=utf-8
+/.DS_Store                       404 162B text/html
+/server-status                   404 543B text/html; charset=utf-8
+/api/                            404 543B text/html; charset=utf-8
+/api/v1/                         401 147B application/problem+json; charset=utf-8
+/release/                        404 543B text/html; charset=utf-8
+/docs/                           404 543B text/html; charset=utf-8
+/app/core/db.php                 404 162B text/html
+/bin/fncontrol-install.php       404 162B text/html
+/sw.js                           200 1602B application/javascript
+/robots.txt                      200 26B text/plain
+
+# Server header and X-Powered-By on / :
+server: nginx/1.24.0 (Ubuntu)
+(no X-Powered-By line = not sent; expose_php=Off in harness php.ini)

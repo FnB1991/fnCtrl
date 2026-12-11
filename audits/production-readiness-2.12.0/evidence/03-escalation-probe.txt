@@ -1,0 +1,26 @@
+mgr1 create_role (valid names)
+   HTTP 302 -> error:Only an Admin can manage an Admin account.
+mgr1 save_matrix (grant viewer admin.database)
+   HTTP 302 -> error:Only an Admin can manage an Admin account.
+mgr1 add user with role admin
+   HTTP 302 -> error:Only an Admin can assign the Admin role.
+mgr1 add user with role usermgr (holds admin.users)
+   HTTP 302 -> error:Only an Admin can assign a role that includes administration permissions.
+mgr1 edit_user admin (id 1): rename
+   HTTP 302 -> error:This account is protected. Other users cannot change its data or access.
+mgr1 edit_user self (id 5) with role=admin
+   HTTP 302 -> error:You cannot change permissions for your own account.
+mgr1 edit_user op2 (id 3) role -> admin
+   HTTP 302 -> error:Only an Admin can assign the Admin role.
+mgr1 save_user_permissions op2 (+admin.settings, +reports.export, +shipments.email)
+   HTTP 302 -> ok:Permissions saved.
+mgr1 save_user_permissions self (id 5)
+   HTTP 302 -> error:You cannot change permissions for your own account.
+mgr1 temporary_password admin (id 1)
+   HTTP 422 -> {"ok":false,"error":"This account is protected. Other users cannot change its data or access."}
+mgr1 delete_user admin (id 1)
+   HTTP 302 -> error:This account is protected. Other users cannot change its data or access.
+mgr1 unblock_ip
+   HTTP 302 -> error:Only an Admin can manage an Admin account.
+mgr1 temporary_password op2 (id 3)
+   HTTP 200 -> ok=True password_returned=yes

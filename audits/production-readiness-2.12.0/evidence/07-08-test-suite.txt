@@ -1,0 +1,9 @@
+# full test suite on git archive 1382fd7, MariaDB 10.11 integration (FN_REQUIRE_TOOLS=mariadb), Thu Dec 10 20:48:06 UTC 2026
+# note: phpstan step failed only because the harness symlinked phpstan.phar without exec bit (sh: Permission denied); PHPStan level max was run separately: see ../02c-phpstan-max.txt
+lint: 368/368 ok
+tests: 200/200 ok
+sh: 1: vendor/bin/phpstan: Permission denied
+phpstan: FAILED
+pest: not installed (skipped)
+RESULT: FAILED — phpstan
+exit=1

@@ -1,0 +1,255 @@
+app/core/api.php:353	$pdf
+app/core/error_handling.php:51	$message
+app/core/pdf.php:124	$pdf
+app/core/render.php:152	'<a class="'.($key === $active ? 'active' : '').'" href="'.h($tab['href']).'">'.h(t($tab['label'])).'</a>'
+app/core/render.php:186	'<label>'.h($label).'<input type="'.h($type).'" name="'.h($name).'" value="'.h($value).'"'.$a.'></label>'
+app/core/render.php:59	'<a class="'.((($_GET['p'] ?? 'dashboard') === $p) ? 'active' : '').'" href="'.h(app_url($p)).'" title="'.h(t($key)).'" aria-label="'.h(t($key)).'"><span class="ico" aria-hidden="true">'.nav_icon($ico
+app/core/render.php:78	'<a class="'.($isActive ? 'active' : '').'" href="'.h(app_url($p === 'settings' ? admin_settings_entry_route() : $p)).'" title="'.h(t($key)).'" aria-label="'.h(t($key)).'"><span class="ico" aria-hidde
+app/core/render.php:83	'</nav><div class="sideuser"><span class="avatar">'.h(avatar_initial(to_str($u['display_name']))).'</span><span><b>'.h($u['display_name']).'</b><small>'.h(role_label(to_str($u['role']))).'</small></sp
+app/core/render.php:84	'<div class="app-shell"><header class="topbar"><a class="mobile-brand" href="'.h(app_url($homeRoute)).'">'.($systemLogo !== '' ? '<img src="'.h($brandSrc).'" alt="">' : render_mobile_brand_mark()).'<b
+app/core/render.php:88	license_banner_html($u)
+app/core/render.php:90	'<div class="alert '.h($type).'" role="'.($type === 'error' ? 'alert' : 'status').'">'.h($msg).'</div>'
+app/views/api-settings.php:40	in_array($ev, $events, true) ? ' checked' : ''
+app/views/api-settings.php:54	$revoked ? 'muted' : ''
+app/views/carriers.php:26	$editId
+app/views/carriers.php:26	$editRow ? 'open' : ''
+app/views/carriers.php:26	$returnHidden
+app/views/carriers.php:27	$returnHidden
+app/views/carriers.php:30	$returnHidden
+app/views/customers-review.php:45	$status === $v ? 'selected' : ''
+app/views/customers-review.php:45	$type === $v ? 'selected' : ''
+app/views/customers-review.php:45	$v
+app/views/customers-review.php:45	$v
+app/views/customers-review.php:50	$mSource
+app/views/customers-review.php:50	$mTarget
+app/views/customers.php:104	$editRow ? 'open' : ''
+app/views/customers.php:106	$editId
+app/views/customers.php:106	$returnHidden
+app/views/customers.php:119	$returnHidden
+app/views/customers.php:121	$activeFilter === '0' ? 'selected' : ''
+app/views/customers.php:121	$activeFilter === '1' ? 'selected' : ''
+app/views/customers.php:122	$canEdit ? 'has-actions' : ''
+app/views/customers.php:124	$canEdit ? 8 : 7
+app/views/customers.php:124	$returnHidden
+app/views/customers.php:124	$returnHidden
+app/views/customers.php:124	in_array($verifyResult, ['verified','review_applied','kept'], true) ? 'ok' : 'warn'
+app/views/customers.php:125	$canEdit ? 8 : 7
+app/views/customers.php:79	'<p class="customers-review-link"><a class="btn btn-secondary" href="'.h(app_url('customers-review')).'">'.(function_exists('nav_icon') ? '<span class="ico" aria-hidden="true">'.nav_icon('clipboard-ch
+app/views/customers.php:84	$isDiff ? 'verification-different' : 'verification-same'
+app/views/customers.php:84	$isDiff ? 'verification-different' : 'verification-same'
+app/views/customers.php:84	$returnHidden
+app/views/customers.php:86	$returnHidden
+app/views/customers.php:86	h(implode('; ', array_map(static fn ($field, $diff) => $field.': '.to_str(to_arr($diff)['before'] ?? '').' → '.to_str(to_arr($diff)['after'] ?? ''), array_keys(to_arr(to_arr($item)['diffs'] ?? [])), a
+app/views/customers.php:90	$stdRows !== null ? 'open' : ''
+app/views/dashboard.php:70	$overdueCount
+app/views/dashboard.php:70	$pending
+app/views/dashboard.php:71	$loadedToday
+app/views/dashboard.php:72	$createdToday
+app/views/dashboard.php:72	$palletsToday
+app/views/dashboard.php:73	$createdMonth
+app/views/dashboard.php:73	$palletsMonth
+app/views/dashboard.php:74	$partial
+app/views/dashboard.php:75	$overdueCount > count($overdue) ? ' ('.$overdueCount.')' : ''
+app/views/dashboard.php:77	$v
+app/views/dashboard.php:77	$y
+app/views/dashboard.php:77	$y
+app/views/dashboard.php:80	$h1
+app/views/dashboard.php:80	$h2
+app/views/dashboard.php:80	$x
+app/views/dashboard.php:80	$x + 1
+app/views/dashboard.php:80	$x - 11
+app/views/dashboard.php:80	190 - $h1
+app/views/dashboard.php:80	190 - $h2
+app/views/dashboard.php:81	$v
+app/views/dashboard.php:81	$y
+app/views/dashboard.php:81	$y
+app/views/dashboard.php:84	$h1
+app/views/dashboard.php:84	$h2
+app/views/dashboard.php:84	$x
+app/views/dashboard.php:84	$x + 1
+app/views/dashboard.php:84	$x - 11
+app/views/dashboard.php:84	190 - $h1
+app/views/dashboard.php:84	190 - $h2
+app/views/dashboard.php:90	$palletCount
+app/views/detail.php:24	h(t('status_'.strtolower(to_str($s['cmr_status']))))
+app/views/detail.php:24	h(t('status_'.strtolower(to_str($s['loading_status']))))
+app/views/email-settings.php:27	$enc === $v ? ' selected' : ''
+app/views/history.php:114	($sh.$user.to_str($_GET['type'] ?? '').to_str($_GET['from'] ?? '').to_str($_GET['to'] ?? '')) === '' ? '1' : '0'
+app/views/history.php:120	$hideSession ? 'checked' : ''
+app/views/history.php:120	$type === $ev ? 'selected' : ''
+app/views/history.php:126	nav_icon($catIcon)
+app/views/history.php:131	$p
+app/views/history.php:131	$p === $pageNumber ? 'aria-current="page"' : ''
+app/views/history.php:131	$p === $pageNumber ? 'primary' : 'btn-secondary'
+app/views/history.php:131	$pageNumber
+app/views/history.php:131	$totalPages
+app/views/history.php:131	$totalRows
+app/views/history.php:133	$canReviewCustomers ? '' : 'actions-heading'
+app/views/history.php:133	$canReviewCustomers ? '' : 'history-row-actions'
+app/views/integrity.php:66	'<section class="card"><h2>'.h(t('integrity_version')).' '.h($version).'</h2><p>'.($hasProblems || !is_file($baseline) ? $summary : h($summary)).'</p><div class="kpi-grid">'
+app/views/integrity.php:70	'<section class="card"><h2>'.h(t('integrity_runtime')).'</h2><p>'.h(t('integrity_php')).': '.h(PHP_VERSION).' (≥ 8.3)</p><p>'.h(t('integrity_opcache')).': '.($op ? 'enabled' : 'disabled').'</p><p>'.h(
+app/views/license.php:100	($sup['email'] ?? '') !== '' ? $row(t('email'), '<a href="mailto:' . h($sup['email']) . '">' . h($sup['email']) . '</a>') : ''
+app/views/license.php:101	$row(t('phone'), h($sup['phone'] ?? ''))
+app/views/license.php:102	($sup['website'] ?? '') !== '' && preg_match('#^https?://#i', to_str($sup['website'])) ? $row(t('license_website'), '<a href="' . h($sup['website']) . '" target="_blank" rel="noopener">' . h(preg_repl
+app/views/license.php:103	$row(t('license_install_code'), '<code class="license-code" data-copy-text>' . h(to_str($s['install_code'])) . '</code>')
+app/views/license.php:105	$row(t('license_domain'), $licenseHost === FN_LICENSE_HOST_MISMATCH ? h(t('license_host_mismatch')) : '<code>' . h($licenseHost) . '</code>')
+app/views/license.php:106	$row(t('license_version'), h(product_version()))
+app/views/license.php:113	$data ? '' : ' open'
+app/views/license.php:43	$pill($tone, t('license_status_' . to_str($s['status'])))
+app/views/license.php:47	$data ? $row(t('license_number'), '<code>' . h(to_str($data['lic'])) . '</code>') : ''
+app/views/license.php:48	$data ? $row(t('license_plan'), h(($info['plan'] ?? '') !== '' ? $info['plan'] : t('license_plan_' . to_str($data['plan'])))) : $row(t('license_plan'), h(t('license_trial_plan')))
+app/views/license.php:49	$row(t('license_modules'), '<span class="lic-mods">' . $pill(!empty(to_arr($s['features'] ?? null)['labels']) ? 'ok' : 'muted', (!empty(to_arr($s['features'] ?? null)['labels']) ? '✓ ' : '— ') . t('li
+app/views/license.php:56	$row(t('license_users'), '<span class="lic-users"><b>' . h(to_str($used)) . '</b> / ' . h(to_str($s['max_users'])) . '</span>' . (to_int($s['max_users']) > 0 && $used >= to_int($s['max_users']) ? ' ' 
+app/views/license.php:57	$data ? $row(t('license_issued'), h($date(to_str($data['issued'])))) : ''
+app/views/license.php:58	$row(t('license_valid_until'), h($date(to_str($data['until'] ?? $s['until']))) . ($s['status'] === 'trial' || $data ? ' <small class="muted">(' . h(t('license_days_left', ['days' => to_str(max(0, to_i
+app/views/license.php:59	is_bool($info['updates'] ?? null) ? $row(t('license_updates'), $pill($info['updates'] ? 'ok' : 'bad', $info['updates'] ? '✓ ' . t('license_updates_included') : '— ' . t('license_updates_not_included')
+app/views/license.php:60	($info['billing'] ?? '') !== '' ? $row(t('license_billing'), h(t('license_billing_' . ($info['billing'] === 'monthly' ? 'monthly' : 'annual')))) : ''
+app/views/license.php:65	$pill(in_array($cust['status'], ['suspended', 'cancelled'], true) ? 'bad' : ($cust['status'] === 'trial' ? 'warn' : 'ok'), t('license_customer_status_' . (in_array($cust['status'], ['active', 'trial',
+app/views/license.php:67	$row(t('license_customer'), h(to_str($data['customer'])))
+app/views/license.php:71	$row(t('license_customer'), '<b>' . h($cust['company'] ?? '') . '</b>')
+app/views/license.php:72	!empty($cust['number']) ? $row(t('license_customer_number'), h(sprintf('C%05d', to_int($cust['number'])))) : ''
+app/views/license.php:73	$row(t('license_contact'), h($cust['contact'] ?? ''))
+app/views/license.php:74	($cust['email'] ?? '') !== '' ? $row(t('email'), '<a href="mailto:' . h($cust['email']) . '">' . h($cust['email']) . '</a>') : ''
+app/views/license.php:75	$row(t('phone'), h($cust['phone'] ?? ''))
+app/views/license.php:76	$row(t('license_location'), h(implode(', ', to_str_list(array_filter([$cust['city'] ?? '', $cust['country'] ?? ''])))))
+app/views/license.php:77	$row(t('license_vat_number'), h($cust['vat_number'] ?? ''))
+app/views/license.php:78	$row(t('license_installation_type'), h(implode(' · ', to_str_list(array_filter([($info['environment'] ?? '') !== '' ? t('license_env_' . ($info['environment'] === 'test' ? 'test' : 'production')) : ''
+app/views/license.php:86	$pill($onTone, $on['status'] !== '' ? t('license_online_status_' . to_str($on['status'])) : t('license_online_status_none'))
+app/views/license.php:88	$row(t('license_online_last_ok'), h(to_int($on['ok_at']) > 0 ? (new DateTimeImmutable('@' . to_int($on['ok_at'])))->setTimezone(app_timezone())->format('d/m/Y H:i:s') : '—'))
+app/views/license.php:89	$onErr !== '' ? $row(t('license_online_last_error'), '<span class="lic-err">' . h($onErr) . '</span>') : ''
+app/views/license.php:99	$row(t('license_supplier'), '<b>' . h(($sup['name'] ?? '') !== '' ? $sup['name'] : 'FN Solutions') . '</b>')
+app/views/loading-scan.php:100	$state['scanned']
+app/views/loading-scan.php:100	$state['total']
+app/views/loading-scan.php:105	$shipDone ? 'is-complete' : ''
+app/views/loading-scan.php:106	$state['scanned']
+app/views/loading-scan.php:106	$state['total']
+app/views/loading-scan.php:121	$p['scanned_at'] !== null ? 'scanned' : ''
+app/views/loading-scan.php:125	$p['scanned_at'] !== null ? 'scanned' : ''
+app/views/loading-scan.php:129	$group ? '1' : '0'
+app/views/loading-scan.php:129	$scanComplete ? '1' : '0'
+app/views/loading-scan.php:131	$scanComplete ? ' hidden' : ''
+app/views/loading-scan.php:134	($carrierPrefill !== '' && $carrier === $carrierPrefill) ? 'selected' : ''
+app/views/loading-scan.php:138	h(to_str(to_arr($responsibleUser)['login']).' · '.to_str(to_arr($responsibleUser)['display_name']))
+app/views/loading-scan.php:138	to_arr($responsibleUser)['login'] === $u['login'] ? 'selected' : ''
+app/views/loading-scan.php:141	$state['scanned'] >= $state['total'] ? 'disabled' : 'required'
+app/views/loading-scan.php:141	$state['scanned'] >= $state['total'] ? 'hidden' : ''
+app/views/loading-scan.php:148	($group && !$scanComplete) ? 'disabled aria-describedby="scan-locked"' : ''
+app/views/loading-scan.php:91	$group ? '1' : '0'
+app/views/loading-scan.php:96	$scanComplete ? ' is-done' : ' is-current'
+app/views/loading-scan.php:96	$scanComplete ? '' : ' aria-current="step"'
+app/views/loading-scan.php:97	$scanComplete ? ' aria-current="step"' : ''
+app/views/loading-scan.php:97	$scanComplete ? ' is-current' : ''
+app/views/loading-scan.php:97	$scanComplete ? '('.h(t('loading_step_current')).')' : ''
+app/views/loading.php:107	h(to_str(to_arr($responsibleUser)['login']).' · '.to_str(to_arr($responsibleUser)['display_name']))
+app/views/loading.php:107	to_arr($responsibleUser)['login'] === $u['login'] ? 'selected' : ''
+app/views/loading.php:41	$loadedTodayCount
+app/views/loading.php:58	$canConfirm ? ' loading-has-select' : ''
+app/views/loading.php:66	$palletScanned
+app/views/loading.php:66	$palletTotal
+app/views/loading.php:66	$scannable ? '1' : '0'
+app/views/loading.php:69	implode(', ', array_map(static fn (string $ref): string => '<span class="loading-crn">'.h($ref).'</span>', explode(', ', to_str($r['crns']))))
+app/views/loading.php:76	$canConfirm ? 9 : 8
+app/views/loading.php:85	h(to_str(to_arr($responsibleUser)['login']).' · '.to_str(to_arr($responsibleUser)['display_name']))
+app/views/loading.php:85	to_arr($responsibleUser)['login'] === $u['login'] ? 'selected' : ''
+app/views/new.php:43	'<option value="'.$tc['id'].'">'.h($tc['name'].($tc['company'] !== '' ? ' · '.$tc['company'] : '')).'</option>'
+app/views/new.php:58	$formErrorFields !== [] ? ' data-field-errors="'.h((string)json_encode($formErrorFields)).'"' : ''
+app/views/new.php:58	$partial ? '1' : '0'
+app/views/new.php:68	$refCfgView['segments'] !== [] && $refCfgView['extra'] ? ' '.h(t('ref_hint_extra')) : ''
+app/views/new.php:72	$i
+app/views/new.php:72	$i
+app/views/new.php:72	$i
+app/views/new.php:72	$idx === 0 && count($visibleRefs) === 1 ? 'hidden' : ''
+app/views/new.php:72	$idx === 0 ? 'placeholder="'.h(($refCfgView['segments'] === [] ? t('reference_placeholder') : t('ref_placeholder_example', ['example' => ref_example_text($refCfgView)]))).'"' : ''
+app/views/new.php:80	($values['planned_carrier'] ?? '') === $c ? 'selected' : ''
+app/views/new.php:91	h(to_str(to_arr($responsibleUser)['login']).' · '.to_str(to_arr($responsibleUser)['display_name']))
+app/views/new.php:91	to_arr($responsibleUser)['login'] === $selectedResponsible ? 'selected' : ''
+app/views/new.php:95	!empty($values['country']) ? ', '.h(to_str($values['country'])) : ''
+app/views/new.php:97	trim(to_str($values['ctn'] ?? '')) !== '' ? h(strtoupper(qty_label(to_int($values['ctn']), 'en'))) : '—'
+app/views/page-setup.php:13	$tab === 'cmr' ? ' aria-current="page"' : ''
+app/views/page-setup.php:13	$tab === 'cmr' ? 'active' : ''
+app/views/page-setup.php:13	$tab === 'label' ? ' aria-current="page"' : ''
+app/views/page-setup.php:13	$tab === 'label' ? 'active' : ''
+app/views/partials/reference-form.php:23	$i
+app/views/partials/reference-form.php:29	$refState['extra_answered'] && $refState['extra'] ? 'checked' : ''
+app/views/partials/reference-form.php:30	$refState['extra_answered'] && !$refState['extra'] ? 'checked' : ''
+app/views/partials/reference-form.php:41	$refState['mode'] === 'reference' ? 'checked' : ''
+app/views/partials/reference-form.php:42	$refState['mode'] === 'sequential' ? 'checked' : ''
+app/views/partials/reference-form.php:49	$refState['test_ok'] ? 'ok' : 'bad'
+app/views/print-docs.php:28	$auto ? '1' : '0'
+app/views/print-docs.php:36	$i === 0 ? 'primary' : 'btn-secondary'
+app/views/reports.php:101	$n
+app/views/reports.php:46	$f['date_field'] === 'cmr' ? 'selected' : ''
+app/views/reports.php:47	$f['date_field'] === 'printed' ? 'selected' : ''
+app/views/reports.php:48	$f['date_field'] === 'loaded' ? 'selected' : ''
+app/views/reports.php:52	$f['customer_id'] === to_int($c['id']) ? 'selected' : ''
+app/views/reports.php:56	$f['carrier'] === $c['name'] ? 'selected' : ''
+app/views/reports.php:59	$f['carrier_field'] === 'loaded' ? 'selected' : ''
+app/views/reports.php:60	$f['carrier_field'] === 'planned' ? 'selected' : ''
+app/views/reports.php:64	$f['status'] === $s ? 'selected' : ''
+app/views/reports.php:64	$s
+app/views/reports.php:67	$f['group_by'] === '' ? 'selected' : ''
+app/views/reports.php:68	$f['group_by'] === 'customer' ? 'selected' : ''
+app/views/reports.php:69	$f['group_by'] === 'carrier' ? 'selected' : ''
+app/views/reports.php:91	$compare['shipments']['current']
+app/views/reports.php:92	$pctClass($compare['shipments']['pct'])
+app/views/reports.php:93	$compare['pallets']['current']
+app/views/reports.php:94	$pctClass($compare['pallets']['pct'])
+app/views/settings.php:19	($u['role'] ?? '') !== 'admin' ? ' disabled' : ''
+app/views/settings.php:19	($u['role'] ?? '') !== 'admin' ? ' readonly' : ''
+app/views/setup.php:14	$n === $step ? 'current' : ($n < $step ? 'done' : '')
+app/views/shipment-templates.php:18	$tpl['id']
+app/views/shipments.php:129	$status === $x ? 'selected' : ''
+app/views/shipments.php:129	$x
+app/views/shipments.php:130	$dateField === 'cmr' ? 'selected' : ''
+app/views/shipments.php:130	$dateField === 'created' ? 'selected' : ''
+app/views/shipments.php:130	$dateField === 'loaded' ? 'selected' : ''
+app/views/shipments.php:143	$r['cmr_status'] === 'Cancelled' ? 'inactive' : ''
+app/views/shipments.php:147	h(t('status_'.strtolower(to_str($r['cmr_status']))))
+app/views/shipments.php:147	h(t('status_'.strtolower(to_str($r['loading_status']))))
+app/views/shipments.php:147	strtolower(to_str($r['cmr_status']))
+app/views/shipments.php:147	strtolower(to_str($r['loading_status']))
+app/views/shipments.php:159	$p
+app/views/shipments.php:159	$p === $pageNumber ? 'aria-current="page"' : ''
+app/views/shipments.php:159	$p === $pageNumber ? 'primary' : 'btn-secondary'
+app/views/shipments.php:159	$pageNumber
+app/views/shipments.php:159	$totalPages
+app/views/shipments.php:159	$totalRows
+app/views/system-health.php:101	$c['hint'] !== '' ? h($c['hint']) : ''
+app/views/system-update.php:118	'<tr><td class="date-cell" data-label="'.h(t('date')).'">'.h($date).'</td><td data-label="'.h(t('status')).'"><span class="pill update-status-'.h($rawStatus === 'applied' ? 'success' : (in_array($rawS
+app/views/user-dialog.php:49	$id
+app/views/user-dialog.php:67	$isSelf ? 'disabled' : ''
+app/views/user-dialog.php:68	$code
+app/views/user-dialog.php:68	$id
+app/views/user-dialog.php:68	$isSelf ? 'disabled' : ''
+app/views/user-dialog.php:68	$target['language'] === $code ? 'selected' : ''
+app/views/user-dialog.php:70	$id
+app/views/user-dialog.php:70	$isSelf ? 'disabled' : ''
+app/views/user-dialog.php:70	$target['role'] === to_arr($role)['key'] ? 'selected' : ''
+app/views/user-dialog.php:71	$id
+app/views/user-dialog.php:76	$default ? 'checked' : ''
+app/views/user-dialog.php:76	$locked ? 'disabled' : ''
+app/views/user-dialog.php:76	$value ? 'checked' : ''
+app/views/users.php:31	$pageTab === 'matrix' ? 'active' : ''
+app/views/users.php:31	$pageTab === 'users' ? 'active' : ''
+app/views/users.php:46	$isMe ? ' <span class="muted">('.h(t('you')).')</span>' : ''
+app/views/users.php:46	$isProtected ? ' <span class="protected-user-lock" title="'.h(t('protected_user_label')).'" aria-label="'.h(t('protected_user_label')).'">🔒</span>' : ''
+app/views/users.php:51	!empty($r['totp_enabled_at']) ? 'active' : 'inactive'
+app/views/users.php:51	$protectedByOther ? 'disabled title="'.h(t('protected_user_locked')).'"' : ''
+app/views/users.php:51	$protectedByOther ? 'disabled title="'.h(t('protected_user_locked')).'"' : ''
+app/views/users.php:56	to_arr($role)['key'] === 'admin' ? 'admin-role-col' : ''
+app/views/users.php:58	$allowed ? 'checked' : ''
+app/views/users.php:58	$key === 'admin' ? 'admin-role-col' : ''
+app/views/users.php:58	$locked ? 'disabled' : ''
+app/views/users.php:58	h(role_name(to_arr($role)).' · '.t('perm_'.str_replace('.', '_', $perm)))
+public/health.php:27	$ok ? '{"status":"ok"}' : '{"status":"unavailable"}'
+public/login.php:157	$adminAccess ? 'admin=1&amp;' : ''
+public/login.php:157	$adminAccess ? 'admin=1&amp;' : ''
+public/login.php:157	$adminAccess ? 'admin=1&amp;' : ''
+public/login.php:157	$lang === 'en' ? 'active' : ''
+public/login.php:157	$lang === 'nl' ? 'active' : ''
+public/login.php:157	$lang === 'pt' ? 'active' : ''
+public/login.php:157	$step === '2fa' ? 'step=2fa&amp;' : ''
+public/login.php:157	$step === '2fa' ? 'step=2fa&amp;' : ''
+public/login.php:157	$step === '2fa' ? 'step=2fa&amp;' : ''
+public/pod.php:66	$i === 0 ? 'checked' : ''
+public/privacy.php:22	$lang === $code ? 'active' : ''

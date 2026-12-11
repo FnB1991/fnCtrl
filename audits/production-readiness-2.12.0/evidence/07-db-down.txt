@@ -1,0 +1,40 @@
+# Database DOWN (service mariadb stop) — responses of the harness
+== GET /index.php?p=dashboard
+HTTP/2 503 
+content-type: text/plain; charset=utf-8
+x-content-type-options: nosniff
+x-content-type-options: nosniff
+fnCtrl is temporarily unavailable. Please try again in a moment.
+== GET /login.php
+HTTP/2 503 
+content-type: text/plain; charset=utf-8
+x-content-type-options: nosniff
+x-content-type-options: nosniff
+fnCtrl is temporarily unavailable. Please try again in a moment.
+== GET /index.php?p=loading-data
+HTTP/2 503 
+content-type: text/plain; charset=utf-8
+x-content-type-options: nosniff
+x-content-type-options: nosniff
+fnCtrl is temporarily unavailable. Please try again in a moment.
+== GET /api/v1/ping
+HTTP/2 503 
+content-type: application/problem+json; charset=utf-8
+x-content-type-options: nosniff
+x-content-type-options: nosniff
+{"type":"about:blank","title":"Service Unavailable","status":503,"code":"not_installed","detail":"The integration API needs database update 030. Ask your administrator to update the database."}
+== GET /health.php
+HTTP/2 503 
+content-type: application/json; charset=utf-8
+x-content-type-options: nosniff
+x-content-type-options: nosniff
+{"status":"unavailable"}
+== GET /pod.php?sh=X&t=y
+HTTP/2 503 
+content-type: text/plain; charset=utf-8
+x-content-type-options: nosniff
+x-content-type-options: nosniff
+fnCtrl is temporarily unavailable. Please try again in a moment.
+== POST login.php (DB down)
+503
+fnCtrl is temporarily unavailable. Please try again in a moment.

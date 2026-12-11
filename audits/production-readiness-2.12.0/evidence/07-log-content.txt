@@ -1,0 +1,20 @@
+# Secrets/PII search in the harness server logs after all probes (nginx error.log = PHP-FPM stderr, php8.3-fpm.log, nginx access.log)
+Audit-Pass         error.log:0  access.log:0  fpm.log:0
+AuditDbPass        error.log:0  access.log:0  fpm.log:0
+fnc_live_          error.log:0  access.log:0  fpm.log:0
+_csrf=             error.log:0  access.log:0  fpm.log:0
+password=          error.log:0  access.log:0  fpm.log:0
+totp               error.log:0  access.log:1  fpm.log:0
+Bearer             error.log:0  access.log:0  fpm.log:0
+@example           error.log:0  access.log:0  fpm.log:0
+Integration-Test   error.log:0  access.log:0  fpm.log:0
+
+# distinct PHP messages logged (error.log):
+      5 PHP message: [fnControl][uncaught] PDOException: SQLSTATE[HYN] [N] Connection refused
+      2 PHP message: PHP Warning:  Undefined array key 
+      1 PHP message: [fnControl][health] SQLSTATE[HYN] [N] Connection refused
+      1 PHP message: [fnControl][db_column_exists] information_schema lookup failed: SQLSTATE[HYN] [N] Connection refused
+
+# access.log sample line (query strings are logged by nginx: SH numbers, search terms):
+127.0.0.1 - - [10/Dec/2026:20:33:25 +0000] "GET /index.php?p=search&q=NL2612-0002 HTTP/1.1" 302 5 "-" "python-requests/2.34.2"
+127.0.0.1 - - [10/Dec/2026:20:33:26 +0000] "GET /index.php?p=search&q=NL2612-0002 HTTP/1.1" 200 3562 "-" "python-requests/2.34.2"

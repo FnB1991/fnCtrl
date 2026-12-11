@@ -1,0 +1,16 @@
+# C3a — production baseline vs commit 1382fd7, computed Thu Dec 10 23:09:52 UTC 2026
+## production (pasted by Felipe, run 2026-12-10 23:08:30 UTC on host 'cloudpanel')
+wc -l CHECKSUMS-2.12.0.sha256 = 217
+sha256 CHECKSUMS-2.12.0.sha256 = 37fb1c05a27e33fcc426c0ca49c018283ca446367a6fccbed070e9f9a38df342
+## expected from git archive 1382fd7 (same algorithm as update_integrity_baseline)
+216 lines, sha256 = 
+d82d753deb21c89d765274fb34e542dd1aacf1440cf964d71f719578869e91db  evidence/12-expected-CHECKSUMS-2.12.0-from-1382fd7.sha256
+## the only path in the production list that is not in the expected list (read from the pasted list):
+c4df69cf466c20225d8fe6513ed94ecf70999470c5d7e067be046b36d0eb4862  bin/fncontrol-installer.php
+## expected list + that one line, sorted with PHP sort(SORT_STRING), joined with \n + final \n:
+217 lines, sha256 = 37fb1c05a27e33fcc426c0ca49c018283ca446367a6fccbed070e9f9a38df342
+=> equal to the production file hash: the other 216 entries (path + sha256) are byte-identical to 1382fd7.
+## origin of the extra file
+git log --all -- bin/fncontrol-installer.php (fnCtrl, all 43 branches): 0 commits
+git log --all -S fncontrol-installer (fnCtrl): 0 commits
+FnB1991/fnCtrl_Installer main tree: no file of that name (panel/, server/, windows/ only)

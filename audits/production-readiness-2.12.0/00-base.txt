@@ -1,0 +1,200 @@
+fnCtrl production-readiness audit — 00 BASE
+Generated: 2026-12-10T20:31:38Z (UTC)
+
+== Audited build
+$ git rev-parse HEAD
+1382fd72c8dfc311bce74d32a9eb91291c5484f5
+$ git log -1 --format='%H %ad %s' --date=iso
+1382fd72c8dfc311bce74d32a9eb91291c5484f5 2026-12-10 21:17:26 +0100 Merge pull request #46 from FnB1991/claude/ux-01b-db-hotfix
+$ cat VERSION
+2.12.0
+$ git status --porcelain (untracked + modified; audit/ and storage/phpstan/ are ignored)
+(empty = clean tree)
+$ git status --porcelain --ignored
+!! audit/
+!! storage/phpstan/
+$ git ls-remote origin refs/heads/main
+1382fd72c8dfc311bce74d32a9eb91291c5484f5	refs/heads/main
+audit/ is excluded locally via .git/info/exclude (not committed):
+# *~
+audit/
+
+== Package equivalence (releases/2.12.0)
+046b45c78ac73e32a2f89b4e4e9f53b3702949b8bf309e3f40503b17c9f73773  fnctrl-2.12.0-full.zip
+21298ba109113367b30ea18951133db9a5573c252ac2716b56cd71298c49de5e  fnctrl-update-2.11.1-to-2.12.0.unsigned.zip
+2f18b6527b9bd1bc2da249056e75085cf102be1a52b280c08f8239a1699dcd96  fnctrl-update-2.11.2-to-2.12.0.unsigned.zip
+$ (cd releases/2.12.0 && sha256sum -c SHA256SUMS.txt)
+fnctrl-2.12.0-full.zip: OK
+fnctrl-update-2.11.1-to-2.12.0.unsigned.zip: OK
+fnctrl-update-2.11.2-to-2.12.0.unsigned.zip: OK
+$ unzip fnctrl-2.12.0-full.zip; git archive 1382fd7 | tar -x; diff -rq <zip> <git-archive> | wc -l
+0
+VERIFIED: the full package is byte-identical to git archive 1382fd7 (0 differing/missing files). The update packages were NOT diffed file by file.
+NOTE: the full package therefore ships tests/ (incl. test-only credentials, see 02e), .github/, docs/, .semgrep/ — all outside public/.
+
+== Runtime versions
+-- Audit harness (local, this container):
+$ php -v
+PHP 8.3.6 (cli) (built: Nov 18 2026 23:42:07) (NTS)
+$ php-fpm8.3 -v
+PHP 8.3.6 (fpm-fcgi) (built: Nov 18 2026 23:42:07)
+$ mariadb --version
+mariadb  Ver 15.1 Distrib 10.11.14-MariaDB, for debian-linux-gnu (x86_64) using  EditLine wrapper
+$ nginx -v
+nginx version: nginx/1.24.0 (Ubuntu)
+-- PRODUCTION (cmr.fnsolutions.online): NOT VERIFIED. Production was not accessed (rule of this audit).
+   Project notes (unverified here) say PHP 8.5 behind CloudPanel/Cloudflare; MariaDB version of production is UNKNOWN (preflight 2026-12-08 listed it as 'check prod MariaDB version').
+   CI (.github/workflows) matrix:
+20:        php: ['8.3', '8.5']
+22:    # TST-02: a real MariaDB server for tests/mariadb_integration_test.php (named locks across connections, writes,
+25:      mariadb:
+26:        image: mariadb:11.8
+43:          php-version: ${{ matrix.php }}
+57:          FN_REQUIRE_TOOLS: phpstan,mariadb
+87:          php-version: '8.3'
+122:          php-version: '8.3'
+   The harness used MariaDB 10.11.14 because 11.8 is not available from this container's apt mirror; harness results on MariaDB-specific behaviour therefore do not prove 11.x behaviour.
+
+== Extensions loaded (harness, PHP-FPM SAPI)
+[PHP Modules] calendar cgi-fcgi Core ctype curl date dom exif FFI fileinfo filter ftp gd gettext hash iconv igbinary intl json libxml mbstring mysqli mysqlnd openssl pcre PDO pdo_mysql pdo_pgsql pdo_sqlite pgsql Phar posix random readline redis Reflection session shmop SimpleXML sockets sodium SPL sqlite3 standard sysvmsg sysvsem sysvshm tokenizer xml xmlreader xmlwriter xsl Zend OPcache zip zlib  [Zend Modules] Zend OPcache  
+== Extensions REQUIRED by the code
+composer.json require:
+  "require": {
+    "php": ">=8.3",
+    "ext-pdo": "*",
+    "ext-mbstring": "*",
+    "ext-sodium": "*"
+  },
+  "require-dev": {
+installer checks:
+
+   runtime-optional extensions used by the code (grep extension_loaded/function_exists): sodium (2FA keys, signed updates, encrypted backups), curl (licence check, webhooks, SMTP is socket-based), ZipArchive (updates, backups) — see grep below.
+$ grep -rn "class_exists(.ZipArchive\|new ZipArchive" app bin | wc -l
+7
+
+== Configuration: development vs production
+There is NO APP_ENV / environment switch in the code base:
+$ grep -rn "APP_ENV\|getenv(" app public bin --include=*.php (excluding app/Lib)
+app/core/license_online.php:36:    if (defined('FNCONTROL_TEST_BOOTSTRAP') && is_string(getenv('FN_TEST_LICENSE_URL')) && getenv('FN_TEST_LICENSE_URL') !== '') {
+app/core/license_online.php:37:        return (string)getenv('FN_TEST_LICENSE_URL');
+bin/fncontrol-install.php:134:    $env = getenv('FNCONTROL_DB_PASS');
+app/core/error_report.php:21:    if (defined('FNCONTROL_TEST_BOOTSTRAP') && is_string(getenv('FN_TEST_ERROR_REPORT_FILE')) && getenv('FN_TEST_ERROR_REPORT_FILE') !== '') {
+app/core/error_report.php:22:        return (string)getenv('FN_TEST_ERROR_REPORT_FILE');
+bin/run-tests.php:109:    $required = in_array($tool, array_filter(array_map('trim', explode(',', (string)getenv('FN_REQUIRE_TOOLS')))), true);
+app/core/update_online.php:23:    if (defined('FNCONTROL_TEST_BOOTSTRAP') && is_string(getenv('FN_TEST_UPDATE_DOWNLOAD_URL')) && getenv('FN_TEST_UPDATE_DOWNLOAD_URL') !== '') {
+app/core/update_online.php:24:        return (string)getenv('FN_TEST_UPDATE_DOWNLOAD_URL');
+(getenv() hits are all inside defined('FNCONTROL_TEST_BOOTSTRAP') guards or the installer's FNCONTROL_DB_PASS)
+$ grep -rn "define(.FNCONTROL_TEST_BOOTSTRAP" --include=*.php . | grep -v ^./tests | wc -l
+18
+(0 = the test-only switches can only be armed by tests/)
+
+-- What the application forces at runtime (same in dev and prod, code-level):
+public/health.php:9:ini_set('display_errors', '0');
+public/image.php:5:// does not inherit bootstrap's ini_set('display_errors','0'). Set it here too rather than trust the server's php.ini
+public/image.php:7:ini_set('display_errors', '0');
+public/image.php:8:ini_set('log_errors', '1');
+app/core/bootstrap.php:8:ini_set('display_errors', '0');
+app/core/bootstrap.php:9:ini_set('log_errors', '1');
+app/core/bootstrap.php:81:    ini_set('display_errors', '1');
+app/core/bootstrap.php:89:ini_set('session.use_strict_mode', '1');
+app/core/bootstrap.php:90:session_name('__Host-fnc');
+app/core/bootstrap.php:103:ini_set('session.gc_maxlifetime', (string)max($idleSeconds, $absoluteSeconds));
+app/core/bootstrap.php:104:ini_set('session.cookie_httponly', '1');
+app/core/bootstrap.php:105:ini_set('session.cookie_samesite', 'Lax');
+app/core/bootstrap.php:106:session_set_cookie_params(['lifetime' => 0,'path' => '/','secure' => true,'httponly' => true,'samesite' => 'Lax']);
+
+-- Debug-type flags that exist (config.php keys) and their state:
+| flag | where read | effect | harness config.php | config.sample.php | production |
+| app.debug | app/core/bootstrap.php:80, app/core/error_handling.php:33, app/core/api.php:244 | display_errors=1 + error detail in error page + API allows plain HTTP from loopback | absent (off) | commented out (off) | NOT VERIFIED |
+| app.admin_2fa_fail_open | app/core/auth.php admin_2fa_fail_closed_refusal() | admin may log in without 2FA when keys unreadable | absent (off) | commented out (off) | NOT VERIFIED |
+| csp_enforce=false | app/core/bootstrap.php:83 | CSP only Report-Only | true | true | NOT VERIFIED |
+| setting admin_2fa_required=0 (DB) | app/core/auth.php:254 | admins without 2FA | 0 (HARNESS DEVIATION, set by the auditor to script logins) | default 1 | NOT VERIFIED |
+| setting maintenance_mode / storage/updates/maintenance.flag | app/core/auth.php:760 | non-admins locked out | off | off | NOT VERIFIED |
+
+-- php.ini values that the code does NOT set (depend on the server's php.ini):
+error_reporting (never set by the app: grep below), display_startup_errors, expose_php, allow_url_fopen, open_basedir, disable_functions, session.save_path, upload_max_filesize/post_max_size (public/.user.ini sets 32M/33M)
+$ grep -rn "error_reporting(" app public bin --include=*.php | grep -v app/Lib
+(no hit = error_reporting is whatever php.ini says)
+
+-- Harness PHP-FPM effective values (Ubuntu php.ini-production defaults):
+allow_url_fopen => On => On
+allow_url_include => Off => Off
+disable_functions => no value => no value
+display_errors => Off => Off
+display_startup_errors => Off => Off
+error_reporting => 22527 => 22527
+expose_php => Off => Off
+log_errors => On => On
+open_basedir => no value => no value
+session.sid_bits_per_character => 5 => 5
+session.sid_length => 26 => 26
+session.use_strict_mode => Off => Off
+   (session.use_strict_mode Off at ini level is overridden by ini_set in app/core/bootstrap.php:89 before session_start)
+
+-- Harness config.php (secrets redacted):
+<?php
+declare(strict_types=1);
+// Written by bin/fncontrol-install.php (fnControl v2.12.0) on 2026-12-10 20:25 UTC.
+return array (
+  'csp_enforce' => true,
+  'db' => 
+  array (
+    'host' => '127.0.0.1',
+    'port' => 3306,
+    'name' => 'fnctrl',
+    'user' => 'fnctrl',
+    'pass' => '<redacted>',
+    'charset' => 'utf8mb4',
+  ),
+  'app' => 
+  array (
+    'timezone' => 'Europe/Amsterdam',
+    'base_url' => 'https://fnctrl.local',
+    'installed' => true,
+    'app_secret' => '<redacted>',
+  ),
+);
+
+-- config.sample.php:
+<?php
+
+declare(strict_types=1);
+/*
+ * Copy this file to config.php in the project root only after installation.
+ * The web installer writes config.php automatically outside public/.
+ */
+return [
+    // false = report only (Content-Security-Policy-Report-Only); use only for diagnosis
+    'csp_enforce' => true,
+    'db' => [
+        'host' => '127.0.0.1',
+        'port' => 3306,
+        'name' => 'cmr_web',
+        'user' => 'cmr_user',
+        'pass' => 'CHANGE_ME',
+        'charset' => 'utf8mb4',
+    ],
+    'app' => [
+        'timezone' => 'Europe/Amsterdam',
+        'base_url' => '',
+        'installed' => true,
+        'app_secret' => 'GENERATE_A_RANDOM_64_CHARACTER_SECRET',
+        // 'debug' => false, // v1.6.1: true only while diagnosing a problem: PHP errors would then appear in the page.
+        // 'admin_2fa_fail_open' => false, // v2.2.3: emergency only. true lets admins sign in with the password alone while
+        //                                 // this server cannot read its 2FA keys (sodium / storage/secrets). Remove it again.
+    ],
+    // Optional (v1.2.7-pl22): require signed update packages. Create the key pair on your own computer with
+    // php bin/fncontrol-update-sign.php keygen <secret-key-file>, then paste the printed public key here.
+    // 'updates' => ['public_key' => 'BASE64_ED25519_PUBLIC_KEY'],
+];
+
+== Debug flags found ON
+In the audited code and its shipped defaults: NONE (app.debug absent, admin_2fa_fail_open absent, csp_enforce true).
+In the harness: admin_2fa_required=0 (auditor's deliberate deviation, see above).
+In production: NOT VERIFIED (no access).
+
+== Harness deviations from production (affect what this audit can prove)
+1. nginx 1.24 + PHP-FPM 8.3.6 + MariaDB 10.11.14 on localhost with a self-signed certificate; no Cloudflare, no CloudPanel.
+2. vhost = release/production/nginx-example.conf with paths filled in and the IPv6 listen lines removed (container has no IPv6).
+3. Installed with bin/fncontrol-install.php --demo (fictional data, licence = 3-day trial = all modules).
+4. Test users inserted directly into the users table (op1, op2 operator; view1 viewer; mgr1 custom role 'usermgr' = dashboard.view + admin.users); admin password reset and must_change_pw=0; settings admin_2fa_required=0 and setup_wizard_pending=0.

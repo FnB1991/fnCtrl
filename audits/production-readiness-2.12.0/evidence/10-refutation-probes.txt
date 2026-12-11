@@ -1,0 +1,43 @@
+# 10 extra refutation probes, harness, Thu Dec 10 20:51:30 UTC 2026
+## R-1 password typed in the login field: is the typed text stored?
+HTTP 200
+32	typed-password-in-login-9x	0
+where shown: grep login_attempts in views
+app/views/users.php
+app/core/password_links.php
+app/core/helpers.php
+app/core/pod.php
+app/core/auth.php
+## R-2 route-name variants as viewer (view1)
+p=users          403 
+p=USERS          404 
+p=Users          404 
+p[]=users        200 
+p=users%00       404 
+p=users/         404 
+p=%20users       404 
+p=settings       403 
+p=api-settings   403 
+p=backup         404 
+## R-3 HEAD / PUT on index.php as viewer for an admin route
+HEAD users 403
+PUT users 403
+## R-2b what p[]=users renders (title tag)
+<title>Warehouse overview · fnCtrl</title>
+<title>Last 14 days · created vs loaded</title>
+<title>Warehouse overview · fnCtrl</title>
+<title>Last 14 days · created vs loaded</title>
+## R-1b where login_attempts.login is displayed / purged
+app/views/users.php:16:$recentLoginAttempts = fetch_rows(pdo_query($pdo, 'SELECT ip,login,COUNT(*) failures,MAX(created_at) last_attempt FROM login_attempts WHERE success=0 AND created_at>=UTC_TIMESTAMP()-INTERVAL 15 MINUTE GROUP BY ip,login HAVING COUNT(*)>0 ORDER BY failures DESC,last_attempt DESC LIMIT 100'));
+app/core/helpers.php:770: * after the fact. privacy_housekeeping() keeps the other time-based deletes (login_attempts,
+app/core/helpers.php:803:        db()->exec("DELETE FROM login_attempts WHERE created_at < UTC_TIMESTAMP() - INTERVAL 30 DAY");
+## R-4 entry scripts: each loads bootstrap.php or sets display_errors itself (count of matches)
+public/api.php: 1
+public/health.php: 1
+public/image.php: 3
+public/index.php: 2
+public/login.php: 1
+public/logout.php: 1
+public/password-link.php: 1
+public/pod.php: 1
+public/privacy.php: 1

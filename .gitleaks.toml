@@ -9,3 +9,12 @@ description = "test-only credentials under tests/"
 condition = "AND"
 paths = ['''^tests/''']
 regexes = ['''(?i)test''']
+
+# Audit reports quote sha256 fingerprints (of backup files and of the 2FA key, never the key itself) and the test-only
+# password above. Only these three reviewed files, and only 64-hex values or that test literal (approved by the owner
+# 2026-12-11).
+[[allowlists]]
+description = "reviewed sha256 fingerprints and test literal quoted in the 2.12.0 audit"
+condition = "AND"
+paths = ['''^audits/production-readiness-2\.12\.0/(06-exposicao\.md|evidence/08-backup-restore\.txt|evidence/12-c2-manifest\.json)$''']
+regexes = ['''^(?:[0-9a-f]{64}|Integration-Test-Pass-1)$''']

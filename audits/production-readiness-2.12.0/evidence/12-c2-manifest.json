@@ -1,0 +1,70 @@
+{
+    "format": 2,
+    "app": "fnCtrl",
+    "app_version": "2.12.0",
+    "kind": "scheduled",
+    "created_at": "2026-12-10T22:39:36Z",
+    "snapshot": "consistent-snapshot",
+    "database": {
+        "file": "cmr-scheduled-20261210-233936.sql.gz.fncb",
+        "bytes": 212889,
+        "sha256": "80a57d2ba674a48a64fee8f979f5db761e0a2adfa25b150bbbb2be726e0c533f",
+        "plain_sha256": "a7429c7181964614ce3a251b4320641191c3cdf4f80a1d4d0769fb1928475582",
+        "encrypted": true,
+        "tables": {
+            "api_inbound": 0,
+            "api_requests": 0,
+            "api_tokens": 0,
+            "carriers": 21,
+            "cmr_fields": 65,
+            "customers": 629,
+            "customer_review_items": 433,
+            "history": 1614,
+            "label_templates": 0,
+            "login_attempts": 162,
+            "pallets": 120,
+            "password_links": 3,
+            "roles": 4,
+            "role_permissions": 106,
+            "saved_filters": 0,
+            "scan_events": 117,
+            "schema_migrations": 33,
+            "settings": 75,
+            "shipments": 42,
+            "shipment_create_attempts": 20,
+            "shipment_files": 0,
+            "shipment_pod": 0,
+            "shipment_refs": 58,
+            "shipment_templates": 0,
+            "sh_counters": 2,
+            "trusted_devices": 9,
+            "users": 6,
+            "user_permissions": 0,
+            "user_sessions": 10,
+            "webhook_deliveries": 0
+        },
+        "rows": 3529,
+        "triggers": [
+            "history_no_delete",
+            "history_no_update"
+        ],
+        "last_migration": "032_scan_events_group_scope.sql"
+    },
+    "files": {
+        "file": "cmr-scheduled-20261210-233936.files.tar.gz.fncb",
+        "bytes": 929223,
+        "sha256": "517308f9417beb4c7f10317afd93d2733503f04395720bc0480e10420e25a2f4",
+        "plain_sha256": "8754556cf11271fb3b0f7f14cefa0402d889fe430e7240a421009e641e3c3a22",
+        "encrypted": true,
+        "entries": {
+            "uploads/cmr-background-ce1d3e398840a35e.jpg": "15f3d3b73870cbe5c0ff7643d066cb1bd1e6063aa736728710ec03bc966916d0",
+            "uploads/label-logo-9a0b6c3b656d3711.png": "980962d901fdd917f183b6cb36dd5022064d3afc54b2ed58ee92da4117d84aee",
+            "secrets/totp.key": "8330c5504a238a74978e2b8410cbf11a66d067a73c6c6c51f268f925cfac773e"
+        },
+        "missing": [],
+        "hash_mismatch": [],
+        "totp_key": "included",
+        "totp_key_fingerprint": "8330c5504a238a74978e2b8410cbf11a66d067a73c6c6c51f268f925cfac773e"
+    },
+    "warnings": []
+}

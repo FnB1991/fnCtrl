@@ -1,0 +1,6 @@
+mgr1 user-dialog id=1 (admin): 403 contains admin login field: False | snippet:  Only an Admin can manage an Admin account. 
+view1 search q=NL2612: 200 SH numbers in page: []
+view1 search q=Example (customer name): 200 customer names in page: False
+op1 shipment-file id=1 (uploaded by admin): 200 image/png
+op1 shipment-file id=999: 404
+op1 pod-signature id=999: 404

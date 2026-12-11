@@ -1,0 +1,86 @@
+# 08 migration 032 online-DDL behaviour on MariaDB 10.11.14-MariaDB-0ubuntu0.24.04.1 (harness). Table copied from fnctrl.scan_events schema into scratch DB algtest, 200000 rows.
+scan_events
+CREATE TABLE `scan_events` (
+  `id` bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+  `client_event_id` char(36) NOT NULL,
+  `ts` datetime NOT NULL,
+  `user_login` varchar(64) NOT NULL,
+  `device_id` varchar(100) DEFAULT NULL,
+  `raw_code` varchar(120) NOT NULL,
+  `result` varchar(40) NOT NULL,
+  `sh_expected` varchar(1024) DEFAULT NULL,
+  `sh_found` varchar(32) DEFAULT NULL,
+  `pallet_code` varchar(30) DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `client_event_id` (`client_event_id`),
+  KEY `idx_scan_ts` (`ts`),
+  KEY `idx_scan_pallet` (`pallet_code`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+id bigint(20) unsigned
+client_event_id char(36) NO
+ts datetime NO
+user_login varchar(64) NO
+device_id varchar(100) YES
+raw_code varchar(120) NO
+result varchar(40) NO
+sh_expected varchar(1024) YES
+sh_found varchar(32) YES
+pallet_code varchar(30) YES
+id	bigint(20) unsigned
+client_event_id	char(36)
+ts	datetime
+user_login	varchar(64)
+device_id	varchar(100)
+raw_code	varchar(120)
+result	varchar(40)
+sh_expected	varchar(1024)
+sh_found	varchar(32)
+pallet_code	varchar(30)
+## reset column to pre-032 definition VARCHAR(32) and load 200000 rows
+200000
+## ALGORITHM=INSTANT, LOCK=NONE
+--------------
+ALTER TABLE scan_events MODIFY COLUMN sh_expected VARCHAR(1024) NULL, ALGORITHM=INSTANT, LOCK=NONE
+--------------
+
+ERROR 1846 (0A000) at line 1: ALGORITHM=INSTANT is not supported. Reason: Cannot change column type. Try ALGORITHM=COPY
+exit=1
+## ALGORITHM=NOCOPY, LOCK=NONE
+--------------
+ALTER TABLE scan_events MODIFY COLUMN sh_expected VARCHAR(1024) NULL, ALGORITHM=NOCOPY, LOCK=NONE
+--------------
+
+ERROR 1846 (0A000) at line 1: ALGORITHM=NOCOPY is not supported. Reason: Cannot change column type. Try ALGORITHM=COPY
+exit=1
+## ALGORITHM=INPLACE, LOCK=NONE
+--------------
+ALTER TABLE scan_events MODIFY COLUMN sh_expected VARCHAR(1024) NULL, ALGORITHM=INPLACE, LOCK=NONE
+--------------
+
+ERROR 1846 (0A000) at line 1: ALGORITHM=INPLACE is not supported. Reason: Cannot change column type. Try ALGORITHM=COPY
+exit=1
+## ALGORITHM=COPY, LOCK=NONE
+--------------
+ALTER TABLE scan_events MODIFY COLUMN sh_expected VARCHAR(1024) NULL, ALGORITHM=COPY, LOCK=NONE
+--------------
+
+ERROR 1846 (0A000) at line 1: LOCK=NONE is not supported. Reason: COPY algorithm requires a lock. Try LOCK=SHARED
+exit=1
+## as shipped (no ALGORITHM clause), timed
+/bin/bash: line 15: /usr/bin/time: No such file or directory
+exit=127
+## scratch DB dropped
+## (repeat: /usr/bin/time missing) recreate scratch table pre-032 with 200000 rows, run the shipped statement with bash time
+200000
+--------------
+ALTER TABLE scan_events MODIFY COLUMN sh_expected VARCHAR(1024) NULL
+--------------
+
+
+real	0m0.873s
+user	0m0.006s
+sys	0m0.008s
+exit=0
+varchar(1024)
+## scratch DB dropped
+## harness production-size reference: rows in fnctrl.scan_events = 0; production row count NOT VERIFIED

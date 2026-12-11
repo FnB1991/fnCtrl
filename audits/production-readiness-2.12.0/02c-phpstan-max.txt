@@ -1,0 +1,10 @@
+
+ ! [NOTE] PHPStan runs without PHPStan Turbo.                                   
+ !        With PHPStan Turbo, analysis is up to 60% faster.                     
+ !        Install PHPStan with Composer: composer require --dev phpstan/phpstan 
+ !        Or install PHPStan Turbo with PIE: pie install phpstan/turbo:2.3.7    
+
+
+ [OK] No errors                                                                 
+
+exit=0

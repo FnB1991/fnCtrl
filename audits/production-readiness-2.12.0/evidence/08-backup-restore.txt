@@ -1,0 +1,235 @@
+# 08 backup + restore rehearsal on harness /srv/fnctrl (commit 1382fd7), Thu Dec 10 20:45:23 UTC 2026
+## backup listing
+total 40
+drwxr-x---  2 fnctrl fnctrl  4096 Dec 10 20:45 .
+drwxrwxr-x 10 fnctrl fnctrl  4096 Dec 10 20:32 ..
+-rw-r-----  1 fnctrl fnctrl  7060 Dec 10 20:45 cmr-scheduled-20261210-214516.files.tar.gz
+-rw-r-----  1 fnctrl fnctrl  2841 Dec 10 20:45 cmr-scheduled-20261210-214516.manifest.json
+-rw-r-----  1 fnctrl fnctrl 17383 Dec 10 20:45 cmr-scheduled-20261210-214516.sql.gz
+## manifest
+{
+    "format": 2,
+    "app": "fnCtrl",
+    "app_version": "2.12.0",
+    "kind": "scheduled",
+    "created_at": "2026-12-10T20:45:16Z",
+    "snapshot": "consistent-snapshot",
+    "database": {
+        "file": "cmr-scheduled-20261210-214516.sql.gz",
+        "bytes": 17383,
+        "sha256": "d470d73a1bc26e7d7e35c85d9a1706cc118b328c63d91b55eb523ad2af1fb7c9",
+        "plain_sha256": "d470d73a1bc26e7d7e35c85d9a1706cc118b328c63d91b55eb523ad2af1fb7c9",
+        "encrypted": false,
+        "tables": {
+            "api_inbound": 1,
+            "api_requests": 60,
+            "api_tokens": 16,
+            "carriers": 3,
+            "cmr_fields": 63,
+            "customers": 6,
+            "customer_review_items": 0,
+            "history": 73,
+            "label_templates": 0,
+            "login_attempts": 30,
+            "pallets": 14,
+            "password_links": 0,
+            "roles": 4,
+            "role_permissions": 80,
+            "saved_filters": 0,
+            "scan_events": 0,
+            "schema_migrations": 33,
+            "settings": 29,
+            "shipments": 4,
+            "shipment_create_attempts": 0,
+            "shipment_files": 3,
+            "shipment_pod": 1,
+            "shipment_refs": 4,
+            "shipment_templates": 0,
+            "sh_counters": 1,
+            "trusted_devices": 0,
+            "users": 5,
+            "user_permissions": 16,
+            "user_sessions": 20,
+            "webhook_deliveries": 0
+        },
+        "rows": 466,
+        "triggers": [
+            "history_no_delete",
+            "history_no_update"
+        ],
+        "last_migration": "032_scan_events_group_scope.sql"
+    },
+    "files": {
+        "file": "cmr-scheduled-20261210-214516.files.tar.gz",
+        "bytes": 7060,
+        "sha256": "656af6e24f708dce8f844605fe3eb559da07299a76af0c622e0676383fcb2c74",
+        "plain_sha256": "656af6e24f708dce8f844605fe3eb559da07299a76af0c622e0676383fcb2c74",
+        "encrypted": false,
+        "entries": {
+            "shipment-files/NL2612-0001/test.png": "0bedef9be3e31d578ee98ea94627d0c01bf2b3847c050e216f530925ac83f8cf",
+            "shipment-files/2026/12/-loading-eeaa7644dc217195.png": "3fc6fc4dde19b8dd727257b77cd1cfa6f987e9543945c48c8851cf431d93b357",
+            "shipment-files/2026/12/NL2612-0099-loading-e26e6c3671ee63e0.png": "5884edb4114ce26ac17ffccdd2d770edf1b5fb1a21df65dfc8ebdf9a6565f864",
+            "shipment-files/NL2612-0001/sig.png": "0bedef9be3e31d578ee98ea94627d0c01bf2b3847c050e216f530925ac83f8cf",
+            "uploads/label-logo.png": "980962d901fdd917f183b6cb36dd5022064d3afc54b2ed58ee92da4117d84aee"
+        },
+        "missing": [],
+        "hash_mismatch": [],
+        "totp_key": "not_included_unencrypted",
+        "totp_key_fingerprint": "634957d9c77fb65753c670a01b898a796c6e2d18aa4c124730359a8502ddd854"
+    },
+    "warnings": []
+}## verify
+VERIFY OK
+exit=0
+## create empty target DB
+--------------
+GRANT ALL ON fnrestore.* TO 'fnctrl'@'127.0.0.1'
+--------------
+
+ERROR 1133 (28000) at line 1: Can't find any matching row in the user table
+exit=1
+## restore
+Backup: cmr-scheduled-20261210-214516.sql.gz (format 2, 30 tables, 466 rows, 2 triggers, manifest checked)
+warning: this set has a files archive (cmr-scheduled-20261210-214516.files.tar.gz); restore it with --files
+RESTORE OK (506 statements)
+Report: /srv/fnctrl/storage/logs/restore-20261210-204523-610a1c.json
+
+real	0m0.142s
+user	0m0.028s
+sys	0m0.020s
+exit=0
+
+## note: GRANT for fnctrl@127.0.0.1 failed (user does not exist on harness); the localhost grant succeeded, restore ran.
+## compare fnctrl vs fnrestore: per-table row counts + CHECKSUM TABLE
+api_inbound live=1 restored=1 checksum_equal=yes
+api_requests live=60 restored=60 checksum_equal=yes
+api_tokens live=16 restored=16 checksum_equal=yes
+carriers live=3 restored=3 checksum_equal=yes
+cmr_fields live=63 restored=63 checksum_equal=yes
+customers live=6 restored=6 checksum_equal=yes
+customer_review_items live=0 restored=0 checksum_equal=yes
+history live=74 restored=73 checksum_equal=NO
+label_templates live=0 restored=0 checksum_equal=yes
+login_attempts live=30 restored=30 checksum_equal=yes
+pallets live=14 restored=14 checksum_equal=yes
+password_links live=0 restored=0 checksum_equal=yes
+roles live=4 restored=4 checksum_equal=yes
+role_permissions live=80 restored=80 checksum_equal=yes
+saved_filters live=0 restored=0 checksum_equal=yes
+scan_events live=0 restored=0 checksum_equal=yes
+schema_migrations live=33 restored=33 checksum_equal=yes
+settings live=30 restored=29 checksum_equal=NO
+shipments live=4 restored=4 checksum_equal=yes
+shipment_create_attempts live=0 restored=0 checksum_equal=yes
+shipment_files live=3 restored=3 checksum_equal=yes
+shipment_pod live=1 restored=1 checksum_equal=yes
+shipment_refs live=4 restored=4 checksum_equal=yes
+shipment_templates live=0 restored=0 checksum_equal=yes
+sh_counters live=1 restored=1 checksum_equal=yes
+trusted_devices live=0 restored=0 checksum_equal=yes
+users live=5 restored=5 checksum_equal=yes
+user_permissions live=16 restored=16 checksum_equal=yes
+user_sessions live=20 restored=20 checksum_equal=yes
+webhook_deliveries live=0 restored=0 checksum_equal=yes
+## triggers
+fnctrl	history_no_delete
+fnrestore	history_no_delete
+fnctrl	history_no_update
+fnrestore	history_no_update
+## views/routines
+## restore report
+{
+    "ok": true,
+    "format": 2,
+    "statements": 506,
+    "tables": {
+        "api_inbound": 1,
+        "api_requests": 60,
+        "api_tokens": 16,
+        "carriers": 3,
+        "cmr_fields": 63,
+        "customers": 6,
+        "customer_review_items": 0,
+        "history": 73,
+        "label_templates": 0,
+        "login_attempts": 30,
+        "pallets": 14,
+        "password_links": 0,
+        "roles": 4,
+        "role_permissions": 80,
+        "saved_filters": 0,
+        "scan_events": 0,
+        "schema_migrations": 33,
+        "settings": 29,
+        "shipments": 4,
+        "shipment_create_attempts": 0,
+        "shipment_files": 3,
+        "shipment_pod": 1,
+        "shipment_refs": 4,
+        "shipment_templates": 0,
+        "sh_counters": 1,
+        "trusted_devices": 0,
+        "users": 5,
+        "user_permissions": 16,
+        "user_sessions": 20,
+        "webhook_deliveries": 0
+    },
+    "triggers_recreated": 0,
+    "errors": [],
+    "warnings": [
+        "this set has a files archive (cmr-scheduled-20261210-214516.files.tar.gz); restore it with --files"
+    ],
+    "pending_migrations": 0,
+    "created_tables": [
+        "api_inbound",
+        "api_requests",
+        "api_tokens",
+        "carriers",
+        "cmr_fields",
+        "customers",
+        "customer_review_items",
+        "history",
+        "label_templates",
+        "login_attempts",
+        "pallets",
+        "password_links",
+        "roles",
+        "role_permissions",
+        "saved_filters",
+        "scan_events",
+        "schema_migrations",
+        "settings",
+        "shipments",
+        "shipment_create_attempts",
+        "shipment_files",
+        "shipment_pod",
+        "shipment_refs",
+        "shipment_templates",
+        "sh_counters",
+        "trusted_devices",
+        "users",
+        "user_permissions",
+        "user_sessions",
+        "webhook_deliveries"
+    ],
+    "target_db": "fnrestore",
+    "backup": "cmr-scheduled-20261210-214516.sql.gz",
+    "finished_at": "2026-12-10T20:45:23Z"
+}## restore usage (--files)
+Unknown option: --help
+## diff explanation: rows in live not in restored
+--------------
+SELECT s.name, LEFT(s.value,60) v FROM fnctrl.settings s LEFT JOIN fnrestore.settings r ON r.name=s.name WHERE r.name IS NULL OR NOT (r.value <=> s.value)
+--------------
+
+ERROR 1054 (42S22) at line 1: Unknown column 's.name' in 'SELECT'
+--------------
+SELECT h.id,h.created_at,h.action,LEFT(h.detail,80) d FROM fnctrl.history h LEFT JOIN fnrestore.history r ON r.id=h.id WHERE r.id IS NULL
+--------------
+
+ERROR 1054 (42S22) at line 1: Unknown column 'h.created_at' in 'SELECT'
+## (corrected column names)
+setting_key	v
+backup_scheduled_at	1796935516
+id	ts	event_type	source	d
+74	2026-12-10 20:45:16	Backup created	cli	

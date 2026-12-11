@@ -1,0 +1,22 @@
+# 08 2.12.0 packages in project files (unsigned), Thu Dec 10 20:49:24 UTC 2026
+total 3296
+drwxr-xr-x 1 claude ubuntu       0 Dec 10 20:08 .
+drwxr-xr-x 1 claude ubuntu       0 Dec  1 12:05 ..
+-rw-r--r-- 1 claude ubuntu    2117 Dec 10 20:10 FNCTRL_2.12.0_RELEASE_NOTES.md
+-rw-r--r-- 1 claude ubuntu     309 Dec 10 20:08 SHA256SUMS.txt
+-rw-r--r-- 1 claude ubuntu 2332745 Dec 10 20:08 fnctrl-2.12.0-full.zip
+-rw-r--r-- 1 claude ubuntu  542857 Dec 10 20:08 fnctrl-update-2.11.1-to-2.12.0.unsigned.zip
+-rw-r--r-- 1 claude ubuntu  486561 Dec 10 20:08 fnctrl-update-2.11.2-to-2.12.0.unsigned.zip
+fnctrl-2.12.0-full.zip: OK
+fnctrl-update-2.11.1-to-2.12.0.unsigned.zip: OK
+fnctrl-update-2.11.2-to-2.12.0.unsigned.zip: OK
+## fnctrl-update-2.11.1-to-2.12.0.unsigned.zip
+    65870  2026-12-10 20:08   manifest.json
+      706  2026-12-10 19:24   sql/migrations/032_scan_events_group_scope.sql
+{'version': '2.12.0', 'migrations': ['032_scan_events_group_scope.sql']}
+files: 51
+## fnctrl-update-2.11.2-to-2.12.0.unsigned.zip
+    64986  2026-12-10 20:08   manifest.json
+      706  2026-12-10 19:24   sql/migrations/032_scan_events_group_scope.sql
+{'version': '2.12.0', 'migrations': ['032_scan_events_group_scope.sql']}
+files: 40

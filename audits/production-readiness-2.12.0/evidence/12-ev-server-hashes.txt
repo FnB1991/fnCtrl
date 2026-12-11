@@ -1,0 +1,20 @@
+# Server-side evidence files in ubuntu@cloudpanel:~/ev, sha256 as pasted by Felipe 2026-12-10 23:18 UTC.
+# Contents NOT yet in this folder; each file pasted later must reproduce its hash below.
+# C1-H and C4 were NOT re-run in this paste (the comment line was pasted, not executed).
+a4d09472a5948e870f75b1dd4073f6533e8b49dfbedd27f6995e60b02ccc6487  12-c2-manifest.json
+39de1e3c87efd0097fb07bc012c2bbd11b636b03ec0287ba9e69ebbd0875935f  12-c2-restore-db.json
+f3decf486209fe5908b3f59483d76a0cd20dc90beb7a733f4e614a602f425b4c  12-c2-restore-files.json
+9f984031c835fbe627ed6977a843dfc49ad41700ea614c64b8fb2c2e48714309  c3a-checksums-sha256.txt
+f82655b88c6381683fcee46e7b006c1d0fa1b709df7bd42518a73f8c6b8779e8  c3a-novos.txt
+91a9190d3ce81ccbb7ff4a7ded1ea7617c369262e4249a86df94461b14371b5e  c3a-paths-2112.txt
+6e31329e30ac9b1e261f6eeaefe5970656b1cf0e1a022867a96492735d0814d4  c3a-paths-prod.txt
+23fabd1f78043877d000508e0eb13d5a9435a8dafda6de4e41f7dec589635e59  c3b-applied-manifest.json
+10b7d7f38f1ca25218685c4d460166b16ea6bba6562caad95a1871119006532b  manifest-paths.txt
+50786ad4871abc6db21839d755c9eec9cea5f5b168ff1d92190dfecefabf6cd0  12-c1h.txt
+ec629d05fe083189eb5177596fdf1f70838a0a024616aab4791f659e9021de45  12-c4.txt
+
+# 2026-12-10 23:19 UTC: Felipe ran C1-H and C4 to file on host cloudpanel (23:19:00 / 23:19:02 UTC) and pasted the
+# contents of 12-c1h.txt, 12-c4.txt, 12-c2-restore-db.json, 12-c2-restore-files.json, 12-c2-manifest.json.
+# The auditor rebuilt each file from the paste (curl header lines end in CRLF; JSON files have no final newline) and
+# all five reproduce the server-side sha256 above byte for byte. They are in this folder under the same names.
+# Not reproduced (content not pasted, used earlier only by hash): c3a-*.txt, c3b-applied-manifest.json, manifest-paths.txt.
