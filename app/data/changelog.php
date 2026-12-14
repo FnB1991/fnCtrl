@@ -6,6 +6,7 @@ declare(strict_types=1);
 return [
  ['version' => '2.12.1','date' => null,'items' => [
   ['type' => 'improved','en' => 'Shipments and Dashboard open faster, especially with many shipments.','pt' => 'Envios e Painel abrem mais rápido, principalmente com muitos envios.','nl' => 'Zendingen en Dashboard openen sneller, vooral met veel zendingen.'],
+  ['type' => 'improved','en' => 'Signing in is faster and uses less server memory, also when many people sign in at the start of a shift.','pt' => 'O login é mais rápido e usa menos memória do servidor, também quando muitas pessoas entram no início do turno.','nl' => 'Inloggen is sneller en gebruikt minder servergeheugen, ook als veel mensen aan het begin van een dienst inloggen.'],
  ]],
  ['version' => '2.12.0','date' => null,'items' => [
   ['type' => 'new','en' => 'Outbound shows the loading state of every shipment (Not started, In progress, Ready to confirm) with the next action on the row: Start loading, Continue loading or Confirm loading.','pt' => 'A Expedição mostra o estado de carregamento de cada envio (Não iniciado, Em andamento, Pronto para confirmar) com a próxima ação na linha: Iniciar carregamento, Continuar carregamento ou Confirmar carregamento.','nl' => 'Uitgaand toont de laadstatus van elke zending (Niet gestart, Bezig, Klaar om te bevestigen) met de volgende actie in de rij: Laden starten, Laden hervatten of Laden bevestigen.'],

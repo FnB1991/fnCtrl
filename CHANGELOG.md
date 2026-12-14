@@ -2,8 +2,8 @@
 
 ## 2.12.1
 
-PATCH release (performance; PERF-01 to PERF-05). Package: `2.12.0 → 2.12.1`. **No migration, no new permission, no
-new setting.** Business rules, permissions, transactions, audit events, the REST API and every screen are unchanged.
+PATCH release (performance and operations; PERF-01 to PERF-07, OPS-01). Package: `2.12.0 → 2.12.1`. **No migration,
+no new permission, no new setting.** Business rules, permissions, transactions, audit events, the REST API and every screen are unchanged.
 Measured on a copy with 20,000 shipments (MariaDB 11.8, database time per request, median of 20): Shipments list
 52.5 → 1.7 ms, Dashboard 29.9 → 3.8 ms, session check 0.34 → 0.21 ms; every page view had one database write, now
 one per minute and session.
@@ -29,8 +29,27 @@ Changed
   per installation (`storage/cache/dashboard_top.json`). The counters (pending, loaded today, created today, this
   month, overdue) stay live.
 - New folder `storage/cache/` (created on demand, `0750`, never in a backup, safe to delete at any time).
-- `INSTALL.md` §10: server settings for several installations on one server (OPcache, MariaDB
-  `table_definition_cache` and buffer pool, PHP-FPM per site).
+- PERF-06, licence-check cron: when started by cron (no terminal), `bin/fncontrol-license-check.php` first waits a
+  fixed 0–44 seconds derived from the installation folder, before it loads anything or opens the database, so
+  installations on one server no longer all start in the same second of every minute (in a test with 30 installations
+  on 2 vCPU this was the difference between failing and passing). `--no-delay` skips the wait; the cron line stays
+  `* * * * *`.
+- PERF-07, password hashing: Argon2id now uses the OWASP Password Storage Cheat Sheet minimum (`m=19456` KiB, `t=2`,
+  `p=1`) instead of PHP's default (`m=65536`, `t=4`). One sign-in takes about 40 ms and 19 MiB instead of about
+  250 ms and 64 MiB, so many sign-ins at the start of a shift no longer push a shared server into swap. Existing hashes
+  still verify and are re-hashed with the new settings at the next successful sign-in (the existing upgrade path).
+- OPS-01, installer answers file (`--answers`, used by the fnCtrl Installer panel): new optional object
+  `"network": {"behind_cloudflare": true|false, "trusted_proxies": "…"}`, so a new installation behind Cloudflare
+  records real client addresses from its first request (before, it always started with "Behind Cloudflare" off and
+  every user behind a tunnel shared one address for lockouts and the audit log). Both values use the rules of
+  General Settings (exact addresses or CIDR ranges, nothing wider than /8 or /16); an invalid value stops the
+  installation before anything is written (`install_err_network`). Without the object nothing changes.
+- `INSTALL.md` §10: server settings for several installations on one server (OPcache size per installation, MariaDB
+  `max_connections`, `table_definition_cache` and buffer pool, PHP-FPM per site) and the licence-cron spread.
+
+Not changed (measured): loading the application code on demand or through `opcache.preload`. With OPcache on, all
+core files and the language file load in 0.1–0.5 ms per request, and a preload would be shared by every site of
+the PHP-FPM server (CloudPanel runs one per PHP version), which breaks with two installations of different versions.
 
 ## 2.12.0
 

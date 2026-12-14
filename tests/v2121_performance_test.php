@@ -111,6 +111,25 @@ check('a visible tab asks once a minute, every 12 s only near the warning', src_
 check('the answer is shared with the other tabs and a tab asks again when it becomes visible', src_has($js, "broadcast('status', { last_activity: last, remaining_seconds: serverRemaining });") && src_has($js, "m.type === 'status'") && src_has($js, "document.addEventListener('visibilitychange'"));
 check('a hidden tab still checks when its own estimate runs out', src_has($js, "if (remaining <= 0) {\n      await checkServer();"));
 
+// ---------------------------------------------------------------- PERF-06: licence cron spread over the minute
+$cron = (string)file_get_contents($root . '/bin/fncontrol-license-check.php');
+check('the licence cron waits a fixed per-installation offset before bootstrap', src_has($cron, 'sleep(crc32(dirname(__DIR__)) % FN_LICENSE_CRON_SPREAD_SECONDS);') && src_pos($cron, 'sleep(crc32(') < src_pos($cron, "require dirname(__DIR__).'/app/core/bootstrap.php';") && src_has($cron, 'const FN_LICENSE_CRON_SPREAD_SECONDS = 45;'));
+check('--no-delay and a terminal skip the wait', src_has($cron, "!in_array('--no-delay', \$argvList, true) && !\$interactive"));
+$t0 = microtime(true);
+exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg($root . '/bin/fncontrol-license-check.php') . ' --no-delay </dev/null 2>/dev/null', $o, $c);
+check('--no-delay returns at once', microtime(true) - $t0 < 10);
+
+// ---------------------------------------------------------------- PERF-07: Argon2id cost
+if (!function_exists('fn_password_hash')) {
+    require_once $root . '/app/core/passwords.php';
+}
+if (defined('PASSWORD_ARGON2ID')) {
+    $h = fn_password_hash('Correct-Horse-2026');
+    check('new hashes use the OWASP minimum (m=19456, t=2, p=1)', str_starts_with($h, '$argon2id$v=19$m=19456,t=2,p=1$') && password_verify('Correct-Horse-2026', $h));
+    check('a hash with PHP\'s default cost is re-hashed at the next sign-in', fn_password_needs_rehash(password_hash('x', PASSWORD_ARGON2ID)));
+    check('a current hash is not', !fn_password_needs_rehash($h));
+}
+
 foreach (glob($dir . '/*') ?: [] as $f) {
     @unlink($f);
 }

@@ -126,6 +126,16 @@ function install_validate(array $in): array
     if (isset($in['place_city']) && trim(to_str($in['place_city'])) !== '' && !isset($in['sender_name'])) {
         $e[] = 'install_err_company';
     }
+    // 2.12.1: network answers (answers file only)
+    if (isset($in['behind_cloudflare']) && !is_bool($in['behind_cloudflare'])) {
+        $e[] = 'install_err_network';
+    }
+    if (isset($in['trusted_proxies'])) {
+        $tp = $in['trusted_proxies'];
+        if (!is_string($tp) || strlen($tp) > 4000 || trim($tp) === '' || trusted_proxy_invalid($tp) !== [] || trusted_proxy_list($tp) === []) {
+            $e[] = 'install_err_network';
+        }
+    }
     return array_values(array_unique($e));
 }
 
@@ -137,7 +147,11 @@ function install_validate(array $in): array
  * Format (JSON): {"format":"fnctrl-install-answers","v":1,"lang":"en","base_url":"https://…","timezone":"…",
  *   "db":{"host","port","name","user","pass"},"admin":{"login","name","email","password","must_change_password"},
  *   "admin_2fa_required":true,"install_id":"FNC-…","company":{"sender_name","sender_street","sender_postcode_city",
- *   "sender_country","sh_prefix","place_city"},"license_text":"…","demo":false}
+ *   "sender_country","sh_prefix","place_city"},"license_text":"…","demo":false,
+ *   "network":{"behind_cloudflare":true,"trusted_proxies":"127.0.0.1, ::1, 10.97.0.1"}}
+ * 2.12.1: "network" is optional. behind_cloudflare = use Cloudflare's CF-Connecting-IP when the request comes from a
+ * trusted proxy (General Settings › Behind Cloudflare); trusted_proxies = addresses / CIDR ranges of those proxies.
+ * Without it a new installation uses the direct connection address and the default proxy list.
  *
  * @return array{in:array<string,mixed>,db_pass:string,license_text:string,demo:bool}
  */
@@ -195,6 +209,13 @@ function install_read_answers(string $path): array
         if (isset($company[$k]) && $company[$k] !== '') {
             $in[$k] = $company[$k];
         }
+    }
+    $network = is_array($j['network'] ?? null) ? $j['network'] : [];
+    if (array_key_exists('behind_cloudflare', $network)) {
+        $in['behind_cloudflare'] = $network['behind_cloudflare'];
+    }
+    if (array_key_exists('trusted_proxies', $network)) {
+        $in['trusted_proxies'] = $network['trusted_proxies'];
     }
     $lic = $j['license_text'] ?? '';
     return ['in' => $in, 'db_pass' => $str($db['pass'] ?? ''), 'license_text' => is_string($lic) ? trim($lic) : '', 'demo' => ($j['demo'] ?? false) === true];
@@ -395,6 +416,13 @@ function install_run(string $root, array $in, callable $log, bool $demo = false)
     save_setting('installed_at', gmdate('Y-m-d H:i:s'));
     save_setting('installed_version', install_app_version());
     save_setting('admin_2fa_required', ($in['admin_2fa_required'] ?? true) === false ? '0' : '1');
+    // 2.12.1: network answers (same storage as General Settings › Behind Cloudflare / Trusted proxies)
+    if (isset($in['trusted_proxies']) && is_string($in['trusted_proxies'])) {
+        save_setting('trusted_proxies', implode(', ', trusted_proxy_list($in['trusted_proxies'])));
+    }
+    if (($in['behind_cloudflare'] ?? null) === true) {
+        save_setting('client_ip_header', 'cf-connecting-ip');
+    }
     // a new installation starts with free references and sequential shipment numbers until the
     // first-access wizard learns the company's own format (older installations learn it from their shipments)
     save_setting('ref_config', '{"mode":"sequential","segments":[],"extra":true,"examples":[]}');

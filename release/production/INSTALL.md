@@ -136,7 +136,8 @@ Reload the web server after changes.
     # stored truncated at write time (since 1.7.1) rather than scrubbed later, so there is nothing for this job
     # to do to the history table itself.
     17 3 * * * php /home/<site-user>/htdocs/<site>/bin/fncontrol-housekeeping.php >/dev/null 2>&1
-    # Online licence check (required). Runs every minute.
+    # Online licence check (required). Runs every minute; since 2.12.1 it waits a fixed 0-44 s per installation
+    # first (run it by hand with --no-delay, or from a terminal, to skip the wait).
     * * * * * php /home/<site-user>/htdocs/<site>/bin/fncontrol-license-check.php >/dev/null 2>&1
 
     # Optional (2.3.0): daily fnCtrl database backup in storage/backups, encrypted when a backup public key is set
@@ -227,7 +228,8 @@ users working at the same time, check these settings. The values are a starting 
 | Setting | Where | Recommended | Why |
 |---|---|---|---|
 | `opcache.enable` | PHP-FPM | `1` (also shown on General Settings › Integrity) | Without OPcache every request compiles all PHP files again. |
-| `opcache.memory_consumption` | PHP-FPM | `128` or more | Room for the compiled code of every installation on the server. |
+| `opcache.memory_consumption` | PHP-FPM | `128` for up to about 25 installations, `256` above that | Room for the compiled code of every installation on the server. Each installation is a separate copy of the code and takes about 4 MB; when the memory is full, PHP stops caching new files and those requests become much slower. |
+| `max_connections` | MariaDB | more than the sum of `pm.max_children` of all sites, plus 20 | Every busy PHP worker holds one database connection. The default `151` is reached at about 30 installations with 5 workers each; above it, requests fail with "Too many connections". |
 | `table_definition_cache` | MariaDB | `2000` | The default `400` is less than the tables of about 13 installations (about 30 tables each); above that the server keeps reopening table definitions. |
 | `table_open_cache` | MariaDB | `4000` | Same reason, for open tables. |
 | `innodb_buffer_pool_size` | MariaDB | 25–40 % of RAM on a shared server (for example `2G` with 8 GB) | The default `128M` keeps only the most recent data of a few installations in memory. |
@@ -238,3 +240,7 @@ users working at the same time, check these settings. The values are a starting 
 Since 2.12.1 the application keeps two small cache files per installation in `storage/cache/` (database column checks
 and the Dashboard's 90-day rankings, at most 5 minutes old). The folder is created when needed, is never part of a
 backup, and can be deleted at any time.
+
+Since 2.12.1 the licence-check job (section 7) waits a fixed 0–44 seconds before it starts. The wait is derived from
+the installation folder, so installations on one server no longer all start in the same second of every minute. Keep
+the cron line at `* * * * *`; do not add your own delay.
