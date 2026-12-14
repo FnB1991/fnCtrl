@@ -135,8 +135,11 @@ check('R1 normal: retention removes the old backup set', $c === 0 && !is_file($o
 check('R1 normal: housekeeping exit 0, orphan moved to quarantine', $c === 0 && str_contains($o, 'Privacy housekeeping done') && !is_file($orphan), "exit {$c} out {$o} err {$e}");
 [$c, $o, $e] = $tool('fncontrol-housekeeping.php', ['--webhooks']);
 check('R1 normal: housekeeping --webhooks exit 0', $c === 0 && str_contains($o, 'Webhook deliveries sent: 0'), "exit {$c} out {$o} err {$e}");
+// 2.13.0: without a licence the check registers the installation with the supplier. Mark a registration attempt
+// as just made, so the tool takes the "skipped" path and the test never contacts the real registration server.
+$pdo->exec("INSERT INTO settings(setting_key,setting_value) VALUES('license_register_tried_at','" . (time() + 3600) . "') ON DUPLICATE KEY UPDATE setting_value=VALUES(setting_value)");
 [$c, $o, $e] = $tool('fncontrol-license-check.php');
-check('R1 normal: licence check exit 0 (no licence installed)', $c === 0 && trim($o) === 'no-licence', "exit {$c} out {$o} err {$e}");
+check('R1 normal: licence check exit 0 (no licence installed)', $c === 0 && trim($o) === 'register:skipped', "exit {$c} out {$o} err {$e}");
 
 // ------------------------------------------------------------------ R1 maintenance (flag file, then setting)
 foreach (['flag file' => 'flag', 'setting maintenance_mode' => 'setting'] as $label => $how) {
@@ -161,7 +164,7 @@ foreach (['flag file' => 'flag', 'setting maintenance_mode' => 'setting'] as $la
     [$c, $o, $e] = $tool('fncontrol-housekeeping.php', ['--check-files']);
     check("R1 maintenance ({$label}): --check-files (read-only) still runs and lists the orphan", $c === 0 && str_contains($o, 'R1ORPHAN-loading') && is_file($orphan), "exit {$c} out {$o} err {$e}");
     [$c, $o, $e] = $tool('fncontrol-license-check.php');
-    check("R1 maintenance ({$label}): licence check still runs, exit 0", $c === 0 && trim($o) === 'no-licence', "exit {$c} out {$o} err {$e}");
+    check("R1 maintenance ({$label}): licence check still runs, exit 0", $c === 0 && trim($o) === 'register:skipped', "exit {$c} out {$o} err {$e}");
     [$c, $o, $e] = $tool('fncontrol-verify-customers.php');
     check("R1 maintenance ({$label}): a tool without maintenance permission exits 4 with the reason", $c === 4 && str_contains($e, 'fncontrol-verify-customers.php does not run during maintenance'), "exit {$c} out {$o} err {$e}");
     // the purge functions refuse by themselves too
