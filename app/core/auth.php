@@ -6,6 +6,8 @@ require_once __DIR__ . '/settings_values.php';
 require_once __DIR__ . '/passwords.php';
 require_once __DIR__ . '/license.php'; // v1.4.0-pl6
 
+/** 2.12.1 (PERF-02): the shortest interval between two last_seen_at writes of one session. */
+const FN_SESSION_SEEN_WRITE_SECONDS = 60;
 /** @return array<mixed> */
 function current_user(): ?array
 {
@@ -141,6 +143,7 @@ function enforce_session_registration(): void
             user_session_register(to_int($u['id']), $legacyVersion);
             $_SESSION['session_registered'] = 1;
             $_SESSION['session_version'] = $legacyVersion;
+            $_SESSION['session_seen_at'] = time();
             if ($u['role'] !== 'admin' && $legacyVersion !== $version) {
                 $lang = to_str($_SESSION['lang'] ?? 'en');
                 destroy_user_session(false);
@@ -169,7 +172,13 @@ function enforce_session_registration(): void
                 exit;
             }redirect('login.php?session_revoked=1&lang='.rawurlencode($lang));
         }
-        db()->prepare('UPDATE user_sessions SET last_seen_at=UTC_TIMESTAMP() WHERE session_hash=?')->execute([$hash]);
+        // 2.12.1 (PERF-02): last_seen_at only feeds the 2-day housekeeping of abandoned rows, so it is written at most
+        // once a minute per session instead of on every request (the revocation check above still runs every time)
+        $seenAt = to_int($_SESSION['session_seen_at'] ?? 0);
+        if (time() - $seenAt >= FN_SESSION_SEEN_WRITE_SECONDS) {
+            db()->prepare('UPDATE user_sessions SET last_seen_at=UTC_TIMESTAMP() WHERE session_hash=?')->execute([$hash]);
+            $_SESSION['session_seen_at'] = time();
+        }
     } catch (PDOException $e) {
         // A-05: fail closed. The 1.1.1 session migration may still be pending on an older install (the
         // user_sessions table itself does not exist yet: SQLSTATE 42S02 / driver code 1146) — that one

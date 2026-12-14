@@ -1,7 +1,8 @@
 # fnCtrl — upgrade an existing installation to 2.13.0
 
-**2.13.0** is a MINOR release on top of 2.12.0 (installation registration with fnAdmin). **No migration, no new
-permission, no REST API change.** Package `fnctrl-update-2.12.0-to-2.13.0`; it requires exactly **2.12.0**.
+**2.13.0** is a MINOR release on top of 2.12.1 (installation registration with fnAdmin). **No migration, no new
+permission, no REST API change.** Package `fnctrl-update-2.12.1-to-2.13.0`; it requires exactly **2.12.1**
+(an installation on 2.12.0 installs `fnctrl-update-2.12.0-to-2.12.1` first).
 Maintenance mode as for every release.
 
 Before installing it, on the supplier side:

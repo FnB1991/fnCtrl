@@ -138,7 +138,7 @@ check('R1 normal: housekeeping --webhooks exit 0', $c === 0 && str_contains($o, 
 // 2.13.0: without a licence the check registers the installation with the supplier. Mark a registration attempt
 // as just made, so the tool takes the "skipped" path and the test never contacts the real registration server.
 $pdo->exec("INSERT INTO settings(setting_key,setting_value) VALUES('license_register_tried_at','" . (time() + 3600) . "') ON DUPLICATE KEY UPDATE setting_value=VALUES(setting_value)");
-[$c, $o, $e] = $tool('fncontrol-license-check.php');
+[$c, $o, $e] = $tool('fncontrol-license-check.php', ['--no-delay']);
 check('R1 normal: licence check exit 0 (no licence installed)', $c === 0 && trim($o) === 'register:skipped', "exit {$c} out {$o} err {$e}");
 
 // ------------------------------------------------------------------ R1 maintenance (flag file, then setting)
@@ -163,7 +163,7 @@ foreach (['flag file' => 'flag', 'setting maintenance_mode' => 'setting'] as $la
     check("R1 maintenance ({$label}): housekeeping --webhooks exit 4", $c === 4 && str_contains($e, 'skipped'), "exit {$c} err {$e}");
     [$c, $o, $e] = $tool('fncontrol-housekeeping.php', ['--check-files']);
     check("R1 maintenance ({$label}): --check-files (read-only) still runs and lists the orphan", $c === 0 && str_contains($o, 'R1ORPHAN-loading') && is_file($orphan), "exit {$c} out {$o} err {$e}");
-    [$c, $o, $e] = $tool('fncontrol-license-check.php');
+    [$c, $o, $e] = $tool('fncontrol-license-check.php', ['--no-delay']);
     check("R1 maintenance ({$label}): licence check still runs, exit 0", $c === 0 && trim($o) === 'register:skipped', "exit {$c} out {$o} err {$e}");
     [$c, $o, $e] = $tool('fncontrol-verify-customers.php');
     check("R1 maintenance ({$label}): a tool without maintenance permission exits 4 with the reason", $c === 4 && str_contains($e, 'fncontrol-verify-customers.php does not run during maintenance'), "exit {$c} out {$o} err {$e}");
@@ -183,7 +183,7 @@ foreach (['flag file' => 'flag', 'setting maintenance_mode' => 'setting'] as $la
 // ------------------------------------------------------------------ R1 missing config.php
 rename($configFile, $configFile . '.away');
 foreach (['fncontrol-backup.php', 'fncontrol-housekeeping.php', 'fncontrol-license-check.php', 'fncontrol-verify-customers.php'] as $script) {
-    [$c, $o, $e] = $tool($script);
+    [$c, $o, $e] = $tool($script, $script === 'fncontrol-license-check.php' ? ['--no-delay'] : []);
     check("R1 no config.php: {$script} exit 3 with the reason on stderr", $c === 3 && str_contains($e, 'config.php') && $o === '', "exit {$c} out {$o} err {$e}");
 }
 rename($configFile . '.away', $configFile);

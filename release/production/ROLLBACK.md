@@ -2,10 +2,10 @@
 
 Rollback is never automatic against production data. Every step below is run by a person, after reading it.
 
-## 2.13.0 → 2.12.0
+## 2.13.0 → 2.12.1
 
 Files only: 2.13.0 has no migration. Use "rollback latest files" on the System update page. The settings it may have
-written (`install_key`, `license_register_*`) are ignored by 2.12.0 and can stay. An installation that received its
+written (`install_key`, `license_register_*`) are ignored by 2.12.1 and can stay. An installation that received its
 licence through the registration keeps it (it is an ordinary signed licence).
 
 ## 2.12.0 → 2.11.3

@@ -38,8 +38,19 @@ $overdue = fetch_rows($overdueQ);
 $overdueCountQ = $pdo->prepare("SELECT COUNT(*) FROM shipments WHERE cmr_status='Printed' AND loading_status='Pending' AND printed_at<UTC_TIMESTAMP()-INTERVAL ? DAY");
 $overdueCountQ->execute([$staleDays]);
 $overdueCount = (int)$overdueCountQ->fetchColumn();
-$customers = fetch_rows(pdo_query($pdo, "SELECT company,COUNT(*) shipments,COALESCE(SUM(pallets),0) pallets FROM shipments WHERE printed_at>=UTC_TIMESTAMP()-INTERVAL 90 DAY AND cmr_status<>'Cancelled' GROUP BY company ORDER BY shipments DESC,pallets DESC,company LIMIT 5"));
-$carriers = fetch_rows(pdo_query($pdo, "SELECT carrier,COUNT(*) shipments,COALESCE(SUM(pallets),0) pallets FROM (SELECT CASE WHEN loading_status='Loaded' THEN NULLIF(TRIM(loaded_carrier),'') ELSE NULLIF(TRIM(planned_carrier),'') END carrier,pallets FROM shipments WHERE printed_at>=UTC_TIMESTAMP()-INTERVAL 90 DAY AND cmr_status<>'Cancelled') x WHERE carrier IS NOT NULL AND carrier<>'' GROUP BY carrier ORDER BY shipments DESC,pallets DESC,carrier LIMIT 5"));
+// 2.12.1 (PERF-05): the two 90-day rankings read every shipment of the window; they are computed at most once every
+// FN_DASHBOARD_TOP_CACHE_SECONDS per installation instead of on every Dashboard view (the counters above stay live)
+$ranking = fn_cache_get('dashboard_top', FN_DASHBOARD_TOP_CACHE_SECONDS);
+if (!is_array($ranking) || !is_array($ranking['customers'] ?? null) || !is_array($ranking['carriers'] ?? null)) {
+    $customers = fetch_rows(pdo_query($pdo, "SELECT company,COUNT(*) shipments,COALESCE(SUM(pallets),0) pallets FROM shipments WHERE printed_at>=UTC_TIMESTAMP()-INTERVAL 90 DAY AND cmr_status<>'Cancelled' GROUP BY company ORDER BY shipments DESC,pallets DESC,company LIMIT 5"));
+    $carriers = fetch_rows(pdo_query($pdo, "SELECT carrier,COUNT(*) shipments,COALESCE(SUM(pallets),0) pallets FROM (SELECT CASE WHEN loading_status='Loaded' THEN NULLIF(TRIM(loaded_carrier),'') ELSE NULLIF(TRIM(planned_carrier),'') END carrier,pallets FROM shipments WHERE printed_at>=UTC_TIMESTAMP()-INTERVAL 90 DAY AND cmr_status<>'Cancelled') x WHERE carrier IS NOT NULL AND carrier<>'' GROUP BY carrier ORDER BY shipments DESC,pallets DESC,carrier LIMIT 5"));
+    $ranking = ['customers' => $customers,'carriers' => $carriers];
+    fn_cache_put('dashboard_top', $ranking);
+}
+/** @var list<array<string,mixed>> $customers */
+$customers = array_values(array_filter(to_arr($ranking['customers']), 'is_array'));
+/** @var list<array<string,mixed>> $carriers */
+$carriers = array_values(array_filter(to_arr($ranking['carriers']), 'is_array'));
 $chartStart = $today->modify('-13 days');
 $startUtc = $utcValue($chartStart);
 $q = $pdo->prepare('SELECT printed_at,loaded_at FROM shipments WHERE printed_at>=? OR loaded_at>=?');

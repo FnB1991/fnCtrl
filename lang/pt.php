@@ -1619,6 +1619,7 @@ A senha do banco é digitada sem aparecer ou lida de FNCONTROL_DB_PASS; ela nunc
 'install_err_install_id' => 'Código de instalação inválido (formato FNC-XXXX-XXXX-XXXX-XXXX).',
 'install_err_sh_prefix' => 'O prefixo do número de envio deve ter de 1 a 4 letras maiúsculas.',
 'install_err_company' => 'Dados da empresa inválidos (longos demais ou com caracteres de controle, ou local de emissão sem nome da empresa).',
+'install_err_network' => 'Respostas de rede inválidas (behind_cloudflare deve ser true ou false; trusted_proxies deve listar endereços ou faixas CIDR válidos).',
 'install_err_answers_file' => 'O arquivo de respostas não existe, é um link ou é grande demais.',
 'install_err_answers_mode' => 'O arquivo de respostas pode ser lido por outros usuários. Ele precisa ter permissão 0600. Ele foi apagado; crie-o de novo.',
 'install_err_answers_owner' => 'O arquivo de respostas precisa pertencer ao usuário que executa o instalador. Ele foi apagado; crie-o de novo.',

@@ -1619,6 +1619,7 @@ The database password is typed without echo or read from FNCONTROL_DB_PASS; it i
 'install_err_install_id' => 'Invalid installation code (format FNC-XXXX-XXXX-XXXX-XXXX).',
 'install_err_sh_prefix' => 'The shipment number prefix must be 1 to 4 capital letters.',
 'install_err_company' => 'Invalid company details (too long or with control characters, or a place of issue without a company name).',
+'install_err_network' => 'Invalid network answers (behind_cloudflare must be true or false; trusted_proxies must list valid addresses or CIDR ranges).',
 'install_err_answers_file' => 'The answers file is missing, is a link or is too large.',
 'install_err_answers_mode' => 'The answers file can be read by other users. It must have mode 0600. It was deleted; create it again.',
 'install_err_answers_owner' => 'The answers file must belong to the user running the installer. It was deleted; create it again.',
