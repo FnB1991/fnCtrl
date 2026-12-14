@@ -23,7 +23,7 @@ class Pl2FakeStatement extends PDOStatement
         if ($mode === PDO::FETCH_COLUMN && src_has($this->sql, 'FROM carriers')) {
             return ['DHL'];
         }
-        if (src_has($this->sql, 'SELECT s.*,GROUP_CONCAT')) {
+        if (src_has($this->sql, 'SELECT s.*,(SELECT GROUP_CONCAT')) {
             return [[
                 'sh' => 'NL2611700016','rev' => 0,'company' => 'Example Customer BV','country_iso' => 'NL',
                 'crns' => 'CRN-123456','cmr_status' => 'Cancelled','loading_status' => 'Pending',
@@ -139,6 +139,8 @@ function db_column_exists(string $table, string $column): bool
 {
     return false;
 }
+require_once dirname(__DIR__).'/app/core/cache.php'; // 2.12.1: Dashboard rankings cache, in a temporary folder
+$GLOBALS['FN_CACHE_DIR'] = sys_get_temp_dir().'/fn-cache-'.bin2hex(random_bytes(6));
 require_once dirname(__DIR__).'/app/core/planned_transport.php';
 require_once dirname(__DIR__).'/app/core/shipment_templates.php'; // 2.9.0: Duplicate / templates on New CMR
 require_once dirname(__DIR__).'/app/core/shipment_files.php'; // 2.9.0: loading photos on the detail page

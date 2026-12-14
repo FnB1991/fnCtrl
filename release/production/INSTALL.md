@@ -1,6 +1,6 @@
 # fnCtrl — fresh installation
 
-Applies to the current release (the version is in the `VERSION` file of the package; 2.12.0 at the time of writing).
+Applies to the current release (the version is in the `VERSION` file of the package; 2.12.1 at the time of writing).
 
 This document is for a **new** installation only. To update an installation that already runs fnControl, use
 `UPGRADE.md`. The installer refuses to run over an existing installation (it stops if `config.php` exists or if the
@@ -217,3 +217,24 @@ What to do during an offline period:
    10 minutes off are refused).
 4. If the connection cannot be restored before day 7, contact the supplier. As soon as one valid answer arrives, the
    warning and the block end by themselves; no restart is needed.
+
+## 10. Server settings for performance
+
+The defaults work for one installation. When several installations share one server, or one installation has many
+users working at the same time, check these settings. The values are a starting point for a server with 4 vCPU and
+8 GB RAM; measure before and after a change.
+
+| Setting | Where | Recommended | Why |
+|---|---|---|---|
+| `opcache.enable` | PHP-FPM | `1` (also shown on General Settings › Integrity) | Without OPcache every request compiles all PHP files again. |
+| `opcache.memory_consumption` | PHP-FPM | `128` or more | Room for the compiled code of every installation on the server. |
+| `table_definition_cache` | MariaDB | `2000` | The default `400` is less than the tables of about 13 installations (about 30 tables each); above that the server keeps reopening table definitions. |
+| `table_open_cache` | MariaDB | `4000` | Same reason, for open tables. |
+| `innodb_buffer_pool_size` | MariaDB | 25–40 % of RAM on a shared server (for example `2G` with 8 GB) | The default `128M` keeps only the most recent data of a few installations in memory. |
+| `innodb_flush_log_at_trx_commit` | MariaDB | `1` (default) — **do not change** | A lower value is faster but can lose the last second of scans and loadings if the server stops. |
+| `pm` | PHP-FPM pool of each site | `ondemand` | Idle sites use no PHP worker. |
+| `pm.max_children` | PHP-FPM pool of each site | `5`–`8` | Limits what one installation can take from the others, for example when many users sign in at the start of a shift (each sign-in hashes the password with Argon2id, which takes memory and CPU by design). |
+
+Since 2.12.1 the application keeps two small cache files per installation in `storage/cache/` (database column checks
+and the Dashboard's 90-day rankings, at most 5 minutes old). The folder is created when needed, is never part of a
+backup, and can be deleted at any time.

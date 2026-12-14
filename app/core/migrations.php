@@ -51,6 +51,9 @@ function run_pending_migrations(): array
         return run_pending_migrations_locked($pdo, $sqlMode);
     } finally {
         db_named_unlock($pdo, 'fncontrol_migrations'); // a lost connection ends the lock with it
+        if (function_exists('fn_cache_forget')) {
+            fn_cache_forget(); // 2.12.1: the schema may have changed
+        }
     }
 }
 

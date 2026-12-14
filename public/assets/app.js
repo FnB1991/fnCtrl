@@ -891,6 +891,12 @@ document.addEventListener('DOMContentLoaded', () => {
       last = Number(m.last_activity);
       if (warning) warning.hidden = true;
     }
+    // 2.12.1 (PERF-03): one tab's server answer serves every tab of the same browser
+    if (m.type === 'status' && Number(m.at) > lastStatus) {
+      last = Number(m.last_activity || last);
+      serverRemaining = Number(m.remaining_seconds || 0);
+      lastStatus = Number(m.at);
+    }
   };
   if (channel) channel.onmessage = (e) => syncMessage(e.data);
   window.addEventListener('storage', (e) => {
@@ -919,13 +925,19 @@ document.addEventListener('DOMContentLoaded', () => {
       goLogin();
       return null;
     }
+    broadcast('status', { last_activity: last, remaining_seconds: serverRemaining });
     return serverRemaining;
   };
   const warningLead = Math.min(300, Math.max(60, Math.floor(idle / 5)));
+  // 2.12.1 (PERF-03): every open tab asked the server every 12 s, also in the background. Now a visible tab asks once a
+  // minute, every 12 s only close to the warning, a hidden tab only when its own estimate runs out, and the answer is
+  // shared with the other tabs; a tab that becomes visible again asks at once.
   const tick = async () => {
     if (expired) return;
     const now = Date.now();
-    if (now - lastStatus > 12000) {
+    const estimate = serverRemaining - Math.floor((now - lastStatus) / 1000);
+    const interval = estimate > warningLead + 60 ? 60000 : 12000;
+    if (!document.hidden && now - lastStatus > interval) {
       await checkServer();
     }
     const remaining = serverRemaining - Math.floor((now - lastStatus) / 1000);
@@ -960,6 +972,9 @@ document.addEventListener('DOMContentLoaded', () => {
         keep.disabled = false;
       }
     });
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden && !expired && Date.now() - lastStatus > 12000) checkServer();
+  });
   checkServer().then(() => tick());
   setInterval(tick, 1000);
 });

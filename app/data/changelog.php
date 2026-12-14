@@ -4,6 +4,9 @@ declare(strict_types=1);
 // What's new — one entry per version (patch levels grouped inside). Only changes that everyday users notice;
 // admin-only screens and technical fixes are intentionally left out. Dates come from the updater history.
 return [
+ ['version' => '2.12.1','date' => null,'items' => [
+  ['type' => 'improved','en' => 'Shipments and Dashboard open faster, especially with many shipments.','pt' => 'Envios e Painel abrem mais rápido, principalmente com muitos envios.','nl' => 'Zendingen en Dashboard openen sneller, vooral met veel zendingen.'],
+ ]],
  ['version' => '2.12.0','date' => null,'items' => [
   ['type' => 'new','en' => 'Outbound shows the loading state of every shipment (Not started, In progress, Ready to confirm) with the next action on the row: Start loading, Continue loading or Confirm loading.','pt' => 'A Expedição mostra o estado de carregamento de cada envio (Não iniciado, Em andamento, Pronto para confirmar) com a próxima ação na linha: Iniciar carregamento, Continuar carregamento ou Confirmar carregamento.','nl' => 'Uitgaand toont de laadstatus van elke zending (Niet gestart, Bezig, Klaar om te bevestigen) met de volgende actie in de rij: Laden starten, Laden hervatten of Laden bevestigen.'],
   ['type' => 'new','en' => 'Loading several shipments together: tick them under Load together (or select all) and follow the bar at the bottom of the screen; it shows the pallets, the next step and one button for it.','pt' => 'Carregar vários envios juntos: marque-os em Carregar juntos (ou selecione todos) e siga a barra na parte de baixo da tela; ela mostra os paletes, o próximo passo e um botão para ele.','nl' => 'Meerdere zendingen samen laden: vink ze aan onder Samen laden (of selecteer alles) en volg de balk onder in het scherm; die toont de pallets, de volgende stap en één knop daarvoor.'],

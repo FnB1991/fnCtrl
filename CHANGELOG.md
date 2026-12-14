@@ -1,5 +1,37 @@
 # Changelog
 
+## 2.12.1
+
+PATCH release (performance; PERF-01 to PERF-05). Package: `2.12.0 → 2.12.1`. **No migration, no new permission, no
+new setting.** Business rules, permissions, transactions, audit events, the REST API and every screen are unchanged.
+Measured on a copy with 20,000 shipments (MariaDB 11.8, database time per request, median of 20): Shipments list
+52.5 → 1.7 ms, Dashboard 29.9 → 3.8 ms, session check 0.34 → 0.21 ms; every page view had one database write, now
+one per minute and session.
+
+Changed
+- PERF-01, Shipments list: shipments are filtered, counted and paged on their own table. Before, every shipment of the
+  90-day window was joined with its references, grouped, sorted and then cut to 50 rows, and the page count grouped
+  them a second time. The references of the 50 rows are now read per row, and a reference search is an `EXISTS`. A
+  search that matches only one reference of a shipment now shows all its active references in the CRN column (before,
+  only the matching one).
+- PERF-02, sessions: `user_sessions.last_seen_at` is written at most once a minute per session
+  (`FN_SESSION_SEEN_WRITE_SECONDS`) instead of on every request. It only feeds the 2-day housekeeping of abandoned
+  rows. The revocation check still runs on every request.
+- PERF-03, session timer in the browser: a visible tab asks the server once a minute (every 12 s only in the last
+  minute before the warning), a hidden tab only when its own estimate runs out, and one tab's answer is shared with
+  the other tabs of the browser; a tab that becomes visible again asks at once. Before, every open tab asked every
+  12 s, in the background too.
+- PERF-04, schema checks: a column found in `information_schema` is remembered for a day in `storage/cache/`
+  (`db_columns.json`), so an up-to-date database is no longer asked on every request. Only "exists" is kept, together
+  with the database it describes (host, port and name of `config.php`; another database starts empty); running
+  migrations and a database restore clear the cache. SQLite test doubles never use it.
+- PERF-05, Dashboard: the 90-day "top customers" and "top carriers" lists are computed at most once every 5 minutes
+  per installation (`storage/cache/dashboard_top.json`). The counters (pending, loaded today, created today, this
+  month, overdue) stay live.
+- New folder `storage/cache/` (created on demand, `0750`, never in a backup, safe to delete at any time).
+- `INSTALL.md` §10: server settings for several installations on one server (OPcache, MariaDB
+  `table_definition_cache` and buffer pool, PHP-FPM per site).
+
 ## 2.12.0
 
 MINOR release (new loading workflow on Outbound and the scan page; UX-01, UX-01B). Package: `2.11.3 → 2.12.0`.
