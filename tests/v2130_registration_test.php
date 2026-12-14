@@ -35,8 +35,10 @@ $env = json_decode($req, true);
 $raw = (string)base64_decode((string)($env['payload'] ?? ''), true);
 $p = json_decode($raw, true);
 check('request has the registration format', ($env['format'] ?? '') === 'fncontrol-register' && ($env['v'] ?? 0) === 1 && is_array($p) && ($p['v'] ?? 0) === 1);
-check('request signature verifies with the public key it carries ("fncontrol-register-v1\n")',
-    sodium_crypto_sign_verify_detached((string)base64_decode((string)$env['sig']), "fncontrol-register-v1\n" . $raw, (string)base64_decode((string)$p['pub'])));
+check(
+    'request signature verifies with the public key it carries ("fncontrol-register-v1\n")',
+    sodium_crypto_sign_verify_detached((string)base64_decode((string)$env['sig']), "fncontrol-register-v1\n" . $raw, (string)base64_decode((string)$p['pub']))
+);
 check('request carries the installation key, not its secret', base64_decode((string)$p['pub']) === sodium_crypto_sign_publickey_from_secretkey($inst) && !str_contains($req, base64_encode($inst)));
 check('request carries only the agreed fields', array_keys($p) === ['v', 'install_code', 'pub', 'nonce', 'at', 'host', 'version', 'php', 'db', 'users', 'company', 'email']);
 check('company and e-mail are capped', mb_strlen((string)json_decode((string)base64_decode((string)json_decode(license_register_request(['company' => str_repeat('é', 400)], $inst), true)['payload']), true)['company']) === 190);
