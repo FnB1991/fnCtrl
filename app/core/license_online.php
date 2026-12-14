@@ -402,6 +402,7 @@ function license_online_maybe_check(): void
         return;
     }
     if (setting('license_text', '') === '') {
+        license_register_maybe(); // 2.13.0: no licence yet -> register with fnAdmin instead
         return;
     }
     // when the cron job (bin/fncontrol-license-check.php) is running, pages never wait for the

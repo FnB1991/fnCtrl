@@ -1,4 +1,23 @@
-# fnCtrl — upgrade an existing installation to 2.12.0
+# fnCtrl — upgrade an existing installation to 2.13.0
+
+**2.13.0** is a MINOR release on top of 2.12.0 (installation registration with fnAdmin). **No migration, no new
+permission, no REST API change.** Package `fnctrl-update-2.12.0-to-2.13.0`; it requires exactly **2.12.0**.
+Maintenance mode as for every release.
+
+Before installing it, on the supplier side:
+- fnAdmin **1.6.0** must be live (it answers `/api/register.php`).
+- The Cloudflare tunnel rule of `licence.fnsolutions.online` must include the new path:
+  `^/api/(check|update-download|register)\.php$`.
+
+What changes for an existing installation:
+- A **licensed** installation behaves exactly as before (the normal online check). Nothing is sent that was not sent
+  before.
+- An installation **without** a licence now registers itself with fnAdmin every minute (licence-check cron). The
+  supplier can deliver its licence automatically or block it. Its Licence page shows a "Registration with the supplier"
+  card with the state and the list of data that is sent.
+- New installations need the first administrator's e-mail address (installer and installer panel 1.1.1).
+
+## 2.12.0
 
 **2.12.0** is a MINOR release on top of 2.11.3 (new loading workflow on Outbound and the scan page). **No migration, no
 new permission, no new setting, no REST API change.** Package `fnctrl-update-2.11.3-to-2.12.0`; it requires exactly

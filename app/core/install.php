@@ -102,7 +102,8 @@ function install_validate(array $in): array
         $e[] = 'install_err_admin_name';
     }
     $mail = trim(to_str($in['admin_email'] ?? ''));
-    if ($mail !== '' && filter_var($mail, FILTER_VALIDATE_EMAIL) === false) {
+    // 2.13.0: required -- the installation registers with the supplier, who needs a contact for it
+    if ($mail === '' || filter_var($mail, FILTER_VALIDATE_EMAIL) === false) {
         $e[] = 'install_err_admin_email';
     }
     // optional answers that only an answers file (--answers) can give
@@ -405,8 +406,9 @@ function install_run(string $root, array $in, callable $log, bool $demo = false)
     $chosen = isset($in['admin_password']) && is_string($in['admin_password']) && $in['admin_password'] !== '';
     $password = $chosen ? (string)$in['admin_password'] : install_temporary_password();
     $mustChange = $chosen ? (($in['admin_must_change'] ?? true) === false ? 0 : 1) : 1;
-    $ins = $pdo->prepare('INSERT INTO users(login,display_name,password_hash,role,active,must_change_pw,language) VALUES(?,?,?,"admin",1,?,?)');
-    $ins->execute([to_str($in['admin_login']), trim(to_str($in['admin_name'])), fn_password_hash($password), $mustChange, to_str($in['lang'])]);
+    // 2.13.0: the e-mail address asked by the installer is stored (it was asked but never saved before)
+    $ins = $pdo->prepare('INSERT INTO users(login,display_name,password_hash,role,active,must_change_pw,language,email) VALUES(?,?,?,"admin",1,?,?,?)');
+    $ins->execute([to_str($in['admin_login']), trim(to_str($in['admin_name'])), fn_password_hash($password), $mustChange, to_str($in['lang']), mb_strtolower(trim(to_str($in['admin_email'] ?? '')))]);
     $adminId = (int)$pdo->lastInsertId();
     // the owner account cannot be changed by other admins (same protection as bin/fncontrol-protect-user.php)
     save_setting('protected_user_logins', to_str(json_encode([to_str($in['admin_login'])])));

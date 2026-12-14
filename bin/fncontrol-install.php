@@ -288,4 +288,6 @@ $out('  40 2 * * * php ' . $root . '/bin/fncontrol-backup.php >/dev/null 2>&1');
 $out('  */5 * * * * php ' . $root . '/bin/fncontrol-housekeeping.php --webhooks >/dev/null 2>&1');
 $out();
 $out(t('install_done_backup_key', ['path' => $root . '/storage/secrets/totp.key']));
+$out();
+$out(t('install_done_registration'));
 exit($ok ? 0 : 2);

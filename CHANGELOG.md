@@ -1,5 +1,35 @@
 # Changelog
 
+## 2.13.0
+
+MINOR release (installation registration with fnAdmin). Package: `2.12.0 → 2.13.0`. **No migration, no new permission.**
+Needs fnAdmin 1.6.0 and the path `/api/register.php` in the Cloudflare tunnel rule of the licence host.
+
+Added
+- An installation without a licence registers itself with the supplier's fnAdmin (`POST /api/register.php`) every
+  minute from the licence-check cron (or from page requests when cron is not running). The supplier approves it with a
+  trial or paid licence, which is delivered in the signed answer and installed automatically after the same checks as a
+  pasted licence, or blocks it. From then on the normal online check takes over.
+- Installation key: an Ed25519 key pair created once per installation (setting `install_key`). Every registration
+  request is signed with it, so fnAdmin can tell the installation from someone who only copied its installation code,
+  and detect a copied installation answering from a second server.
+- New state: an installation blocked by the supplier through its registration is blocked like a revoked licence
+  (only the Licence page for administrators). Without contact nothing changes: the local trial runs as before.
+- Licence page (no licence installed): "Registration with the supplier" card with the state, last contact, last error,
+  the list of data that is sent, and **Contact the supplier now**.
+- Sent: installation code, installation public key, domain (canonical base URL), fnCtrl/PHP/database versions, number
+  of active users, company name (sender name) and the first administrator's e-mail address. Never shipments,
+  customers, addresses or user names.
+
+Changed
+- Installer: the first administrator's e-mail address is required (command line, `--answers` files and the installer
+  panel). The final output says that the installation registers itself with the supplier.
+- `bin/fncontrol-license-check.php` prints `register:<result>` when no licence is installed.
+
+Fixed
+- Installer: the first administrator's e-mail address was asked (and read from answers files) but never saved on the
+  user. It is now stored, lower-cased.
+
 ## 2.12.0
 
 MINOR release (new loading workflow on Outbound and the scan page; UX-01, UX-01B). Package: `2.11.3 → 2.12.0`.

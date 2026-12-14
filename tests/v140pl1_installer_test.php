@@ -169,13 +169,14 @@ check('config.php symlink (even dangling) never replaced', $refusedLink && is_li
 unlink($tmp . '/config.php');
 
 $good = ['db_host' => '127.0.0.1', 'db_port' => '3306', 'db_name' => 'fn_test', 'db_user' => 'fn_user', 'base_url' => 'https://teste.example.com',
-    'timezone' => 'Europe/Amsterdam', 'lang' => 'pt', 'admin_login' => 'felipe.b', 'admin_name' => 'Felipe', 'admin_email' => ''];
+    'timezone' => 'Europe/Amsterdam', 'lang' => 'pt', 'admin_login' => 'felipe.b', 'admin_name' => 'Felipe', 'admin_email' => 'felipe@example.com'];
 check('valid answers accepted', install_validate($good) === []);
 check('http:// address refused', in_array('install_err_base_url', install_validate(['base_url' => 'http://x.com'] + $good), true));
 check('database name with quote refused', in_array('install_err_db_name', install_validate(['db_name' => "x'; DROP"] + $good), true));
 check('uppercase/space admin login refused', in_array('install_err_admin_login', install_validate(['admin_login' => 'Felipe B'] + $good), true));
 check('unknown time zone refused', in_array('install_err_timezone', install_validate(['timezone' => 'Mars/Base'] + $good), true));
-check('bad e-mail refused, empty e-mail allowed', in_array('install_err_admin_email', install_validate(['admin_email' => 'x@'] + $good), true));
+check('bad e-mail refused', in_array('install_err_admin_email', install_validate(['admin_email' => 'x@'] + $good), true));
+check('2.13.0: empty e-mail refused (needed for the registration)', in_array('install_err_admin_email', install_validate(['admin_email' => ''] + $good), true));
 
 $pw = install_temporary_password();
 check('temporary password: 16 chars, upper+lower+digit, no look-alikes', strlen($pw) === 16 && preg_match('/[a-z]/', $pw) && preg_match('/[A-Z]/', $pw) && preg_match('/\d/', $pw) && !preg_match('/[0O1lI]/', $pw));
@@ -272,7 +273,7 @@ check('admin created with the chosen login, name and language', ($admin[0] ?? ''
 check('2.4.0: a generated temporary password must always be changed at first sign-in', ($admin[3] ?? null) === 1 && ($r['must_change'] ?? null) === true);
 check('admin password stored as a hash of the shown temporary password', isset($admin[2]) && password_verify($r['admin_password'], $admin[2]) && $admin[2] !== $r['admin_password']);
 $src = (string)src_file($root . '/app/core/install.php');
-check('admin row: role admin, active, must-change flag bound (always 1 for a generated password)', src_has($src, 'VALUES(?,?,?,"admin",1,?,?)') && src_has($src, '$mustChange = $chosen ?'));
+check('admin row: role admin, active, must-change flag bound (always 1 for a generated password)', src_has($src, 'VALUES(?,?,?,"admin",1,?,?,?)') && src_has($src, '$mustChange = $chosen ?'));
 check('wizard pending, 2FA required, owner protected', ($GLOBALS['SETTINGS']['setup_wizard_pending'] ?? '') === '1' && ($GLOBALS['SETTINGS']['admin_2fa_required'] ?? '') === '1' && ($GLOBALS['SETTINGS']['protected_user_logins'] ?? '') === '["felipe.b"]');
 check('new installation starts with free references and sequential shipment numbers (v1.4.0-pl4)', ($GLOBALS['SETTINGS']['ref_config'] ?? '') === '{"mode":"sequential","segments":[],"extra":true,"examples":[]}');
 check('no demo data without --demo', !array_filter($L, static fn ($l) => str_starts_with($l, 'shipment:')) && !isset($GLOBALS['SETTINGS']['demo_mode']));

@@ -1,6 +1,6 @@
 # fnCtrl — fresh installation
 
-Applies to the current release (the version is in the `VERSION` file of the package; 2.12.0 at the time of writing).
+Applies to the current release (the version is in the `VERSION` file of the package; 2.13.0 at the time of writing).
 
 This document is for a **new** installation only. To update an installation that already runs fnControl, use
 `UPGRADE.md`. The installer refuses to run over an existing installation (it stops if `config.php` exists or if the
@@ -86,7 +86,7 @@ First the checks only. This changes nothing. Give the same options as for the in
     cd /home/<site-user>/htdocs/<site>
     sudo -u <site-user> -H env FNCONTROL_DB_PASS='<database password>' php bin/fncontrol-install.php --check \
       --db-host=127.0.0.1 --db-port=3306 --db-name=fncontrol --db-user=fncontrol \
-      --base-url=https://<your-domain> --admin-login=<admin-login> --admin-name="<Admin Name>"
+      --base-url=https://<your-domain> --admin-login=<admin-login> --admin-name="<Admin Name>" --admin-email=<admin@your-company.com>
 
 Then the installation. Without options it asks everything:
 
@@ -98,7 +98,7 @@ Non-interactive form (the database password is read from the environment, never 
     sudo -u <site-user> -H env FNCONTROL_DB_PASS="$FNCONTROL_DB_PASS" php bin/fncontrol-install.php \
       --lang=en --db-host=127.0.0.1 --db-port=3306 --db-name=fncontrol --db-user=fncontrol \
       --base-url=https://<your-domain> --timezone=Europe/Amsterdam \
-      --admin-login=<admin-login> --admin-name="<Admin Name>" --yes
+      --admin-login=<admin-login> --admin-name="<Admin Name>" --admin-email=<admin@your-company.com> --yes
     unset FNCONTROL_DB_PASS
 
 Do **not** add `--demo` in production. It loads sample shipments.
@@ -165,6 +165,16 @@ During maintenance the backup and the licence check keep running (the backup the
 Housekeeping does nothing during maintenance (no purges, no orphan sweep, no webhook delivery) and exits 4; only the
 read-only `--check-files` still runs. Other command-line tools exit 4 during maintenance, except the admin recovery
 tools `fncontrol-2fa-reset.php` and `fncontrol-protect-user.php`.
+
+### Registration with the supplier (2.13.0)
+
+Until a licence is installed, the licence-check cron registers the installation with the supplier's licence server
+every minute (`https://licence.fnsolutions.online/api/register.php`, HTTPS outbound). It sends the installation code,
+the installation's public key, the domain of the base URL, the fnCtrl/PHP/database versions, the number of active
+users, the company name and the first administrator's e-mail address; never shipments, customers, addresses or user
+names. When the supplier approves the installation, its licence is installed automatically within about a minute.
+Without contact nothing is blocked: the local trial runs and the request is repeated. The Licence page shows the state
+("Waiting for approval", "Approved", "Blocked") and the last error. A licence file can still be installed by hand.
 
 ## 8. Verify the installation
 

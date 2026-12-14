@@ -12,7 +12,8 @@ require_once __DIR__ . '/timezone.php';
  * app/core/product.php; nobody without the private key can create or change a licence (one changed letter = invalid).
  * A licence is bound to this installation (hash of its installation code) and to its domain(s).
  *
- *   no licence      -> 3-day trial with everything, 3 users, then read-only
+ *   no licence      -> 3-day trial with everything, 3 users, then read-only. 2.13.0: the installation registers itself
+ *                      with the supplier's fnAdmin (license_register.php), which can deliver a licence or block it.
  *   valid licence   -> plan + modules + users; warning 30 days before the end, 14 days of grace, then read-only
  *   read-only       -> view, search, reprint and export stay available; nothing new, no edits, no scanning.
  *                      Nothing is ever deleted.
@@ -20,6 +21,7 @@ require_once __DIR__ . '/timezone.php';
 require_once __DIR__ . '/product.php';
 
 require_once __DIR__ . '/license_online.php'; // v1.5.0
+require_once __DIR__ . '/license_register.php'; // 2.13.0
 
 const FN_LICENSE_TRIAL_DAYS = 3;
 const FN_LICENSE_TRIAL_USERS = 3;
@@ -240,7 +242,9 @@ function license_state(): array
         $state = license_compute_state($lic, $start, time(), $today) + ['install_code' => $code, 'error' => $error];
         if ($lic !== null) {
             $state = license_apply_online($state, license_online_stored(), time());
-        } // v1.5.0
+        } else {
+            $state = license_apply_register($state, setting('license_register_status', ''));
+        } // v1.5.0 / 2.13.0
     } catch (Throwable $e) {
         // A-09 (owner decision: block immediately on licence-check failure). Only one failure here is
         // legitimate and harmless: the settings table itself does not exist yet because the installer

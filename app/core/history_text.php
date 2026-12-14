@@ -46,7 +46,7 @@ function history_event_registry(): array
         'System update failed' => 'event_system_update_failed','System update rolled back' => 'event_system_update_rolled_back','System update maintenance_disabled' => 'event_system_update_maintenance_disabled',
         '2FA key missing' => 'event_2fa_key_missing','2FA key unavailable' => 'event_2fa_key_unavailable',
         'Installed' => 'event_installed','Setup wizard completed' => 'event_setup_wizard_completed','Setup wizard skipped' => 'event_setup_wizard_skipped',
-        'License installed' => 'event_license_installed','License updated online' => 'event_license_updated_online','License status online' => 'event_license_status_online',
+        'License installed' => 'event_license_installed','License updated online' => 'event_license_updated_online','License status online' => 'event_license_status_online','License activated online' => 'event_license_activated_online','Installation registration' => 'event_installation_registration',
         'Reference format learned' => 'event_reference_format_learned','Reference format changed' => 'event_reference_format_changed',
         'CMR calibration applied' => 'event_cmr_calibration_applied','Backup created' => 'event_backup_created','Backup files failed' => 'event_backup_files_failed','Orphan files moved' => 'event_orphan_files_moved','Backup downloaded' => 'event_backup_downloaded',
         'Stale shipments cancelled' => 'event_stale_shipments_cancelled',

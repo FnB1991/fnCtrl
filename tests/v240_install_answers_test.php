@@ -144,7 +144,7 @@ $tmp = sys_get_temp_dir() . '/fnans_' . bin2hex(random_bytes(4));
 mkdir($tmp, 0700);
 $base = ['format' => 'fnctrl-install-answers', 'v' => 1, 'lang' => 'pt', 'base_url' => 'https://cmr.example.com', 'timezone' => 'Europe/Lisbon',
     'db' => ['host' => '127.0.0.1', 'port' => 3306, 'name' => 'fnc_example', 'user' => 'fnc_example', 'pass' => 'db-secret-1'],
-    'admin' => ['login' => 'Admin', 'name' => 'Ana Silva', 'password' => 'Chosen-Pass-77', 'must_change_password' => false],
+    'admin' => ['login' => 'Admin', 'name' => 'Ana Silva', 'password' => 'Chosen-Pass-77', 'must_change_password' => false, 'email' => 'ana@example.com'],
     'admin_2fa_required' => false, 'install_id' => 'fnc-7k2p-9xqm-4tda-h3wn',
     'company' => ['sender_name' => 'Example Lda', 'sender_street' => 'Rua 1', 'sender_postcode_city' => '1000-001 Lisboa', 'sender_country' => 'Portugal', 'sh_prefix' => 'pt', 'place_city' => 'Lisboa'],
     'license_text' => ' {"format":"fncontrol-license"} ', 'demo' => false];
@@ -233,7 +233,7 @@ check('control characters in company details refused', install_validate(['sender
 $noName = $in;
 unset($noName['sender_name']);
 check('place of issue without a company name refused', install_validate($noName) === ['install_err_company']);
-$plain = ['db_host' => '127.0.0.1', 'db_port' => '3306', 'db_name' => 'x', 'db_user' => 'x', 'base_url' => 'https://a.example.com', 'timezone' => 'UTC', 'lang' => 'en', 'admin_login' => 'admin', 'admin_name' => 'A'];
+$plain = ['db_host' => '127.0.0.1', 'db_port' => '3306', 'db_name' => 'x', 'db_user' => 'x', 'base_url' => 'https://a.example.com', 'timezone' => 'UTC', 'lang' => 'en', 'admin_login' => 'admin', 'admin_name' => 'A', 'admin_email' => 'a@example.com'];
 check('answers without the new keys still validate (command line unchanged)', install_validate($plain) === []);
 
 // ---- install_run with the panel answers ----
