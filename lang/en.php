@@ -2327,4 +2327,9 @@ The database password is typed without echo or read from FNCONTROL_DB_PASS; it i
     'install_step_invite' => 'Sending the administrator a link to choose a password',
     'install_invite_ok' => 'Invitation sent: the administrator chooses a password from the e-mail (link valid 72 hours).',
     'install_invite_failed' => 'The invitation e-mail could not be sent; use the temporary password below.',
+    'mail_invite_subject' => 'Your fnCtrl account',
+    'mail_invite_at' => ' at {company}',
+    'mail_invite_body' => "Hello {name},\n\nAn account was created for you in fnCtrl{at}.\n\nSign-in name: {login}\n\nOpen this link to choose your password. The link works once and is valid for 72 hours:\n{link}\n\nIf you did not expect this e-mail, you can ignore it.\n",
+    'mail_reset_subject' => 'Reset your fnCtrl password',
+    'mail_reset_body' => "Hello {name},\n\nSomeone asked to reset the fnCtrl password for the sign-in name {login}.\n\nOpen this link to choose a new password. The link works once and is valid for 30 minutes:\n{link}\n\nIf you did not ask for this, ignore this e-mail: your password stays the same.\n",
 ];

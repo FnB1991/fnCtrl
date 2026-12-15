@@ -110,7 +110,7 @@ function password_reset_request(string $identifier, string $ip): void
         return;
     }
     $field = str_contains($identifier, '@') ? 'LOWER(email)' : 'LOWER(login)';
-    $q = $pdo->prepare("SELECT id,login,display_name,email FROM users WHERE $field=? AND active=1 AND deleted_at IS NULL AND email<>'' LIMIT 2");
+    $q = $pdo->prepare("SELECT id,login,display_name,email,language FROM users WHERE $field=? AND active=1 AND deleted_at IS NULL AND email<>'' LIMIT 2");
     $q->execute([mb_strtolower($identifier)]);
     $rows = fetch_rows($q);
     if (count($rows) !== 1) {
@@ -129,8 +129,8 @@ function password_reset_request(string $identifier, string $ip): void
         try {
             mail_send([
                 'to' => [to_str($u['email'])],
-                'subject' => 'Reset your fnCtrl password',
-                'text' => password_link_mail_text('reset', to_str($u['display_name']), to_str($u['login']), $token),
+                'subject' => t_lang(to_str($u['language']), 'mail_reset_subject'),
+                'text' => password_link_mail_text('reset', to_str($u['display_name']), to_str($u['login']), $token, to_str($u['language'])),
             ]);
             history_insert_raw(to_str($u['login']), 'Password reset requested', 'Link sent by e-mail, valid 30 minutes', $ip);
         } catch (Throwable $e) {
@@ -145,7 +145,7 @@ function password_invite_send(int $userId): bool
     if (!mail_feature('invite')) {
         return false;
     }
-    $q = db()->prepare('SELECT id,login,display_name,email FROM users WHERE id=? AND active=1 AND deleted_at IS NULL');
+    $q = db()->prepare('SELECT id,login,display_name,email,language FROM users WHERE id=? AND active=1 AND deleted_at IS NULL');
     $q->execute([$userId]);
     $u = $q->fetch(PDO::FETCH_ASSOC);
     if (!is_array($u) || !mail_valid_address(to_str($u['email']))) {
@@ -155,8 +155,8 @@ function password_invite_send(int $userId): bool
     try {
         mail_send([
             'to' => [to_str($u['email'])],
-            'subject' => 'Your fnCtrl account',
-            'text' => password_link_mail_text('invite', to_str($u['display_name']), to_str($u['login']), $token),
+            'subject' => t_lang(to_str($u['language']), 'mail_invite_subject'),
+            'text' => password_link_mail_text('invite', to_str($u['display_name']), to_str($u['login']), $token, to_str($u['language'])),
         ]);
         add_history(null, 'User invited', null, to_str($u['login']), null, 'Invitation sent to ' . to_str($u['email']) . ', valid 72 hours');
         return true;
@@ -167,18 +167,15 @@ function password_invite_send(int $userId): bool
         return false;
     }
 }
-function password_link_mail_text(string $purpose, string $name, string $login, string $token): string
+/** Invitation / reset e-mail in the user's own language (2.14.0; English before). */
+function password_link_mail_text(string $purpose, string $name, string $login, string $token, string $lang = 'en'): string
 {
     $company = setting('sender_name', '');
-    $link = mail_link('password-link.php?token=' . rawurlencode($token));
-    $hello = 'Hello ' . ($name !== '' ? $name : $login) . ',';
+    $vars = ['name' => $name !== '' ? $name : $login, 'login' => $login, 'link' => mail_link('password-link.php?token=' . rawurlencode($token))];
     if ($purpose === 'invite') {
         // "at Example B.V." + "." must not end in ".." (company names often end with a dot)
-        return $hello . "\n\nAn account was created for you in fnCtrl" . ($company !== '' ? ' at ' . rtrim($company, '.') : '') . ".\n\n"
-            . 'Sign-in name: ' . $login . "\n\nOpen this link to choose your password. The link works once and is valid for 72 hours:\n"
-            . $link . "\n\nIf you did not expect this e-mail, you can ignore it.\n";
+        $vars['at'] = $company !== '' ? t_lang($lang, 'mail_invite_at', ['company' => rtrim($company, '.')]) : '';
+        return t_lang($lang, 'mail_invite_body', $vars);
     }
-    return $hello . "\n\nSomeone asked to reset the fnCtrl password for the sign-in name " . $login . ".\n\n"
-        . "Open this link to choose a new password. The link works once and is valid for 30 minutes:\n" . $link
-        . "\n\nIf you did not ask for this, ignore this e-mail: your password stays the same.\n";
+    return t_lang($lang, 'mail_reset_body', $vars);
 }

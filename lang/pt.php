@@ -2327,4 +2327,9 @@ A senha do banco é digitada sem aparecer ou lida de FNCONTROL_DB_PASS; ela nunc
     'install_step_invite' => 'Enviando ao administrador um link para escolher a senha',
     'install_invite_ok' => 'Convite enviado: o administrador escolhe a senha pelo e-mail (link válido por 72 horas).',
     'install_invite_failed' => 'Não foi possível enviar o e-mail de convite; use a senha temporária abaixo.',
+    'mail_invite_subject' => 'Sua conta no fnCtrl',
+    'mail_invite_at' => ' da empresa {company}',
+    'mail_invite_body' => "Olá, {name},\n\nFoi criada uma conta para você no fnCtrl{at}.\n\nNome de usuário: {login}\n\nAbra este link para escolher sua senha. O link funciona uma única vez e vale por 72 horas:\n{link}\n\nSe você não esperava este e-mail, pode ignorá-lo.\n",
+    'mail_reset_subject' => 'Redefinir sua senha do fnCtrl',
+    'mail_reset_body' => "Olá, {name},\n\nAlguém pediu para redefinir a senha do fnCtrl do usuário {login}.\n\nAbra este link para escolher uma nova senha. O link funciona uma única vez e vale por 30 minutos:\n{link}\n\nSe você não fez este pedido, ignore este e-mail: sua senha continua a mesma.\n",
 ];

@@ -2327,4 +2327,9 @@ Het databasewachtwoord wordt onzichtbaar ingetypt of gelezen uit FNCONTROL_DB_PA
     'install_step_invite' => 'De beheerder een link sturen om een wachtwoord te kiezen',
     'install_invite_ok' => 'Uitnodiging verstuurd: de beheerder kiest een wachtwoord via de e-mail (link 72 uur geldig).',
     'install_invite_failed' => 'De uitnodiging kon niet worden verstuurd; gebruik het tijdelijke wachtwoord hieronder.',
+    'mail_invite_subject' => 'Uw fnCtrl-account',
+    'mail_invite_at' => ' bij {company}',
+    'mail_invite_body' => "Beste {name},\n\nEr is een account voor u aangemaakt in fnCtrl{at}.\n\nGebruikersnaam: {login}\n\nOpen deze link om uw wachtwoord te kiezen. De link werkt één keer en is 72 uur geldig:\n{link}\n\nHebt u deze e-mail niet verwacht, dan kunt u hem negeren.\n",
+    'mail_reset_subject' => 'Uw fnCtrl-wachtwoord opnieuw instellen',
+    'mail_reset_body' => "Beste {name},\n\nEr is gevraagd om het fnCtrl-wachtwoord voor de gebruikersnaam {login} opnieuw in te stellen.\n\nOpen deze link om een nieuw wachtwoord te kiezen. De link werkt één keer en is 30 minuten geldig:\n{link}\n\nHebt u dit niet gevraagd, negeer dan deze e-mail: uw wachtwoord blijft ongewijzigd.\n",
 ];

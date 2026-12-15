@@ -90,4 +90,25 @@ foreach (['en', 'pt', 'nl'] as $l) {
     $miss = array_filter(['mail_platform_in_use', 'hosted_managed_by_operator', 'install_step_invite', 'install_invite_ok', 'install_invite_failed'], static fn ($k) => ($L[$k] ?? '') === '');
     check("hosted texts present in $l", $miss === []);
 }
+
+// invitation and reset e-mails in the user's own language
+require_once $root . '/app/core/password_links.php';
+$GLOBALS['CONFIG'] = ['app' => ['base_url' => 'https://acme.example.eu']];
+$GLOBALS['_settings_cache'] = ['sender_name' => 'Van Dijk Transport B.V.'];
+$nl = password_link_mail_text('invite', 'Jan van Dijk', 'admin', 'TOK', 'nl');
+check('invite in Dutch, company without a double dot', str_contains($nl, 'Beste Jan van Dijk,') && str_contains($nl, 'in fnCtrl bij Van Dijk Transport B.V.') && !str_contains($nl, 'B.V..')
+    && str_contains($nl, 'https://acme.example.eu/password-link.php?token=TOK') && str_contains($nl, 'Gebruikersnaam: admin'));
+check('reset in Portuguese, invite in English by default', str_contains(password_link_mail_text('reset', '', 'ana', 'T', 'pt'), 'Olá, ana,') && str_contains(password_link_mail_text('invite', 'Emma', 'admin', 'T'), 'An account was created for you in fnCtrl at Van Dijk Transport B.V.'));
+check('unknown language falls back to English', t_lang('xx', 'mail_invite_subject') === 'Your fnCtrl account' && t_lang('nl', 'mail_invite_subject') === 'Uw fnCtrl-account');
+$pl = (string)file_get_contents($root . '/app/core/password_links.php');
+check('both e-mails use the recipient\'s language', substr_count($pl, "to_str(\$u['language'])") === 4 && substr_count($pl, 'login,display_name,email,language FROM users') === 2);
+foreach (['en', 'pt', 'nl'] as $l) {
+    $L = require $root . '/lang/' . $l . '.php';
+    $ok = true;
+    foreach (['mail_invite_subject', 'mail_invite_at', 'mail_invite_body', 'mail_reset_subject', 'mail_reset_body'] as $k) {
+        if (($L[$k] ?? '') === '') { $ok = false; }
+    }
+    $ok = $ok && str_contains($L['mail_invite_body'], '{link}') && str_contains($L['mail_invite_body'], '{at}') && str_contains($L['mail_reset_body'], '{link}') && str_contains($L['mail_invite_at'], '{company}');
+    check("password e-mail texts present in $l", $ok);
+}
 fn_harness_finish('v2140_hosted_mode_test');
