@@ -106,7 +106,9 @@ foreach (['en', 'pt', 'nl'] as $l) {
     $L = require $root . '/lang/' . $l . '.php';
     $ok = true;
     foreach (['mail_invite_subject', 'mail_invite_at', 'mail_invite_body', 'mail_reset_subject', 'mail_reset_body'] as $k) {
-        if (($L[$k] ?? '') === '') { $ok = false; }
+        if (($L[$k] ?? '') === '') {
+            $ok = false;
+        }
     }
     $ok = $ok && str_contains($L['mail_invite_body'], '{link}') && str_contains($L['mail_invite_body'], '{at}') && str_contains($L['mail_reset_body'], '{link}') && str_contains($L['mail_invite_at'], '{company}');
     check("password e-mail texts present in $l", $ok);
