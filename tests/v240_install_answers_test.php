@@ -322,5 +322,20 @@ foreach (['en', 'pt', 'nl'] as $l) {
     check("new installer texts present in $l", $missing === []);
 }
 
+// 2.14.0: encrypted backups from the start
+$a = install_read_answers($write($base + ['backup' => ['public_key' => base64_encode(str_repeat('k', 32)), 'retention_days' => 30]]));
+check('backup key and retention read from the answers', $a['in']['backup_public_key'] === base64_encode(str_repeat('k', 32)) && $a['in']['backup_retention_days'] === 30);
+$a = install_read_answers($write($base + ['backup' => ['public_key' => base64_encode(str_repeat('k', 32)), 'retention_days' => 9999]]));
+check('retention outside 1-365 days falls back to 14', $a['in']['backup_retention_days'] === 14);
+$err = '';
+try {
+    install_read_answers($write($base + ['backup' => ['public_key' => 'not-a-key']]));
+} catch (RuntimeException $e) {
+    $err = $e->getMessage();
+}
+check('an invalid backup key is refused', $err === t('install_err_backup'));
+check('no backup answers: nothing set', !isset(install_read_answers($write($base))['in']['backup_public_key']));
+$inst = (string)file_get_contents($root . '/app/core/install.php');
+check('install stores the backup key and retention', src_has($inst, "save_setting('backup_public_key', \$in['backup_public_key']);"));
 exec('rm -rf ' . escapeshellarg($tmp));
 exit($fail > 0 ? 1 : 0);

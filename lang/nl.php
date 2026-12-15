@@ -1620,6 +1620,7 @@ Het databasewachtwoord wordt onzichtbaar ingetypt of gelezen uit FNCONTROL_DB_PA
 'install_err_sh_prefix' => 'Het voorvoegsel van het zendingsnummer moet uit 1 tot 4 hoofdletters bestaan.',
 'install_err_company' => 'Ongeldige bedrijfsgegevens (te lang of met stuurtekens, of een plaats van uitgifte zonder bedrijfsnaam).',
 'install_err_network' => 'Ongeldige netwerkantwoorden (behind_cloudflare moet true of false zijn; trusted_proxies moet geldige adressen of CIDR-bereiken bevatten).',
+'install_err_backup' => 'Ongeldige back-upantwoorden: backup.public_key moet een base64 X25519-publieke sleutel (32 bytes) zijn.',
 'install_err_answers_file' => 'Het antwoordbestand ontbreekt, is een link of is te groot.',
 'install_err_answers_mode' => 'Het antwoordbestand is leesbaar voor andere gebruikers. Het moet modus 0600 hebben. Het is verwijderd; maak het opnieuw aan.',
 'install_err_answers_owner' => 'Het antwoordbestand moet van de gebruiker zijn die het installatieprogramma uitvoert. Het is verwijderd; maak het opnieuw aan.',

@@ -151,7 +151,8 @@ function install_validate(array $in): array
  *   "sender_country","sh_prefix","place_city"},"license_text":"…","demo":false,
  *   "network":{"behind_cloudflare":true,"trusted_proxies":"127.0.0.1, ::1, 10.97.0.1"},
  *   "platform":{"hosted":true,"mail":{"host","port","encryption","username","password","from","from_name","reply_to"},
- *   "verification_shared_dir":"/var/lib/fnctrl-shared"}}
+ *   "verification_shared_dir":"/var/lib/fnctrl-shared"},"backup":{"public_key":"<base64 X25519>","retention_days":14}}
+ * 2.14.0: "backup" is optional: every backup is encrypted to that public key from the first night on.
  * 2.14.0: "platform" is optional and only for installations a hosting operator runs for a customer (see hosted_mode()).
  * "admin":{"send_invite":true} e-mails the administrator a link to choose a password (72 hours) instead of printing
  * a temporary password; it needs a mail server (normally the platform's).
@@ -229,6 +230,18 @@ function install_read_answers(string $path): array
         $in['platform'] = install_platform_config($platform);
     }
     $in['admin_send_invite'] = ($admin['send_invite'] ?? false) === true;
+    // 2.14.0: encrypted backups from the start (hosting operator's public key; the secret key stays with the operator)
+    $bk = is_array($j['backup'] ?? null) ? $j['backup'] : [];
+    if ($bk !== []) {
+        $pk = is_string($bk['public_key'] ?? null) ? trim($bk['public_key']) : '';
+        $raw = base64_decode($pk, true);
+        if ($raw === false || strlen($raw) !== 32) {
+            throw new RuntimeException(t('install_err_backup'));
+        }
+        $in['backup_public_key'] = $pk;
+        $days = $bk['retention_days'] ?? 14;
+        $in['backup_retention_days'] = is_int($days) && $days >= 1 && $days <= 365 ? $days : 14;
+    }
     $lic = $j['license_text'] ?? '';
     return ['in' => $in, 'db_pass' => $str($db['pass'] ?? ''), 'license_text' => is_string($lic) ? trim($lic) : '', 'demo' => ($j['demo'] ?? false) === true];
 }
@@ -466,6 +479,10 @@ function install_run(string $root, array $in, callable $log, bool $demo = false)
     }
     if (($in['behind_cloudflare'] ?? null) === true) {
         save_setting('client_ip_header', 'cf-connecting-ip');
+    }
+    if (isset($in['backup_public_key']) && is_string($in['backup_public_key'])) {
+        save_setting('backup_public_key', $in['backup_public_key']);
+        save_setting('backup_retention_days', (string)to_int($in['backup_retention_days'] ?? 14));
     }
     // a new installation starts with free references and sequential shipment numbers until the
     // first-access wizard learns the company's own format (older installations learn it from their shipments)
