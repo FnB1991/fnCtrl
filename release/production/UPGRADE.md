@@ -1,4 +1,14 @@
-# fnCtrl — upgrade an existing installation to 2.13.0
+# fnCtrl — upgrade an existing installation to 2.14.0
+
+**2.14.0** is a MINOR release on top of 2.13.0 (hosted mode for installations a hosting operator runs). **No
+migration, no new permission, no REST API change.** Package `fnctrl-update-2.13.0-to-2.14.0`; it requires exactly
+**2.13.0**. Maintenance mode as for every release.
+
+What changes for an existing installation: nothing, unless its `config.php` gets the new optional sections
+(`hosted`, `mail`, `verification`; see `config.sample.php` and CHANGELOG). A new command-line tool,
+`bin/fncontrol-update.php`, can apply later update packages without the web page.
+
+## 2.13.0
 
 **2.13.0** is a MINOR release on top of 2.12.1 (installation registration with fnAdmin). **No migration, no new
 permission, no REST API change.** Package `fnctrl-update-2.12.1-to-2.13.0`; it requires exactly **2.12.1**

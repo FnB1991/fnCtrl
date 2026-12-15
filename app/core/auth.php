@@ -693,6 +693,10 @@ function can(string $perm): bool
     if (!license_perm_allowed($perm)) {
         return false;
     }
+    // 2.14.0: in hosted mode these belong to the hosting operator, for admins too
+    if (in_array($perm, FN_HOSTED_OPERATOR_PERMS, true) && hosted_mode()) {
+        return false;
+    }
     if ($u['role'] === 'admin') {
         return true;
     }
@@ -854,4 +858,19 @@ function require_perm(string $perm): array
         exit;
     }
     return $u;
+}
+
+
+/*
+ * 2.14.0: hosted mode (config.php 'hosted' => ['enabled' => true]). The installation runs on a server that a hosting
+ * operator manages for the customer: updates, the database update page, integrity and system health, the licence
+ * (issued and installed automatically), the backup key and retention, and the network settings are the operator's.
+ * The customer's administrators keep everything else. Off by default: self-hosted installations are unchanged.
+ */
+const FN_HOSTED_OPERATOR_PERMS = ['admin.updates', 'admin.database', 'admin.integrity'];
+/** settings that only the hosting operator changes in hosted mode (General Settings ignores them) */
+const FN_HOSTED_OPERATOR_SETTINGS = ['trusted_proxies', 'client_ip_header_cf', 'backup_public_key', 'backup_retention_days', 'backup_include_files'];
+function hosted_mode(): bool
+{
+    return config_value('hosted', 'enabled') === true;
 }

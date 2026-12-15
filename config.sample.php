@@ -28,4 +28,9 @@ return [
     // Optional (v1.2.7-pl22): require signed update packages. Create the key pair on your own computer with
     // php bin/fncontrol-update-sign.php keygen <secret-key-file>, then paste the printed public key here.
     // 'updates' => ['public_key' => 'BASE64_ED25519_PUBLIC_KEY'],
+    // Hosted installations only (2.14.0), normally written by the installer from the operator's answers file:
+    // 'hosted' => ['enabled' => true],   // updates, database, integrity, licence upload and network/backup settings are the operator's
+    // 'mail' => ['host' => 'smtp.example.eu', 'port' => 587, 'encryption' => 'starttls', 'username' => '', 'password' => '',
+    //            'from' => 'noreply@example.eu', 'from_name' => 'fnCtrl', 'reply_to' => ''],   // used until Settings > Email has a server
+    // 'verification' => ['shared_dir' => '/var/lib/fnctrl-shared'],   // one Nominatim rate limit for every installation on the server
 ];

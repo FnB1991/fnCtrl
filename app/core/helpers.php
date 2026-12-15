@@ -417,6 +417,26 @@ function t(string $key, array $vars = []): string
         $value = str_replace('{'.$k.'}', to_str($v), $value);
     } return $value;
 }
+/**
+ * Text in a given language (e-mails to another user than the one signed in): en, pt or nl, English when missing.
+ * @param array<string,mixed> $vars
+ */
+function t_lang(string $lang, string $key, array $vars = []): string
+{
+    /** @var array<string,array<mixed>> $catalogs */
+    static $catalogs = [];
+    $lang = in_array($lang, ['en', 'pt', 'nl'], true) ? $lang : 'en';
+    foreach (array_unique([$lang, 'en']) as $l) {
+        if (!isset($catalogs[$l])) {
+            $catalogs[$l] = to_arr(require dirname(__DIR__, 2) . '/lang/' . $l . '.php');
+        }
+    }
+    $value = to_str($catalogs[$lang][$key] ?? $catalogs['en'][$key] ?? $key);
+    foreach ($vars as $k => $v) {
+        $value = str_replace('{' . $k . '}', to_str($v), $value);
+    }
+    return $value;
+}
 /** @param array<mixed> $params */
 function app_url(string $page = 'dashboard', array $params = []): string
 {

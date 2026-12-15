@@ -61,13 +61,27 @@ function customer_http_get(string $url, array $headers = [], int $timeout = 5): 
     }
     return ['ok' => $body !== false && $status >= 200 && $status < 300,'status' => $status,'body' => $body === false ? '' : (string)$body,'error' => $body === false ? $streamError : ''];
 }
+/**
+ * 2.14.0: where the Nominatim rate and pause files live. OpenStreetMap allows one request per second per server IP, so
+ * when several installations share one server the operator points them all at one shared folder (config.php
+ * 'verification' => ['shared_dir' => '/var/lib/fnctrl-shared']; the folder and both files group-writable by every
+ * site user). Without it, or when that folder is missing, each installation keeps its own files.
+ */
+function customer_nominatim_file(string $kind): string
+{
+    $shared = config_value('verification', 'shared_dir');
+    if (is_string($shared) && $shared !== '' && is_dir($shared)) {
+        return rtrim($shared, '/') . '/nominatim.' . $kind;
+    }
+    return dirname(__DIR__, 2) . '/storage/verification/nominatim.' . $kind;
+}
 function customer_nominatim_throttle(): void
 {
     $dir = dirname(__DIR__, 2).'/storage/verification';
     if (!is_dir($dir) && !mkdir($dir, 0750, true) && !is_dir($dir)) {
         throw new FnInternalError('verification storage unavailable');
     }
-    $file = to_str($GLOBALS['FN_CUSTOMER_RATE_PATH'] ?? ($dir.'/nominatim.rate'));
+    $file = to_str($GLOBALS['FN_CUSTOMER_RATE_PATH'] ?? customer_nominatim_file('rate'));
     if (!is_dir(dirname($file)) && !mkdir(dirname($file), 0750, true) && !is_dir(dirname($file))) {
         throw new FnInternalError('verification storage unavailable');
     }$fp = fopen($file, 'c+');
@@ -184,18 +198,17 @@ function customer_verification_log_failure(string $service, string $reason = 'tr
 /** @phpstan-impure the pause can start while a batch runs (another request writes the file) */
 function customer_nominatim_pause_remaining(): int
 {
-    $dir = dirname(__DIR__, 2).'/storage/verification';
-    $file = to_str($GLOBALS['FN_CUSTOMER_PAUSE_PATH'] ?? ($dir.'/nominatim.pause'));
+    $file = to_str($GLOBALS['FN_CUSTOMER_PAUSE_PATH'] ?? customer_nominatim_file('pause'));
     $until = is_file($file) ? (int)@file_get_contents($file) : 0;
     return max(0, $until - time());
 }
 function customer_nominatim_pause(): void
 {
-    $dir = dirname(__DIR__, 2).'/storage/verification';
+    $file = to_str($GLOBALS['FN_CUSTOMER_PAUSE_PATH'] ?? customer_nominatim_file('pause'));
+    $dir = dirname($file);
     if (!is_dir($dir) && !mkdir($dir, 0750, true) && !is_dir($dir)) {
         return;
     }
-    $file = to_str($GLOBALS['FN_CUSTOMER_PAUSE_PATH'] ?? ($dir.'/nominatim.pause'));
     @file_put_contents($file, (string)(time() + 600), LOCK_EX);
 }
 /** @param array<mixed> $res */
