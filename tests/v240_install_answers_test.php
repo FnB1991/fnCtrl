@@ -144,7 +144,7 @@ $tmp = sys_get_temp_dir() . '/fnans_' . bin2hex(random_bytes(4));
 mkdir($tmp, 0700);
 $base = ['format' => 'fnctrl-install-answers', 'v' => 1, 'lang' => 'pt', 'base_url' => 'https://cmr.example.com', 'timezone' => 'Europe/Lisbon',
     'db' => ['host' => '127.0.0.1', 'port' => 3306, 'name' => 'fnc_example', 'user' => 'fnc_example', 'pass' => 'db-secret-1'],
-    'admin' => ['login' => 'Admin', 'name' => 'Ana Silva', 'password' => 'Chosen-Pass-77', 'must_change_password' => false],
+    'admin' => ['login' => 'Admin', 'name' => 'Ana Silva', 'password' => 'Chosen-Pass-77', 'must_change_password' => false, 'email' => 'ana@example.com'],
     'admin_2fa_required' => false, 'install_id' => 'fnc-7k2p-9xqm-4tda-h3wn',
     'company' => ['sender_name' => 'Example Lda', 'sender_street' => 'Rua 1', 'sender_postcode_city' => '1000-001 Lisboa', 'sender_country' => 'Portugal', 'sh_prefix' => 'pt', 'place_city' => 'Lisboa'],
     'license_text' => ' {"format":"fncontrol-license"} ', 'demo' => false];
@@ -233,7 +233,7 @@ check('control characters in company details refused', install_validate(['sender
 $noName = $in;
 unset($noName['sender_name']);
 check('place of issue without a company name refused', install_validate($noName) === ['install_err_company']);
-$plain = ['db_host' => '127.0.0.1', 'db_port' => '3306', 'db_name' => 'x', 'db_user' => 'x', 'base_url' => 'https://a.example.com', 'timezone' => 'UTC', 'lang' => 'en', 'admin_login' => 'admin', 'admin_name' => 'A'];
+$plain = ['db_host' => '127.0.0.1', 'db_port' => '3306', 'db_name' => 'x', 'db_user' => 'x', 'base_url' => 'https://a.example.com', 'timezone' => 'UTC', 'lang' => 'en', 'admin_login' => 'admin', 'admin_name' => 'A', 'admin_email' => 'a@example.com'];
 check('answers without the new keys still validate (command line unchanged)', install_validate($plain) === []);
 
 // ---- install_run with the panel answers ----
@@ -277,6 +277,38 @@ $genMustOff = $plain + ['admin_must_change' => false];
 install_run($tmp, $genMustOff, static fn ($k) => null, false);
 check('a generated password must always be changed, even if the answers say otherwise', (($GLOBALS['ADMIN'] ?? [])[3] ?? null) === 1);
 
+// ---- 2.12.1: network answers (Behind Cloudflare + trusted proxies) ----
+$helpersSrc = (string)file_get_contents($root . '/app/core/helpers.php');
+$proxyCode = "const FN_TRUSTED_PROXY_MIN_PREFIX = [4 => 8, 16 => 16];\n";
+foreach (['trusted_proxy_entry', 'trusted_proxy_invalid', 'trusted_proxy_list'] as $fn) {
+    $proxyCode .= (string)src_function($helpersSrc, $fn) . "\n";
+}
+check('helpers.php still has the proxy rules the installer uses', src_has($helpersSrc, 'const FN_TRUSTED_PROXY_MIN_PREFIX = [4 => 8, 16 => 16];'));
+if (!function_exists('setting')) {
+    function setting(string $k, string $d = ''): string
+    {
+        return $GLOBALS['SETTINGS'][$k] ?? $d;
+    }
+}
+eval($proxyCode);
+$f = $write($base + ['network' => ['behind_cloudflare' => true, 'trusted_proxies' => '127.0.0.1, ::1, 173.245.48.0/20']]);
+$a = install_read_answers($f);
+check('network answers read', ($a['in']['behind_cloudflare'] ?? null) === true && ($a['in']['trusted_proxies'] ?? '') === '127.0.0.1, ::1, 173.245.48.0/20');
+check('network answers validate', install_validate($a['in'] + $plain) === []);
+$f = $write($base);
+$a = install_read_answers($f);
+check('without "network" nothing is set (unchanged behaviour)', !array_key_exists('behind_cloudflare', $a['in']) && !array_key_exists('trusted_proxies', $a['in']));
+check('behind_cloudflare must be a boolean', install_validate(['behind_cloudflare' => 'yes'] + $plain) === ['install_err_network']);
+check('an invalid proxy entry is refused', install_validate(['trusted_proxies' => '127.0.0.1, not-an-ip'] + $plain) === ['install_err_network']);
+check('a range wider than /8 is refused', install_validate(['trusted_proxies' => '0.0.0.0/0'] + $plain) === ['install_err_network']);
+check('an empty proxy list is refused', install_validate(['trusted_proxies' => ' '] + $plain) === ['install_err_network']);
+$GLOBALS['SETTINGS'] = [];
+install_run($tmp, $plain + ['behind_cloudflare' => true, 'trusted_proxies' => '10.1.2.3/8 ::1'], static fn ($k) => null, false);
+check('install saves Behind Cloudflare and the normalised proxy list', ($GLOBALS['SETTINGS']['client_ip_header'] ?? '') === 'cf-connecting-ip' && ($GLOBALS['SETTINGS']['trusted_proxies'] ?? '') === '10.0.0.0/8, ::1');
+$GLOBALS['SETTINGS'] = [];
+install_run($tmp, $plain + ['behind_cloudflare' => false], static fn ($k) => null, false);
+check('behind_cloudflare false leaves the direct address (no setting written)', !isset($GLOBALS['SETTINGS']['client_ip_header']) && !isset($GLOBALS['SETTINGS']['trusted_proxies']));
+
 // ---- command ----
 $cli = (string)file_get_contents($root . '/bin/fncontrol-install.php');
 check('command accepts --answers and --json', src_has($cli, "'answers:', 'json'"));
@@ -286,7 +318,7 @@ check('JSON result never carries a chosen password (only the generated one, empt
 check('licence failure is reported, never fatal', src_has($cli, "\$licenseResult['ok'] = \$licErr === '';") && !preg_match('/licErr[^;]*\$fail/', $cli));
 foreach (['en', 'pt', 'nl'] as $l) {
     $L = require $root . '/lang/' . $l . '.php';
-    $missing = array_filter(['install_err_admin_password', 'install_err_install_id', 'install_err_sh_prefix', 'install_err_company', 'install_err_answers_file', 'install_err_answers_mode', 'install_err_answers_owner', 'install_err_answers_format', 'install_step_config', 'install_step_license', 'install_license_ok', 'install_license_failed', 'install_verify_admin_ready'], static fn ($k) => !isset($L[$k]) || $L[$k] === '');
+    $missing = array_filter(['install_err_admin_password', 'install_err_install_id', 'install_err_sh_prefix', 'install_err_company', 'install_err_network', 'install_err_answers_file', 'install_err_answers_mode', 'install_err_answers_owner', 'install_err_answers_format', 'install_step_config', 'install_step_license', 'install_license_ok', 'install_license_failed', 'install_verify_admin_ready'], static fn ($k) => !isset($L[$k]) || $L[$k] === '');
     check("new installer texts present in $l", $missing === []);
 }
 

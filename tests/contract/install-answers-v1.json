@@ -6,6 +6,7 @@
     "admin": {
         "login": "admin",
         "name": "Jan de Vries",
+        "email": "jan@client-company.com",
         "password": "Test-Client-Pass-2026",
         "must_change_password": false
     },

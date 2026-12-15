@@ -4,7 +4,7 @@ declare(strict_types=1);
 require_once __DIR__ . '/_source_match.php';
 // 1.2.7-pl1: db_column_exists must not use a placeholder inside SHOW ... LIKE (MariaDB native prepares reject it).
 $src = file_get_contents(__DIR__.'/../app/core/helpers.php');
-$fn = substr($src, src_pos($src, 'function db_column_exists'), 1600);
+$fn = (string)src_function($src, 'db_column_exists'); // 2.12.1: the whole function (it grew past a fixed window)
 $checks = [
  ['no placeholder in SHOW COLUMNS', !preg_match("/SHOW COLUMNS[^;]*LIKE \\?/", $fn)],
  ['uses information_schema with placeholders', src_has($fn, 'information_schema.COLUMNS') && src_has($fn, 'TABLE_NAME = ? AND COLUMN_NAME = ?')],

@@ -1,5 +1,86 @@
 # Changelog
 
+## 2.13.0
+
+MINOR release (installation registration with fnAdmin). Package: `2.12.1 → 2.13.0`. **No migration, no new permission.**
+Needs fnAdmin 1.6.0 and the path `/api/register.php` in the Cloudflare tunnel rule of the licence host.
+
+Added
+- An installation without a licence registers itself with the supplier's fnAdmin (`POST /api/register.php`) every
+  minute from the licence-check cron (or from page requests when cron is not running). The supplier approves it with a
+  trial or paid licence, which is delivered in the signed answer and installed automatically after the same checks as a
+  pasted licence, or blocks it. From then on the normal online check takes over.
+- Installation key: an Ed25519 key pair created once per installation (setting `install_key`). Every registration
+  request is signed with it, so fnAdmin can tell the installation from someone who only copied its installation code,
+  and detect a copied installation answering from a second server.
+- New state: an installation blocked by the supplier through its registration is blocked like a revoked licence
+  (only the Licence page for administrators). Without contact nothing changes: the local trial runs as before.
+- Licence page (no licence installed): "Registration with the supplier" card with the state, last contact, last error,
+  the list of data that is sent, and **Contact the supplier now**.
+- Sent: installation code, installation public key, domain (canonical base URL), fnCtrl/PHP/database versions, number
+  of active users, company name (sender name) and the first administrator's e-mail address. Never shipments,
+  customers, addresses or user names.
+
+Changed
+- Installer: the first administrator's e-mail address is required (command line, `--answers` files and the installer
+  panel). The final output says that the installation registers itself with the supplier.
+- `bin/fncontrol-license-check.php` prints `register:<result>` when no licence is installed.
+
+Fixed
+- Installer: the first administrator's e-mail address was asked (and read from answers files) but never saved on the
+  user. It is now stored, lower-cased.
+
+## 2.12.1
+
+PATCH release (performance and operations; PERF-01 to PERF-07, OPS-01). Package: `2.12.0 → 2.12.1`. **No migration,
+no new permission, no new setting.** Business rules, permissions, transactions, audit events, the REST API and every screen are unchanged.
+Measured on a copy with 20,000 shipments (MariaDB 11.8, database time per request, median of 20): Shipments list
+52.5 → 1.7 ms, Dashboard 29.9 → 3.8 ms, session check 0.34 → 0.21 ms; every page view had one database write, now
+one per minute and session.
+
+Changed
+- PERF-01, Shipments list: shipments are filtered, counted and paged on their own table. Before, every shipment of the
+  90-day window was joined with its references, grouped, sorted and then cut to 50 rows, and the page count grouped
+  them a second time. The references of the 50 rows are now read per row, and a reference search is an `EXISTS`. A
+  search that matches only one reference of a shipment now shows all its active references in the CRN column (before,
+  only the matching one).
+- PERF-02, sessions: `user_sessions.last_seen_at` is written at most once a minute per session
+  (`FN_SESSION_SEEN_WRITE_SECONDS`) instead of on every request. It only feeds the 2-day housekeeping of abandoned
+  rows. The revocation check still runs on every request.
+- PERF-03, session timer in the browser: a visible tab asks the server once a minute (every 12 s only in the last
+  minute before the warning), a hidden tab only when its own estimate runs out, and one tab's answer is shared with
+  the other tabs of the browser; a tab that becomes visible again asks at once. Before, every open tab asked every
+  12 s, in the background too.
+- PERF-04, schema checks: a column found in `information_schema` is remembered for a day in `storage/cache/`
+  (`db_columns.json`), so an up-to-date database is no longer asked on every request. Only "exists" is kept, together
+  with the database it describes (host, port and name of `config.php`; another database starts empty); running
+  migrations and a database restore clear the cache. SQLite test doubles never use it.
+- PERF-05, Dashboard: the 90-day "top customers" and "top carriers" lists are computed at most once every 5 minutes
+  per installation (`storage/cache/dashboard_top.json`). The counters (pending, loaded today, created today, this
+  month, overdue) stay live.
+- New folder `storage/cache/` (created on demand, `0750`, never in a backup, safe to delete at any time).
+- PERF-06, licence-check cron: when started by cron (no terminal), `bin/fncontrol-license-check.php` first waits a
+  fixed 0–44 seconds derived from the installation folder, before it loads anything or opens the database, so
+  installations on one server no longer all start in the same second of every minute (in a test with 30 installations
+  on 2 vCPU this was the difference between failing and passing). `--no-delay` skips the wait; the cron line stays
+  `* * * * *`.
+- PERF-07, password hashing: Argon2id now uses the OWASP Password Storage Cheat Sheet minimum (`m=19456` KiB, `t=2`,
+  `p=1`) instead of PHP's default (`m=65536`, `t=4`). One sign-in takes about 40 ms and 19 MiB instead of about
+  250 ms and 64 MiB, so many sign-ins at the start of a shift no longer push a shared server into swap. Existing hashes
+  still verify and are re-hashed with the new settings at the next successful sign-in (the existing upgrade path).
+- OPS-01, installer answers file (`--answers`, used by the fnCtrl Installer panel): new optional object
+  `"network": {"behind_cloudflare": true|false, "trusted_proxies": "…"}`, so a new installation behind Cloudflare
+  records real client addresses from its first request (before, it always started with "Behind Cloudflare" off and
+  every user behind a tunnel shared one address for lockouts and the audit log). Both values use the rules of
+  General Settings (exact addresses or CIDR ranges, nothing wider than /8 or /16); an invalid value stops the
+  installation before anything is written (`install_err_network`). Without the object nothing changes.
+- `INSTALL.md` §10: server settings for several installations on one server (OPcache size per installation, MariaDB
+  `max_connections`, `table_definition_cache` and buffer pool, PHP-FPM per site) and the licence-cron spread.
+
+Not changed (measured): loading the application code on demand or through `opcache.preload`. With OPcache on, all
+core files and the language file load in 0.1–0.5 ms per request, and a preload would be shared by every site of
+the PHP-FPM server (CloudPanel runs one per PHP version), which breaks with two installations of different versions.
+
 ## 2.12.0
 
 MINOR release (new loading workflow on Outbound and the scan page; UX-01, UX-01B). Package: `2.11.3 → 2.12.0`.

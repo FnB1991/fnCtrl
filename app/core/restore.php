@@ -332,6 +332,9 @@ function restore_database(PDO $pdo, string $dumpPath): array
     $report['warnings'] = array_merge($report['warnings'], $v['warnings']);
     $report['pending_migrations'] = $v['pending_migrations'];
     $report['ok'] = $report['errors'] === [];
+    if (function_exists('fn_cache_forget')) {
+        fn_cache_forget(); // 2.12.1: remembered schema facts may not match the restored database
+    }
     return $report;
 }
 

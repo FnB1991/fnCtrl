@@ -1,6 +1,6 @@
 # fnCtrl — fresh installation
 
-Applies to the current release (the version is in the `VERSION` file of the package; 2.12.0 at the time of writing).
+Applies to the current release (the version is in the `VERSION` file of the package; 2.13.0 at the time of writing).
 
 This document is for a **new** installation only. To update an installation that already runs fnControl, use
 `UPGRADE.md`. The installer refuses to run over an existing installation (it stops if `config.php` exists or if the
@@ -86,7 +86,7 @@ First the checks only. This changes nothing. Give the same options as for the in
     cd /home/<site-user>/htdocs/<site>
     sudo -u <site-user> -H env FNCONTROL_DB_PASS='<database password>' php bin/fncontrol-install.php --check \
       --db-host=127.0.0.1 --db-port=3306 --db-name=fncontrol --db-user=fncontrol \
-      --base-url=https://<your-domain> --admin-login=<admin-login> --admin-name="<Admin Name>"
+      --base-url=https://<your-domain> --admin-login=<admin-login> --admin-name="<Admin Name>" --admin-email=<admin@your-company.com>
 
 Then the installation. Without options it asks everything:
 
@@ -98,7 +98,7 @@ Non-interactive form (the database password is read from the environment, never 
     sudo -u <site-user> -H env FNCONTROL_DB_PASS="$FNCONTROL_DB_PASS" php bin/fncontrol-install.php \
       --lang=en --db-host=127.0.0.1 --db-port=3306 --db-name=fncontrol --db-user=fncontrol \
       --base-url=https://<your-domain> --timezone=Europe/Amsterdam \
-      --admin-login=<admin-login> --admin-name="<Admin Name>" --yes
+      --admin-login=<admin-login> --admin-name="<Admin Name>" --admin-email=<admin@your-company.com> --yes
     unset FNCONTROL_DB_PASS
 
 Do **not** add `--demo` in production. It loads sample shipments.
@@ -136,7 +136,8 @@ Reload the web server after changes.
     # stored truncated at write time (since 1.7.1) rather than scrubbed later, so there is nothing for this job
     # to do to the history table itself.
     17 3 * * * php /home/<site-user>/htdocs/<site>/bin/fncontrol-housekeeping.php >/dev/null 2>&1
-    # Online licence check (required). Runs every minute.
+    # Online licence check (required). Runs every minute; since 2.12.1 it waits a fixed 0-44 s per installation
+    # first (run it by hand with --no-delay, or from a terminal, to skip the wait).
     * * * * * php /home/<site-user>/htdocs/<site>/bin/fncontrol-license-check.php >/dev/null 2>&1
 
     # Optional (2.3.0): daily fnCtrl database backup in storage/backups, encrypted when a backup public key is set
@@ -165,6 +166,16 @@ During maintenance the backup and the licence check keep running (the backup the
 Housekeeping does nothing during maintenance (no purges, no orphan sweep, no webhook delivery) and exits 4; only the
 read-only `--check-files` still runs. Other command-line tools exit 4 during maintenance, except the admin recovery
 tools `fncontrol-2fa-reset.php` and `fncontrol-protect-user.php`.
+
+### Registration with the supplier (2.13.0)
+
+Until a licence is installed, the licence-check cron registers the installation with the supplier's licence server
+every minute (`https://licence.fnsolutions.online/api/register.php`, HTTPS outbound). It sends the installation code,
+the installation's public key, the domain of the base URL, the fnCtrl/PHP/database versions, the number of active
+users, the company name and the first administrator's e-mail address; never shipments, customers, addresses or user
+names. When the supplier approves the installation, its licence is installed automatically within about a minute.
+Without contact nothing is blocked: the local trial runs and the request is repeated. The Licence page shows the state
+("Waiting for approval", "Approved", "Blocked") and the last error. A licence file can still be installed by hand.
 
 ## 8. Verify the installation
 
@@ -217,3 +228,29 @@ What to do during an offline period:
    10 minutes off are refused).
 4. If the connection cannot be restored before day 7, contact the supplier. As soon as one valid answer arrives, the
    warning and the block end by themselves; no restart is needed.
+
+## 10. Server settings for performance
+
+The defaults work for one installation. When several installations share one server, or one installation has many
+users working at the same time, check these settings. The values are a starting point for a server with 4 vCPU and
+8 GB RAM; measure before and after a change.
+
+| Setting | Where | Recommended | Why |
+|---|---|---|---|
+| `opcache.enable` | PHP-FPM | `1` (also shown on General Settings › Integrity) | Without OPcache every request compiles all PHP files again. |
+| `opcache.memory_consumption` | PHP-FPM | `128` for up to about 25 installations, `256` above that | Room for the compiled code of every installation on the server. Each installation is a separate copy of the code and takes about 4 MB; when the memory is full, PHP stops caching new files and those requests become much slower. |
+| `max_connections` | MariaDB | more than the sum of `pm.max_children` of all sites, plus 20 | Every busy PHP worker holds one database connection. The default `151` is reached at about 30 installations with 5 workers each; above it, requests fail with "Too many connections". |
+| `table_definition_cache` | MariaDB | `2000` | The default `400` is less than the tables of about 13 installations (about 30 tables each); above that the server keeps reopening table definitions. |
+| `table_open_cache` | MariaDB | `4000` | Same reason, for open tables. |
+| `innodb_buffer_pool_size` | MariaDB | 25–40 % of RAM on a shared server (for example `2G` with 8 GB) | The default `128M` keeps only the most recent data of a few installations in memory. |
+| `innodb_flush_log_at_trx_commit` | MariaDB | `1` (default) — **do not change** | A lower value is faster but can lose the last second of scans and loadings if the server stops. |
+| `pm` | PHP-FPM pool of each site | `ondemand` | Idle sites use no PHP worker. |
+| `pm.max_children` | PHP-FPM pool of each site | `5`–`8` | Limits what one installation can take from the others, for example when many users sign in at the start of a shift (each sign-in hashes the password with Argon2id, which takes memory and CPU by design). |
+
+Since 2.12.1 the application keeps two small cache files per installation in `storage/cache/` (database column checks
+and the Dashboard's 90-day rankings, at most 5 minutes old). The folder is created when needed, is never part of a
+backup, and can be deleted at any time.
+
+Since 2.12.1 the licence-check job (section 7) waits a fixed 0–44 seconds before it starts. The wait is derived from
+the installation folder, so installations on one server no longer all start in the same second of every minute. Keep
+the cron line at `* * * * *`; do not add your own delay.

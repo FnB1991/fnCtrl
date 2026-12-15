@@ -91,6 +91,24 @@ admin_fnctrl_tabs('license');
   <p class="field-help"><?= h(t('license_online_help', ['days' => (string)FN_LICENSE_ONLINE_BLOCK_DAYS])) ?></p>
   <form method="post" class="lic-actions"><?= csrf_field() ?><input type="hidden" name="action" value="check"><button class="primary"><?= h(t('license_online_check_now')) ?></button></form>
 </section>
+<?php else: /* 2.13.0: no licence -> registration with the supplier */
+    $reg = setting('license_register_status', '');
+    $regOk = (int)setting('license_register_ok_at', '0');
+    $regErr = setting('license_register_error', '');
+    $regTone = match ($reg) {
+        'approved' => 'ok', 'blocked' => 'bad', 'pending' => 'warn', default => 'muted'
+    };
+    ?>
+<section class="card lic-card">
+  <div class="lic-head"><h2><?= h(t('license_register_title')) ?></h2><?= $pill($regTone, t('license_register_status_' . (in_array($reg, ['pending', 'approved', 'blocked'], true) ? $reg : 'none'))) ?></div>
+  <dl class="lic-dl">
+    <?= $row(t('license_online_last_ok'), h($regOk > 0 ? (new DateTimeImmutable('@' . $regOk))->setTimezone(app_timezone())->format('d/m/Y H:i:s') : '—')) ?>
+    <?= $regErr !== '' ? $row(t('license_online_last_error'), '<span class="lic-err">' . h($regErr) . '</span>') : '' ?>
+  </dl>
+  <p class="field-help"><?= h(t('license_register_help')) ?></p>
+  <p class="field-help"><?= h(t('license_register_privacy')) ?></p>
+  <form method="post" class="lic-actions"><?= csrf_field() ?><input type="hidden" name="action" value="register"><button class="primary"><?= h(t('license_register_now')) ?></button></form>
+</section>
 <?php endif; ?>
 
 <section class="card lic-card">

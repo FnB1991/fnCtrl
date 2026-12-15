@@ -6,6 +6,7 @@ require_once __DIR__ . '/settings_values.php';
 require_once __DIR__ . '/timezone.php';
 require_once __DIR__ . '/product.php';
 require_once __DIR__ . '/license.php'; // v1.4.0-pl6
+require_once __DIR__ . '/cache.php'; // 2.12.1
 
 function h(mixed $v): string
 {
@@ -21,6 +22,22 @@ function h_wbr(mixed $v): string
     return (string)preg_replace('/([.@_-])(?=.)/u', '$1<wbr>', h($v));
 }
 
+
+
+/** 2.12.1 (PERF-04): identity of the configured MariaDB database for remembered schema facts; null = do not remember. */
+function db_column_cache_scope(): ?string
+{
+    try {
+        if (db()->getAttribute(PDO::ATTR_DRIVER_NAME) !== 'mysql') {
+            return null;
+        }
+    } catch (Throwable $e) {
+        return null;
+    }
+    $c = to_arr(to_arr($GLOBALS['CONFIG'] ?? [])['db'] ?? []);
+    $name = to_str($c['name'] ?? '');
+    return $name === '' ? null : hash('sha256', to_str($c['host'] ?? '') . '|' . to_str($c['port'] ?? '') . '|' . $name);
+}
 /** Check an optional schema column without assuming a migration has completed. */
 function db_column_exists(string $table, string $column): bool
 {
@@ -33,10 +50,26 @@ function db_column_exists(string $table, string $column): bool
     if (array_key_exists($key, $cache)) {
         return $cache[$key];
     }
+    // 2.12.1 (PERF-04): a column that exists is remembered across requests (storage/cache), so an up-to-date database
+    // no longer asks information_schema on every request. Only "exists" is kept: a migration adds columns and never
+    // removes one, and running migrations or a database restore clears the file (fn_cache_forget()).
+    // The entry names the database it describes (host, port, name of config.php): pointed at another database, the
+    // installation starts with an empty list. Only MariaDB/MySQL connections use it.
+    $scope = db_column_cache_scope();
+    $stored = $scope === null ? null : fn_cache_get('db_columns', FN_DB_COLUMNS_CACHE_SECONDS);
+    $known = is_array($stored) && ($stored['scope'] ?? null) === $scope && is_array($stored['columns'] ?? null) ? $stored['columns'] : [];
+    if (($known[$key] ?? false) === true) {
+        return $cache[$key] = true;
+    }
     try {
         $q = db()->prepare('SELECT 1 FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND COLUMN_NAME = ? LIMIT 1');
         $q->execute([$table, $column]);
-        return $cache[$key] = (bool)$q->fetchColumn();
+        $exists = (bool)$q->fetchColumn();
+        if ($exists && $scope !== null) {
+            $known[$key] = true;
+            fn_cache_put('db_columns', ['scope' => $scope, 'columns' => $known]);
+        }
+        return $cache[$key] = $exists;
     } catch (Throwable $e) {
         error_log('[fnControl][db_column_exists] information_schema lookup failed: '.$e->getMessage());
         return $cache[$key] = false;

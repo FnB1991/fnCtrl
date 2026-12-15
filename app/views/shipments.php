@@ -28,11 +28,15 @@ $utcValue = static fn (DateTimeImmutable $d): string => $d->setTimezone($utc)->f
 $reprintSearchDays = (int)setting('reprint_search_days', '90');
 $usingDefaultWindow = ($period === '' && $dateFrom === '' && $dateTo === '');
 $baseWindow = $usingDefaultWindow ? ' WHERE s.printed_at>=UTC_TIMESTAMP()-INTERVAL '.$reprintSearchDays.' DAY' : ' WHERE 1=1';
-$sql = 'SELECT s.*,GROUP_CONCAT(COALESCE(NULLIF(r.crn_display,\'\'), r.ref_value) ORDER BY r.position SEPARATOR ", ") crns FROM shipments s LEFT JOIN shipment_refs r ON r.sh=s.sh AND r.active=1'.$baseWindow;
+// 2.12.1 (PERF-01): the shipments are filtered, counted and paged on their own table; the references are read by a
+// correlated subquery only for the rows that are returned, and a reference search is an EXISTS. Before, every shipment
+// of the window was joined with its references and grouped before LIMIT kept 50 rows (and the count grouped them again).
+$shipmentsSelect = 'SELECT s.*,(SELECT GROUP_CONCAT(COALESCE(NULLIF(r.crn_display,\'\'), r.ref_value) ORDER BY r.position SEPARATOR ", ") FROM shipment_refs r WHERE r.sh=s.sh AND r.active=1) crns FROM shipments s';
+$sql = $shipmentsSelect.$baseWindow;
 $args = [];
 if ($q !== '') {
     $transportCols = shipment_search_transport_columns();
-    $sql .= ' AND (s.sh LIKE ? OR s.company LIKE ? OR s.planned_carrier LIKE ? OR s.loaded_carrier LIKE ?'.implode('', array_map(static fn ($c) => ' OR '.$c.' LIKE ?', $transportCols)).' OR r.crn LIKE ? OR r.crn_display LIKE ? OR r.ref_value LIKE ? OR r.po LIKE ?)';
+    $sql .= ' AND (s.sh LIKE ? OR s.company LIKE ? OR s.planned_carrier LIKE ? OR s.loaded_carrier LIKE ?'.implode('', array_map(static fn ($c) => ' OR '.$c.' LIKE ?', $transportCols)).' OR EXISTS (SELECT 1 FROM shipment_refs r WHERE r.sh=s.sh AND r.active=1 AND (r.crn LIKE ? OR r.crn_display LIKE ? OR r.ref_value LIKE ? OR r.po LIKE ?)))';
     $like = '%'.$q.'%';
     $args = array_merge($args, array_fill(0, 8 + count($transportCols), $like));
 }
@@ -90,8 +94,7 @@ $totalPages = 1;
 // RX-05: the export needs no page count and writes each row as it is fetched. pdo_mysql buffers the result on the
 // client (buffered queries), so memory still grows with the number of rows; the date filter (default 90 days) bounds it
 if (!$exporting) {
-    $countBaseSql = preg_replace('/^SELECT .*? FROM /s', 'SELECT s.sh FROM ', $sql, 1);
-    $countSql = 'SELECT COUNT(*) FROM ('.$countBaseSql.' GROUP BY s.sh) AS filtered_shipments';
+    $countSql = 'SELECT COUNT(*) FROM shipments s'.substr($sql, strlen($shipmentsSelect));
     $countSt = db()->prepare($countSql);
     $countSt->execute($args);
     $totalRows = (int)$countSt->fetchColumn();
@@ -100,7 +103,7 @@ if (!$exporting) {
 $pageNumber = max(1, to_int($_GET['page'] ?? 1));
 $pageNumber = min($pageNumber, $totalPages);
 $paginationParams = ['q' => $q,'status' => $status,'period' => $period,'date_field' => $dateField,'from' => $dateFrom,'to' => $dateTo];
-$sql .= ' GROUP BY s.sh ORDER BY s.printed_at DESC';
+$sql .= ' ORDER BY s.printed_at DESC';
 if (!$exporting) {
     $sql .= ' LIMIT '.$perPage.' OFFSET '.(($pageNumber - 1) * $perPage);
 }
