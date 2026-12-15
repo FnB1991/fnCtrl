@@ -149,7 +149,12 @@ function install_validate(array $in): array
  *   "db":{"host","port","name","user","pass"},"admin":{"login","name","email","password","must_change_password"},
  *   "admin_2fa_required":true,"install_id":"FNC-…","company":{"sender_name","sender_street","sender_postcode_city",
  *   "sender_country","sh_prefix","place_city"},"license_text":"…","demo":false,
- *   "network":{"behind_cloudflare":true,"trusted_proxies":"127.0.0.1, ::1, 10.97.0.1"}}
+ *   "network":{"behind_cloudflare":true,"trusted_proxies":"127.0.0.1, ::1, 10.97.0.1"},
+ *   "platform":{"hosted":true,"mail":{"host","port","encryption","username","password","from","from_name","reply_to"},
+ *   "verification_shared_dir":"/var/lib/fnctrl-shared"}}
+ * 2.14.0: "platform" is optional and only for installations a hosting operator runs for a customer (see hosted_mode()).
+ * "admin":{"send_invite":true} e-mails the administrator a link to choose a password (72 hours) instead of printing
+ * a temporary password; it needs a mail server (normally the platform's).
  * 2.12.1: "network" is optional. behind_cloudflare = use Cloudflare's CF-Connecting-IP when the request comes from a
  * trusted proxy (General Settings › Behind Cloudflare); trusted_proxies = addresses / CIDR ranges of those proxies.
  * Without it a new installation uses the direct connection address and the default proxy list.
@@ -218,6 +223,12 @@ function install_read_answers(string $path): array
     if (array_key_exists('trusted_proxies', $network)) {
         $in['trusted_proxies'] = $network['trusted_proxies'];
     }
+    // 2.14.0: hosted installations (written into config.php, see install_platform_config())
+    $platform = is_array($j['platform'] ?? null) ? $j['platform'] : [];
+    if ($platform !== []) {
+        $in['platform'] = install_platform_config($platform);
+    }
+    $in['admin_send_invite'] = ($admin['send_invite'] ?? false) === true;
     $lic = $j['license_text'] ?? '';
     return ['in' => $in, 'db_pass' => $str($db['pass'] ?? ''), 'license_text' => is_string($lic) ? trim($lic) : '', 'demo' => ($j['demo'] ?? false) === true];
 }
@@ -242,6 +253,35 @@ function install_temporary_password(int $length = 16): string
  *
  * @param array<string,mixed> $in
  */
+/**
+ * 2.14.0: the config.php sections of a hosted installation, from the answers' "platform" object. Unknown keys are
+ * dropped; a mail server without a valid host or sender is left out (the installation then has no platform e-mail).
+ * @param array<mixed> $p
+ * @return array<string,mixed>
+ */
+function install_platform_config(array $p): array
+{
+    $out = [];
+    if (($p['hosted'] ?? false) === true) {
+        $out['hosted'] = ['enabled' => true];
+    }
+    $m = is_array($p['mail'] ?? null) ? $p['mail'] : [];
+    $str = static fn (string $k) => is_scalar($m[$k] ?? null) ? trim((string)$m[$k]) : '';
+    $host = strtolower($str('host'));
+    $enc = $str('encryption') === '' ? 'starttls' : $str('encryption');
+    if ($host !== '' && preg_match('/^[a-z0-9]([a-z0-9.-]{0,251}[a-z0-9])?$/', $host) && filter_var($str('from'), FILTER_VALIDATE_EMAIL) !== false
+        && in_array($enc, ['starttls', 'ssl', 'none'], true)) {
+        $port = ctype_digit($str('port')) ? (int)$str('port') : 587;
+        $out['mail'] = ['host' => $host, 'port' => $port, 'encryption' => $enc, 'username' => $str('username'),
+            'password' => is_string($m['password'] ?? null) ? $m['password'] : '', 'from' => $str('from'),
+            'from_name' => mb_substr(str_replace(["\r", "\n"], ' ', $str('from_name')), 0, 120), 'reply_to' => filter_var($str('reply_to'), FILTER_VALIDATE_EMAIL) !== false ? $str('reply_to') : ''];
+    }
+    $dir = is_string($p['verification_shared_dir'] ?? null) ? trim($p['verification_shared_dir']) : '';
+    if ($dir !== '' && str_starts_with($dir, '/') && !str_contains($dir, '..')) {
+        $out['verification'] = ['shared_dir' => rtrim($dir, '/')];
+    }
+    return $out;
+}
 function install_config_php(array $in, string $dbPass, string $appSecret): string
 {
     $config = [
@@ -261,6 +301,9 @@ function install_config_php(array $in, string $dbPass, string $appSecret): strin
             'app_secret' => $appSecret,
         ],
     ];
+    if (is_array($in['platform'] ?? null)) {
+        $config += $in['platform'];
+    }
     return "<?php\ndeclare(strict_types=1);\n// Written by bin/fncontrol-install.php (fnControl v" . install_app_version() . ') on ' . gmdate('Y-m-d H:i') . " UTC.\nreturn " . var_export($config, true) . ";\n";
 }
 

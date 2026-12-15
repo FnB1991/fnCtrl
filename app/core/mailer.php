@@ -16,20 +16,54 @@ const FN_MAIL_SETTINGS = ['smtp_host', 'smtp_port', 'smtp_encryption', 'smtp_use
 const FN_MAIL_FEATURES = ['mail_feature_reset', 'mail_feature_invite', 'mail_feature_cmr'];
 const FN_MAIL_TIMEOUT = 15;
 
+/**
+ * 2.14.0: the SMTP server that sends this installation's e-mail. The installation's own server (Settings > Email)
+ * when one is saved; otherwise the platform server from config.php ('mail' section), which a hosting operator sets
+ * once for every installation on a server, so that a new installation can send invitations and password links
+ * before its administrator sets up anything. 'source' is 'site', 'platform' or 'none'.
+ * @return array{source:string,host:string,port:int,encryption:string,username:string,password:string,from:string,from_name:string,reply_to:string}
+ */
+function mail_server(): array
+{
+    if (trim(setting('smtp_host', '')) !== '') {
+        return ['source' => 'site', 'host' => trim(setting('smtp_host', '')), 'port' => (int)setting('smtp_port', '587'),
+            'encryption' => setting('smtp_encryption', 'starttls'), 'username' => setting('smtp_username', ''),
+            'password' => '', 'from' => setting('mail_from', ''), 'from_name' => setting('mail_from_name', ''), 'reply_to' => setting('mail_reply_to', '')];
+    }
+    $c = $GLOBALS['CONFIG']['mail'] ?? null;
+    $c = is_array($c) ? $c : [];
+    $str = static fn (string $k, string $d = ''): string => is_scalar($c[$k] ?? null) ? trim((string)$c[$k]) : $d;
+    $host = strtolower($str('host'));
+    $enc = $str('encryption', 'starttls');
+    if ($host === '' || !preg_match('/^[a-z0-9]([a-z0-9.-]{0,251}[a-z0-9])?$/', $host) || !in_array($enc, ['starttls', 'ssl', 'none'], true)) {
+        return ['source' => 'none', 'host' => '', 'port' => 587, 'encryption' => 'starttls', 'username' => '', 'password' => '', 'from' => '', 'from_name' => '', 'reply_to' => ''];
+    }
+    // the sender name: the company's own sender name when it set one, else the platform's
+    $name = trim(setting('mail_from_name', '')) !== '' ? trim(setting('mail_from_name', '')) : (trim(setting('sender_name', '')) !== '' ? trim(setting('sender_name', '')) : $str('from_name', 'fnCtrl'));
+    return ['source' => 'platform', 'host' => $host, 'port' => (int)$str('port', '587'), 'encryption' => $enc, 'username' => $str('username'),
+        'password' => is_string($c['password'] ?? null) ? $c['password'] : '', 'from' => $str('from'), 'from_name' => $name,
+        'reply_to' => mail_valid_address(setting('mail_reply_to', '')) ? setting('mail_reply_to', '') : $str('reply_to')];
+}
 /** 2.11.0 (R11): the saved settings would send the SMTP user name and password without encryption */
 function mail_insecure_auth(): bool
 {
-    return setting('smtp_encryption', 'starttls') === 'none' && trim(setting('smtp_username', '')) !== '';
+    $s = mail_server();
+    return $s['encryption'] === 'none' && trim($s['username']) !== '';
 }
-/** the SMTP server is set up (host and sender address) */
+/** the SMTP server is set up (host and sender address), the installation's own or the platform's */
 function mail_configured(): bool
 {
-    return trim(setting('smtp_host', '')) !== '' && mail_valid_address(setting('mail_from', ''));
+    $s = mail_server();
+    return $s['host'] !== '' && mail_valid_address($s['from']);
 }
-/** one use of e-mail is switched on and the server is set up: 'reset', 'invite' or 'cmr' */
+/**
+ * one use of e-mail is switched on and the server is set up: 'reset', 'invite' or 'cmr'. 2.14.0: with the platform
+ * server, password reset and invitations are on unless an administrator switched them off.
+ */
 function mail_feature(string $feature): bool
 {
-    return mail_configured() && setting('mail_feature_' . $feature, '0') === '1';
+    $default = $feature !== 'cmr' && mail_server()['source'] === 'platform' ? '1' : '0';
+    return mail_configured() && setting('mail_feature_' . $feature, $default) === '1';
 }
 function mail_valid_address(string $address): bool
 {
@@ -111,6 +145,10 @@ function mail_settings_save(array $post): array
 }
 function mail_password(): string
 {
+    $srv = mail_server();
+    if ($srv['source'] === 'platform') {
+        return $srv['password'];
+    }
     $enc = setting('smtp_password_enc', '');
     return $enc === '' ? '' : totp_decrypt_secret($enc);
 }
@@ -135,10 +173,11 @@ function mail_address_header(string $address, string $name = ''): string
  */
 function mail_build(array $m, string $messageId): string
 {
-    $from = setting('mail_from', '');
+    $srv = mail_server();
+    $from = $srv['from'];
     $h = [
         'Date: ' . date(DATE_RFC2822),
-        'From: ' . mail_address_header($from, setting('mail_from_name', '')),
+        'From: ' . mail_address_header($from, $srv['from_name']),
         'To: ' . implode(', ', array_map(static fn ($a) => '<' . $a . '>', $m['to'])),
         'Subject: ' . mail_header_text($m['subject']),
         'Message-ID: <' . $messageId . '@' . (substr(strrchr($from, '@') ?: '@fnctrl.local', 1)) . '>',
@@ -146,7 +185,7 @@ function mail_build(array $m, string $messageId): string
         'Auto-Submitted: auto-generated',
         'X-Mailer: fnCtrl',
     ];
-    $reply = setting('mail_reply_to', '');
+    $reply = $srv['reply_to'];
     if (mail_valid_address($reply)) {
         $h[] = 'Reply-To: <' . $reply . '>';
     }
@@ -186,10 +225,10 @@ function mail_send(array $m, ?callable $transport = null): void
     $message = mail_build($m, bin2hex(random_bytes(16)));
     $rcpt = array_values(array_unique(array_merge($to, $bcc)));
     if ($transport !== null) {
-        $transport(setting('mail_from', ''), $rcpt, $message);
+        $transport(mail_server()['from'], $rcpt, $message);
         return;
     }
-    smtp_deliver(setting('mail_from', ''), $rcpt, $message);
+    smtp_deliver(mail_server()['from'], $rcpt, $message);
 }
 /**
  * the SMTP dialogue. Lines are read until the last line of a multi-line answer.
@@ -197,9 +236,10 @@ function mail_send(array $m, ?callable $transport = null): void
  */
 function smtp_deliver(string $from, array $recipients, string $message): void
 {
-    $host = setting('smtp_host', '');
-    $port = (int)setting('smtp_port', '587');
-    $enc = setting('smtp_encryption', 'starttls');
+    $srv = mail_server();
+    $host = $srv['host'];
+    $port = $srv['port'];
+    $enc = $srv['encryption'];
     // 2.11.0 (R11): a configuration saved before 2.11.0 with a user name and no encryption is refused before connecting
     if (mail_insecure_auth()) {
         throw new RuntimeException(t('mail_err_auth_plain'));
@@ -247,7 +287,7 @@ function smtp_deliver(string $from, array $recipients, string $message): void
             }
             $ehlo = $cmd('EHLO ' . $helo, [250]);
         }
-        $user = setting('smtp_username', '');
+        $user = $srv['username'];
         if ($user !== '') {
             $pass = mail_password();
             if (preg_match('/AUTH[ =][^\r\n]*PLAIN/i', $ehlo)) {

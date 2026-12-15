@@ -2322,4 +2322,9 @@ Het databasewachtwoord wordt onzichtbaar ingetypt of gelezen uit FNCONTROL_DB_PA
     'event_license_activated_online' => 'Licentie online geactiveerd',
     'event_installation_registration' => 'Registratie van de installatie',
     'install_done_registration' => 'Binnen een minuut (licentiecontrole-cron) registreert deze installatie zich bij de leverancier: installatiecode, domein, versies van fnCtrl/PHP/database, aantal gebruikers, bedrijfsnaam en het e-mailadres van de beheerder. Er worden geen zendingen of klantgegevens verstuurd. Zodra de leverancier haar goedkeurt, wordt de licentie automatisch geïnstalleerd; tot dan loopt de proefperiode.',
+    'mail_platform_in_use' => 'E-mail wordt verstuurd via de mailserver van het hostingplatform (afzender {from}) totdat u hieronder uw eigen server opslaat. Wachtwoordherstel en uitnodigingen staan aan.',
+    'hosted_managed_by_operator' => 'Beheerd door uw hostingprovider.',
+    'install_step_invite' => 'De beheerder een link sturen om een wachtwoord te kiezen',
+    'install_invite_ok' => 'Uitnodiging verstuurd: de beheerder kiest een wachtwoord via de e-mail (link 72 uur geldig).',
+    'install_invite_failed' => 'De uitnodiging kon niet worden verstuurd; gebruik het tijdelijke wachtwoord hieronder.',
 ];

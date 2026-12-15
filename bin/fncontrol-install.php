@@ -239,6 +239,29 @@ if ($answers !== null && $answers['license_text'] !== '') {
     $out(($licErr === '' ? '✓ ' : '✗ ') . ($licErr === '' ? t('install_license_ok') : t('install_license_failed') . ' ' . t($licErr)));
 }
 
+// 4b2) 2.14.0: hosted installations e-mail the administrator a link to choose a password (72 hours) instead of a
+// temporary password. Never fatal: when the e-mail cannot be sent the temporary password is shown as before.
+$inviteSent = false;
+if (!empty($in['admin_send_invite'])) {
+    $emit(['event' => 'step', 'key' => 'install_step_invite', 'text' => t('install_step_invite')]);
+    $out('… ' . t('install_step_invite'));
+    try {
+        require_once $root . '/app/core/mailer.php';
+        require_once $root . '/app/core/password_links.php';
+        $GLOBALS['CONFIG'] = array_replace_recursive(to_arr($GLOBALS['CONFIG']), ['app' => ['base_url' => rtrim(to_str($in['base_url']), '/')]], to_arr($in['platform'] ?? []));
+        unset($GLOBALS['_settings_cache']);
+        $inviteSent = password_invite_send(to_int($result['admin_id']));
+    } catch (Throwable $e) {
+        $inviteSent = false;
+        $err('! ' . t('install_invite_failed') . ' ' . $e->getMessage());
+    }
+    $out(($inviteSent ? '✓ ' : '! ') . t($inviteSent ? 'install_invite_ok' : 'install_invite_failed'));
+    if ($inviteSent) {
+        // the administrator chooses a password from the e-mail: the temporary one is never shown
+        $result['admin_password'] = '';
+    }
+}
+
 // 4c) 2.11.2 (MON-01): the integrity baseline of the installed files. Before 2.11.2 only an update wrote it, so the
 // Integrity page of a new installation said "No integrity baseline found" until the first update. Never fatal: the
 // installation is complete; a problem is reported as a warning and the next update writes the baseline again.
@@ -266,6 +289,7 @@ if ($json) {
     }
     $emit(['event' => 'result', 'ok' => $ok, 'version' => install_app_version(), 'login_url' => rtrim(to_str($in['base_url']), '/') . '/login.php',
         'admin_login' => $in['admin_login'], 'admin_password' => $result['admin_password'], 'must_change_password' => $result['must_change'],
+        'admin_invite_sent' => $inviteSent, 'hosted' => !empty($in['platform']['hosted']),
         'install_code' => $installCode, 'license' => $licenseResult, 'migrations' => count($result['migrations']), 'verify' => $checksOut,
         'setup_wizard' => setting('setup_wizard_pending', '1') === '1']);
     exit($ok ? 0 : 2);
@@ -274,7 +298,9 @@ $out(str_repeat('─', 60));
 $out(t($ok ? 'install_done' : 'install_done_warnings'));
 $out(t('install_done_url', ['url' => rtrim(to_str($in['base_url']), '/') . '/login.php']));
 $out(t('install_done_login', ['login' => $in['admin_login']]));
-if ($result['admin_password'] !== '') {
+if ($inviteSent) {
+    $out(t('install_invite_ok'));
+} elseif ($result['admin_password'] !== '') {
     $out(t('install_done_password', ['password' => $result['admin_password']]));
     $out(t('install_done_password_once'));
 }

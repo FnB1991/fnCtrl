@@ -13,6 +13,16 @@ declare(strict_types=1);
 // render app/views/settings.php in the same scope.
 csrf_check();
 try {
+    // 2.14.0: hosted mode keeps the operator's settings exactly as they are, whatever the form posted
+    if (hosted_mode()) {
+        unset($_POST['backup_public_key'], $_POST['backup_retention_days'], $_POST['backup_include_files']);
+        $_POST['trusted_proxies'] = setting('trusted_proxies', '127.0.0.1,::1,10.97.0.1');
+        if (client_ip_header_mode() === '') {
+            unset($_POST['client_ip_header_cf']);
+        } else {
+            $_POST['client_ip_header_cf'] = '1';
+        }
+    }
     /* the same rule as the first-access wizard; any other prefix makes pallet labels unscannable */
     if (array_key_exists('sh_prefix', $_POST)) {
         $_POST['sh_prefix'] = strtoupper(trim(to_str($_POST['sh_prefix'])));

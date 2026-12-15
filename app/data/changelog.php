@@ -4,6 +4,9 @@ declare(strict_types=1);
 // What's new — one entry per version (patch levels grouped inside). Only changes that everyday users notice;
 // admin-only screens and technical fixes are intentionally left out. Dates come from the updater history.
 return [
+ ['version' => '2.14.0','date' => null,'items' => [
+  ['type' => 'new','audience' => 'admin','en' => 'Hosted fnCtrl: a new system can send e-mail (invitations, password reset) through the hosting platform\'s mail server before you set up your own under Settings > Email.','pt' => 'fnCtrl hospedado: um sistema novo pode enviar e-mails (convites, redefinição de senha) pelo servidor de e-mail da plataforma de hospedagem antes de você configurar o seu em Configurações > E-mail.','nl' => 'Gehoste fnCtrl: een nieuw systeem kan e-mail (uitnodigingen, wachtwoordherstel) versturen via de mailserver van het hostingplatform voordat u uw eigen server instelt onder Instellingen > E-mail.'],
+ ]],
  ['version' => '2.13.0','date' => null,'items' => [
   ['type' => 'new','audience' => 'admin','en' => 'A new installation registers itself with the supplier within a minute. When the supplier approves it, the licence is installed automatically, with nothing to copy or paste. The Licence page shows the registration state and exactly what is sent.','pt' => 'Uma instalação nova se registra com o fornecedor em até um minuto. Quando o fornecedor aprova, a licença é instalada automaticamente, sem nada para copiar ou colar. A página Licença mostra o estado do registro e exatamente o que é enviado.','nl' => 'Een nieuwe installatie registreert zich binnen een minuut bij de leverancier. Zodra de leverancier haar goedkeurt, wordt de licentie automatisch geïnstalleerd, zonder iets te kopiëren of te plakken. De pagina Licentie toont de registratiestatus en precies wat er wordt verstuurd.'],
  ]],

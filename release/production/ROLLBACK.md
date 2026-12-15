@@ -2,6 +2,13 @@
 
 Rollback is never automatic against production data. Every step below is run by a person, after reading it.
 
+## 2.14.0 → 2.13.0
+
+Files only: 2.14.0 has no migration and writes nothing new to the database. Use "rollback latest files" on the System
+update page (or restore the file backup that `bin/fncontrol-update.php` made). Remove the `hosted`, `mail` and
+`verification` sections from `config.php` if they were added: 2.13.0 ignores them, but a hosted installation then
+shows its System update page again.
+
 ## 2.13.0 → 2.12.1
 
 Files only: 2.13.0 has no migration. Use "rollback latest files" on the System update page. The settings it may have

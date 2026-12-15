@@ -128,6 +128,9 @@ admin_fnctrl_tabs('license');
 </section>
 </div>
 
+<?php if (hosted_mode()):?>
+<p class="card field-help"><?= h(t('hosted_managed_by_operator')) ?></p>
+<?php else:?>
 <details class="card lic-install"<?= $data ? '' : ' open' ?>>
   <summary><h2><?= h(t('license_upload')) ?></h2></summary>
   <p class="field-help"><?= h(t('license_upload_help')) ?></p>
@@ -137,4 +140,5 @@ admin_fnctrl_tabs('license');
     <div class="actions"><button class="primary"><?= h(t('license_save')) ?></button></div>
   </form>
 </details>
+<?php endif;?>
 <?php page_footer();

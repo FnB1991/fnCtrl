@@ -20,6 +20,11 @@ if (to_str($_POST['action'] ?? '') === 'register') {
     flash($kind === 'error' ? 'error' : 'ok', t('license_register_result_' . (in_array($kind, ['pending', 'blocked', 'activated', 'skipped', 'licensed', 'error'], true) ? $kind : 'error'), ['detail' => (string)(explode(':', $res, 2)[1] ?? '')]));
     redirect(app_url('license'));
 }
+// 2.14.0: in hosted mode the operator issues and installs the licence (the online check above still works)
+if (hosted_mode()) {
+    flash('error', t('hosted_managed_by_operator'));
+    redirect(app_url('license'));
+}
 $text = to_str($_POST['license_text'] ?? '');
 if (isset($_FILES['license_file']) && is_array($_FILES['license_file']) && to_int($_FILES['license_file']['error'] ?? UPLOAD_ERR_NO_FILE) === UPLOAD_ERR_OK && to_int(to_arr($_FILES['license_file'])['size']) <= 20000) {
     $text = to_str(file_get_contents(to_str(to_arr($_FILES['license_file'])['tmp_name'])));

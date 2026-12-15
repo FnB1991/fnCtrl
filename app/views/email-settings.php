@@ -14,12 +14,15 @@ try {
 }
 $hasPassword = setting('smtp_password_enc', '') !== '';
 $enc = setting('smtp_encryption', 'starttls');
+$mailSource = mail_server()['source'];
+$featureDefault = $mailSource === 'platform' ? '1' : '0';
 page_header(t('settings_tab_email'));
 admin_fnctrl_tabs('email-settings');
 ?>
 <form method="post" class="card settings-form" autocomplete="off"><?= csrf_field() ?><input type="hidden" name="action" value="save">
   <h2><?= h(t('mail_server')) ?></h2>
   <p class="field-help"><?= h(t('mail_server_help')) ?></p>
+  <?php if ($mailSource === 'platform'):?><div class="alert ok" role="status"><?= h(t('mail_platform_in_use', ['from' => mail_server()['from']])) ?></div><?php endif;?>
   <div class="formgrid">
     <label><?= h(t('mail_smtp_host')) ?><input name="smtp_host" maxlength="253" value="<?= h(setting('smtp_host', '')) ?>" placeholder="smtp.example.com" spellcheck="false"></label>
     <label><?= h(t('mail_smtp_port')) ?><input name="smtp_port" inputmode="numeric" maxlength="5" value="<?= h(setting('smtp_port', '587')) ?>"></label>
@@ -37,8 +40,8 @@ admin_fnctrl_tabs('email-settings');
     <label><?= h(t('mail_reply_to')) ?><input type="email" name="mail_reply_to" maxlength="190" value="<?= h(setting('mail_reply_to', '')) ?>"><small class="field-help"><?= h(t('mail_reply_to_help')) ?></small></label>
   </div>
   <h2><?= h(t('mail_features')) ?></h2>
-  <label class="dialog-check"><input type="checkbox" name="mail_feature_reset" value="1"<?= setting('mail_feature_reset', '0') === '1' ? ' checked' : '' ?>> <?= h(t('mail_feature_reset')) ?></label>
-  <label class="dialog-check"><input type="checkbox" name="mail_feature_invite" value="1"<?= setting('mail_feature_invite', '0') === '1' ? ' checked' : '' ?>> <?= h(t('mail_feature_invite')) ?></label>
+  <label class="dialog-check"><input type="checkbox" name="mail_feature_reset" value="1"<?= setting('mail_feature_reset', $featureDefault) === '1' ? ' checked' : '' ?>> <?= h(t('mail_feature_reset')) ?></label>
+  <label class="dialog-check"><input type="checkbox" name="mail_feature_invite" value="1"<?= setting('mail_feature_invite', $featureDefault) === '1' ? ' checked' : '' ?>> <?= h(t('mail_feature_invite')) ?></label>
   <label class="dialog-check"><input type="checkbox" name="mail_feature_cmr" value="1"<?= setting('mail_feature_cmr', '0') === '1' ? ' checked' : '' ?>> <?= h(t('mail_feature_cmr')) ?></label>
   <label class="dialog-check"><input type="checkbox" name="mail_cmr_bcc" value="1"<?= setting('mail_cmr_bcc', '0') === '1' ? ' checked' : '' ?>> <?= h(t('mail_cmr_bcc')) ?></label>
   <p class="field-help"><?= h(t('mail_features_help')) ?></p>

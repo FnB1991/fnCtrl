@@ -2322,4 +2322,9 @@ A senha do banco é digitada sem aparecer ou lida de FNCONTROL_DB_PASS; ela nunc
     'event_license_activated_online' => 'Licença ativada online',
     'event_installation_registration' => 'Registro da instalação',
     'install_done_registration' => 'Em até um minuto (cron de verificação da licença) esta instalação se registra com o fornecedor: código da instalação, domínio, versões do fnCtrl/PHP/banco de dados, número de usuários, nome da empresa e o e-mail do administrador. Nenhum dado de embarques ou clientes é enviado. Quando o fornecedor aprova, a licença é instalada automaticamente; até lá, o período de teste continua.',
+    'mail_platform_in_use' => 'Os e-mails são enviados pelo servidor de e-mail da plataforma de hospedagem (remetente {from}) até você salvar o seu próprio servidor abaixo. Redefinição de senha e convites estão ativos.',
+    'hosted_managed_by_operator' => 'Gerenciado pelo seu provedor de hospedagem.',
+    'install_step_invite' => 'Enviando ao administrador um link para escolher a senha',
+    'install_invite_ok' => 'Convite enviado: o administrador escolhe a senha pelo e-mail (link válido por 72 horas).',
+    'install_invite_failed' => 'Não foi possível enviar o e-mail de convite; use a senha temporária abaixo.',
 ];

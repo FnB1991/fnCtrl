@@ -2322,4 +2322,9 @@ The database password is typed without echo or read from FNCONTROL_DB_PASS; it i
     'event_license_activated_online' => 'Licence activated online',
     'event_installation_registration' => 'Installation registration',
     'install_done_registration' => 'Within a minute (licence-check cron) this installation registers itself with the supplier: installation code, domain, fnCtrl/PHP/database versions, number of users, company name and the administrator e-mail address. No shipment or customer data is sent. When the supplier approves it, the licence is installed automatically; until then the free trial runs.',
+    'mail_platform_in_use' => 'E-mail is sent through the hosting platform\'s mail server (sender {from}) until you save your own server below. Password reset and invitations are on.',
+    'hosted_managed_by_operator' => 'Managed by your hosting provider.',
+    'install_step_invite' => 'Sending the administrator a link to choose a password',
+    'install_invite_ok' => 'Invitation sent: the administrator chooses a password from the e-mail (link valid 72 hours).',
+    'install_invite_failed' => 'The invitation e-mail could not be sent; use the temporary password below.',
 ];

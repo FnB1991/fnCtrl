@@ -1,5 +1,31 @@
 # Changelog
 
+## 2.14.0
+
+MINOR release (hosted mode, for installations a hosting operator runs for a customer). Package: `2.13.0 → 2.14.0`.
+**No migration, no new permission.** Self-hosted installations behave exactly as before: every new behaviour is off
+until config.php turns it on.
+
+Added
+- Hosted mode (`config.php` `'hosted' => ['enabled' => true]`): System update, Update database, Integrity and System
+  health are the operator's (the permissions `admin.updates`, `admin.database` and `admin.integrity` are refused for
+  everyone, admins included); the Licence page shows the licence but no upload form (the operator's fnAdmin delivers
+  it); General Settings hides and keeps the trusted proxies, Behind Cloudflare, backup key, retention and shipment
+  files in backups.
+- Platform e-mail (`config.php` `'mail' => [host, port, encryption, username, password, from, from_name, reply_to]`):
+  used when the installation has no mail server of its own. Password reset and invitations are on by default with it
+  (an administrator can switch them off); CMR e-mail stays off. Settings > Email says when the platform server is in
+  use. The installation's own server always wins once saved.
+- Shared Nominatim limit (`config.php` `'verification' => ['shared_dir' => '/var/lib/fnctrl-shared']`): every
+  installation on a server shares one rate and pause file, so together they keep OpenStreetMap's one request per
+  second per server.
+- `bin/fncontrol-update.php check|apply <package.zip> [--json]`: validates and applies an update package from the
+  command line (same validation, backups, migrations and rollback as the System update page), as the site user.
+- Installer answers file: optional `"platform"` object (writes the three config sections above) and
+  `"admin":{"send_invite":true}` (the administrator gets an e-mail link to choose a password, valid 72 hours, instead
+  of a temporary password; the JSON result then has `admin_invite_sent: true` and an empty `admin_password`). When the
+  e-mail cannot be sent, the temporary password is returned as before.
+
 ## 2.13.0
 
 MINOR release (installation registration with fnAdmin). Package: `2.12.1 → 2.13.0`. **No migration, no new permission.**
