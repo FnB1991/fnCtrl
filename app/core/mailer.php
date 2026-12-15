@@ -30,8 +30,8 @@ function mail_server(): array
             'encryption' => setting('smtp_encryption', 'starttls'), 'username' => setting('smtp_username', ''),
             'password' => '', 'from' => setting('mail_from', ''), 'from_name' => setting('mail_from_name', ''), 'reply_to' => setting('mail_reply_to', '')];
     }
-    $c = $GLOBALS['CONFIG']['mail'] ?? null;
-    $c = is_array($c) ? $c : [];
+    $config = $GLOBALS['CONFIG'] ?? null;
+    $c = is_array($config) && is_array($config['mail'] ?? null) ? $config['mail'] : [];
     $str = static fn (string $k, string $d = ''): string => is_scalar($c[$k] ?? null) ? trim((string)$c[$k]) : $d;
     $host = strtolower($str('host'));
     $enc = $str('encryption', 'starttls');

@@ -22,12 +22,13 @@ const FNCONTROL_NO_SESSION = true;
 const FNCONTROL_CLI_MAINTENANCE_OK = true;
 $args = array_values(array_filter(array_slice(is_array($argv ?? null) ? $argv : [], 1), static fn ($a) => $a !== '--json'));
 $json = in_array('--json', is_array($argv ?? null) ? $argv : [], true);
+require_once dirname(__DIR__) . '/app/core/typed.php';
 $say = static function (array $r) use ($json): void {
     if ($json) {
         echo json_encode($r, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE), "\n";
         return;
     }
-    echo ($r['ok'] ? '✓ ' : '✗ ') . ($r['message'] ?? ''), "\n";
+    echo ($r['ok'] ? '✓ ' : '✗ ') . to_str($r['message'] ?? ''), "\n";
 };
 if (count($args) !== 2 || !in_array($args[0], ['check', 'apply'], true)) {
     fwrite(STDERR, "Usage: php bin/fncontrol-update.php check|apply <package.zip> [--json]\n");

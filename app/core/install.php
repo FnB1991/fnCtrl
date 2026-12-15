@@ -249,11 +249,6 @@ function install_temporary_password(int $length = 16): string
 }
 
 /**
- * The config.php content. Database password and app secret go in here only.
- *
- * @param array<string,mixed> $in
- */
-/**
  * 2.14.0: the config.php sections of a hosted installation, from the answers' "platform" object. Unknown keys are
  * dropped; a mail server without a valid host or sender is left out (the installation then has no platform e-mail).
  * @param array<mixed> $p
@@ -282,6 +277,11 @@ function install_platform_config(array $p): array
     }
     return $out;
 }
+/**
+ * The config.php content. Database password and app secret go in here only.
+ *
+ * @param array<string,mixed> $in
+ */
 function install_config_php(array $in, string $dbPass, string $appSecret): string
 {
     $config = [

@@ -69,7 +69,7 @@ function customer_http_get(string $url, array $headers = [], int $timeout = 5): 
  */
 function customer_nominatim_file(string $kind): string
 {
-    $shared = $GLOBALS['CONFIG']['verification']['shared_dir'] ?? null;
+    $shared = config_value('verification', 'shared_dir');
     if (is_string($shared) && $shared !== '' && is_dir($shared)) {
         return rtrim($shared, '/') . '/nominatim.' . $kind;
     }

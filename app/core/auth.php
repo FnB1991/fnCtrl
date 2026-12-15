@@ -872,6 +872,5 @@ const FN_HOSTED_OPERATOR_PERMS = ['admin.updates', 'admin.database', 'admin.inte
 const FN_HOSTED_OPERATOR_SETTINGS = ['trusted_proxies', 'client_ip_header_cf', 'backup_public_key', 'backup_retention_days', 'backup_include_files'];
 function hosted_mode(): bool
 {
-    $h = $GLOBALS['CONFIG']['hosted'] ?? null;
-    return is_array($h) && ($h['enabled'] ?? false) === true;
+    return config_value('hosted', 'enabled') === true;
 }

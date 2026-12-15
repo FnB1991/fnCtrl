@@ -289,7 +289,7 @@ if ($json) {
     }
     $emit(['event' => 'result', 'ok' => $ok, 'version' => install_app_version(), 'login_url' => rtrim(to_str($in['base_url']), '/') . '/login.php',
         'admin_login' => $in['admin_login'], 'admin_password' => $result['admin_password'], 'must_change_password' => $result['must_change'],
-        'admin_invite_sent' => $inviteSent, 'hosted' => !empty($in['platform']['hosted']),
+        'admin_invite_sent' => $inviteSent, 'hosted' => is_array($in['platform'] ?? null) && isset($in['platform']['hosted']),
         'install_code' => $installCode, 'license' => $licenseResult, 'migrations' => count($result['migrations']), 'verify' => $checksOut,
         'setup_wizard' => setting('setup_wizard_pending', '1') === '1']);
     exit($ok ? 0 : 2);
