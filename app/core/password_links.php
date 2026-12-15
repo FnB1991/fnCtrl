@@ -173,7 +173,8 @@ function password_link_mail_text(string $purpose, string $name, string $login, s
     $link = mail_link('password-link.php?token=' . rawurlencode($token));
     $hello = 'Hello ' . ($name !== '' ? $name : $login) . ',';
     if ($purpose === 'invite') {
-        return $hello . "\n\nAn account was created for you in fnCtrl" . ($company !== '' ? ' at ' . $company : '') . ".\n\n"
+        // "at Example B.V." + "." must not end in ".." (company names often end with a dot)
+        return $hello . "\n\nAn account was created for you in fnCtrl" . ($company !== '' ? ' at ' . rtrim($company, '.') : '') . ".\n\n"
             . 'Sign-in name: ' . $login . "\n\nOpen this link to choose your password. The link works once and is valid for 72 hours:\n"
             . $link . "\n\nIf you did not expect this e-mail, you can ignore it.\n";
     }
