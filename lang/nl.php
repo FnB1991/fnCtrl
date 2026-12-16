@@ -1508,6 +1508,7 @@ Het databasewachtwoord wordt onzichtbaar ingetypt of gelezen uit FNCONTROL_DB_PA
 'license_banner_grace' => 'De licentie is verlopen. Alles werkt nog {days} dag(en); daarna wordt fnCtrl alleen-lezen.',
 'license_banner_readonly' => 'De licentie is verlopen: fnCtrl is alleen-lezen (alleen bekijken, zoeken en herprinten). Er worden geen gegevens verwijderd.',
 'license_readonly_action' => 'Niet mogelijk zolang fnCtrl alleen-lezen is (licentie).',
+'license_readonly_denied' => 'Niet beschikbaar: fnCtrl is alleen-lezen omdat de licentie niet actief is (de proefperiode is afgelopen of de licentie is verlopen). Bekijken en afdrukken werken nog. Vraag uw beheerder de licentie te verlengen.',
 'license_user_limit' => 'Licentielimiet bereikt: {max} actieve gebruikers (beheerders inbegrepen). Deactiveer een gebruiker of breid de licentie uit.',
 'license_module_missing' => 'De licentie bevat de module "{module}" niet.',
 'license_module_labels' => 'Palletlabels',

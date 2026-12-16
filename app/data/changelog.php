@@ -4,6 +4,9 @@ declare(strict_types=1);
 // What's new — one entry per version (patch levels grouped inside). Only changes that everyday users notice;
 // admin-only screens and technical fixes are intentionally left out. Dates come from the updater history.
 return [
+ ['version' => '2.13.1','date' => null,'items' => [
+  ['type' => 'improved','en' => 'When fnCtrl is read-only because the licence is not active, a refused action now says so and that viewing and printing still work.','pt' => 'Quando o fnCtrl está somente leitura porque a licença não está ativa, uma ação recusada agora explica isso e que consultar e imprimir continuam funcionando.','nl' => 'Als fnCtrl alleen-lezen is omdat de licentie niet actief is, zegt een geweigerde actie dat nu, en dat bekijken en afdrukken nog werken.'],
+ ]],
  ['version' => '2.13.0','date' => null,'items' => [
   ['type' => 'new','audience' => 'admin','en' => 'A new installation registers itself with the supplier within a minute. When the supplier approves it, the licence is installed automatically, with nothing to copy or paste. The Licence page shows the registration state and exactly what is sent.','pt' => 'Uma instalação nova se registra com o fornecedor em até um minuto. Quando o fornecedor aprova, a licença é instalada automaticamente, sem nada para copiar ou colar. A página Licença mostra o estado do registro e exatamente o que é enviado.','nl' => 'Een nieuwe installatie registreert zich binnen een minuut bij de leverancier. Zodra de leverancier haar goedkeurt, wordt de licentie automatisch geïnstalleerd, zonder iets te kopiëren of te plakken. De pagina Licentie toont de registratiestatus en precies wat er wordt verstuurd.'],
  ]],

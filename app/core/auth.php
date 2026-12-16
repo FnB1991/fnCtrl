@@ -843,13 +843,15 @@ function require_perm(string $perm): array
     $u = require_login();
     if ($perm === FN_ADMIN_ROLE_ONLY ? !is_admin_role_user($u) : !can($perm)) {
         http_response_code(403);
+        // 2.13.1: when the licence is the reason (read-only mode, missing module), say so instead of "no permission"
+        $denied = ($perm === FN_ADMIN_ROLE_ONLY || !function_exists('license_denial_message') ? null : license_denial_message($perm)) ?? t('permission_denied');
         if (str_contains(to_str($_SERVER['HTTP_ACCEPT'] ?? ''), 'application/json')) {
             header('Content-Type: application/json; charset=utf-8');
-            echo json_encode(['ok' => false,'error' => t('permission_denied')]);
+            echo json_encode(['ok' => false,'error' => $denied]);
             exit;
         }
         page_header(t('forbidden'));
-        echo '<div class="alert error">'.h(t('permission_denied')).'</div>';
+        echo '<div class="alert error">'.h($denied).'</div>';
         page_footer();
         exit;
     }

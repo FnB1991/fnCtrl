@@ -1,5 +1,20 @@
 # Changelog
 
+## 2.13.1
+
+PATCH release. Package: `2.13.0 → 2.13.1`. No migration, no new permission, no new setting.
+
+Changed
+- LIC-02: when the licence is the reason an action is refused, the message says so. In read-only mode (trial ended
+  or licence expired) pages and JSON calls (pallet scan, loading confirmation and the rest) now answer "Not
+  available: fnCtrl is in read-only mode because the licence is not active … Viewing and printing still work. Ask
+  your administrator to renew the licence." instead of "You do not have permission for this action."; a missing
+  module (Dock Control, fnCtrl Analytics) names the module. The check follows permission dependencies, so "Save as
+  template" also explains read-only mode. Refusals by role or user permissions keep the old message.
+- LIC-03 (owner decision): recording a proof of delivery stays allowed in read-only mode, on purpose, so deliveries
+  already on the road can be closed. It was already the case; it is now documented and pinned by a test. A POD is
+  accepted only for a loaded shipment without a POD, and nothing can be loaded while read-only.
+
 ## 2.13.0
 
 MINOR release (installation registration with fnAdmin). Package: `2.12.1 → 2.13.0`. **No migration, no new permission.**

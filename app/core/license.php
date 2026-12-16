@@ -31,7 +31,12 @@ const FN_LICENSE_PLANS = ['cmr', 'cmr_labels'];
 // 2.9.0: 'pod' (proof of delivery) and 'api' (integration API, webhooks, Incoming orders). A licence naming a module this
 // version does not know is refused, so a licence with pod/api must only be issued once the installation runs 2.9.0.
 const FN_LICENSE_MODULES = ['dock', 'verification', 'analytics', 'pod', 'api'];
-/** Permissions that create or change data: refused while read-only. Reprinting (shipments.print) stays allowed. */
+/**
+ * Permissions that create or change data: refused while read-only. Reprinting (shipments.print) stays allowed.
+ * 2.13.1 (owner decision, 2026-12-16): recording a proof of delivery (shipments.pod, and the receiver's page) also
+ * stays allowed on purpose, so deliveries already on the road can be closed. pod_record() accepts only a loaded
+ * shipment without a POD, and nothing can be loaded while read-only, so this cannot start new work.
+ */
 const FN_LICENSE_WRITE_PERMS = ['shipments.create', 'shipments.assign_responsible', 'shipments.correct', 'shipments.cancel', 'loading.confirm', 'loading.assign_responsible', 'loading.manual_entry', 'customers.edit', 'customers.review', 'customers.merge', 'carriers.edit'];
 /** Never a valid licence domain (characters a domain cannot have): returned when the request's host is not the canonical one. */
 const FN_LICENSE_HOST_MISMATCH = '!host-mismatch';
@@ -306,6 +311,37 @@ function license_perm_allowed(string $perm): bool
         return false;
     }
     return true;
+}
+
+/**
+ * 2.13.1: why the licence takes $perm away, as a message for the person who was refused, or null when the licence
+ * allows it (the refusal then comes from the role or user permissions). Checks the permission and the permissions it
+ * depends on, so "Save as template" (needs shipments.create) also explains the read-only mode.
+ */
+function license_denial_message(string $perm): ?string
+{
+    $seen = [];
+    $queue = [$perm];
+    while ($queue !== []) {
+        $p = (string)array_shift($queue);
+        if (isset($seen[$p])) {
+            continue;
+        }
+        $seen[$p] = true;
+        if (!license_perm_allowed($p)) {
+            if (!license_writable() && in_array($p, FN_LICENSE_WRITE_PERMS, true)) {
+                return t('license_readonly_denied');
+            }
+            $module = str_starts_with($p, 'reports.') ? 'analytics' : 'dock';
+            return t('license_module_missing', ['module' => t('license_module_' . $module)]);
+        }
+        if (function_exists('permission_dependencies')) {
+            foreach (permission_dependencies($p) as $dep) {
+                $queue[] = $dep;
+            }
+        }
+    }
+    return null;
 }
 
 /** Active users (admins included) against the licence limit. */

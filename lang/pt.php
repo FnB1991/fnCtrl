@@ -1508,6 +1508,7 @@ A senha do banco é digitada sem aparecer ou lida de FNCONTROL_DB_PASS; ela nunc
 'license_banner_grace' => 'A licença venceu. Tudo ainda funciona por mais {days} dia(s); depois o fnCtrl fica somente leitura.',
 'license_banner_readonly' => 'A licença venceu: o fnCtrl está somente leitura (apenas consultar, buscar e reimprimir). Nenhum dado é apagado.',
 'license_readonly_action' => 'Não é possível enquanto o fnCtrl está somente leitura (licença).',
+'license_readonly_denied' => 'Indisponível: o fnCtrl está em modo somente leitura porque a licença não está ativa (o período de avaliação terminou ou a licença expirou). Consultar e imprimir continuam funcionando. Peça ao administrador para renovar a licença.',
 'license_user_limit' => 'Limite da licença atingido: {max} usuários ativos (admins incluídos). Desative um usuário ou amplie a licença.',
 'license_module_missing' => 'A licença não inclui o módulo "{module}".',
 'license_module_labels' => 'Etiquetas de palete',

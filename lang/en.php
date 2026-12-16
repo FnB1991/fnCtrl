@@ -1508,6 +1508,7 @@ The database password is typed without echo or read from FNCONTROL_DB_PASS; it i
 'license_banner_grace' => 'The licence has expired. Everything still works for {days} more day(s); after that fnCtrl becomes read-only.',
 'license_banner_readonly' => 'The licence has expired: fnCtrl is read-only (view, search and reprint only). No data is deleted.',
 'license_readonly_action' => 'Not possible while fnCtrl is read-only (licence).',
+'license_readonly_denied' => 'Not available: fnCtrl is in read-only mode because the licence is not active (the trial ended or the licence expired). Viewing and printing still work. Ask your administrator to renew the licence.',
 'license_user_limit' => 'Licence limit reached: {max} active users (admins included). Deactivate a user or extend the licence.',
 'license_module_missing' => 'The licence does not include the module "{module}".',
 'license_module_labels' => 'Pallet labels',
