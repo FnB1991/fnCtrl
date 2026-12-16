@@ -36,8 +36,10 @@ const FN_LICENSE_MODULES = ['dock', 'verification', 'analytics', 'pod', 'api'];
  * 2.13.1 (owner decision, 2026-12-16): recording a proof of delivery (shipments.pod, and the receiver's page) also
  * stays allowed on purpose, so deliveries already on the road can be closed. pod_record() accepts only a loaded
  * shipment without a POD, and nothing can be loaded while read-only, so this cannot start new work.
+ * 2.13.1: shipments.templates added. It depends on shipments.create, but can() lets an admin skip dependencies, so an
+ * admin could still save and edit templates while read-only.
  */
-const FN_LICENSE_WRITE_PERMS = ['shipments.create', 'shipments.assign_responsible', 'shipments.correct', 'shipments.cancel', 'loading.confirm', 'loading.assign_responsible', 'loading.manual_entry', 'customers.edit', 'customers.review', 'customers.merge', 'carriers.edit'];
+const FN_LICENSE_WRITE_PERMS = ['shipments.create', 'shipments.templates', 'shipments.assign_responsible', 'shipments.correct', 'shipments.cancel', 'loading.confirm', 'loading.assign_responsible', 'loading.manual_entry', 'customers.edit', 'customers.review', 'customers.merge', 'carriers.edit'];
 /** Never a valid licence domain (characters a domain cannot have): returned when the request's host is not the canonical one. */
 const FN_LICENSE_HOST_MISMATCH = '!host-mismatch';
 const FN_LICENSE_DOMAIN_RE = '/^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$/';

@@ -44,6 +44,7 @@ eval(($m[0] ?? '') . "\n" . (string)src_function($licenseSrc, 'license_denial_me
 
 check('read-only: a write permission explains read-only mode', license_denial_message('loading.confirm') === 'license_readonly_denied');
 check('read-only: a dependency on a write permission also explains it (Save as template)', license_denial_message('shipments.templates') === 'license_readonly_denied');
+check('read-only: templates are a write permission of their own (admins skip dependencies in can())', license_denial_message('shipments.templates') === 'license_readonly_denied' && str_contains((string)($m[0] ?? ''), "'shipments.templates'"));
 check('read-only: printing is not refused by the licence', license_denial_message('shipments.print') === null);
 check('read-only: recording a POD is not refused by the licence (LIC-03)', license_denial_message('shipments.pod') === null);
 $GLOBALS['T2131'] = ['writable' => true, 'features' => ['dock' => false, 'analytics' => false]];
