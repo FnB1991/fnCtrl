@@ -8,6 +8,19 @@ Files only: 2.13.0 has no migration. Use "rollback latest files" on the System u
 written (`install_key`, `license_register_*`) are ignored by 2.12.1 and can stay. An installation that received its
 licence through the registration keeps it (it is an ordinary signed licence).
 
+2.13.0 added `app/core/license_register.php`. "Rollback latest files" removes files the update created. On the manual
+path (section 2), delete that file yourself after copying the 2.12.1 files back.
+
+## 2.12.1 → 2.12.0
+
+Files only: 2.12.1 has no migration. Use "rollback latest files" on the System update page.
+
+- 2.12.1 added `app/core/cache.php`. "Rollback latest files" removes it. On the manual path (section 2), delete it
+  yourself, otherwise the integrity check reports an unknown file. The folder `storage/cache/` can stay; 2.12.0 does not
+  read it.
+- Passwords re-hashed by 2.12.1 at sign-in (Argon2id, 19 MiB, t=2) still verify in 2.12.0. Nobody has to reset a password.
+- The licence-check cron goes back to starting at second 0 of each minute (no per-installation offset).
+
 ## 2.12.0 → 2.11.3
 
 Files only: 2.12.0 has no migration and writes nothing new to the database. Use "rollback latest files" on the System

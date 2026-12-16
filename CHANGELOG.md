@@ -28,6 +28,13 @@ Changed
 - R-01 (issue #50): `bin/fncontrol-restore.php --files` reports files already present with the same content as
   `skipped_identical` (JSON report and CLI line), so "Files restored: 0" says why.
 
+Documentation
+- `ROLLBACK.md`: new "2.12.1 → 2.12.0" section; the manual rollback path must delete files a release added
+  (`app/core/cache.php` from 2.12.1, `app/core/license_register.php` from 2.13.0). "Rollback latest files" already
+  removes them.
+- `INSTALL.md`: the licence-check start offset is per installation but not unique; above about 45 installations on one
+  server some share a second.
+
 ## 2.13.0
 
 MINOR release (installation registration with fnAdmin). Package: `2.12.1 → 2.13.0`. **No migration, no new permission.**
