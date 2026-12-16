@@ -417,12 +417,14 @@ function restore_gz_read(mixed $gz, int $n): string
  * folder, or an empty scratch folder for a rehearsal): shipment-files/, uploads/ and, only with $restoreSecrets,
  * secrets/totp.key. Nothing is overwritten: an existing file is refused, except a totp.key with the same content.
  * Every entry is checked against the manifest's SHA-256.
+ * 2.13.1 (R-01, issue #50): files already present with the same content are counted in skipped_identical, so a
+ * report of "restored: 0" says why (a different existing file still stops the restore with an error).
  * @param array<mixed>|null $manifest
- * @return array{ok:bool, restored:int, errors:list<string>, warnings:list<string>}
+ * @return array{ok:bool, restored:int, skipped_identical:int, errors:list<string>, warnings:list<string>}
  */
 function restore_files(string $archive, string $storageRoot, bool $restoreSecrets, ?array $manifest): array
 {
-    $r = ['ok' => false, 'restored' => 0, 'errors' => [], 'warnings' => []];
+    $r = ['ok' => false, 'restored' => 0, 'skipped_identical' => 0, 'errors' => [], 'warnings' => []];
     if (str_ends_with($archive, '.fncb')) {
         $r['errors'][] = 'encrypted files archive: decrypt it first on the computer that holds the private key';
         return $r;
@@ -475,6 +477,7 @@ function restore_files(string $archive, string $storageRoot, bool $restoreSecret
                 $dest = $storageRoot . '/secrets/totp.key';
                 if (is_file($dest)) {
                     if (hash_file('sha256', $dest) === $sha) {
+                        $r['skipped_identical']++;
                         continue;
                     }
                     throw new RestoreException('a different 2FA key already exists at ' . $dest . '; it is not overwritten');
@@ -483,6 +486,7 @@ function restore_files(string $archive, string $storageRoot, bool $restoreSecret
                 $dest = $storageRoot . '/' . $full;
                 if (is_file($dest)) {
                     if (hash_file('sha256', $dest) === $sha) {
+                        $r['skipped_identical']++;
                         continue; // the same file is already there (for example the shipped label logo)
                     }
                     throw new RestoreException('a different file already exists, not overwritten: ' . $full);

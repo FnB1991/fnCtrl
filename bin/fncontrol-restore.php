@@ -151,11 +151,11 @@ if (!$yes) {
 $report = restore_database($pdo, $file);
 if ($report['ok'] && $filesArchive !== '') {
     $f = restore_files($filesArchive, $filesDir, $restoreSecrets, restore_manifest_for($file));
-    $report['files'] = ['archive' => basename($filesArchive), 'dir' => $filesDir, 'restored' => $f['restored']];
+    $report['files'] = ['archive' => basename($filesArchive), 'dir' => $filesDir, 'restored' => $f['restored'], 'skipped_identical' => $f['skipped_identical']];
     $report['errors'] = array_merge($report['errors'], $f['errors']);
     $report['warnings'] = array_merge($report['warnings'], $f['warnings']);
     $report['ok'] = $f['ok'];
-    echo 'Files restored: ', $f['restored'], "\n";
+    echo 'Files restored: ', $f['restored'], ' (already present with the same content, skipped: ', $f['skipped_identical'], ")\n";
 } elseif ($report['ok']) {
     $m = restore_manifest_for($file);
     if (is_array($m) && is_array($m['files'] ?? null) && isset($m['files']['file'])) {

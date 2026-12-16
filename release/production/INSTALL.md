@@ -1,6 +1,6 @@
 # fnCtrl — fresh installation
 
-Applies to the current release (the version is in the `VERSION` file of the package; 2.13.0 at the time of writing).
+Applies to the current release (the version is in the `VERSION` file of the package; 2.13.1 at the time of writing).
 
 This document is for a **new** installation only. To update an installation that already runs fnControl, use
 `UPGRADE.md`. The installer refuses to run over an existing installation (it stops if `config.php` exists or if the
@@ -138,6 +138,8 @@ Reload the web server after changes.
     17 3 * * * php /home/<site-user>/htdocs/<site>/bin/fncontrol-housekeeping.php >/dev/null 2>&1
     # Online licence check (required). Runs every minute; since 2.12.1 it waits a fixed 0-44 s per installation
     # first (run it by hand with --no-delay, or from a terminal, to skip the wait).
+    # The offset comes from the installation path, so it spreads the load but is not unique: with more than about
+    # 45 installations on one server, some share the same second. That is expected and harmless.
     * * * * * php /home/<site-user>/htdocs/<site>/bin/fncontrol-license-check.php >/dev/null 2>&1
 
     # Optional (2.3.0): daily fnCtrl database backup in storage/backups, encrypted when a backup public key is set

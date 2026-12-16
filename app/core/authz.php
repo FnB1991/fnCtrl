@@ -10,6 +10,6 @@ declare(strict_types=1);
 function domain_require(string $perm): void
 {
     if (!can($perm)) {
-        throw new RuntimeException(t('permission_denied'));
+        throw new RuntimeException((function_exists('license_denial_message') ? license_denial_message($perm) : null) ?? t('permission_denied'));
     }
 }

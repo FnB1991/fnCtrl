@@ -1,5 +1,45 @@
 # Changelog
 
+## 2.13.1
+
+PATCH release. Package: `2.13.0 → 2.13.1`. No migration, no new permission, no new setting.
+
+Changed
+- LIC-02: when the licence is the reason an action is refused, the message says so. In read-only mode (trial ended
+  or licence expired) pages and JSON calls (pallet scan, loading confirmation and the rest) now answer "Not
+  available: fnCtrl is in read-only mode because the licence is not active … Viewing and printing still work. Ask
+  your administrator to renew the licence." instead of "You do not have permission for this action."; a missing
+  module (Dock Control, fnCtrl Analytics) names the module. The check follows permission dependencies, so "Save as
+  template" also explains read-only mode. Refusals by role or user permissions keep the old message.
+- LIC-04: `shipments.templates` is now a read-only write permission. It depended on `shipments.create`, but an admin
+  skips dependencies, so an admin could still save and edit shipment templates in read-only mode.
+- LIC-03 (owner decision): recording a proof of delivery stays allowed in read-only mode, on purpose, so deliveries
+  already on the road can be closed. It was already the case; it is now documented and pinned by a test. A POD is
+  accepted only for a loaded shipment without a POD, and nothing can be loaded while read-only.
+- LIC-05: a short licence is no longer "expiring" from its first day. The warning window is a quarter of the licence
+  term (at least 3, at most 30 days), so the 14-day licence issued when an installation is approved warns in its last
+  3 days; a licence of 120 days or more still warns 30 days before the end.
+- INP-01 (issue #55): loading, delivery and POD files are refused for an empty, unknown or cancelled shipment, checked
+  inside the same locked transaction that stores them; nothing is written.
+- LOG-04 (issue #57): a failed sign-in with a name that is no user's login (often a password typed into the login
+  field) is stored in `login_attempts` and in lockout history rows as a keyed hash (`?` + 16 hex), never as typed.
+  Repeated attempts with the same text still count together for the rate limits. The Users page shows "Not a user
+  login (hidden)" for these rows. Rows written before 2.13.1 expire with the usual 30-day housekeeping.
+- R-01 (issue #50): `bin/fncontrol-restore.php --files` reports files already present with the same content as
+  `skipped_identical` (JSON report and CLI line), so "Files restored: 0" says why.
+- PERF-08: a search for a complete shipment number or CRN on the Shipments page is answered from the unique indexes
+  (shipments primary key, `shipment_refs.crn_unique`), not by comparing every column of every shipment in the window.
+  Measured on 20,000 shipments: page 110–120 ms → 10 ms. When an exact match exists, only that shipment is listed
+  (case-insensitive); when it is outside the date window or the filters, the usual text search runs, so no search
+  finds less than before. Free-text search is unchanged (needs a search index, planned with a migration).
+
+Documentation
+- `ROLLBACK.md`: new "2.12.1 → 2.12.0" section; the manual rollback path must delete files a release added
+  (`app/core/cache.php` from 2.12.1, `app/core/license_register.php` from 2.13.0). "Rollback latest files" already
+  removes them.
+- `INSTALL.md`: the licence-check start offset is per installation but not unique; above about 45 installations on one
+  server some share a second.
+
 ## 2.13.0
 
 MINOR release (installation registration with fnAdmin). Package: `2.12.1 → 2.13.0`. **No migration, no new permission.**

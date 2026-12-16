@@ -31,8 +31,15 @@ const FN_LICENSE_PLANS = ['cmr', 'cmr_labels'];
 // 2.9.0: 'pod' (proof of delivery) and 'api' (integration API, webhooks, Incoming orders). A licence naming a module this
 // version does not know is refused, so a licence with pod/api must only be issued once the installation runs 2.9.0.
 const FN_LICENSE_MODULES = ['dock', 'verification', 'analytics', 'pod', 'api'];
-/** Permissions that create or change data: refused while read-only. Reprinting (shipments.print) stays allowed. */
-const FN_LICENSE_WRITE_PERMS = ['shipments.create', 'shipments.assign_responsible', 'shipments.correct', 'shipments.cancel', 'loading.confirm', 'loading.assign_responsible', 'loading.manual_entry', 'customers.edit', 'customers.review', 'customers.merge', 'carriers.edit'];
+/**
+ * Permissions that create or change data: refused while read-only. Reprinting (shipments.print) stays allowed.
+ * 2.13.1 (owner decision, 2026-12-16): recording a proof of delivery (shipments.pod, and the receiver's page) also
+ * stays allowed on purpose, so deliveries already on the road can be closed. pod_record() accepts only a loaded
+ * shipment without a POD, and nothing can be loaded while read-only, so this cannot start new work.
+ * 2.13.1: shipments.templates added. It depends on shipments.create, but can() lets an admin skip dependencies, so an
+ * admin could still save and edit templates while read-only.
+ */
+const FN_LICENSE_WRITE_PERMS = ['shipments.create', 'shipments.templates', 'shipments.assign_responsible', 'shipments.correct', 'shipments.cancel', 'loading.confirm', 'loading.assign_responsible', 'loading.manual_entry', 'customers.edit', 'customers.review', 'customers.merge', 'carriers.edit'];
 /** Never a valid licence domain (characters a domain cannot have): returned when the request's host is not the canonical one. */
 const FN_LICENSE_HOST_MISMATCH = '!host-mismatch';
 const FN_LICENSE_DOMAIN_RE = '/^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$/';
@@ -200,7 +207,11 @@ function license_compute_state(?array $lic, int $trialStart, int $now, string $t
     }
     $features = ['cmr' => true, 'labels' => $lic['plan'] === 'cmr_labels', 'dock' => in_array('dock', to_arr($lic['modules']), true), 'verification' => in_array('verification', to_arr($lic['modules']), true), 'analytics' => in_array('analytics', to_arr($lic['modules']), true), 'pod' => in_array('pod', to_arr($lic['modules']), true), 'api' => in_array('api', to_arr($lic['modules']), true)];
     $days = (int)floor((strtotime(to_str($lic['until']) . ' 00:00:00 UTC') - strtotime($today . ' 00:00:00 UTC')) / 86400);
-    $status = $days > FN_LICENSE_WARN_DAYS ? 'licensed' : ($days >= 0 ? 'expiring' : ($days >= -FN_LICENSE_GRACE_DAYS ? 'grace' : 'readonly'));
+    // 2.13.1: a short licence (for example the 14-day evaluation licence issued on approval) is not "expiring" from its
+    // first day: the warning window is at most a quarter of the licence term, at least 3 days, at most 30 days
+    $termDays = isset($lic['issued']) ? (int)floor((strtotime(to_str($lic['until']) . ' 00:00:00 UTC') - strtotime(to_str($lic['issued']) . ' 00:00:00 UTC')) / 86400) : 0;
+    $warnDays = $termDays > 0 ? max(3, min(FN_LICENSE_WARN_DAYS, intdiv($termDays, 4))) : FN_LICENSE_WARN_DAYS;
+    $status = $days > $warnDays ? 'licensed' : ($days >= 0 ? 'expiring' : ($days >= -FN_LICENSE_GRACE_DAYS ? 'grace' : 'readonly'));
     return ['status' => $status, 'licensed' => true, 'writable' => $status !== 'readonly', 'features' => $features,
         'max_users' => to_int($lic['users']), 'days_left' => $days, 'until' => $lic['until'], 'data' => $lic];
 }
@@ -306,6 +317,37 @@ function license_perm_allowed(string $perm): bool
         return false;
     }
     return true;
+}
+
+/**
+ * 2.13.1: why the licence takes $perm away, as a message for the person who was refused, or null when the licence
+ * allows it (the refusal then comes from the role or user permissions). Checks the permission and the permissions it
+ * depends on, so "Save as template" (needs shipments.create) also explains the read-only mode.
+ */
+function license_denial_message(string $perm): ?string
+{
+    $seen = [];
+    $queue = [$perm];
+    while ($queue !== []) {
+        $p = (string)array_shift($queue);
+        if (isset($seen[$p])) {
+            continue;
+        }
+        $seen[$p] = true;
+        if (!license_perm_allowed($p)) {
+            if (!license_writable() && in_array($p, FN_LICENSE_WRITE_PERMS, true)) {
+                return t('license_readonly_denied');
+            }
+            $module = str_starts_with($p, 'reports.') ? 'analytics' : 'dock';
+            return t('license_module_missing', ['module' => t('license_module_' . $module)]);
+        }
+        if (function_exists('permission_dependencies')) {
+            foreach (permission_dependencies($p) as $dep) {
+                $queue[] = $dep;
+            }
+        }
+    }
+    return null;
 }
 
 /** Active users (admins included) against the licence limit. */
