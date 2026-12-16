@@ -800,6 +800,7 @@ return [
     'login_unblock_ip' => 'Unblock IP',
     'login_attempt_ip' => 'IP address',
     'login_attempt_login' => 'Login',
+'login_attempt_unknown' => 'Not a user login (hidden)',
     'login_attempt_failures' => 'Failures (15 min)',
     'login_unblocked' => 'Login attempts cleared',
 

@@ -391,6 +391,29 @@ function login_record_threshold_events(string $ip, string $login): void
         login_security_history($login, 'Login blocked', 'Account threshold reached (50 failures in 15 minutes, across IPs -- possible distributed credential-stuffing attempt)', $ip);
     }
 }
+/** 2.13.1 (LOG-04, issue #57): prefix of the stored value for a sign-in name that is no user's login */
+const FN_LOGIN_ATTEMPT_UNKNOWN_PREFIX = '?';
+/**
+ * The value stored in login_attempts (and in lockout history rows) for a typed sign-in name. A real user's login is
+ * kept as typed; anything else (often a password typed into the login field) is replaced by a keyed hash, so it is
+ * never stored or shown, while repeated attempts with the same text still count together for the rate limits.
+ */
+function login_attempt_key(string $login): string
+{
+    if ($login === '') {
+        return '';
+    }
+    try {
+        $st = db()->prepare('SELECT 1 FROM users WHERE login=? LIMIT 1');
+        $st->execute([$login]);
+        if ($st->fetchColumn() !== false) {
+            return $login;
+        }
+    } catch (Throwable $e) {
+    }
+    $secret = to_str(config_value('app', 'app_secret') ?? '');
+    return FN_LOGIN_ATTEMPT_UNKNOWN_PREFIX . substr(hash_hmac('sha256', $login, $secret !== '' ? $secret : 'fnctrl-login-attempt'), 0, 16);
+}
 function attempt_login(string $login, string $password, bool $adminOnly = false): ?string
 {
     $login = mb_strtolower(trim($login));
@@ -399,12 +422,13 @@ function attempt_login(string $login, string $password, bool $adminOnly = false)
     }
     $ip = client_ip() ?? '0.0.0.0';
     login_attempt_cleanup();
-    $pairFails = login_attempt_count('ip=? AND login=?', [$ip,$login]);
+    $attemptKey = login_attempt_key($login);
+    $pairFails = login_attempt_count('ip=? AND login=?', [$ip,$attemptKey]);
     $ipFails = login_attempt_count('ip=?', [$ip]);
-    $accountFails = login_attempt_count('login=?', [$login]);
+    $accountFails = login_attempt_count('login=?', [$attemptKey]);
     $blockedSeconds = 0;
     if ($pairFails >= 5) {
-        $blockedSeconds = login_block_remaining('ip=? AND login=?', [$ip,$login]);
+        $blockedSeconds = login_block_remaining('ip=? AND login=?', [$ip,$attemptKey]);
     }
     if ($ipFails >= 20) {
         $blockedSeconds = max($blockedSeconds, login_block_remaining('ip=?', [$ip]));
@@ -414,14 +438,14 @@ function attempt_login(string $login, string $password, bool $adminOnly = false)
     // (login_account_delay_seconds), however many thousands of attempts came in. A high account-wide failure
     // count, regardless of source IP, now gets the same 15-minute hard block the IP-based cases get.
     if ($accountFails >= 50) {
-        $blockedSeconds = max($blockedSeconds, login_block_remaining('login=?', [$login]));
+        $blockedSeconds = max($blockedSeconds, login_block_remaining('login=?', [$attemptKey]));
     }
     if ($blockedSeconds > 0) {
         return t('login_rate_blocked', ['minutes' => (string)max(1, (int)ceil($blockedSeconds / 60))]);
     }
     if ($accountFails >= 30) {
         $delay = login_account_delay_seconds($accountFails);
-        $remaining = login_account_delay_remaining($login, $delay);
+        $remaining = login_account_delay_remaining($attemptKey, $delay);
         if ($remaining > 0) {
             return t('login_rate_delay', ['seconds' => (string)$remaining]);
         }
@@ -433,8 +457,8 @@ function attempt_login(string $login, string $password, bool $adminOnly = false)
     // the dummy hash uses the current algorithm, so unknown logins take as long as known ones
     $validPassword = password_verify($password, to_str($u['password_hash'] ?? fn_password_dummy_hash()));
     if (!$u || !to_int($u['active']) || !empty($u['deleted_at']) || !$validPassword || ($u['locked_until'] && strtotime(to_str($u['locked_until']).' UTC') > time()) || ($adminOnly && ($u['role'] ?? '') !== 'admin')) {
-        login_attempt_record($ip, $login, false);
-        login_record_threshold_events($ip, $login);
+        login_attempt_record($ip, $attemptKey, false);
+        login_record_threshold_events($ip, $attemptKey);
         $accountFailsAfter = $accountFails + 1;
         if ($accountFailsAfter >= 30) {
             $delay = login_account_delay_seconds($accountFailsAfter);

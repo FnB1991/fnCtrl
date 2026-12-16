@@ -67,4 +67,41 @@ check('shipments.pod is not a read-only write permission (on purpose)', !str_con
 $pod = (string)src_function((string)file_get_contents($root . '/app/core/pod.php'), 'pod_record');
 check('a POD is accepted only for a loaded shipment without a POD', src_has($pod, "if (to_str(\$s['loading_status']) !== 'Loaded') {") && src_has($pod, "t('pod_err_answered')"));
 
+// ---------------------------------------------------------------- LIC-05: short licences are not "expiring" from day one
+foreach (['FN_LICENSE_TRIAL_DAYS', 'FN_LICENSE_TRIAL_USERS', 'FN_LICENSE_WARN_DAYS', 'FN_LICENSE_GRACE_DAYS'] as $c) {
+    if (preg_match('/const ' . $c . ' = \d+;/', $licenseSrc, $cm) && !defined($c)) {
+        eval($cm[0]);
+    }
+}
+if (!function_exists('to_str')) {
+    function to_str(mixed $v): string
+    {
+        return is_scalar($v) ? (string)$v : '';
+    }
+    function to_arr(mixed $v): array
+    {
+        return is_array($v) ? $v : [];
+    }
+    function to_int(mixed $v): int
+    {
+        return is_numeric($v) ? (int)$v : 0;
+    }
+}
+eval((string)src_function($licenseSrc, 'license_compute_state'));
+$lic14 = ['plan' => 'cmr', 'modules' => [], 'users' => 10, 'issued' => '2027-01-01', 'until' => '2027-01-15'];
+check('14-day licence on day 1 is "licensed", not "expiring"', license_compute_state($lic14, 0, 0, '2027-01-01')['status'] === 'licensed');
+check('14-day licence warns in its last 3 days', license_compute_state($lic14, 0, 0, '2027-01-12')['status'] === 'expiring' && license_compute_state($lic14, 0, 0, '2027-01-11')['status'] === 'licensed');
+$lic365 = ['plan' => 'cmr', 'modules' => [], 'users' => 10, 'issued' => '2027-01-01', 'until' => '2028-01-01'];
+check('a one-year licence still warns 30 days before the end', license_compute_state($lic365, 0, 0, '2027-12-02')['status'] === 'expiring' && license_compute_state($lic365, 0, 0, '2027-12-01')['status'] === 'licensed');
+
+// ---------------------------------------------------------------- INP-01 (#55), LOG-04 (#57), R-01 (#50)
+$files = (string)src_function((string)file_get_contents($root . '/app/core/shipment_files.php'), 'shipment_file_commit');
+check('#55 files are refused for an empty, unknown or cancelled shipment, inside the locked commit', src_has($files, "if (\$sh === '' || \$status === false || to_str(\$status) === 'Cancelled') {") && src_pos($files, 'SELECT cmr_status FROM shipments WHERE sh=?') < src_pos($files, 'INSERT INTO shipment_files'));
+$al = (string)src_function($authSrc, 'attempt_login');
+check('#57 failed sign-ins are counted and stored under login_attempt_key()', src_has($al, '$attemptKey = login_attempt_key($login);') && src_has($al, 'login_attempt_record($ip, $attemptKey, false);') && !src_has($al, 'login_attempt_record($ip, $login, false);'));
+check('#57 an unknown sign-in name is stored as a keyed hash, never as typed', src_has((string)src_function($authSrc, 'login_attempt_key'), "hash_hmac('sha256', \$login,"));
+check('#57 the Users page shows "Not a user login (hidden)" for those rows', src_has((string)file_get_contents($root . '/app/views/users.php'), "str_starts_with(to_str(\$attempt['login']), '?')") && src_has($authSrc, "const FN_LOGIN_ATTEMPT_UNKNOWN_PREFIX = '?';"));
+$restoreSrc = (string)file_get_contents($root . '/app/core/restore.php');
+check('#50 files already present with the same content are counted', substr_count((string)src_function($restoreSrc, 'restore_files'), "\$r['skipped_identical']++;") === 2 && src_has((string)file_get_contents($root . '/bin/fncontrol-restore.php'), "'skipped_identical' => \$f['skipped_identical']"));
+
 fn_harness_finish('v2131_license_message');

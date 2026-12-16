@@ -77,6 +77,10 @@ class TotpFlowPDO extends PDO
         if (str_starts_with($sql, 'SELECT * FROM users WHERE login=?')) {
             return ['result' => ($this->user['login'] === $p[0] ? $this->user : false)];
         }
+        // 2.13.1 (login_attempt_key): does a user have this login?
+        if (str_starts_with($sql, 'SELECT 1 FROM users WHERE login=?')) {
+            return ['result' => ($this->user['login'] === $p[0] ? [1] : false)];
+        }
         if (src_has($sql, 'SELECT id,login,display_name,role,active,must_change_pw,language,totp_secret_enc,totp_last_step FROM users')) {
             return ['result' => ((int)$this->user['id'] === (int)$p[0] ? $this->user : false)];
         }

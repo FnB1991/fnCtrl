@@ -129,6 +129,13 @@ function shipment_file_commit(PDO $pdo, string $sh, string $kind, array $staged,
     if ($staged === []) {
         return [];
     }
+    // 2.13.1 (INP-01, issue #55): files only for a shipment that exists and is not cancelled (same rule as pod_record())
+    $st = $pdo->prepare('SELECT cmr_status FROM shipments WHERE sh=?');
+    $st->execute([$sh]);
+    $status = $st->fetchColumn();
+    if ($sh === '' || $status === false || to_str($status) === 'Cancelled') {
+        throw new RuntimeException(t('err_shipment_not_found'));
+    }
     $max = ['loading' => LOADING_PHOTOS_MAX, 'delivery' => DELIVERY_PHOTOS_MAX, 'pod' => POD_DOCUMENTS_MAX][$kind] ?? 0;
     $q = $pdo->prepare('SELECT COUNT(*) FROM shipment_files WHERE sh=? AND kind=?');
     $q->execute([$sh, $kind]);

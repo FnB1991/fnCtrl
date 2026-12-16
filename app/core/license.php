@@ -207,7 +207,11 @@ function license_compute_state(?array $lic, int $trialStart, int $now, string $t
     }
     $features = ['cmr' => true, 'labels' => $lic['plan'] === 'cmr_labels', 'dock' => in_array('dock', to_arr($lic['modules']), true), 'verification' => in_array('verification', to_arr($lic['modules']), true), 'analytics' => in_array('analytics', to_arr($lic['modules']), true), 'pod' => in_array('pod', to_arr($lic['modules']), true), 'api' => in_array('api', to_arr($lic['modules']), true)];
     $days = (int)floor((strtotime(to_str($lic['until']) . ' 00:00:00 UTC') - strtotime($today . ' 00:00:00 UTC')) / 86400);
-    $status = $days > FN_LICENSE_WARN_DAYS ? 'licensed' : ($days >= 0 ? 'expiring' : ($days >= -FN_LICENSE_GRACE_DAYS ? 'grace' : 'readonly'));
+    // 2.13.1: a short licence (for example the 14-day evaluation licence issued on approval) is not "expiring" from its
+    // first day: the warning window is at most a quarter of the licence term, at least 3 days, at most 30 days
+    $termDays = isset($lic['issued']) ? (int)floor((strtotime(to_str($lic['until']) . ' 00:00:00 UTC') - strtotime(to_str($lic['issued']) . ' 00:00:00 UTC')) / 86400) : 0;
+    $warnDays = $termDays > 0 ? max(3, min(FN_LICENSE_WARN_DAYS, intdiv($termDays, 4))) : FN_LICENSE_WARN_DAYS;
+    $status = $days > $warnDays ? 'licensed' : ($days >= 0 ? 'expiring' : ($days >= -FN_LICENSE_GRACE_DAYS ? 'grace' : 'readonly'));
     return ['status' => $status, 'licensed' => true, 'writable' => $status !== 'readonly', 'features' => $features,
         'max_users' => to_int($lic['users']), 'days_left' => $days, 'until' => $lic['until'], 'data' => $lic];
 }

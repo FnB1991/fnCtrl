@@ -16,6 +16,17 @@ Changed
 - LIC-03 (owner decision): recording a proof of delivery stays allowed in read-only mode, on purpose, so deliveries
   already on the road can be closed. It was already the case; it is now documented and pinned by a test. A POD is
   accepted only for a loaded shipment without a POD, and nothing can be loaded while read-only.
+- LIC-05: a short licence is no longer "expiring" from its first day. The warning window is a quarter of the licence
+  term (at least 3, at most 30 days), so the 14-day licence issued when an installation is approved warns in its last
+  3 days; a licence of 120 days or more still warns 30 days before the end.
+- INP-01 (issue #55): loading, delivery and POD files are refused for an empty, unknown or cancelled shipment, checked
+  inside the same locked transaction that stores them; nothing is written.
+- LOG-04 (issue #57): a failed sign-in with a name that is no user's login (often a password typed into the login
+  field) is stored in `login_attempts` and in lockout history rows as a keyed hash (`?` + 16 hex), never as typed.
+  Repeated attempts with the same text still count together for the rate limits. The Users page shows "Not a user
+  login (hidden)" for these rows. Rows written before 2.13.1 expire with the usual 30-day housekeeping.
+- R-01 (issue #50): `bin/fncontrol-restore.php --files` reports files already present with the same content as
+  `skipped_identical` (JSON report and CLI line), so "Files restored: 0" says why.
 
 ## 2.13.0
 

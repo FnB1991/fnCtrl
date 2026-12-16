@@ -800,6 +800,7 @@ return [
     'login_unblock_ip' => 'IP deblokkeren',
     'login_attempt_ip' => 'IP-adres',
     'login_attempt_login' => 'Login',
+'login_attempt_unknown' => 'Geen gebruikerslogin (verborgen)',
     'login_attempt_failures' => 'Mislukkingen (15 min)',
     'login_unblocked' => 'Inlogpogingen gewist',
 

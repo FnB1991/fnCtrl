@@ -800,6 +800,7 @@ return [
     'login_unblock_ip' => 'Desbloquear IP',
     'login_attempt_ip' => 'Endereço IP',
     'login_attempt_login' => 'Login',
+'login_attempt_unknown' => 'Não é login de usuário (oculto)',
     'login_attempt_failures' => 'Falhas (15 min)',
     'login_unblocked' => 'Tentativas de login removidas',
 
