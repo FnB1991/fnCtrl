@@ -173,6 +173,9 @@ function license_register_check(bool $force = false, ?string $url = null): strin
         if (setting('license_text', '') !== '') {
             return 'licensed';
         }
+        if (!license_register_enabled()) {
+            return 'disabled';
+        }
         if (!function_exists('sodium_crypto_sign_detached')) {
             return 'error:sodium';
         }
@@ -230,10 +233,20 @@ function license_register_check(bool $force = false, ?string $url = null): strin
     }
 }
 
+/**
+ * 2.13.1 (LIC-06): config.php 'license' => ['register' => false] switches the registration off, for staging, demo and
+ * offline installations. Nothing is sent; the installation stays unlicensed (trial, then read-only) until a licence is
+ * pasted on the Licence page. Anything other than the boolean false keeps it on.
+ */
+function license_register_enabled(): bool
+{
+    return config_value('license', 'register') !== false;
+}
+
 /** Page requests: register when due (only without a licence, and only when the cron job is not doing it). */
 function license_register_maybe(): void
 {
-    if (PHP_SAPI === 'cli' || setting('license_text', '') !== '') {
+    if (PHP_SAPI === 'cli' || setting('license_text', '') !== '' || !license_register_enabled()) {
         return;
     }
     if ((int)setting('license_online_cron_at', '0') > time() - 900) {

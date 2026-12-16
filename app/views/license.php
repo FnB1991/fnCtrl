@@ -98,16 +98,21 @@ admin_fnctrl_tabs('license');
     $regTone = match ($reg) {
         'approved' => 'ok', 'blocked' => 'bad', 'pending' => 'warn', default => 'muted'
     };
+    $regOn = license_register_enabled(); // 2.13.1 (LIC-06)
     ?>
 <section class="card lic-card">
-  <div class="lic-head"><h2><?= h(t('license_register_title')) ?></h2><?= $pill($regTone, t('license_register_status_' . (in_array($reg, ['pending', 'approved', 'blocked'], true) ? $reg : 'none'))) ?></div>
+  <div class="lic-head"><h2><?= h(t('license_register_title')) ?></h2><?= $regOn ? $pill($regTone, t('license_register_status_' . (in_array($reg, ['pending', 'approved', 'blocked'], true) ? $reg : 'none'))) : $pill('muted', t('license_register_status_disabled')) ?></div>
   <dl class="lic-dl">
     <?= $row(t('license_online_last_ok'), h($regOk > 0 ? (new DateTimeImmutable('@' . $regOk))->setTimezone(app_timezone())->format('d/m/Y H:i:s') : '—')) ?>
     <?= $regErr !== '' ? $row(t('license_online_last_error'), '<span class="lic-err">' . h($regErr) . '</span>') : '' ?>
   </dl>
+  <?php if ($regOn): ?>
   <p class="field-help"><?= h(t('license_register_help')) ?></p>
   <p class="field-help"><?= h(t('license_register_privacy')) ?></p>
   <form method="post" class="lic-actions"><?= csrf_field() ?><input type="hidden" name="action" value="register"><button class="primary"><?= h(t('license_register_now')) ?></button></form>
+  <?php else: ?>
+  <p class="field-help"><?= h(t('license_register_disabled_help')) ?></p>
+  <?php endif; ?>
 </section>
 <?php endif; ?>
 

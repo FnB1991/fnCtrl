@@ -137,6 +137,10 @@ function install_validate(array $in): array
             $e[] = 'install_err_network';
         }
     }
+    // 2.13.1: registration switch (answers file only)
+    if (isset($in['license_register']) && !is_bool($in['license_register'])) {
+        $e[] = 'install_err_license_register';
+    }
     return array_values(array_unique($e));
 }
 
@@ -153,6 +157,8 @@ function install_validate(array $in): array
  * 2.12.1: "network" is optional. behind_cloudflare = use Cloudflare's CF-Connecting-IP when the request comes from a
  * trusted proxy (General Settings › Behind Cloudflare); trusted_proxies = addresses / CIDR ranges of those proxies.
  * Without it a new installation uses the direct connection address and the default proxy list.
+ * 2.13.1: "license":{"register":false} is optional; it writes 'license' => ['register' => false] to config.php, so the
+ * installation never registers with the supplier (staging, demo, offline). Absent or true = registration on.
  *
  * @return array{in:array<string,mixed>,db_pass:string,license_text:string,demo:bool}
  */
@@ -218,6 +224,10 @@ function install_read_answers(string $path): array
     if (array_key_exists('trusted_proxies', $network)) {
         $in['trusted_proxies'] = $network['trusted_proxies'];
     }
+    $licOpt = is_array($j['license'] ?? null) ? $j['license'] : [];
+    if (array_key_exists('register', $licOpt)) {
+        $in['license_register'] = $licOpt['register'];
+    }
     $lic = $j['license_text'] ?? '';
     return ['in' => $in, 'db_pass' => $str($db['pass'] ?? ''), 'license_text' => is_string($lic) ? trim($lic) : '', 'demo' => ($j['demo'] ?? false) === true];
 }
@@ -261,6 +271,9 @@ function install_config_php(array $in, string $dbPass, string $appSecret): strin
             'app_secret' => $appSecret,
         ],
     ];
+    if (($in['license_register'] ?? true) === false) {
+        $config['license'] = ['register' => false]; // 2.13.1 (LIC-06): no registration with the supplier
+    }
     return "<?php\ndeclare(strict_types=1);\n// Written by bin/fncontrol-install.php (fnControl v" . install_app_version() . ') on ' . gmdate('Y-m-d H:i') . " UTC.\nreturn " . var_export($config, true) . ";\n";
 }
 

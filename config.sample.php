@@ -28,4 +28,8 @@ return [
     // Optional (v1.2.7-pl22): require signed update packages. Create the key pair on your own computer with
     // php bin/fncontrol-update-sign.php keygen <secret-key-file>, then paste the printed public key here.
     // 'updates' => ['public_key' => 'BASE64_ED25519_PUBLIC_KEY'],
+    // Optional (2.13.1): without a licence, fnCtrl registers this installation with the supplier every minute
+    // (company name and first admin's e-mail). false switches that off, for staging, demo or offline installations;
+    // a licence must then be pasted on the Licence page.
+    // 'license' => ['register' => false],
 ];
