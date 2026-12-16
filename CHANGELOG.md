@@ -2,7 +2,7 @@
 
 ## 2.13.1
 
-PATCH release. Package: `2.13.0 → 2.13.1`. No migration, no new permission. One new optional `config.php` key.
+PATCH release. Package: `2.13.0 → 2.13.1`. No migration, no new permission, no new setting.
 
 Changed
 - LIC-02: when the licence is the reason an action is refused, the message says so. In read-only mode (trial ended
@@ -27,10 +27,6 @@ Changed
   login (hidden)" for these rows. Rows written before 2.13.1 expire with the usual 30-day housekeeping.
 - R-01 (issue #50): `bin/fncontrol-restore.php --files` reports files already present with the same content as
   `skipped_identical` (JSON report and CLI line), so "Files restored: 0" says why.
-- LIC-06: registration with the supplier (2.13.0) can be switched off with `'license' => ['register' => false]` in
-  `config.php`, for staging, demo or offline installations. Nothing is sent; the installation stays unlicensed (trial,
-  then read-only) until a licence is pasted. The Licence page shows "Off (config.php)" and hides "Register now". The
-  installer answers file accepts `"license": {"register": false}` and writes that key. Default unchanged (on).
 
 Documentation
 - `ROLLBACK.md`: new "2.12.1 → 2.12.0" section; the manual rollback path must delete files a release added

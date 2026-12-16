@@ -104,32 +104,4 @@ check('#57 the Users page shows "Not a user login (hidden)" for those rows', src
 $restoreSrc = (string)file_get_contents($root . '/app/core/restore.php');
 check('#50 files already present with the same content are counted', substr_count((string)src_function($restoreSrc, 'restore_files'), "\$r['skipped_identical']++;") === 2 && src_has((string)file_get_contents($root . '/bin/fncontrol-restore.php'), "'skipped_identical' => \$f['skipped_identical']"));
 
-// ---------------------------------------------------------------- LIC-06 registration switch
-$regSrc = (string)file_get_contents($root . '/app/core/license_register.php');
-if (!function_exists('config_value')) {
-    function config_value(string $section, string $key): mixed
-    {
-        $c = $GLOBALS['CONFIG'] ?? null;
-        return is_array($c) && is_array($c[$section] ?? null) ? ($c[$section][$key] ?? null) : null;
-    }
-}
-eval((string)src_function($regSrc, 'license_register_enabled'));
-$GLOBALS['CONFIG'] = ['app' => []];
-check('LIC-06 registration is on without a "license" section', license_register_enabled());
-$GLOBALS['CONFIG'] = ['license' => ['register' => false]];
-check('LIC-06 license.register false switches it off', !license_register_enabled());
-$GLOBALS['CONFIG'] = ['license' => ['register' => 'false']];
-check('LIC-06 only the boolean false switches it off', license_register_enabled());
-$chk = (string)src_function($regSrc, 'license_register_check');
-check('LIC-06 nothing is sent when switched off (checked before any request)', src_has($chk, "if (!license_register_enabled()) {\n            return 'disabled';") && src_pos($chk, 'license_register_enabled()') < src_pos($chk, 'license_online_post('));
-check('LIC-06 page requests skip it too', src_has((string)src_function($regSrc, 'license_register_maybe'), '!license_register_enabled()'));
-$view = (string)file_get_contents($root . '/app/views/license.php');
-check('LIC-06 the Licence page says registration is off and hides "Register now"', src_has($view, '$regOn = license_register_enabled();') && src_has($view, "t('license_register_disabled_help')"));
-check('LIC-06 the "Register now" result knows "disabled"', src_has((string)file_get_contents($root . '/app/actions/license.php'), "'licensed', 'disabled', 'error'"));
-check('LIC-06 config.sample.php documents the switch', src_has((string)file_get_contents($root . '/config.sample.php'), "// 'license' => ['register' => false],"));
-foreach (['en', 'pt', 'nl'] as $l) {
-    $L = require $root . '/lang/' . $l . '.php';
-    check("LIC-06 texts in {$l}", isset($L['license_register_status_disabled'], $L['license_register_disabled_help'], $L['license_register_result_disabled'], $L['install_err_license_register']));
-}
-
 fn_harness_finish('v2131_license_message');

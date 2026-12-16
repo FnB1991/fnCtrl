@@ -309,18 +309,6 @@ $GLOBALS['SETTINGS'] = [];
 install_run($tmp, $plain + ['behind_cloudflare' => false], static fn ($k) => null, false);
 check('behind_cloudflare false leaves the direct address (no setting written)', !isset($GLOBALS['SETTINGS']['client_ip_header']) && !isset($GLOBALS['SETTINGS']['trusted_proxies']));
 
-// 2.13.1 (LIC-06): registration switch
-$f = $write($base + ['license' => ['register' => false]]);
-$a = install_read_answers($f);
-check('license.register false is read', ($a['in']['license_register'] ?? null) === false && install_validate($a['in'] + $plain) === []);
-$f = $write($base);
-$a = install_read_answers($f);
-check('without "license" registration stays on (unchanged behaviour)', !array_key_exists('license_register', $a['in']));
-check('license.register must be a boolean', install_validate(['license_register' => 'no'] + $plain) === ['install_err_license_register']);
-$cfgOff = eval(str_replace(['<?php', 'declare(strict_types=1);'], '', install_config_php($plain + ['license_register' => false], 'p', str_repeat('a', 64))));
-$cfgOn = eval(str_replace(['<?php', 'declare(strict_types=1);'], '', install_config_php($plain, 'p', str_repeat('a', 64))));
-check('config.php gets license.register false only when asked', is_array($cfgOff) && ($cfgOff['license']['register'] ?? null) === false && is_array($cfgOn) && !isset($cfgOn['license']));
-
 // ---- command ----
 $cli = (string)file_get_contents($root . '/bin/fncontrol-install.php');
 check('command accepts --answers and --json', src_has($cli, "'answers:', 'json'"));
