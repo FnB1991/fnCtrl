@@ -27,6 +27,11 @@ Changed
   login (hidden)" for these rows. Rows written before 2.13.1 expire with the usual 30-day housekeeping.
 - R-01 (issue #50): `bin/fncontrol-restore.php --files` reports files already present with the same content as
   `skipped_identical` (JSON report and CLI line), so "Files restored: 0" says why.
+- PERF-08: a search for a complete shipment number or CRN on the Shipments page is answered from the unique indexes
+  (shipments primary key, `shipment_refs.crn_unique`), not by comparing every column of every shipment in the window.
+  Measured on 20,000 shipments: page 110–120 ms → 10 ms. When an exact match exists, only that shipment is listed
+  (case-insensitive); when it is outside the date window or the filters, the usual text search runs, so no search
+  finds less than before. Free-text search is unchanged (needs a search index, planned with a migration).
 
 Documentation
 - `ROLLBACK.md`: new "2.12.1 → 2.12.0" section; the manual rollback path must delete files a release added

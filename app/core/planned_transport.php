@@ -99,3 +99,21 @@ function shipment_search_transport_columns(string $alias = 's'): array
     }
     return $cols;
 }
+
+/**
+ * 2.13.1 (PERF-08): shipments whose number or active CRN is exactly $q, read on the unique indexes (shipments primary
+ * key, shipment_refs.crn_unique). The shipments list shows only these when there are any (inside its filters), and
+ * runs the LIKE text search otherwise. Comparison follows the column collation (case-insensitive).
+ *
+ * @return list<string>
+ */
+function shipment_search_exact_matches(string $q): array
+{
+    $q = trim($q);
+    if ($q === '' || mb_strlen($q) > 40 || preg_match('/\s/u', $q)) {
+        return [];
+    }
+    $st = db()->prepare('SELECT sh FROM shipments WHERE sh=? UNION SELECT sh FROM shipment_refs WHERE crn_unique=? AND active=1');
+    $st->execute([$q, $q]);
+    return array_values(array_unique(array_map('to_str', $st->fetchAll(PDO::FETCH_COLUMN))));
+}

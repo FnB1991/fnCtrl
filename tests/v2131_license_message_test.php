@@ -104,4 +104,13 @@ check('#57 the Users page shows "Not a user login (hidden)" for those rows', src
 $restoreSrc = (string)file_get_contents($root . '/app/core/restore.php');
 check('#50 files already present with the same content are counted', substr_count((string)src_function($restoreSrc, 'restore_files'), "\$r['skipped_identical']++;") === 2 && src_has((string)file_get_contents($root . '/bin/fncontrol-restore.php'), "'skipped_identical' => \$f['skipped_identical']"));
 
+// ---------------------------------------------------------------- PERF-08 exact shipment number / CRN fast path
+$listSrc = (string)file_get_contents($root . '/app/views/shipments.php');
+$ptSrc = (string)file_get_contents($root . '/app/core/planned_transport.php');
+$exactFn = (string)src_function($ptSrc, 'shipment_search_exact_matches');
+check('PERF-08 exact matches are read on the unique indexes only', src_has($exactFn, "SELECT sh FROM shipments WHERE sh=? UNION SELECT sh FROM shipment_refs WHERE crn_unique=? AND active=1") && !src_has($exactFn, 'LIKE'));
+check('PERF-08 the list filters on the exact matches when there are any', src_has($listSrc, '$exact = shipment_search_exact_matches($q);') && src_has($listSrc, "\$searchClause = ' AND s.sh IN ('"));
+check('PERF-08 the text search is still built and is the fallback', src_has($listSrc, 'OR EXISTS (SELECT 1 FROM shipment_refs r WHERE r.sh=s.sh AND r.active=1 AND (r.crn LIKE ?') && src_has($listSrc, '$args = array_merge($likeArgs, array_slice($args, count($searchArgs)));'));
+check('PERF-08 the fallback is decided before the count and the export', src_pos($listSrc, "\$probe = db()->prepare('SELECT 1 FROM shipments s'") < src_pos($listSrc, '$exporting = isset($_GET[\'export\']);'));
+
 fn_harness_finish('v2131_license_message');

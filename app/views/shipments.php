@@ -34,11 +34,27 @@ $baseWindow = $usingDefaultWindow ? ' WHERE s.printed_at>=UTC_TIMESTAMP()-INTERV
 $shipmentsSelect = 'SELECT s.*,(SELECT GROUP_CONCAT(COALESCE(NULLIF(r.crn_display,\'\'), r.ref_value) ORDER BY r.position SEPARATOR ", ") FROM shipment_refs r WHERE r.sh=s.sh AND r.active=1) crns FROM shipments s';
 $sql = $shipmentsSelect.$baseWindow;
 $args = [];
+// the search clause and its arguments come first (right after the window), so the exact-match fast path below can be
+// swapped for the text search without rebuilding the other filters
+$searchClause = '';
+$searchArgs = [];
+$likeClause = '';
+$likeArgs = [];
 if ($q !== '') {
     $transportCols = shipment_search_transport_columns();
-    $sql .= ' AND (s.sh LIKE ? OR s.company LIKE ? OR s.planned_carrier LIKE ? OR s.loaded_carrier LIKE ?'.implode('', array_map(static fn ($c) => ' OR '.$c.' LIKE ?', $transportCols)).' OR EXISTS (SELECT 1 FROM shipment_refs r WHERE r.sh=s.sh AND r.active=1 AND (r.crn LIKE ? OR r.crn_display LIKE ? OR r.ref_value LIKE ? OR r.po LIKE ?)))';
-    $like = '%'.$q.'%';
-    $args = array_merge($args, array_fill(0, 8 + count($transportCols), $like));
+    $likeClause = ' AND (s.sh LIKE ? OR s.company LIKE ? OR s.planned_carrier LIKE ? OR s.loaded_carrier LIKE ?'.implode('', array_map(static fn ($c) => ' OR '.$c.' LIKE ?', $transportCols)).' OR EXISTS (SELECT 1 FROM shipment_refs r WHERE r.sh=s.sh AND r.active=1 AND (r.crn LIKE ? OR r.crn_display LIKE ? OR r.ref_value LIKE ? OR r.po LIKE ?)))';
+    $likeArgs = array_fill(0, 8 + count($transportCols), '%'.$q.'%');
+    [$searchClause, $searchArgs] = [$likeClause, $likeArgs];
+    // 2.13.1 (PERF-08): a complete shipment number or CRN is looked up on its unique index (sh, crn_unique) first.
+    // The text search compares every column of every shipment in the window with LIKE '%…%' (no index can serve
+    // it); for an exact number that costs the same as any free text.
+    $exact = shipment_search_exact_matches($q);
+    if ($exact !== []) {
+        $searchClause = ' AND s.sh IN ('.implode(',', array_fill(0, count($exact), '?')).')';
+        $searchArgs = $exact;
+    }
+    $sql .= $searchClause;
+    $args = $searchArgs;
 }
 if (in_array($status, ['Printed','Cancelled','Pending','Loaded'], true)) {
     if (in_array($status, ['Pending','Loaded'], true)) {
@@ -85,6 +101,16 @@ if ($period === 'loaded_today') {
     if ($dateFrom !== '' || $dateTo !== '') {
         $fieldLabel = $dateField === 'loaded' ? t('loaded_at') : ($dateField === 'created' ? t('created_at') : t('cmr_date'));
         $activeFilterLabel = $fieldLabel.' · '.($dateFrom ?: '…').' – '.($dateTo ?: '…');
+    }
+}
+// PERF-08: an exact match outside the date window or the status filter finds nothing; then the text search runs as
+// before, so the result is never smaller than it was
+if ($searchClause !== $likeClause) {
+    $probe = db()->prepare('SELECT 1 FROM shipments s'.substr($sql, strlen($shipmentsSelect)).' LIMIT 1');
+    $probe->execute($args);
+    if ($probe->fetchColumn() === false) {
+        $sql = substr($sql, 0, strlen($shipmentsSelect.$baseWindow)).$likeClause.substr($sql, strlen($shipmentsSelect.$baseWindow.$searchClause));
+        $args = array_merge($likeArgs, array_slice($args, count($searchArgs)));
     }
 }
 $exporting = isset($_GET['export']);
